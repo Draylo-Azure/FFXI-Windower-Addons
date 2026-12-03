@@ -145,7 +145,7 @@ local function commas(n)
 end
 
 local function gil_line()
-    local since = settings.gil_since > 0 and os.date(' since %b %d %H:%M', settings.gil_since) or ''
+    local since = settings.gil_since > 0 and os.date('\nsince %b %d %H:%M', settings.gil_since) or ''
     return ('Gil spent: %s (%d procs)%s'):format(commas(settings.gil_spent), settings.gil_procs, since)
 end
 
@@ -560,7 +560,7 @@ windower.register_event('addon command', function(cmd, ...)
         last_gil = read_gil()
         save_settings(); refresh_gil()
         if arg ~= 'reset' then
-            msg('Gil counter ' .. (settings.show_gil and 'ON - ' .. gil_line() or 'OFF (total kept; //hoxne gil reset to clear).'))
+            msg('Gil counter ' .. (settings.show_gil and 'ON - ' .. gil_line():gsub('\n', ' ') or 'OFF (total kept; //hoxne gil reset to clear).'))
         end
     elseif cmd == 'test' then
         set_state(state and nil or 'on')
