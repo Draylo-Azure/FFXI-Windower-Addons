@@ -64,4 +64,5 @@ A draggable treasure pool with item icons, a timer bar for each item, and the cu
 - **Terms of service:** like all Windower addons, these are against Square Enix's terms of service in principle. LimbusTarget changes your target and can disengage on its own. Use them at your own risk.
 - **Built with AI help:** written with Claude and tested on my own six-character setup. Bug reports are welcome in the Issues tab.
 - **Licence:** LimbusTarget and Draylo's additions are BSD 3-Clause (see [`LICENSE`](LICENSE)). WyvHUD (Nalfey), Reraise (DTR) and TreasurePool (Kenshi) keep their original authors' licences, which are in their files.
+- **Credits:** thanks to Nalfey, DTR, Kenshi, Rubenator (icon_extractor) and the Windower team.
 - **Item icons:** Reraise and TreasurePool pull icons from your own game files the first time they're needed. No game icons are included.
