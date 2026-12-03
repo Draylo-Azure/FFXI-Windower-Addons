@@ -1,0 +1,459 @@
+--[[
+Based on SMN-HUD, Copyright © 2025, Nalfey of Asura. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+    * Redistributions of source code must retain the above copyright
+      notice, this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above copyright
+      notice, this list of conditions and the following disclaimer in the
+      documentation and/or other materials provided with the distribution.
+    * Neither the name of smn_hud nor the
+      names of its contributors may be used to endorse or promote products
+      derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL Nalfey BE LIABLE FOR ANY
+DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+]]
+
+_addon.name     = 'WyvHUD'
+_addon.author   = 'Draylo (based on SMN-HUD by Nalfey)'
+_addon.version  = '1.9'
+_addon.commands = {'wyvhud', 'wyv'}
+
+--[[
+  Dragoon wyvern HUD: a picture of your wyvern with large HP and TP bars.
+  Shows only while you're DRG (main job) and your wyvern is out.
+
+  Put a picture of the wyvern at  addons/wyvhud/images/wyvern.png
+  (any square PNG; it is scaled to the image size setting).
+  Optional: images/wyvern_low.png is shown instead while HP is low.
+
+  Settings are saved per character, so six boxes never overwrite each other.
+
+  Commands
+    Drag the HUD anywhere: click and hold on the picture, the name or the bars.
+
+    //wyv test         show/hide the HUD with sample values so you can place it
+    //wyv tp           show/hide the TP bar (saved per character)
+    //wyv size <n>     scale the whole HUD (1 = default, 1.5 = 50% bigger)
+    //wyv color r g b  change the name colour (default 150 200 255)
+    //wyv learn        remember the pet that's out now as your wyvern (normally automatic)
+    //wyv warn <n>     flash a red LOW HP warning at or below n% (default 25, 0 = off)
+    //wyv save         save the position now (also saved on logout/unload)
+    //wyv reset        move it back to the default position
+]]
+
+local config  = require('config')
+local texts   = require('texts')
+local images  = require('images')
+local packets = require('packets')
+local res     = require('resources')
+
+local defaults = {
+    pos   = {x = 300, y = 300},
+    scale = 1,
+    show_tp = true,
+    warn_at = 25,
+    wyvern_name = '',     -- learned from Call Wyvern; HUD only shows for this pet
+    name_color = {red = 150, green = 200, blue = 255},   -- light blue, like pet names in game
+}
+local settings = config.load(defaults)
+
+local IMAGE_PATH = windower.addon_path .. 'images/wyvern.png'
+local has_image  = windower.file_exists(IMAGE_PATH)
+-- Optional second picture shown while the low HP warning is up (e.g. a resting wyvern)
+local LOW_PATH   = windower.addon_path .. 'images/wyvern_low.png'
+local has_low    = has_image and windower.file_exists(LOW_PATH)
+local showing_low = false
+
+-- Base sizes (multiplied by settings.scale)
+local BASE = {
+    img      = 128,   -- picture size
+    gap      = 12,    -- space between picture and bars
+    bar_w    = 260,
+    bar_h    = 18,
+    name_h   = 30,    -- room for the name above the bars
+    row_h    = 46,    -- distance between the HP row and the TP row
+    font     = 16,
+    name_font= 18,
+}
+
+---------------------------------------------------------------- UI objects
+local function S(v) return math.floor(v * settings.scale + 0.5) end
+
+local name_text = texts.new('', {
+    text  = {font = 'Lucida Console', size = BASE.name_font,
+             stroke = {width = 2, alpha = 255, red = 0, green = 38, blue = 62}},
+    bg    = {visible = false},
+    flags = {draggable = false, bold = true},
+})
+
+local function new_label()
+    return texts.new('', {
+        text  = {font = 'Lucida Console', size = BASE.font,
+                 stroke = {width = 2, alpha = 255, red = 0, green = 38, blue = 62}},
+        bg    = {visible = false},
+        flags = {draggable = false, bold = true},
+    })
+end
+local hp_label, tp_label = new_label(), new_label()
+
+local portrait = has_image and images.new({
+    texture = {path = IMAGE_PATH, fit = false},
+    size = {width = BASE.img, height = BASE.img},
+    draggable = false,
+}) or nil
+
+-- A bar = dark background + coloured fill + thin 1000-TP markers (TP only)
+local function new_rect(r, g, b, a)
+    local im = images.new({draggable = false})
+    im:color(r, g, b)
+    im:alpha(a)
+    return im
+end
+
+local bars = {
+    hp = {bg = new_rect(20, 20, 30, 200), fg = new_rect(255, 149, 151, 255), cur = 0, target = 0},
+    tp = {bg = new_rect(20, 20, 30, 200), fg = new_rect(142, 180, 249, 255), cur = 0, target = 0},
+}
+local tp_marks = {new_rect(255, 255, 255, 140), new_rect(255, 255, 255, 140)}
+
+-- Low HP warning: red pulse over the picture + flashing text
+local warn_tint = new_rect(255, 0, 0, 0)
+local warn_text = texts.new('LOW HP!', {
+    text  = {font = 'Lucida Console', size = 20, red = 255, green = 60, blue = 60,
+             stroke = {width = 3, alpha = 255, red = 40, green = 0, blue = 0}},
+    bg    = {visible = false},
+    flags = {draggable = false, bold = true},
+})
+warn_tint:hide(); warn_text:hide()
+local warned = false   -- chat alert already sent for this drop
+
+-- Invisible drag handle covering the whole HUD. Everything else is placed
+-- relative to it, so dragging anywhere on the HUD moves all of it.
+local anchor = images.new({
+    pos = {x = settings.pos.x, y = settings.pos.y},
+    color = {alpha = 1, red = 255, green = 255, blue = 255},
+    draggable = true,
+})
+
+local function hud_size()
+    local img = has_image and S(BASE.img) or 0
+    local gap = has_image and S(BASE.gap) or 0
+    local w = img + gap + S(BASE.bar_w)
+    local rows_h = S(BASE.name_h) + S(18) + (settings.show_tp and S(BASE.row_h) or 0) + S(BASE.bar_h)
+    local h = math.max(img, rows_h)
+    return w, h
+end
+
+---------------------------------------------------------------- state
+local hpp, tp, wyv_name = 0, 0, 'Wyvern'
+local shown, testing = false, false
+
+local function hp_color(p)
+    if p > 75 then return 240, 255, 255
+    elseif p > 50 then return 243, 243, 124
+    elseif p > 25 then return 248, 186, 128
+    else return 252, 129, 130 end
+end
+
+local function tp_fill_color(v)
+    if v >= 3000 then return 255, 215, 90
+    elseif v >= 1000 then return 80, 180, 250
+    else return 142, 180, 249 end
+end
+
+local all_objects = {name_text, hp_label, tp_label}
+
+local function swap_picture(low)
+    if not has_low or low == showing_low then return end
+    showing_low = low
+    portrait:path(low and LOW_PATH or IMAGE_PATH)
+end
+
+local function set_visible(v)
+    shown = v
+    if not v then warn_tint:hide(); warn_text:hide(); swap_picture(false) end
+    if v then anchor:show() else anchor:hide() end
+    local tpv = v and settings.show_tp
+    name_text:visible(v); hp_label:visible(v); tp_label:visible(tpv)
+    if portrait then portrait:visible(v) end
+    bars.hp.bg:visible(v); bars.hp.fg:visible(v)
+    bars.tp.bg:visible(tpv); bars.tp.fg:visible(tpv)
+    for _, m in ipairs(tp_marks) do m:visible(tpv) end
+end
+
+-- Lay everything out relative to the (draggable) name text.
+local function layout()
+    local ax, ay = anchor:pos()
+    local w, h = hud_size()
+    anchor:size(w, h)
+    anchor:alpha(testing and 50 or 1)       -- faint outline while placing it
+    local img = has_image and S(BASE.img) or 0
+    local gap = has_image and S(BASE.gap) or 0
+    if portrait then
+        portrait:pos(ax, ay)
+        portrait:size(img, img)
+    end
+    local x0, y0 = ax + img + gap, ay      -- name and bars to the right of the picture
+    local bw, bh = S(BASE.bar_w), S(BASE.bar_h)
+    local hp_y = y0 + S(BASE.name_h) + S(18)
+    if not settings.show_tp and has_image then
+        -- TP bar hidden: drop the HP bar to the bottom edge of the picture,
+        -- and the name with it (same spacing as the normal layout).
+        hp_y = math.max(hp_y, ay + img - bh)
+    end
+    name_text:pos(x0, hp_y - S(BASE.name_h) - S(18))
+    local rows = {
+        {bar = bars.hp, label = hp_label, y = hp_y},
+        {bar = bars.tp, label = tp_label, y = y0 + S(BASE.name_h) + S(18) + S(BASE.row_h)},
+    }
+    for _, r in ipairs(rows) do
+        r.label:pos(x0, r.y - S(BASE.font) - S(8))
+        r.bar.bg:pos(x0, r.y);  r.bar.bg:size(bw, bh)
+        r.bar.fg:pos(x0, r.y);  r.bar.fg:size(math.floor(bw * r.bar.cur + 0.5), bh)
+    end
+    -- markers at 1000 and 2000 TP
+    for i, m in ipairs(tp_marks) do
+        m:pos(x0 + math.floor(bw * i / 3), rows[2].y)
+        m:size(math.max(1, S(2)), bh)
+    end
+
+    name_text:size(S(BASE.name_font))
+    hp_label:size(S(BASE.font))
+    tp_label:size(S(BASE.font))
+end
+
+local function refresh_text()
+    name_text:text(wyv_name)
+    local nc = settings.name_color
+    name_text:color(nc.red, nc.green, nc.blue)
+    local r, g, b = hp_color(hpp)
+    hp_label:text(('HP  %3d%%'):format(hpp))
+    hp_label:color(r, g, b)
+    tp_label:text(('TP  %4d'):format(tp))
+    if tp >= 1000 then tp_label:color(80, 180, 250) else tp_label:color(240, 255, 255) end
+    bars.tp.fg:color(tp_fill_color(tp))
+end
+
+local function save()
+    if not windower.ffxi.get_info().logged_in then return end
+    local x, y = anchor:pos()
+    settings.pos.x, settings.pos.y = x, y
+    config.save(settings)
+end
+
+---------------------------------------------------------------- data
+local function is_drg()
+    local p = windower.ffxi.get_player()
+    return p and p.main_job == 'DRG'
+end
+
+-- Pets that are never the wyvern (DRG/SMN avatars and spirits).
+local NOT_WYVERN = {}
+for _, n in ipairs({'Carbuncle','Cait Sith','Ifrit','Shiva','Garuda','Titan','Ramuh','Leviathan',
+        'Fenrir','Diabolos','Siren','Atomos','Alexander','Odin','Phoenix','Light Spirit','Fire Spirit',
+        'Ice Spirit','Air Spirit','Earth Spirit','Thunder Spirit','Water Spirit','Dark Spirit'}) do
+    NOT_WYVERN[n] = true
+end
+
+local function is_my_wyvern(pet)
+    if settings.wyvern_name ~= '' then return pet.name == settings.wyvern_name end
+    -- Not learned yet: accept anything that isn't obviously another kind of pet.
+    return not NOT_WYVERN[pet.name] and not (pet.name or ''):find('Familiar', 1, true)
+end
+
+local function learn_wyvern(quiet)
+    local pet = windower.ffxi.get_mob_by_target('pet')
+    if not pet or not pet.name then
+        if not quiet then windower.add_to_chat(207, '[WyvHUD] No pet out to learn.') end
+        return
+    end
+    if settings.wyvern_name ~= pet.name then
+        settings.wyvern_name = pet.name
+        config.save(settings)
+        windower.add_to_chat(207, '[WyvHUD] Your wyvern is ' .. pet.name .. ' - the HUD will only show for it.')
+    end
+end
+
+-- Learn the wyvern's name automatically whenever you use Call Wyvern.
+windower.register_event('action', function(act)
+    local me = windower.ffxi.get_player()
+    if not me or act.actor_id ~= me.id or act.category ~= 6 then return end
+    local ja = res.job_abilities[act.param]
+    if ja and ja.en == 'Call Wyvern' then
+        coroutine.schedule(function() learn_wyvern(true) end, 3)
+    end
+end)
+
+local function poll()
+    if testing then return end
+    local pet = is_drg() and windower.ffxi.get_mob_by_target('pet')
+    if pet and not is_my_wyvern(pet) then pet = nil end
+    if not pet or (pet.hpp or 0) == 0 then
+        if shown then set_visible(false) end
+        hpp, tp = 0, 0
+        return
+    end
+    wyv_name = pet.name or 'Wyvern'
+    hpp = pet.hpp or hpp
+    if pet.tp and pet.tp > 0 then tp = pet.tp end   -- packets below are the main TP source
+    if not shown then
+        bars.hp.cur, bars.tp.cur = hpp / 100, math.min(tp, 3000) / 3000
+        set_visible(true)
+    end
+end
+
+-- Pet status packets (same approach as SMN-HUD): carry the pet's HP% and TP.
+windower.register_event('incoming chunk', function(id, data)
+    if testing or (id ~= 0x067 and id ~= 0x068) then return end
+    local pk = packets.parse('incoming', data)
+    if not pk or pk['Message Type'] ~= 0x04 then return end
+    local pet_idx, own_idx = pk['Pet Index'], pk['Owner Index']
+    if id == 0x067 then pet_idx, own_idx = own_idx, pet_idx end
+    local me = windower.ffxi.get_player()
+    if not me or own_idx ~= me.index or pet_idx == 0 then return end
+    if pk['Current HP%'] then hpp = pk['Current HP%'] end
+    if pk['Pet TP'] and pk['Pet TP'] >= 0 then tp = pk['Pet TP'] end
+end)
+
+---------------------------------------------------------------- render loop
+local function update_warning()
+    local low = settings.warn_at > 0 and hpp > 0 and hpp <= settings.warn_at
+    swap_picture(low)
+    if not low then
+        warn_tint:hide(); warn_text:hide()
+        if hpp > settings.warn_at + 10 then warned = false end
+        return
+    end
+    if not warned and not testing then
+        warned = true
+        windower.add_to_chat(167, ('[WyvHUD] %s is at %d%% HP!'):format(wyv_name, hpp))
+    end
+    local pulse = (math.sin(os.clock() * 7) + 1) / 2          -- 0..1, ~1 flash per second
+    local ax, ay = anchor:pos()
+    local img = has_image and S(BASE.img) or 0
+    local fs  = S(20)
+    warn_text:size(fs)
+    local tw = math.floor(7 * fs * 0.62)                       -- approx width of "LOW HP!"
+    if has_image then
+        warn_tint:pos(ax, ay); warn_tint:size(img, img)
+        warn_tint:alpha(math.floor(30 + 70 * pulse)); warn_tint:show()
+        warn_text:pos(ax + math.floor((img - tw) / 2), ay + math.floor((img - fs) / 2))
+    else
+        warn_tint:hide()
+        warn_text:pos(ax, ay - fs - S(10))                     -- no picture: above the HUD
+    end
+    warn_text:alpha(math.floor(120 + 135 * pulse))
+    warn_text:show()
+end
+
+local frame = 0
+local last_ax, last_ay, moved_at = nil, nil, nil
+windower.register_event('prerender', function()
+    frame = frame + 1
+    if shown then
+        local ax, ay = anchor:pos()
+        if ax ~= last_ax or ay ~= last_ay then
+            if last_ax then moved_at = os.clock() end
+            last_ax, last_ay = ax, ay
+        elseif moved_at and os.clock() - moved_at > 1 then
+            moved_at = nil
+            save()                              -- auto-save 1s after you stop dragging
+        end
+    end
+    if frame % 6 == 0 then poll() end
+    if testing then hpp = 100 - math.floor((os.clock() * 10) % 92) end   -- sweep 100% -> 9%
+    if not shown then return end
+
+    bars.hp.target = math.max(0, math.min(100, hpp)) / 100
+    bars.tp.target = math.max(0, math.min(3000, tp)) / 3000
+    for _, b in pairs(bars) do
+        local d = b.target - b.cur
+        if math.abs(d) > 0.001 then b.cur = b.cur + d * 0.15 else b.cur = b.target end
+    end
+    refresh_text()
+    layout()
+    update_warning()
+end)
+
+---------------------------------------------------------------- events/commands
+local function msg(t) windower.add_to_chat(207, '[WyvHUD] ' .. t) end
+
+windower.register_event('load', function()
+    if not has_image then
+        msg('No picture found - put a PNG at ' .. IMAGE_PATH .. ' and //lua reload wyvhud.')
+    end
+end)
+windower.register_event('job change', 'zone change', function() coroutine.schedule(poll, 2) end)
+windower.register_event('logout', save)
+windower.register_event('unload', save)
+
+windower.register_event('addon command', function(cmd, arg, ...)
+    cmd = (cmd or 'help'):lower()
+    if cmd == 'test' then
+        testing = not testing
+        if testing then
+            wyv_name, hpp, tp = 'Wyvern', 72, 1450
+            bars.hp.cur, bars.tp.cur = 0, 0
+            set_visible(true)
+            msg('Test mode on - drag the HUD where you want it, //wyv test again to finish.')
+        else
+            save()
+            set_visible(false)
+            hpp, tp = 0, 0
+            poll()
+            msg('Test mode off, position saved.')
+        end
+    elseif cmd == 'tp' then
+        settings.show_tp = not settings.show_tp
+        save()
+        set_visible(shown)
+        msg('TP bar ' .. (settings.show_tp and 'shown.' or 'hidden.'))
+    elseif cmd == 'color' or cmd == 'colour' then
+        local g, b = ...
+        local r = tonumber(arg); g = tonumber(g); b = tonumber(b)
+        if not (r and g and b) then
+            local nc = settings.name_color
+            return msg(('Usage: //wyv color <r> <g> <b>  (0-255, now %d %d %d)'):format(nc.red, nc.green, nc.blue))
+        end
+        local function c(v) return math.max(0, math.min(255, math.floor(v))) end
+        settings.name_color = {red = c(r), green = c(g), blue = c(b)}
+        save()
+        msg(('Name colour set to %d %d %d.'):format(c(r), c(g), c(b)))
+    elseif cmd == 'learn' then
+        if not is_drg() then return msg('Switch to DRG with your wyvern out first.') end
+        learn_wyvern(false)
+    elseif cmd == 'warn' then
+        local n = tonumber(arg)
+        if not n or n < 0 or n > 99 then
+            return msg('Usage: //wyv warn <0-99>  (now ' .. settings.warn_at .. '%, 0 = off)')
+        end
+        settings.warn_at = math.floor(n)
+        save()
+        msg(settings.warn_at == 0 and 'Low HP warning off.' or ('Low HP warning at ' .. settings.warn_at .. '% or below.'))
+    elseif cmd == 'size' then
+        local n = tonumber(arg)
+        if not n or n < 0.5 or n > 3 then return msg('Usage: //wyv size <0.5-3>  (now ' .. settings.scale .. ')') end
+        settings.scale = n
+        save()
+        msg('Size set to ' .. n .. '.')
+    elseif cmd == 'save' then
+        save(); msg('Position saved.')
+    elseif cmd == 'reset' then
+        anchor:pos(defaults.pos.x, defaults.pos.y)
+        save(); msg('Position reset.')
+    else
+        msg('//wyv test | tp | learn | warn <n> | size <n> | color <r> <g> <b> | save | reset')
+    end
+end)

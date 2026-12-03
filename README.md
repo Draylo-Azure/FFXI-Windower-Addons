@@ -1,0 +1,44 @@
+# Draylo's FFXI Windower Addons
+
+Windower 4 addons for Final Fantasy XI, built for **multiboxing**. Each one works with several game windows open at once: settings are saved per character, and the windows don't clash with each other.
+
+## Install
+
+1. Download the zip from [`downloads/`](downloads).
+2. Unzip it into `Windower/addons/`, so you end up with `Windower/addons/<AddonName>/<addonname>.lua`.
+3. In game, type `//lua load <addonname>`, or add `lua load <addonname>` to `Windower/scripts/init.txt` to load it every time.
+
+---
+
+## WyvHUD — Dragoon wyvern HUD
+| Normal | With TP bar | Low HP |
+|---|---|---|
+| ![WyvHUD](previews/wyvhud.png) | ![WyvHUD with TP bar](previews/wyvhud_tp.png) | ![WyvHUD low HP](previews/wyvhud_low.png) |
+
+A big picture of your wyvern with its HP bar (plus an optional TP bar). When HP runs low, the panel turns red, shows "LOW HP!" and switches to a resting pose. It only shows while you're DRG with a wyvern out.
+
+Add your own pictures as `images/wyvern.png` and `images/wyvern_low.png` (the resting pose); no images are included.
+
+- `//wyv test` show it with sample values so you can drag it into place
+- `//wyv tp` show or hide the TP bar
+- `//wyv size <n>` scale it (1 = default, 1.5 = 50% bigger)
+- `//wyv warn <n>` LOW HP warning at or below n% (default 25, 0 = off)
+- `//wyv color r g b` · `//wyv reset`
+
+*Based on SMN-HUD by Nalfey (BSD 3-Clause).* [Download](downloads/WyvHUD.zip)
+
+## LimbusTarget — better auto-target in Limbus
+
+In Temenos and Apollyon, when your target dies and the game's auto-target picks a **pet** or a monster **4+ yalms away**, it switches you to the nearest monster that's already fighting your party instead (including slept or unclaimed ones that have aggroed). It never pulls idle monsters, never stays on a pet, and disengages if only pets are left. A manual `/assist` or target change is never touched.
+
+- `//lt on|off` · `//lt range <n>` (what counts as far, default 4) · `//lt quiet` · `//lt status`
+
+Run it on whichever characters use auto-target; each one decides for itself. [Download](downloads/LimbusTarget.zip)
+
+---
+
+## Notes
+
+- **Terms of service:** like all Windower addons, these are against Square Enix's terms of service in principle. LimbusTarget changes your target and can disengage on its own. Use them at your own risk.
+- **Built with AI help:** written with Claude and tested on my own six-character setup. Bug reports are welcome in the Issues tab.
+- **Licence:** LimbusTarget is BSD 3-Clause (see [`LICENSE`](LICENSE)). WyvHUD keeps Nalfey's original BSD licence, which is in the file.
