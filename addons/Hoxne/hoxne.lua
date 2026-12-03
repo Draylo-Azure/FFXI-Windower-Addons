@@ -132,6 +132,13 @@ local gil_text = texts.new('', {
     flags = {draggable = false},
 })
 gil_text:color(255, 215, 90)
+local gil_icon_path = windower.addon_path .. 'gil_toss.png'
+local gil_icon = windower.file_exists(gil_icon_path) and images.new({
+    pos = {x = settings.pos.x, y = settings.pos.y + 40},
+    size = {width = settings.icon_size, height = settings.icon_size},
+    texture = {path = gil_icon_path, fit = false},
+    draggable = false,
+})
 local last_gil, last_fight = nil, 0
 local gil_dirty_at = nil
 
@@ -152,8 +159,10 @@ end
 local function refresh_gil()
     if settings.show_gil and windower.ffxi.get_info().logged_in then
         gil_text:text(gil_line()); gil_text:show()
+        if gil_icon then gil_icon:show() end
     else
         gil_text:hide()
+        if gil_icon then gil_icon:hide() end
     end
 end
 
@@ -171,6 +180,10 @@ windower.register_event('prerender', function()
     local h = state and select(2, label:extents()) or nil
     local gx = x - (icon and settings.icon_size + ICON_GAP or 0)
     local gy = y + ((h and h > 0) and h or math.floor(settings.font_size * 2.8)) + 2
+    if gil_icon then
+        if gx ~= gil_icon:pos_x() or gy ~= gil_icon:pos_y() then gil_icon:pos(gx, gy) end
+        gx = gx + settings.icon_size + ICON_GAP
+    end
     if gx ~= gil_text:pos_x() or gy ~= gil_text:pos_y() then gil_text:pos(gx, gy) end
     if gil_dirty_at and os.clock() - gil_dirty_at > 30 then gil_dirty_at = nil; save_settings() end
 end)
@@ -504,6 +517,7 @@ end)
 windower.register_event('logout', function()
     if gil_dirty_at then gil_dirty_at = nil; config.save(settings) end
     gil_text:hide(); last_gil = nil
+    if gil_icon then gil_icon:hide() end
 end)
 
 windower.register_event('addon command', function(cmd, ...)
