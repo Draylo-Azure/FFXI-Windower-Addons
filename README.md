@@ -58,6 +58,7 @@ A draggable treasure pool with item icons, a timer bar for each item, and the cu
 *By Kenshi (BSD 3-Clause); 3.0+ UI rework by Draylo.* [Download](downloads/TreasurePool.zip)
 
 ## Hoxne — Hoxne Ampulla helper with gil counter
+![Hoxne](previews/hoxne.png)
 
 For the Hoxne Ampulla ("Double Attack"+100%, 1,000 gil per Double Attack proc). Type `//hoxne` and it equips the Ampulla, waits until it's usable, and uses it. While the effect is up it keeps range/ammo locked so GearSwap doesn't swap it off. When the effect wears off it re-uses it once you're idle, with a countdown ("using in 12s") so you can fit a weapon skill or ability in first.
 
