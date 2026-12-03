@@ -157,7 +157,8 @@ local function gil_line()
 end
 
 local function refresh_gil()
-    if settings.show_gil and windower.ffxi.get_info().logged_in then
+    -- only while the counter is turned on AND the Hoxne indicator is showing
+    if settings.show_gil and state and windower.ffxi.get_info().logged_in then
         gil_text:text(gil_line()); gil_text:show()
         if gil_icon then gil_icon:show() end
     else
@@ -180,8 +181,13 @@ local function my_buffs_now()
     return set
 end
 
+local gil_shown_for = false
 windower.register_event('prerender', function()
     if not settings.show_gil then return end
+    -- follow the indicator: hide with it (//hoxne release etc.), show with it
+    local want = state ~= nil
+    if want ~= gil_shown_for then gil_shown_for = want; refresh_gil() end
+    if not want then return end
     -- sit under the indicator (or where it would be when it's hidden)
     local x, y = label:pos()
     local h = state and select(2, label:extents()) or nil
