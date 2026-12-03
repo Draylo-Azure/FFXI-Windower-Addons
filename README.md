@@ -27,13 +27,15 @@ The wyvern pictures are included and work straight away. To use your own, replac
 
 *Based on SMN-HUD by Nalfey (BSD 3-Clause).* [Download](downloads/WyvHUD.zip)
 
-## LimbusTarget — better auto-target in Limbus
+## LimbusTarget — fast, smart auto-target in Limbus
 
-In Temenos and Apollyon, when your target dies and the game's auto-target picks a **pet** or a monster **4+ yalms away**, it switches you to the nearest monster that's already fighting your party instead (including slept or unclaimed ones that have aggroed). It never pulls idle monsters, never stays on a pet, and disengages if only pets are left. A manual `/assist` or target change is never touched.
+In Temenos and Apollyon, the instant your target dies it switches you to the next monster that's fighting your party, without waiting for the game's auto-target. It keeps a list of every monster your party or alliance has fought (including slept or unclaimed ones that aggroed), never picks pets or monsters claimed by other parties, never pulls idle monsters, and disengages if only pets are left. If it has nothing to pick, it lets the game's auto-target try and corrects a bad pick (a pet, or something 4+ yalms away). A manual `/assist` or target change is never touched.
 
-- `//lt on|off` · `//lt range <n>` (what counts as far, default 4) · `//lt quiet` · `//lt status`
+- `//lt on|off` · `//lt prefer near|lowhp|highhp|same` (how it chooses; `same` = same kind of monster first)
+- `//lt maxdist <n>` (ignore monsters further than this, default 20) · `//lt range <n>` (when a game pick counts as far, default 4)
+- `//lt anywhere` (also work outside Limbus) · `//lt quiet` · `//lt status` (shows how fast the last switch was)
 
-Run it on whichever characters use auto-target; each one decides for itself. [Download](downloads/LimbusTarget.zip)
+Run it on whichever characters use auto-target; each one decides for itself. *The fast-switch approach is based on AutoTargetAssist by Toast (BSD 3-Clause).* [Download](downloads/LimbusTarget.zip)
 
 
 ## Reraise — icon display
@@ -76,5 +78,5 @@ The Ampulla icon (`hoxne.png`) and the gil icon are included. Settings and the g
 - **Terms of service:** like all Windower addons, these are against Square Enix's terms of service in principle. LimbusTarget changes your target and can disengage on its own, and Hoxne equips and uses the Ampulla on its own. Use them at your own risk.
 - **Built with AI help:** written with Claude and tested on my own six-character setup. Bug reports are welcome in the Issues tab.
 - **Licence:** LimbusTarget and Draylo's additions are BSD 3-Clause (see [`LICENSE`](LICENSE)). WyvHUD (Nalfey), Reraise (DTR) and TreasurePool (Kenshi) keep their original authors' licences, which are in their files.
-- **Credits:** thanks to Nalfey, DTR, Kenshi, Rubenator (icon_extractor) and the Windower team.
+- **Credits:** thanks to Toast (AutoTargetAssist), Nalfey, DTR, Kenshi, Rubenator (icon_extractor) and the Windower team.
 - **Item icons:** Reraise and TreasurePool pull icons from your own game files the first time they're needed. No game icons are included.
