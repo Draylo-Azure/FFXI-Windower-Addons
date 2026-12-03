@@ -17,7 +17,7 @@ Windower 4 addons for Final Fantasy XI, built for **multiboxing**. Each one work
 
 A big picture of your wyvern with its HP bar (plus an optional TP bar). When HP runs low, the panel turns red, shows "LOW HP!" and switches to a resting pose. It only shows while you're DRG with a wyvern out.
 
-Add your own pictures as `images/wyvern.png` and `images/wyvern_low.png` (the resting pose); no images are included.
+The wyvern pictures are included and work straight away. To use your own, replace `images/wyvern.png` and `images/wyvern_low.png` (the resting pose).
 
 - `//wyv test` show it with sample values so you can drag it into place
 - `//wyv tp` show or hide the TP bar
