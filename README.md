@@ -69,6 +69,18 @@ For the Hoxne Ampulla ("Double Attack"+100%, 1,000 gil per Double Attack proc). 
 
 The Ampulla icon (`hoxne.png`) and the gil icon are included. Settings and the gil total are per character. [Download](downloads/Hoxne.zip)
 
+## Segments — MOG SEGMENTS counter for Odyssey
+![Segments](previews/segments.gif)
+
+Counts your Moogle Segments in Odyssey (Sheol A, B and C). It stays hidden everywhere else and appears by itself when you zone into Sheol. The camera moogle projects this run's haul as a hologram, and every time you gain segments he turns round to film it while the number counts up. The panel shows your total, your total on entry, and your last and best runs. When you leave it prints the run's result, worked out from your segment total before and after, so the vortex bonus at the end is included.
+
+- `//seg` show the numbers in chat · `//seg reset` restart this run's count
+- `//seg show` / `//seg hide` show it outside Sheol so you can drag it into place (drag the title)
+- `//seg test` play a pretend gain to see the animation · `//seg size <n>` scale the panel
+- `//seg mog off` plain panel without the moogles (it then shows a moogle item icon read from your game files)
+
+Moogle renders by Draylo. Item icons are read by icon_extractor (Rubenator, BSD). Each character keeps its own file. [Download](downloads/Segments.zip)
+
 ---
 
 ## Notes
