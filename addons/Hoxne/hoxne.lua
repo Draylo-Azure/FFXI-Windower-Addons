@@ -145,7 +145,7 @@ local function commas(n)
 end
 
 local function gil_line()
-    local since = settings.gil_since > 0 and os.date('\nsince %b %d %H:%M', settings.gil_since) or ''
+    local since = settings.gil_since > 0 and os.date('\nSince: (%b %d %H:%M)', settings.gil_since) or ''
     return ('Gil spent: %s (%d procs)%s'):format(commas(settings.gil_spent), settings.gil_procs, since)
 end
 

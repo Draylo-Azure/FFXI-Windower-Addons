@@ -61,7 +61,7 @@ A draggable treasure pool with item icons, a timer bar for each item, and the cu
 
 For the Hoxne Ampulla ("Double Attack"+100%, 1,000 gil per Double Attack proc). Type `//hoxne` and it equips the Ampulla, waits until it's usable, and uses it. While the effect is up it keeps range/ammo locked so GearSwap doesn't swap it off. When the effect wears off it re-uses it once you're idle, with a countdown ("using in 12s") so you can fit a weapon skill or ability in first.
 
-**Gil counter (optional):** `//hoxne gil` shows how much gil the Ampulla has cost you, e.g. `Gil spent: 145,000 (145 procs) since Dec 03 02:10`. It counts the 1,000-gil charges taken while the effect is on and you're fighting, and keeps the total through reloads and logouts until `//hoxne gil reset`.
+**Gil counter (optional):** `//hoxne gil` shows how much gil the Ampulla has cost you, e.g. `Gil spent: 145,000 (145 procs)` with `Since: (Dec 03 02:10)` below it. It counts the 1,000-gil charges taken while the effect is on and you're fighting, and keeps the total through reloads and logouts until `//hoxne gil reset`.
 
 - `//hoxne` use it · `//hoxne release` unlock and stop · `//hoxne auto on|off` auto re-use
 - `//hoxne gil [on|off]` · `//hoxne gil reset` · `//hoxne test` drag the indicator into place · `//hoxne help`
