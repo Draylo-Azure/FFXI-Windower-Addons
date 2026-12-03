@@ -31,7 +31,7 @@ The wyvern pictures are included and work straight away. To use your own, replac
 
 In Temenos and Apollyon, the instant your target dies it switches you to the next monster that's fighting your party, without waiting for the game's auto-target. It keeps a list of every monster your party or alliance has fought (including slept or unclaimed ones that aggroed), never picks pets or monsters claimed by other parties, never pulls idle monsters, and disengages if only pets are left. If it has nothing to pick, it lets the game's auto-target try and corrects a bad pick (a pet, or something 4+ yalms away). A manual `/assist` or target change is never touched.
 
-- `//lt on|off` · `//lt prefer near|lowhp|highhp|same` (how it chooses; `same` = same kind of monster first)
+- `//lt on|off` · `//lt fast on|off` (off = only fix the game's bad picks) · `//lt prefer near|lowhp|highhp|same` (how it chooses; `same` = same kind of monster first)
 - `//lt maxdist <n>` (ignore monsters further than this, default 20) · `//lt range <n>` (when a game pick counts as far, default 4)
 - `//lt anywhere` (also work outside Limbus) · `//lt quiet` · `//lt status` (shows how fast the last switch was)
 

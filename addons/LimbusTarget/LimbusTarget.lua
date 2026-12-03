@@ -16,6 +16,7 @@ How it works
 
 Commands  (//lt or //limbustarget)
   //lt on | off        enable / disable (per character)
+  //lt fast on | off   off = only correct the game's bad picks (the 1.0 behaviour)
   //lt prefer <near | lowhp | highhp | same>
                        how to choose: nearest (default), lowest or highest HP,
                        or same monster name as the one that died first
@@ -39,7 +40,7 @@ local packets = require('packets')
 local config  = require('config')
 local res     = require('resources')
 
-local defaults = {enabled = true, range = 4, quiet = false, prefer = 'near', maxdist = 20, anywhere = false}
+local defaults = {enabled = true, range = 4, quiet = false, prefer = 'near', maxdist = 20, anywhere = false, fast = true}
 local settings = nil
 
 local LIMBUS = {Temenos = true, Apollyon = true}
@@ -136,6 +137,9 @@ local function send_action(mob, category)
 end
 
 local chosen_id, chosen_at = nil, 0      -- what we just switched to (fast path)
+local reasserted = false                  -- moved back once already for this kill
+local warned_autotarget = false
+local HOLD = 4                            -- seconds we hold our pick against the game's
 local last_switch_ms = nil
 
 local function switch_to(mob)
@@ -146,7 +150,7 @@ local function switch_to(mob)
             ['Player'] = me.id, ['Target'] = mob.id, ['Player Index'] = me.index,
         }))
     end
-    chosen_id, chosen_at = mob.id, os.clock()
+    chosen_id, chosen_at, reasserted = mob.id, os.clock(), false
 end
 
 local function disengage()
@@ -185,7 +189,7 @@ end
 -- FAST PATH: our target's death message -> pick and switch immediately
 local function on_target_died(dead)
     aggro[dead.id] = nil
-    if not (settings and settings.enabled) or not in_limbus() then return false end
+    if not (settings and settings.enabled and settings.fast) or not in_limbus() then return false end
     local player = windower.ffxi.get_player()
     if not player or player.status ~= 1 then return false end
     local t0 = os.clock()
@@ -218,11 +222,23 @@ windower.register_event('incoming chunk', function(id, data, modified, injected)
     local p = packets.parse('incoming', data)
     local me = windower.ffxi.get_player()
     if not (p and me) or p['Player'] ~= me.id then return end
-    -- we already switched: drop the game's own auto-target pick that arrives
-    -- right after, so the arrow doesn't jump back (our switch reply passes)
-    if chosen_id and os.clock() - chosen_at < 1.5 then
-        if p['Target'] ~= chosen_id then return true end
-        chosen_id = nil
+    -- We already switched. If the game's auto-target now picks something else,
+    -- hide that from the client and move the server back to our pick - ONCE,
+    -- so the two can never ping-pong (and Silmaril followers don't flicker).
+    if chosen_id and os.clock() - chosen_at < HOLD then
+        if p['Target'] == chosen_id then return end            -- our switch confirmed
+        local ours = windower.ffxi.get_mob_by_id(chosen_id)
+        if not reasserted and ours and (ours.hpp or 0) > 0 and ours.valid_target then
+            reasserted = true
+            send_action(ours, 0x0F)
+            if not warned_autotarget then
+                warned_autotarget = true
+                windower.add_to_chat(207, '[LimbusTarget] Tip: the game\'s auto-target is also on. ' ..
+                    'For the smoothest switching turn it off in-game, or use //lt fast off.')
+            end
+            return true
+        end
+        chosen_id = nil                                          -- give up holding; accept it
         return
     end
     -- the death may not have been noticed yet: check the old target now
@@ -307,6 +323,9 @@ windower.register_event('addon command', function(cmd, arg)
         settings.prefer = arg:lower()
     elseif cmd == 'maxdist' and tonumber(arg) then
         settings.maxdist = math.max(3, math.min(50, tonumber(arg)))
+    elseif cmd == 'fast' then
+        if arg == 'on' then settings.fast = true elseif arg == 'off' then settings.fast = false
+        else settings.fast = not settings.fast end
     elseif cmd == 'anywhere' then
         settings.anywhere = not settings.anywhere
     elseif cmd == 'range' and tonumber(arg) then
@@ -314,12 +333,12 @@ windower.register_event('addon command', function(cmd, arg)
     elseif cmd == 'quiet' then
         settings.quiet = not settings.quiet
     elseif cmd ~= 'status' then
-        windower.add_to_chat(207, '[LimbusTarget] //lt on | off | prefer <near|lowhp|highhp|same> | maxdist <n> | range <n> | anywhere | quiet | status')
+        windower.add_to_chat(207, '[LimbusTarget] //lt on | off | fast on|off | prefer <near|lowhp|highhp|same> | maxdist <n> | range <n> | anywhere | quiet | status')
         return
     end
     config.save(settings)
-    windower.add_to_chat(207, ('[LimbusTarget] %s | prefer %s | max %sy | far %s+y | %s | messages %s'):format(
-        settings.enabled and 'ON' or 'OFF', settings.prefer, settings.maxdist, settings.range,
+    windower.add_to_chat(207, ('[LimbusTarget] %s | fast %s | prefer %s | max %sy | far %s+y | %s | messages %s'):format(
+        settings.enabled and 'ON' or 'OFF', settings.fast and 'on' or 'off (fix bad picks only)', settings.prefer, settings.maxdist, settings.range,
         settings.anywhere and 'works everywhere' or ('Limbus only' .. (in_limbus() and ' (here)' or '')),
         settings.quiet and 'off' or 'on'))
     windower.add_to_chat(207, ('[LimbusTarget] tracking %d monsters | last fast switch: %s'):format(
