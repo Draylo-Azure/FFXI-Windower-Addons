@@ -3,9 +3,10 @@ BSD 3-Clause License
 Copyright (c) 2026, Draylo
 All rights reserved.
 
-This licence covers LimbusTarget and Draylo's changes to WyvHUD. WyvHUD is
-based on SMN-HUD by Nalfey and remains under its original licence (see the top
-of wyvhud.lua).
+This licence covers LimbusTarget and Draylo's additions to the other addons
+(WyvHUD changes, Reraise's rrhud.lua with its drawn icons and sound, and the
+TreasurePool UI rework). WyvHUD (based on SMN-HUD by Nalfey), Reraise (DTR) and
+TreasurePool (Kenshi) remain under their original licences; see each folder.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are met:

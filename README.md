@@ -35,10 +35,33 @@ In Temenos and Apollyon, when your target dies and the game's auto-target picks 
 
 Run it on whichever characters use auto-target; each one decides for itself. [Download](downloads/LimbusTarget.zip)
 
+
+## Reraise — icon display
+![Reraise](previews/reraise.png)
+
+Replaces the constant red text with the Reraise status icon:
+- **Have it:** the icon glows and shows where the Reraise came from and the time left, e.g. "RR IV - 42m".
+- **Missing it:** the icon is greyed out with a red X.
+- **Wears off:** one chat line, a pulse and a chime.
+- **Dangerous zones:** a big warning when you enter Sortie, Odyssey, Omen or Dynamis [D] without Reraise.
+- **All your characters:** an optional row shows every character's Reraise status in one window.
+
+Commands: `//rr row` · `icon` · `sound` · `warn` · `size <n>` · `lock` · `testwarn` · `text`
+
+*By DTR (BSD 3-Clause); icon display by Draylo.* [Download](downloads/Reraise.zip)
+
+## TreasurePool — modern treasure pool
+![TreasurePool](previews/treasurepool.png)
+
+A draggable treasure pool with item icons, a timer bar for each item, and the current highest lot. `//tpool test` shows sample items.
+
+*By Kenshi (BSD 3-Clause); 3.0+ UI rework by Draylo.* [Download](downloads/TreasurePool.zip)
+
 ---
 
 ## Notes
 
 - **Terms of service:** like all Windower addons, these are against Square Enix's terms of service in principle. LimbusTarget changes your target and can disengage on its own. Use them at your own risk.
 - **Built with AI help:** written with Claude and tested on my own six-character setup. Bug reports are welcome in the Issues tab.
-- **Licence:** LimbusTarget is BSD 3-Clause (see [`LICENSE`](LICENSE)). WyvHUD keeps Nalfey's original BSD licence, which is in the file.
+- **Licence:** LimbusTarget and Draylo's additions are BSD 3-Clause (see [`LICENSE`](LICENSE)). WyvHUD (Nalfey), Reraise (DTR) and TreasurePool (Kenshi) keep their original authors' licences, which are in their files.
+- **Item icons:** Reraise and TreasurePool pull icons from your own game files the first time they're needed. No game icons are included.
