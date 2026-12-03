@@ -67,7 +67,7 @@ For the Hoxne Ampulla ("Double Attack"+100%, 1,000 gil per Double Attack proc). 
 - `//hoxne` use it · `//hoxne release` unlock and stop · `//hoxne auto on|off` auto re-use
 - `//hoxne gil [on|off]` · `//hoxne gil reset` · `//hoxne test` drag the indicator into place · `//hoxne help`
 
-Put the item's icon in the folder as `hoxne.png` if you want it shown next to the indicator. Settings and the gil total are per character. [Download](downloads/Hoxne.zip)
+The Ampulla icon (`hoxne.png`) and the gil icon are included. Settings and the gil total are per character. [Download](downloads/Hoxne.zip)
 
 ---
 
