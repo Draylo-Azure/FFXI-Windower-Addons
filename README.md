@@ -57,11 +57,22 @@ A draggable treasure pool with item icons, a timer bar for each item, and the cu
 
 *By Kenshi (BSD 3-Clause); 3.0+ UI rework by Draylo.* [Download](downloads/TreasurePool.zip)
 
+## Hoxne — Hoxne Ampulla helper with gil counter
+
+For the Hoxne Ampulla ("Double Attack"+100%, 1,000 gil per Double Attack proc). Type `//hoxne` and it equips the Ampulla, waits until it's usable, and uses it. While the effect is up it keeps range/ammo locked so GearSwap doesn't swap it off. When the effect wears off it re-uses it once you're idle, with a countdown ("using in 12s") so you can fit a weapon skill or ability in first.
+
+**Gil counter (optional):** `//hoxne gil` shows how much gil the Ampulla has cost you, e.g. `Gil spent: 145,000 (145 procs) since Dec 03 02:10`. It counts the 1,000-gil charges taken while the effect is on and you're fighting, and keeps the total through reloads and logouts until `//hoxne gil reset`.
+
+- `//hoxne` use it · `//hoxne release` unlock and stop · `//hoxne auto on|off` auto re-use
+- `//hoxne gil [on|off]` · `//hoxne gil reset` · `//hoxne test` drag the indicator into place · `//hoxne help`
+
+Put the item's icon in the folder as `hoxne.png` if you want it shown next to the indicator. Settings and the gil total are per character. [Download](downloads/Hoxne.zip)
+
 ---
 
 ## Notes
 
-- **Terms of service:** like all Windower addons, these are against Square Enix's terms of service in principle. LimbusTarget changes your target and can disengage on its own. Use them at your own risk.
+- **Terms of service:** like all Windower addons, these are against Square Enix's terms of service in principle. LimbusTarget changes your target and can disengage on its own, and Hoxne equips and uses the Ampulla on its own. Use them at your own risk.
 - **Built with AI help:** written with Claude and tested on my own six-character setup. Bug reports are welcome in the Issues tab.
 - **Licence:** LimbusTarget and Draylo's additions are BSD 3-Clause (see [`LICENSE`](LICENSE)). WyvHUD (Nalfey), Reraise (DTR) and TreasurePool (Kenshi) keep their original authors' licences, which are in their files.
 - **Credits:** thanks to Nalfey, DTR, Kenshi, Rubenator (icon_extractor) and the Windower team.
