@@ -122,8 +122,8 @@ end)
 
 -- Gil spent ---------------------------------------------------------------
 -- The Ampulla charges 1,000 gil per Double Attack proc while its effect is up.
--- We watch your gil (packets 0x01F/0x020, inventory slot 0) and count drops of 1,000-8,000
--- that happen while the effect is on and you're fighting. Kept per character
+-- We check your gil and count drops of 1,000-8,000 that happen while the
+-- effect is on and you're fighting. Kept per character
 -- until //hoxne gil reset, so it survives reloads and logouts.
 local gil_text = texts.new('', {
     pos   = {x = settings.pos.x, y = settings.pos.y + 40},
@@ -172,6 +172,13 @@ local function read_gil()
 end
 
 local save_settings   -- defined just below
+local check_gil
+local function my_buffs_now()
+    local p = windower.ffxi.get_player()
+    local set = {}
+    for _, b in ipairs(p and p.buffs or {}) do set[b] = true end
+    return set
+end
 
 windower.register_event('prerender', function()
     if not settings.show_gil then return end
@@ -188,16 +195,22 @@ windower.register_event('prerender', function()
     if gil_dirty_at and os.clock() - gil_dirty_at > 30 then gil_dirty_at = nil; save_settings() end
 end)
 
-windower.register_event('incoming chunk', function(id, data)
-    if id ~= 0x01F and id ~= 0x020 then return end   -- item assign / item update
-    local p = packets.parse('incoming', data)
-    if not p or p['Bag'] ~= 0 or p['Index'] ~= 0 then return end   -- inventory slot 0 = gil
-    local now_gil = p['Count']
-    if settings.show_gil and last_gil and now_gil < last_gil and state == 'on' then
+-- Check your gil once a second. A drop of a whole number of thousands (up to
+-- 8,000 at once) while the Ampulla effect is on you and you're fighting is a
+-- Double Attack charge.
+local next_gil_check = 0
+local function effect_on()
+    if settings.buff_id ~= 0 then return my_buffs_now()[settings.buff_id] == true end
+    return state == 'on'
+end
+check_gil = function()
+    local now_gil = read_gil()
+    if not now_gil then return end
+    if settings.show_gil and last_gil and now_gil < last_gil then
         local spent = last_gil - now_gil
         local me = windower.ffxi.get_player()
-        local fighting = (me and me.status == 1) or (os.clock() - last_fight < 5)
-        if fighting and spent % 1000 == 0 and spent <= 8000 then
+        local fighting = (me and me.status == 1) or (os.clock() - last_fight < 10)
+        if spent % 1000 == 0 and spent <= 8000 and fighting and effect_on() then
             settings.gil_spent = settings.gil_spent + spent
             settings.gil_procs = settings.gil_procs + spent / 1000
             gil_dirty_at = gil_dirty_at or os.clock()
@@ -205,6 +218,12 @@ windower.register_event('incoming chunk', function(id, data)
         end
     end
     last_gil = now_gil
+end
+
+windower.register_event('prerender', function()
+    if not settings.show_gil or os.clock() < next_gil_check then return end
+    next_gil_check = os.clock() + 1
+    check_gil()
 end)
 
 save_settings = function()
@@ -564,6 +583,12 @@ windower.register_event('addon command', function(cmd, ...)
         msg('Indicator moved to the center of the screen. Drag it, then //hoxne test to hide.')
     elseif cmd == 'gil' then
         local arg = (... or ''):lower()
+        if arg == 'debug' then
+            local me = windower.ffxi.get_player()
+            return msg(('gil=%s last=%s effect_on=%s (buff %d) engaged=%s last_fight=%.0fs ago counter=%s'):format(
+                tostring(read_gil()), tostring(last_gil), tostring(effect_on()), settings.buff_id,
+                tostring(me and me.status == 1), os.clock() - last_fight, settings.show_gil and 'on' or 'off'))
+        end
         if arg == 'reset' then
             settings.gil_spent, settings.gil_procs, settings.gil_since = 0, 0, os.time()
             msg('Gil counter reset.')
