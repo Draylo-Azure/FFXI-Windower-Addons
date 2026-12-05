@@ -81,12 +81,28 @@ Counts your Moogle Segments in Odyssey (Sheol A, B and C). It stays hidden every
 
 Moogle renders by Draylo. Item icons are read by icon_extractor (Rubenator, BSD). Each character keeps its own file. [Download](downloads/Segments.zip)
 
+## Skillchains — styled skillchain helper with in-game effects
+![Skillchains](previews/skillchains.gif)
+
+Ivaar's Skillchains (with Nsane's Prema/Aeonic features), reworked. It shows which weapon skill, spell or pet ability continues or closes the current skillchain, now in a styled box with property icons, the game's weapon skill icons and a timer bar. Behind the box, each skillchain plays its own effect: Liquefaction burns, Scission throws up rock pillars, Distortion freezes into ice spikes and shatters, and Light and Darkness get Holy and Nether Blast rune circles. Lv.3 and Lv.4 chains are bigger.
+
+![All skillchain effects](previews/skillchains_effects.png)
+
+- `//sc test savage` · `//sc test frag` · `//sc test savage frag` try a weapon skill and/or skillchain (short names work)
+- `//sc test spell {Sinker Drill} dist` blue magic tests · `//sc test spell` lists your set blue magic
+- `//sc fx elements|simple` full effects or a lighter style · `//sc fx size|width|height <n>` · `//sc fx off`
+- `//sc profile save <name> all` save your settings and load them on every character · `//sc profile load <name> [all]`
+
+Full command list in the addon's [README](addons/Skillchains/README.md). The effect frames were rendered from FFXI's own effect files, so the download is about 45 MB.
+
+*By Ivaar (BSD 3-Clause), additional features by Nsane; UI and effects by Draylo.* [Download](downloads/Skillchains.zip)
+
 ---
 
 ## Notes
 
 - **Terms of service:** like all Windower addons, these are against Square Enix's terms of service in principle. LimbusTarget changes your target and can disengage on its own, and Hoxne equips and uses the Ampulla on its own. Use them at your own risk.
 - **Built with AI help:** written with Claude and tested on my own six-character setup. Bug reports are welcome in the Issues tab.
-- **Licence:** LimbusTarget and Draylo's additions are BSD 3-Clause (see [`LICENSE`](LICENSE)). WyvHUD (Nalfey), Reraise (DTR) and TreasurePool (Kenshi) keep their original authors' licences, which are in their files.
-- **Credits:** thanks to Nalfey, DTR, Kenshi, Rubenator (icon_extractor) and the Windower team.
-- **Item icons:** Reraise and TreasurePool pull icons from your own game files the first time they're needed. No game icons are included.
+- **Licence:** LimbusTarget and Draylo's additions are BSD 3-Clause (see [`LICENSE`](LICENSE)). WyvHUD (Nalfey), Reraise (DTR), TreasurePool (Kenshi) and Skillchains (Ivaar) keep their original authors' licences, which are in their files.
+- **Credits:** thanks to Nalfey, DTR, Kenshi, Ivaar and Nsane (Skillchains), Rubenator (icon_extractor) and the Windower team.
+- **Item icons:** Reraise and TreasurePool pull icons from your own game files the first time they're needed. Skillchains is the exception: it includes weapon skill icons and effect frames rendered from the game files.
