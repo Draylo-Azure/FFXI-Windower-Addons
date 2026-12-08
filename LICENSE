@@ -5,8 +5,9 @@ All rights reserved.
 
 This licence covers LimbusTarget, Hoxne, Segments and Draylo's additions to the other addons
 (WyvHUD changes, Reraise's rrhud.lua with its drawn icons and sound, and the
-TreasurePool UI rework). WyvHUD (based on SMN-HUD by Nalfey), Reraise (DTR) and
-TreasurePool (Kenshi) remain under their original licences; see each folder.
+TreasurePool UI rework, the XivParty changes). WyvHUD (based on SMN-HUD by
+Nalfey), Reraise (DTR), TreasurePool (Kenshi), Skillchains (Ivaar) and XivParty
+(Tylas) remain under their original licences; see each folder.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are met:

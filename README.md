@@ -99,10 +99,25 @@ Full command list in the addon's [README](addons/Skillchains/README.md). The eff
 
 ---
 
+## XivParty — draggable party list with party actions
+![XivParty](previews/xivparty.png)
+
+Tylas's XivParty with a few changes. Drag the party list anywhere at any time (a quick click still targets). A line above each member's MP bar shows what they're doing: white while a spell or item is in progress, gold when a spell, ability or weapon skill finishes, red if it was interrupted. HP, MP and TP bars are salmon, green and blue, and settings are saved per character so multiboxed windows don't overwrite each other.
+
+- Drag to move · CTRL while dragging for grid snap · CTRL + mouse wheel to resize
+- `//xp showcase` a sample party for screenshots · `//xp setup` the original setup mode
+- Job icons become random Artifact, Relic or Empyrean helmets each zone, pulled from your own game files (delete `afhelmets.lua` to turn it off)
+
+All of the original commands still work, see the addon's [README](addons/XivParty/README.md). Party actions were inspired by Bars by Key (Keylesta@Valefor).
+
+*By Tylas (BSD 3-Clause); changes by Draylo.* [Download](downloads/XivParty.zip)
+
+---
+
 ## Notes
 
 - **Terms of service:** like all Windower addons, these are against Square Enix's terms of service in principle. LimbusTarget changes your target and can disengage on its own, and Hoxne equips and uses the Ampulla on its own. Use them at your own risk.
-- **Built with AI help:** written with Claude and tested on my own six-character setup. Bug reports are welcome in the Issues tab.
-- **Licence:** LimbusTarget and Draylo's additions are BSD 3-Clause (see [`LICENSE`](LICENSE)). WyvHUD (Nalfey), Reraise (DTR), TreasurePool (Kenshi) and Skillchains (Ivaar) keep their original authors' licences, which are in their files.
-- **Credits:** thanks to Nalfey, DTR, Kenshi, Ivaar and Nsane (Skillchains), Rubenator (icon_extractor) and the Windower team.
+- **Built with AI help:** written with Claude and tested on my own multibox setup. Bug reports are welcome in the Issues tab.
+- **Licence:** LimbusTarget and Draylo's additions are BSD 3-Clause (see [`LICENSE`](LICENSE)). WyvHUD (Nalfey), Reraise (DTR), TreasurePool (Kenshi), Skillchains (Ivaar) and XivParty (Tylas) keep their original authors' licences, which are in their files.
+- **Credits:** thanks to Nalfey, DTR, Kenshi, Ivaar and Nsane (Skillchains), Tylas (XivParty), Key (Bars, the idea for party actions), Rubenator (icon_extractor) and the Windower team.
 - **Item icons:** Reraise and TreasurePool pull icons from your own game files the first time they're needed. Skillchains is the exception: it includes weapon skill icons and effect frames rendered from the game files.

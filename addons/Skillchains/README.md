@@ -11,7 +11,7 @@ Shows which weapon skill, spell or pet ability continues or closes the current s
 - **Blue magic tests**: try any blue magic spell as the opener or the closer.
 - **Short names in tests**: `frag`, `grav`, `trans`, `dist` and so on.
 - **Setting profiles** that you can save once and load on every character.
-- **Multibox safe**: every character has its own settings file, so six windows loading at once don't clash.
+- **Multibox safe**: every character has its own settings file, so several windows loading at once don't clash.
 
 ## Install
 
