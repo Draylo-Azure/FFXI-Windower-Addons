@@ -199,6 +199,35 @@ function uiListItem:updateAction()
 	if state and self.actionColors[state] then
 		self.txtAction:color(self.actionColors[state])
 	end
+
+	if text then self:placeAction() end
+end
+
+-- center the action text over the MP bar, but keep it clear of the end of the player name
+local function textWidth(uiTextElement)
+	local wrapped = uiTextElement.wrappedText
+	if not wrapped then return 0 end
+	local w = wrapped:extents() -- screen pixels, 0 until the text has been drawn once
+	return w or 0
+end
+
+function uiListItem:placeAction()
+	local lay = self.layout.txtAction
+	local scale = self.absoluteScale.x
+	if not scale or scale <= 0 then return end
+
+	local actionW = textWidth(self.txtAction) / scale
+	local nameW = textWidth(self.txtName) / scale
+
+	local x = (lay.centerX or self.txtAction.posX) - actionW / 2
+	if nameW > 0 then
+		x = math.max(x, self.txtName.posX + nameW + (lay.nameGap or 6))
+	end
+	x = math.floor(x)
+
+	if x ~= self.txtAction.posX then
+		self.txtAction:pos(x, self.txtAction.posY)
+	end
 end
 
 function uiListItem:updateCursor()

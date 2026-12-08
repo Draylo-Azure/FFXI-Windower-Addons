@@ -436,13 +436,15 @@ local layout = {
 			}),
 			-- what the party member is doing (spell, item, weapon skill, ability)
 			txtAction = text({
-				pos = L{ 265, 3 },
+				pos = L{ 214, 3 }, -- y is used; x is worked out from centerX
+				centerX = 214, -- the text is centered on this x (middle of the MP bar), and moved right if the name would touch it
+				nameGap = 6, -- minimum space between the end of the name and the action text
 				font = 'Arial',
 				size = 12,
 				color = '#FFFFFFFF',
 				stroke = '#062D54C8',
 				strokeWidth = 2,
-				alignRight = true,
+				alignRight = false,
 				maxChars = 22,
 				snapToRaster = true,
 				zOrder = 10,

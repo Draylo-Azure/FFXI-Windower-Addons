@@ -391,14 +391,16 @@
                 </txtSubJob>
                 <txtAction>
                     <enabled>true</enabled>
-                    <alignRight>true</alignRight>
+                    <alignRight>false</alignRight>
+                    <centerX>214</centerX>
+                    <nameGap>6</nameGap>
                     <castingColor>#FFFFFFFF</castingColor>
                     <color>#FFFFFFFF</color>
                     <doneColor>#FFD27AFF</doneColor>
                     <font>Arial</font>
                     <interruptedColor>#FF8C8CFF</interruptedColor>
                     <maxChars>22</maxChars>
-                    <pos>265,3</pos>
+                    <pos>214,3</pos>
                     <size>12</size>
                     <snapToRaster>true</snapToRaster>
                     <stroke>#062D54C8</stroke>
