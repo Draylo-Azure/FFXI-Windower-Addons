@@ -10,29 +10,6 @@ Windower 4 addons for Final Fantasy XI, built for **multiboxing**. Each one work
 
 ---
 
-## AddonManager — pick which addons load on which character, in game
-![AddonManager](previews/addonmanager.png)
-
-A rework of Byrth's plugin_manager with an in-game window, so you never have to open `settings.xml` again. The loading side is still Byrth's: same file, same per-character lists. The first time it runs it copies your lists over from plugin_manager, so nothing has to be set up again.
-
-- **Tabs** sort your addons into groups: Combat, Job HUDs, Targeting, Content, Craft/Items, Chat/UI and Misc. Right-click an addon, then click a tab, to move it.
-- **One row per addon** with a short note on what it does and a box for Global and for each character. Click a box and it's saved; with "Load now" on, the addon also loads or unloads on that character straight away, even in another window.
-- **All column:** adds an addon to everyone or removes it from everyone. Solid green means everyone has it, a green ring means some do.
-- **Reload column:** `[R]` restarts just that addon wherever it's ticked, without touching your lists.
-- **Search box** filters by name or note. Notes fill themselves in from Windower's addon descriptions and each addon's readme; double-click a note to write your own.
-- **Safer clicking:** boxes can need a double-click, and a lock button stops any changes while you're busy.
-- **Gentler reloads:** reloading AddonManager doesn't restart your addons. `//am load` loads anything missing, `//am reload` restarts them all.
-- **Reorder your characters** by dragging a name left or right. Drag the window from anywhere.
-- **Multibox friendly:** each change re-reads the file and touches only that one entry, so windows don't overwrite each other.
-
-![AddonManager tab](previews/addonmanager_tab.png)
-
-Commands: `//am` · `find <text>` · `load` · `reload` · `click single|double` · `cat <addon> <tab>` · `desc <addon> <text>` · `demo` · `size <n>` · `resetpos`
-
-`//am demo` shows made-up characters and addons, which is what the pictures here show. Use `lua load AddonManager` in `init.txt` in place of plugin_manager; it unloads plugin_manager by itself so the two never run together. **3.0 is new**, so please report anything odd in the Issues tab.
-
-*By Byrth (BSD 3-Clause); 3.0 window by Draylo.* [Download](downloads/AddonManager.zip)
-
 ## WyvHUD — Dragoon wyvern HUD
 | Normal | With TP bar | Low HP |
 |---|---|---|
@@ -141,6 +118,6 @@ All of the original commands still work, see the addon's [README](addons/XivPart
 
 - **Terms of service:** like all Windower addons, these are against Square Enix's terms of service in principle. LimbusTarget changes your target and can disengage on its own, and Hoxne equips and uses the Ampulla on its own. Use them at your own risk.
 - **Built with AI help:** written with Claude and tested on my own multibox setup. Bug reports are welcome in the Issues tab.
-- **Licence:** LimbusTarget and Draylo's additions are BSD 3-Clause (see [`LICENSE`](LICENSE)). AddonManager (Byrth's plugin_manager), WyvHUD (Nalfey), Reraise (DTR), TreasurePool (Kenshi), Skillchains (Ivaar) and XivParty (Tylas) keep their original authors' licences, which are in their files.
-- **Credits:** thanks to Byrth (plugin_manager), Nalfey, DTR, Kenshi, Ivaar and Nsane (Skillchains), Tylas (XivParty), Key (Bars, the idea for party actions), Rubenator (icon_extractor) and the Windower team.
+- **Licence:** LimbusTarget and Draylo's additions are BSD 3-Clause (see [`LICENSE`](LICENSE)). WyvHUD (Nalfey), Reraise (DTR), TreasurePool (Kenshi), Skillchains (Ivaar) and XivParty (Tylas) keep their original authors' licences, which are in their files.
+- **Credits:** thanks to Nalfey, DTR, Kenshi, Ivaar and Nsane (Skillchains), Tylas (XivParty), Key (Bars, the idea for party actions), Rubenator (icon_extractor) and the Windower team.
 - **Item icons:** Reraise and TreasurePool pull icons from your own game files the first time they're needed. Skillchains is the exception: it includes weapon skill icons and effect frames rendered from the game files.
