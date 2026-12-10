@@ -110,12 +110,14 @@ For the monthly Peculiar Foes objectives (Records of Eminence > Other > RoE Ques
 - **Full RoE list:** picks which objective to remove, from a list beside the panel. With several characters full, each gets a tab, so you can pick for all of them from one window
 - **Stays out of the way:** folds to its title bar while your party fights the foe, and opens again for the kill. After all 15 it points you to Elijah, then rests until the next monthly update
 - **Who has it?** At an empty spot it says who has the foe claimed and its HP; click to open a /tell to them
+- **Show only what you want:** turn off the picture, the map and arrow, or the party list, or use simple mode (just the title bar, while the next foe is still set by itself and your party still links)
 
 ![PeculiarFoes big map](previews/peculiarfoes_map.png)
 
 - `//pfoes` show or hide · `//pfoes set <1-15>` · `next` · `track <1-15>` · `scan` · `reset`
 - `//pfoes demo` the kill celebration and sound · `//pfoes anon` invented names for screenshots
 - `//pfoes sync [off]` your other characters copy this panel's place and size · `//pfoes link party|view|all` who counts as your party
+- `//pfoes picture|map|party on|off` · `//pfoes simple on|off`
 - Drag to move · CTRL + mouse wheel to resize
 
 The completion sound is `snd/complete.wav`; swap it for any WAV you like. Full details in the addon's [README](addons/PeculiarFoes/README.md).

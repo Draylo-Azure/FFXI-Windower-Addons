@@ -34,6 +34,8 @@ _addon.commands = {'peculiarfoes', 'pfoes'}
     //pfoes auto on|off  set the next objective by itself after a completion (default on)
     //pfoes sync [off]   share this panel's position, size and open sections with every character (same as the Sync button)
     //pfoes link party|view|all   who counts as "with you": your in-game party (default), party list only, or every window
+    //pfoes picture | map | party on|off   show or hide the foe's picture, the map and arrow, the party list
+    //pfoes simple on|off   just the title bar: the next foe is still set by itself and your party still links
     //pfoes size <0.5-2> panel size (or hold Ctrl and scroll over it)
     //pfoes ids          show what the addon knows about the objective IDs
 ]]
@@ -236,7 +238,7 @@ end
 
 -- Layout sync (off by default): the character with Sync on writes its panel layout to data/layout_shared.lua,
 -- and every other character copies it when it loads. Only the Sync character ever writes that file.
-local LAYOUT_KEYS = {'x', 'y', 'size', 'folded', 'party_open', 'showdone', 'showpending', 'townfold', 'snooze', 'snooze_n', 'shown'}
+local LAYOUT_KEYS = {'x', 'y', 'size', 'folded', 'party_open', 'showdone', 'showpending', 'townfold', 'snooze', 'snooze_n', 'shown', 'nopic', 'nonav', 'simple'}
 local shared_last = nil   -- the layout this window last shared, so moving or resizing tells the others only when it changed
 local function write_layout(on)
     local t = {on = on, from = me_name}
@@ -556,6 +558,7 @@ local fight = {on = false, seen = 0, check = 0, party = ''}
 local function is_folded()
     if cele or nobj then return false end                 -- banners always get the full panel
     if fight.on then return true end
+    if st.simple and not peek then return true end         -- simple: just the title bar (+ opens it until you zone)
     if st.folded then return true end
     return st.townfold and not peek and not relevant_zone() or false
 end
@@ -710,7 +713,7 @@ windower.register_event('incoming text', function(original)
                 msg('All 15 Peculiar Foes are done. Speak with Elijah in Upper Jeuno (F-6) for the Voracious Psyches.', 158)
             end
         end
-        if n == st.track and st.shown then
+        if n == st.track and st.shown and not st.simple then
             start_cele(n, nx)                      -- it falls, "Victoire!", "Complete"; then the next foe comes in
         elseif nx then
             st.track = nx; save()
@@ -1677,14 +1680,17 @@ draw_panel = function()
     local inz = f and in_zone(f) and MAPS[f.zone_id] and true or false
     -- the tracker: the foe's name, its picture big across the panel, then where it is (zone, map square,
     -- arrow and distance on the left, the map on the right), then how to get there
-    local PS = 250                                        -- picture size
-    local IY = 32 + PS + 10                               -- top of the info block, under the picture
+    -- options (//pfoes picture | map off): the picture still shows for the kill celebration
+    local showpic = not st.nopic or cele ~= nil or nobj ~= nil
+    local nav = not st.nonav                              -- the arrow, distance and map
+    local PS = showpic and 250 or 0                       -- picture size
+    local IY = 32 + (showpic and PS + 10 or 0)            -- top of the info block, under the picture
     local MW, MH = 200, 110                               -- the map slice
     if inz and mapv.zone ~= f.zone_id then mapv.blank = false end   -- a new zone: forget the last one's blank floor first
-    local showmap = inz and not mapv.blank
-    local rl = IY + (showmap and 264 or 108)                  -- where the "Getting there" box starts
+    local showmap = nav and inz and not mapv.blank
+    local rl = IY + (showmap and 264 or nav and 108 or 48)    -- where the "Getting there" box starts
     local resting = not f and alldone                     -- Psyches collected: just the picture and a line or two
-    local th = f and s(rl + 24 + #lines * 17 + 8 + 10 + (f.elijah and 22 or 0)) or resting and s(32 + PS + 54) or s(40)
+    local th = f and s(rl + 24 + #lines * 17 + 8 + 10 + (f.elijah and 22 or 0)) or resting and s(32 + 250 + 54) or s(40)
     place(ui.trk, X, ty, w, th)
     place(ui.line, X, ty, w, s(2))
     track_y = ty
@@ -1790,7 +1796,7 @@ draw_panel = function()
         mapv.on = false; map_hide(); ui.map:hide(); ui.mapbg:hide(); ui.lg3:hide()
         if resting then
             -- the month is finished: Elijah's picture, and a word that it's all done
-            local psz = s(PS)
+            local psz = s(250)
             local px, py = X + math.floor((w - psz) / 2), ty + s(32)
             place(ui.picbg, px, py, psz, psz)
             frame(ui.picfr, px, py, psz, psz, 1)
@@ -1806,17 +1812,19 @@ draw_panel = function()
         put(ui.t1, 'Click a foe to set it and track it.', X + s(10), ty + s(10), 200, 220, 255)
         return
     end
-    local psz = s(PS)
-    local px, py = X + math.floor((w - psz) / 2), ty + s(32)
-    place(ui.picbg, px, py, psz, psz)
-    frame(ui.picfr, px, py, psz, psz, 1)
-    pic_set(f.fam, inz or cele ~= nil)
-    if #pic.set.all > 0 then
-        pic_place(px, py, psz)
-        if not pic.cur then pic_show(pic.set.idl[1] or pic.set.all[1]) end   -- show a frame now, not on the next tick
-        local nx = next_undone(st.track)
-        if nx and FOES[nx].fam then pic_load(FOES[nx].fam) end       -- the next foe's picture, ready and hidden
-    else pic_hide(); put(ui.picno, f.r, px + psz / 2 - s(#f.r * 6), py + psz / 2 - s(14), 200, 70, 140) end
+    if showpic then
+        local psz = s(PS)
+        local px, py = X + math.floor((w - psz) / 2), ty + s(32)
+        place(ui.picbg, px, py, psz, psz)
+        frame(ui.picfr, px, py, psz, psz, 1)
+        pic_set(f.fam, inz or cele ~= nil)
+        if #pic.set.all > 0 then
+            pic_place(px, py, psz)
+            if not pic.cur then pic_show(pic.set.idl[1] or pic.set.all[1]) end   -- show a frame now, not on the next tick
+            local nx = next_undone(st.track)
+            if nx and FOES[nx].fam then pic_load(FOES[nx].fam) end       -- the next foe's picture, ready and hidden
+        else pic_hide(); put(ui.picno, f.r, px + psz / 2 - s(#f.r * 6), py + psz / 2 - s(14), 200, 70, 140) end
+    else pic_hide() end
     local title = f.elijah and 'Elijah  -  Voracious Psyches' or ('%s  %s'):format(f.r, trunc(f.foe, 34))
     put(ui.t1, title, X + math.floor((w - s(#title * 7.2)) / 2), ty + s(9), 242, 208, 138)
     -- everything under the picture is centred: zone, map square, arrow and distance, map, legend, route
@@ -1826,7 +1834,7 @@ draw_panel = function()
     box(ui.boxes[1], bx0, iy, bw0, s(40))                         -- where: zone and map square
     cput(ui.t2, trunc(f.zone, 28), cx, iy + s(5), 222, 210, 238)
     cput(ui.t3, trunc(f.grid, 34), cx, iy + s(22), 170, 150, 195)
-    box(ui.boxes[2], bx0, iy + s(48), bw0, s(52))                 -- which way: arrow and distance / travel to
+    if nav then box(ui.boxes[2], bx0, iy + s(48), bw0, s(52)) end    -- which way: arrow and distance / travel to
     box(ui.boxes[3], bx0, ty + s(rl), bw0, s(24 + #lines * 17 + 8)) -- how to get there
     if f.elijah then
         -- once you've had your Psyches: click, and the panel rests until the next monthly update
@@ -1860,13 +1868,13 @@ draw_panel = function()
             put(ui.route[i], line, bx + s(18), ly, 232, 222, 244)
         end
     end
-    if inz and mapv.blank then
+    if inz and nav and mapv.blank then
         -- keep watching which floor you're on, so the map comes back when you walk onto a mapped one
         mapv.on = true
         if mapv.zone ~= f.zone_id or mapv.track ~= st.track then mapv.zone, mapv.track, mapv.m = f.zone_id, st.track, nil end
         map_tick()
         map_hide(); ui.map:hide(); ui.lg3:hide()
-    elseif inz then
+    elseif inz and nav then
         local mw, mh = s(MW), s(MH)
         local mx, my = X + math.floor((w - mw) / 2), iy + s(110)
         place(ui.mapbg, mx, my, mw, mh)
@@ -2106,11 +2114,15 @@ windower.register_event('prerender', function()
     end
     map_tick()
     for i = 0, 35 do if i ~= arrow_shown and ui.arrow[i]:visible() then ui.arrow[i]:hide() end end
-    if not f then ui.here:hide(); ui.dist:hide(); ui.dsub:hide(); return end
+    if not f or st.nonav then
+        if arrow_shown then ui.arrow[arrow_shown]:hide(); arrow_shown = nil end
+        ui.here:hide(); ui.dist:hide(); ui.dsub:hide(); return
+    end
     local X = st.x
     local ty = track_y or st.y
     local cx = X + s(W) / 2
-    local ay, asz = ty + s(32 + 250 + 10 + 52), s(44)
+    local top = (st.nopic and not (cele or nobj)) and 32 or (32 + 250 + 10)   -- under the picture, or right under the name
+    local ay, asz = ty + s(top + 52), s(44)
     -- arrow and the two lines beside it, centred as one block
     local function block(l1, l2)
         local bw = asz + s(8) + math.max(textw(ui.dist, l1, true), textw(ui.dsub, l2))
@@ -2389,6 +2401,19 @@ windower.register_event('addon command', function(cmd, arg)
             msg('Layout sync on: your other characters copy this panel\'s size, position and open sections now, and follow it when you move or resize it.')
         end
         if redraw then redraw() end
+    elseif cmd == 'picture' or cmd == 'map' or cmd == 'party' or cmd == 'simple' then
+        -- what the panel shows (each character its own, Sync copies them): picture / map and arrow / party list,
+        -- and simple: just the title bar, while setting the next foe and the party links keep working
+        local now_on = (cmd == 'picture' and not st.nopic) or (cmd == 'map' and not st.nonav)
+            or (cmd == 'party' and st.party_open) or (cmd == 'simple' and st.simple) or false
+        local on = arg == 'on' or (arg ~= 'off' and not now_on)
+        if cmd == 'picture' then st.nopic = not on or nil
+        elseif cmd == 'map' then st.nonav = not on or nil
+        elseif cmd == 'party' then st.party_open = on
+        else st.simple = on or nil; peek = false end
+        save(); if redraw then redraw() end
+        local what = ({picture = 'Picture', map = 'Map and arrow', party = 'Party list', simple = 'Simple mode'})[cmd]
+        msg(what .. (on and ' on.' or ' off.') .. (cmd == 'simple' and on and ' Just the title bar; the next foe is still set by itself and your party still links. Click + to look, or //pfoes simple off.' or ''))
     elseif cmd == 'auto' then
         st.auto = (arg == 'on') or (arg ~= 'off' and not st.auto); save()
         msg('Auto next ' .. (st.auto and 'on.' or 'off.'))
@@ -2403,6 +2428,6 @@ windower.register_event('addon command', function(cmd, arg)
             msg(('%s: %s %s'):format(f.r, id and tostring(id) or '?', st.verified[i] and '(checked)' or (st.bad[i] and '(wrong, set it once by hand)' or '(not checked yet)')))
         end
     else
-        msg('//pfoes [show|hide] | set <1-15> | next | track <1-15> | scan | demo | anon | done/undone <1-15> | reset | auto on|off | sync [off] | link party|view|all | size <0.5-2> | ids')
+        msg('//pfoes [show|hide] | set <1-15> | next | track <1-15> | scan | demo | anon | done/undone <1-15> | reset | auto on|off | sync [off] | link party|view|all | picture/map/party/simple on|off | size <0.5-2> | ids')
     end
 end)

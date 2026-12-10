@@ -20,6 +20,7 @@ A Windower 4 addon for FFXI's monthly **Peculiar Foes** objectives (Records of E
   - **Pick for any character from one window.** If several characters' lists are full, the list has a tab for each of them, on every window. Pick an objective on someone's tab and that character removes it and sets its foe, so you don't have to switch windows. There's no main window: only the character you picked for acts on it.
 - **Out of the way while you fight.** When your party has the foe claimed, the panel folds to its title bar. The kill opens it again for the celebration, and it stays open to point you to the next foe. If the claim is lost without a kill, it opens again after a few seconds.
 - **Completion chime.** A short sound plays when a foe completes, along with a pulse and a gold ring on its pip in the party view. The sound is `snd/complete.wav`: swap that file for any WAV you like.
+- **Show only what you want.** Turn off the foe's picture, the map and arrow, or the Party list. Or use **simple** mode: just the title bar with your progress, while the next foe is still set by itself after each kill and your party still links. Each character has its own choice, and Sync copies it.
 - **Drag it anywhere.** Click the title to fold the list away and keep just the tracker.
 
 ## Install
@@ -48,6 +49,10 @@ You need the objectives unlocked first: talk to Elijah in Upper Jeuno (F-6) as y
 | `//pfoes size <0.5-2>` | Panel size (or hold Ctrl and scroll the mouse wheel over the panel) |
 | `//pfoes sync` / `sync off` | Same as the *Sync* button in the title bar (off by default): the other characters copy this panel's size, position and open sections, and follow it when you move or resize it |
 | `//pfoes link party\|view\|all` | Who counts as "with you": your in-game party (default), party list only, or every window running the addon |
+| `//pfoes picture on\|off` | Show or hide the foe's picture (it still shows for the kill celebration) |
+| `//pfoes map on\|off` | Show or hide the map, arrow and distance |
+| `//pfoes party on\|off` | Show or hide the Party list (same as the *Party* button) |
+| `//pfoes simple on\|off` | Just the title bar. The next foe is still set by itself and your party still links. Click + to look |
 | `//pfoes ids` | Show the objective IDs it uses |
 
 ## How it sets objectives
