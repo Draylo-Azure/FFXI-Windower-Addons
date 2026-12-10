@@ -1,6 +1,6 @@
 _addon.name     = 'PeculiarFoes'
 _addon.author   = 'Draylo'
-_addon.version  = '1.0'
+_addon.version  = '1.0.2'
 _addon.commands = {'peculiarfoes', 'pfoes'}
 
 --[[
@@ -294,6 +294,10 @@ local function load_data()
         if l and l.on and l.from ~= me_name then for _, k in ipairs(LAYOUT_KEYS) do st[k] = l[k] end end
     end
     if not st.base then st.base = KNOWN_BASE; st.ids[5] = 3793; st.verified[5] = true end
+    -- Psyches belong to a round of foes (monthly update to monthly update), not a calendar month. A mark saved
+    -- before rounds were tracked (no psyche_t) can be from the last round, so it is dropped: at worst the Elijah
+    -- card shows once more, and collecting (or "Collected them?") closes it again
+    if st.psyche and not st.psyche_t then st.psyche = nil end
     return true
 end
 
@@ -577,6 +581,7 @@ end
 local function new_month()
     -- back as the folded title bar only (never the full panel by itself): + opens it
     if st.autofolded then st.folded, st.autofolded = true, nil end
+    st.psyche, st.psyche_t = nil, nil                    -- a new round: its Psyches aren't collected yet
     st.track = next_undone(0) or st.track
     save()
     msg('The Peculiar Foes are back for the new month. Click + on the bar to open the panel.')
@@ -637,6 +642,8 @@ local function read_log(data)
     if found then
         log_seen = true
         if was_all and changed and done_count() == 0 then new_month() end
+        -- Psyches only come after all 15, so a Psyche mark with foes still to do is from the last round
+        if st.psyche and not all_done_now() then st.psyche, st.psyche_t = nil, nil; changed = true end
         snooze_wake()
         dbg('0x112 page ' .. page .. ': ' .. table.concat(bits, ' '))
         if changed then save(); if redraw then redraw() end end
@@ -674,7 +681,7 @@ windower.register_event('incoming text', function(original)
         local low = t:lower()
         if low:find('voracious psyche', 1, true) and low:find('obtain', 1, true) and not low:find('cannot', 1, true)
             and not low:find('unable', 1, true) and st.psyche ~= os.date('!%Y-%m') and all_done_now() then
-            st.psyche = os.date('!%Y-%m'); save(); fold_later()
+            st.psyche, st.psyche_t = os.date('!%Y-%m'), os.time(); save(); fold_later()
             msg('Voracious Psyche received. Peculiar Foes are done for this month.')
             if redraw then redraw() end
         end
@@ -928,6 +935,22 @@ local function txt(size, bold, font)
         bg = {visible = false}, flags = {bold = bold or false, draggable = false}, padding = 0})
     t:hide(); BASE[t] = size; BASEA[t] = 255; return reg(t)
 end
+-- hover help: text with its own background. Windower draws newer text over older text, so it is made
+-- again each time it appears (renew_tip): then no other addon's text shows through it.
+local function new_tip()
+    return texts.new('', {text = {font = 'Segoe UI', size = 9, stroke = {width = 0}},
+        bg = {visible = true, alpha = 235, red = 24, green = 8, blue = 30}, flags = {draggable = false}, padding = 6})
+end
+local function renew_tip()
+    local old, t = ui.tip, new_tip()
+    t:hide()
+    for i, o in ipairs(OBJS) do if o == old then OBJS[i] = t; break end end
+    LAST[t], BASE[t], BASEA[t] = {}, BASE[old], BASEA[old]
+    LAST[old], BASE[old], BASEA[old], MARK[old], LIVEOBJ[old] = nil, nil, nil, nil, nil
+    old:destroy()
+    ui.tip = t
+    return t
+end
 
 -- kill celebration and "New Objective!" pieces. Made again each time a celebration starts, so they're
 -- the newest pictures and draw on top of the foe's picture (Windower draws later pictures over earlier ones).
@@ -1055,8 +1078,7 @@ local function build()
     ui.bigt   = txt(10, true)
     ui.bigh   = txt(9)
     -- hover help for the title-bar buttons: made last so it sits over the rest of the panel
-    ui.tip = reg(texts.new('', {text = {font = 'Segoe UI', size = 9, stroke = {width = 0}},
-        bg = {visible = true, alpha = 235, red = 24, green = 8, blue = 30}, flags = {draggable = false}, padding = 6}))
+    ui.tip = reg(new_tip())
     ui.tip:hide(); BASE[ui.tip] = 9
     fx_build()
     for _, k in ipairs({'dist', 'dsub', 'here', 'map', 'foot', 'lg3'}) do LIVEOBJ[ui[k]] = true end
@@ -1220,6 +1242,7 @@ local function place(o, x, y, w, h)
     MARK[o] = FRAME
 end
 local function put(t, str, x, y, r, g, b)
+    if t == ui.tip and not t:visible() then t = renew_tip() end    -- appearing: made fresh, so it sits on top
     local l = LAST[t] or {}
     if l.t ~= str then t:text(str); l.t = str end
     if l.x ~= x or l.y ~= y then t:pos(x, y); l.x, l.y = x, y end
@@ -1842,7 +1865,7 @@ draw_panel = function()
         local hv = hover == 'psyche'
         cput(ui.collect, 'Collected them?  Click here', cx, cy, hv and 255 or 200, hv and 236 or 180, hv and 180 or 225, true)
         hot[#hot + 1] = {x = X + s(60), y = cy - s(2), w = w - s(120), h = s(18), key = 'psyche', fn = function()
-            st.psyche = month_key(); save(); redraw(); fold_later()
+            st.psyche, st.psyche_t = month_key(), os.time(); save(); redraw(); fold_later()
             msg('Enjoy the Psyches. The panel rests until the Peculiar Foes come back with the next monthly update.')
         end}
     end
