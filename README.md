@@ -99,6 +99,31 @@ Full command list in the addon's [README](addons/Skillchains/README.md). The eff
 
 ---
 
+## PeculiarFoes — Peculiar Foes RoE helper
+![PeculiarFoes](previews/peculiarfoes.png)
+
+For the monthly Peculiar Foes objectives (Records of Eminence > Other > RoE Quests 4). Click a foe and it sets the objective on your party, shows the quickest way there, and points you to the Peculiar Footprints with an arrow and a map. When you finish one, it plays a short celebration and moves on to the next by itself.
+
+- **Tracker:** the foe (rendered from the game's own models), its zone and map square, "Getting there" steps, and in the zone an arrow with the distance to the footprints
+- **Map:** a close-up around the footprints with you marked. Double-click it for the whole floor beside the panel; scroll over it to zoom, double-click to close
+- **Party view:** everyone in your party running the addon, one pip per foe, with a dot for whether their current foe is set in RoE and a "Set all" button
+- **Full RoE list:** picks which objective to remove, from a list beside the panel. With several characters full, each gets a tab, so you can pick for all of them from one window
+- **Stays out of the way:** folds to its title bar while your party fights the foe, and opens again for the kill. After all 15 it points you to Elijah, then rests until the next monthly update
+- **Who has it?** At an empty spot it says who has the foe claimed and its HP; click to open a /tell to them
+
+![PeculiarFoes big map](previews/peculiarfoes_map.png)
+
+- `//pfoes` show or hide · `//pfoes set <1-15>` · `next` · `track <1-15>` · `scan` · `reset`
+- `//pfoes demo` the kill celebration and sound · `//pfoes anon` invented names for screenshots
+- `//pfoes sync [off]` your other characters copy this panel's place and size · `//pfoes link party|view|all` who counts as your party
+- Drag to move · CTRL + mouse wheel to resize
+
+The completion sound is `snd/complete.wav`; swap it for any WAV you like. Full details in the addon's [README](addons/PeculiarFoes/README.md).
+
+*Footprint positions and objective names from LandSandBoat (GPL-3.0); routes from BG-Wiki; monster renders and panel art by Draylo.* [Download](downloads/PeculiarFoes.zip)
+
+---
+
 ## XivParty — draggable party list with party actions
 ![XivParty](previews/xivparty.png)
 
@@ -116,8 +141,8 @@ All of the original commands still work, see the addon's [README](addons/XivPart
 
 ## Notes
 
-- **Terms of service:** like all Windower addons, these are against Square Enix's terms of service in principle. LimbusTarget changes your target and can disengage on its own, and Hoxne equips and uses the Ampulla on its own. Use them at your own risk.
+- **Terms of service:** like all Windower addons, these are against Square Enix's terms of service in principle. LimbusTarget changes your target and can disengage on its own, Hoxne equips and uses the Ampulla on its own, and PeculiarFoes sets and removes Records of Eminence objectives (the same request the RoE menu sends). Use them at your own risk.
 - **Built with AI help:** written with Claude and tested on my own multibox setup. Bug reports are welcome in the Issues tab.
 - **Licence:** LimbusTarget and Draylo's additions are BSD 3-Clause (see [`LICENSE`](LICENSE)). WyvHUD (Nalfey), Reraise (DTR), TreasurePool (Kenshi), Skillchains (Ivaar) and XivParty (Tylas) keep their original authors' licences, which are in their files.
-- **Credits:** thanks to Nalfey, DTR, Kenshi, Ivaar and Nsane (Skillchains), Tylas (XivParty), Key (Bars, the idea for party actions), Rubenator (icon_extractor) and the Windower team.
+- **Credits:** thanks to Nalfey, DTR, Kenshi, Ivaar and Nsane (Skillchains), Tylas (XivParty), Key (Bars, the idea for party actions), Rubenator (icon_extractor), LandSandBoat and BG-Wiki (PeculiarFoes' footprint positions, objective names and routes) and the Windower team.
 - **Item icons:** Reraise and TreasurePool pull icons from your own game files the first time they're needed. Skillchains is the exception: it includes weapon skill icons and effect frames rendered from the game files.
