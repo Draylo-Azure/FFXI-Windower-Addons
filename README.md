@@ -108,7 +108,7 @@ For the monthly Peculiar Foes objectives (Records of Eminence > Other > RoE Ques
 - **Map:** a close-up around the footprints with you marked. Double-click it for the whole floor beside the panel; scroll over it to zoom, double-click to close
 - **Party view:** everyone in your party running the addon, one pip per foe, with a dot for whether their current foe is set in RoE and a "Set all" button
 - **Full RoE list:** picks which objective to remove, from a list beside the panel. With several characters full, each gets a tab, so you can pick for all of them from one window
-- **Stays out of the way:** folds to its title bar while your party fights the foe, and opens again for the kill. After all 15 it points you to Elijah, then rests until the next monthly update
+- **Stays out of the way:** folds to its title bar while your party fights the foe, and opens again for the kill. After all 15 it points you to Elijah, then hides itself until the next monthly update
 - **Who has it?** At an empty spot it says who has the foe claimed and its HP; click to open a /tell to them
 - **Show only what you want:** turn off the picture, the map and arrow, or the party list, or use simple mode (just the title bar, while the next foe is still set by itself and your party still links)
 

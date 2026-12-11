@@ -75,7 +75,7 @@ It sends the same request the in-game RoE menu sends when you pick an objective,
 
 ### Between months and breaks
 
-- When your Voracious Psyche arrives, the panel shows "Monthly objectives complete" for a few seconds, then folds to its title bar (15/15).
+- When your Voracious Psyche arrives, the panel shows "Monthly objectives complete" for a few seconds, then hides itself until the next monthly update. It comes back as the title bar when the new round starts, or type `//pfoes` to bring it back sooner.
 - At the next monthly update it comes back as the title bar (never the full panel by itself), tracking I. Click + to open it.
 - **Hide** (on the folded bar): hides the panel completely until the next monthly update, when it comes back as the title bar. `//pfoes` brings it back sooner.
 - **Auto** (on the folded bar, off by default): keeps the panel folded except in your current foe's zone, or Upper Jeuno while Elijah is waiting. Click + to open it anyway until you next zone.

@@ -1,6 +1,6 @@
 _addon.name     = 'PeculiarFoes'
 _addon.author   = 'Draylo'
-_addon.version  = '1.0.2'
+_addon.version  = '1.0.3'
 _addon.commands = {'peculiarfoes', 'pfoes'}
 
 --[[
@@ -348,11 +348,15 @@ local function play_complete_sound()
     windower.play_sound(PATH .. 'snd/complete.wav')
 end
 
--- a few seconds on the "Monthly objectives complete" card, then fold to the title bar
+-- a few seconds on the "Monthly objectives complete" card, then it hides itself until the next monthly update
+-- (like the Hide button); it comes back as the title bar when the new round starts, or with //pfoes
 local function fold_later()
     coroutine.schedule(function()
-        if st and st.psyche == os.date('!%Y-%m') and not st.folded then
-            st.folded, st.autofolded = true, true; save(); if redraw then redraw() end
+        if st and st.psyche == os.date('!%Y-%m') and not st.snooze then
+            st.folded, st.autofolded = true, true
+            st.snooze, st.snooze_n = os.date('!%Y-%m'), 15
+            save(); if redraw then redraw() end
+            windower.add_to_chat(207, '[PeculiarFoes] Month complete: hidden until the next monthly update. Type //pfoes to bring it back sooner.')
         end
     end, 6)
 end
@@ -570,7 +574,9 @@ end
 -- snoozed: hidden until the next monthly update (or //pfoes)
 local function snooze_wake()
     if not st or not st.snooze then return end
-    if month_key() ~= st.snooze or done_count() < (st.snooze_n or 0) then
+    -- wakes when the new round starts (the done marks drop); a Hide with nothing done yet also wakes in a new
+    -- calendar month (the round can't be told apart by its done marks then)
+    if done_count() < (st.snooze_n or 0) or ((st.snooze_n or 0) == 0 and month_key() ~= st.snooze) then
         st.snooze, st.snooze_n = nil, nil; st.folded = true; save()   -- comes back as the bar
         msg('Peculiar Foes is back for the new month. Click + on the bar to open the panel.')
         if redraw then redraw() end
