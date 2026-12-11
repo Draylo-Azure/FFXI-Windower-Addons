@@ -72,14 +72,21 @@ The Ampulla icon (`hoxne.png`) and the gil icon are included. Settings and the g
 ## Segments — MOG SEGMENTS counter for Odyssey
 ![Segments](previews/segments.gif)
 
-Counts your Moogle Segments in Odyssey (Sheol A, B and C). It stays hidden everywhere else and appears by itself when you zone into Sheol. The camera moogle projects this run's haul as a hologram, and every time you gain segments he turns round to film it while the number counts up. The panel shows your total, your total on entry, and your last and best runs. When you leave it prints the run's result, worked out from your segment total before and after, so the vortex bonus at the end is included.
+Counts your Moogle Segments in Odyssey (Sheol A, B and C). It stays hidden everywhere else and appears by itself when you zone into Sheol. The camera moogle projects this run's haul as a hologram, and every time you gain segments he turns round to film it while the number counts up. The panel shows your total, your total on entry, and your last and best runs.
 
+- **Monster parade:** a little train runs along the bottom of the panel. Mamool Ja, Lamia, Orc, Yagudo and friends chase a panicking moogle to one side. After a short pause the moogle in sunglasses comes back the other way, chasing Medusa, a Troll, the Mamool Ja king, a Skeleton, a Quadav, a Flan, a Soulflayer and a Wyrm, and lobbing Mog Bombs at their heels.
+- **Agon Halo:** the halo from the game turns in the corner of the panel.
+- **Back in Rabao:** when Odyssey sends you back, a moogle walks up to the camera and throws a Mog Bomb at you. The POW shows the run's segments and your new total.
+- **Accurate totals:** live gains come from the chat messages, so the animation is instant. A few seconds after a burst of gains it checks your real total, the same way the Currencies menu does, so the count corrects itself if a message was missed. The end-of-run result comes from your total before and after, so the vortex bonus is included.
+
+Commands:
 - `//seg` show the numbers in chat · `//seg reset` restart this run's count
 - `//seg show` / `//seg hide` show it outside Sheol so you can drag it into place (drag the title)
 - `//seg test` play a pretend gain to see the animation · `//seg size <n>` scale the panel
+- `//seg parade on|off` · `//seg halo on|off` · `//seg rabao on|off` · `//seg bomb` play the Rabao bomb now
 - `//seg mog off` plain panel without the moogles (it then shows a moogle item icon read from your game files)
 
-Moogle renders by Draylo. Item icons are read by icon_extractor (Rubenator, BSD). Each character keeps its own file. [Download](downloads/Segments.zip)
+All the moogles and monsters were rendered by Draylo from the game's own models, so the download is about 28 MB. Item icons are read by icon_extractor (Rubenator, BSD). Each character keeps its own file. [Download](downloads/Segments.zip)
 
 ## Skillchains — styled skillchain helper with in-game effects
 ![Skillchains](previews/skillchains.gif)
