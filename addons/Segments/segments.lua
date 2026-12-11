@@ -1,6 +1,6 @@
 _addon.name     = 'Segments'
 _addon.author   = 'Draylo'
-_addon.version  = '3.0'
+_addon.version  = '3.1'
 _addon.commands = {'segments', 'seg'}
 
 --[[
@@ -956,12 +956,13 @@ local function rabao_step(now)
             end
         end
 
-        word(rb.g_pow, 'POW!', pcx, pcy - 0.20 * pw, 92 * kk, 215, 30, 25)
+        -- the lines sit in the burst's pale middle, the amount right in its centre
+        word(rb.g_pow, 'POW!', pcx, pcy - 0.185 * pw, 92 * kk, 215, 30, 25)
 
         -- MOG SEGMENTS: gold, with a bright band sweeping through it again and again
         local n = #RB_LABEL
         local band = ((u * 0.8) % 1.5) - 0.25
-        word(rb.g_label, RB_LABEL, pcx, pcy - 0.075 * pw, 62 * kk, 232, 168, 40, function(i)
+        word(rb.g_label, RB_LABEL, pcx, pcy - 0.09 * pw, 60 * kk, 232, 168, 40, function(i)
             local glow = math.exp(-(((i - 1) / (n - 1) - band) / 0.12) ^ 2)
             return 0, 0, 1 + 0.08 * glow, math.floor(232 + 23 * glow), math.floor(168 + 82 * glow), math.floor(40 + 170 * glow), 1
         end)
@@ -973,7 +974,7 @@ local function rabao_step(now)
         local START, STAG, DUR = 0.35, 0.09, 0.75
         local done_at = START + (m - 1) * STAG + DUR
         local flash = (u > done_at) and math.max(0, 1 - (u - done_at) / 0.5) or 0
-        word(rb.g_digits, str, pcx, pcy + 0.055 * pw, 130 * kk, 255, 255, 255, function(i)
+        word(rb.g_digits, str, pcx, pcy + 0.028 * pw, 130 * kk, 255, 255, 255, function(i)
             local e = math.max(0, math.min(1, (u - START - (i - 1) * STAG) / DUR))
             if e <= 0 then return 0, 0, 1, 255, 255, 255, 0 end
             local ee = 1 - (1 - e) ^ 3
@@ -986,7 +987,11 @@ local function rabao_step(now)
 
         -- your new total fades in once the number has come together
         local ta = math.max(0, math.min(1, (u - done_at + 0.2) / 0.4))
-        word(rb.g_total, 'Total ' .. commas(total), pcx, pcy + 0.19 * pw, 52 * kk, 255, 240, 200, function() return 0, 0, 1, 255, 240, 200, ta end)
+        -- a bit bigger and higher, where the burst is wide enough: "Total" in gold, the number in white
+        word(rb.g_total, 'Total ' .. commas(total), pcx, pcy + 0.155 * pw, 58 * kk, 255, 255, 255, function(i)
+            if i <= 5 then return 0, 0, 1, 255, 205, 60, ta end
+            return 0, 0, 1, 255, 255, 255, ta
+        end)
     end
     return true
 end
