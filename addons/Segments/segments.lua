@@ -1,6 +1,6 @@
 _addon.name     = 'Segments'
 _addon.author   = 'Draylo'
-_addon.version  = '3.1'
+_addon.version  = '3.2'
 _addon.commands = {'segments', 'seg'}
 
 --[[
@@ -396,7 +396,9 @@ local function owned_now()
 end
 
 -- Body text is one column of BODY_CH characters; each line is centred in it.
-local BODY_CH = 22
+-- It widens when the Last / Best line needs more room, so big numbers stay inside the box.
+local BODY_MIN = 22
+local BODY_CH = BODY_MIN
 local function centre(text, plain_len)
     return (' '):rep(math.max(0, math.floor((BODY_CH - plain_len) / 2))) .. text
 end
@@ -424,7 +426,7 @@ local function layout()
     local icon_sz = math.floor(s * 3.8)
     local ts = s + 4
     local header_h = icon_sz + pad
-    local body_w = 22 * cw
+    local body_w = BODY_CH * cw
     local title_w = 12 * ts * 0.86
     local rows = big and 6 or 8
     local strip = parade_on() and math.floor(s * 5.4) or 0     -- parade height (it runs under the panel)
@@ -524,8 +526,10 @@ local function render()
     local run_val = '+' .. commas(data.run)
     local big = mog_on()
     local last_s, best_s = '+' .. commas(data.last_run), '+' .. commas(data.best)
-    local lb = ('\\cs(165,165,185)Last \\cr\\cs(255,214,96)%s\\cr\\cs(165,165,185)   Best \\cr\\cs(255,214,96)%s\\cr'):format(last_s, best_s)
-    local lines = {centre(lb, #('Last ' .. last_s .. '   Best ' .. best_s)), ''}
+    local lb = ('\\cs(165,165,185)Last \\cr\\cs(255,214,96)%s\\cr\\cs(165,165,185)  Best \\cr\\cs(255,214,96)%s\\cr'):format(last_s, best_s)
+    local lb_len = #('Last ' .. last_s .. '  Best ' .. best_s)
+    BODY_CH = math.max(BODY_MIN, lb_len + 2)
+    local lines = {centre(lb, lb_len), ''}
     if not big then                          -- without the moogles, this run is listed here
         local rv = run_val .. (flash and ('  +' .. commas(gain_shown)) or '')
         lines[#lines + 1] = cline('This run', 165, 165, 185)
