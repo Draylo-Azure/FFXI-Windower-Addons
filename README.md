@@ -57,6 +57,23 @@ A draggable treasure pool with item icons, a timer bar for each item, and the cu
 
 *By Kenshi (BSD 3-Clause); 3.0+ UI rework by Draylo.* [Download](downloads/TreasurePool.zip)
 
+## EquipViewerPlus — gear panel
+![EquipViewerPlus](previews/equipviewerplus_themes.png)
+
+A draggable panel of your equipped gear, reworked from EquipViewer. Drag it anywhere, Ctrl + mouse wheel to resize it, and pick from 31 themes. Hover a slot for the item's name, augments and description.
+
+- Layouts: 4x4 grid, 8x2, one row or one column
+- A mark when a slot's gear changes, in the style you choose, with a delay so quick swaps are ignored
+- `//evp sync` copies this character's look and position to your other characters
+- Settings are saved per character, so several windows never write to the same file
+- `//evp demo` shows a made-up set for testing and screenshots
+
+Commands: `//evp theme <name>|next|prev` · `//evp layout` · `//evp flash <style>` · `//evp sync` · `//evp help` lists the rest.
+
+*Based on EquipViewer 3.3.1 by Tako and Rubenator (BSD 3-Clause).* [Download](downloads/EquipViewerPlus.zip)
+
+---
+
 ## Hoxne — Hoxne Ampulla helper with gil counter
 ![Hoxne](previews/hoxne.png)
 
