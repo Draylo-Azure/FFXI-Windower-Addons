@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.28.1'
+_addon.version = '1.28.2'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -2841,6 +2841,13 @@ local pv = {};
     end
 
     -- where everything goes: called after building, when columns are measured, while dragging, on resize
+    -- an item just dropped from this window: kept out of sight until the owner's next list (or 4 s)
+    local function is_gone(it)
+        local g = w.gone
+        if not g or not it or g.target ~= w.target or g.bag ~= w.bag then return false end
+        if os.clock() > g.ends then w.gone = nil; return false end
+        return it.slot == g.slot and it.id == g.id
+    end
     local function layout()
         if not U then return end
         local z = sizes()
@@ -2976,7 +2983,7 @@ local pv = {};
             place_text(r.t, col.tx, r.y, mh, fs)
             r.t:show()
             r.icon:pos(r.x + 1, r.y + 1); r.icon:size(icw - 2, mh - 2)
-            local poofed = w.poof and r.col == w.poof.col and r.row == w.poof.row
+            local poofed = (w.poof and r.col == w.poof.col and r.row == w.poof.row) or is_gone(r.it)
             if r.has_icon and not U.fresh and not poofed then r.icon:show() else r.icon:hide() end
             els[#els + 1] = {kind = 'item', x = r.x, y = r.y, w = r.w, h = r.h, r = r}
         end
@@ -3056,7 +3063,7 @@ local pv = {};
         for _, r in ipairs(U.rows) do
             if w.hover == r.it.slot then hr = r end
             if is_marked(r.it) then mr = r end
-            local t = row_text(r)
+            local t = is_gone(r.it) and '' or row_text(r)
             if t ~= r.last then r.t:text(t); r.last = t end
         end
         if mr then slab_put(U.mark, mr.x + mh_icon(mr), mr.y, mr.w - mh_icon(mr), mr.h, RED, 95) else U.mark:hide() end
@@ -3185,6 +3192,11 @@ local pv = {};
         if not w.open then destroy_U(true); return end
         local listing = w.view == 'junk' or w.view == 'protect' or w.view == 'find'
         local items = listing and list_rows(w.view) or (w.items or {})
+        if not listing and w.gone and not w.poof then     -- the poof is over: the list closes up
+            local kept = {}
+            for _, it in ipairs(items) do if not is_gone(it) then kept[#kept + 1] = it end end
+            items = kept
+        end
         if not U or (U.cap or 0) < #items then            -- opening (or a junk list longer than a bag)
             destroy_U(true)
             build(math.max(80, #items))
@@ -3397,7 +3409,7 @@ local pv = {};
                 w.poof = nil
                 for _, o in ipairs(U.poof) do o:hide() end
                 w.poof_tail = w.open and {col = pf.col, ends = os.clock() + 0.5} or nil
-                if w.open then layout() end
+                if w.open then pv.render() end           -- (closes the list up over the dropped item)
             elseif pf.x then
                 for i, o in ipairs(U.poof) do
                     if i == f then o:pos(pf.x, pf.y); o:size(pf.s, pf.s); o:show() else o:hide() end
@@ -3640,6 +3652,7 @@ local pv = {};
                 if w.poof_tail and U.cols[w.poof_tail.col] then U.cols[w.poof_tail.col].area2:hide() end
                 w.poof_tail = nil
                 w.poof = {col = r.col, row = r.row, t0 = os.clock()}
+                w.gone = {target = w.target, bag = w.bag, slot = it.slot, id = it.id, ends = os.clock() + 4}
                 r.t:text(''); r.icon:hide()                  -- gone in a puff (the list catches up a moment later)
                 layout()
                 return
@@ -4063,6 +4076,7 @@ local pv = {};
             if ato == me then
                 windower.add_to_chat(ok == 'ok' and 207 or 167, ('[InvSpacePlus] %s: %s'):format(shown_name(afrom), text))
                 if w.open and afrom == w.target then
+                    if ok ~= 'ok' and w.gone then w.gone = nil; pv.render() end   -- it wasn't dropped after all
                     set_status(ok == 'ok', text)
                     local tgt, bag = w.target, w.bag
                     coroutine.schedule(function() if w.open and w.target == tgt and w.bag == bag then
