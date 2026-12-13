@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.28.2'
+_addon.version = '1.28.3'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -2452,6 +2452,7 @@ local pv = {};
         return totals, per
     end
     local function at_next()                            -- drop the next queued arrival (one at a time)
+        if not st then at.queue = {}; return end      -- (logged out meanwhile)
         local q = table.remove(at.queue, 1)
         if not q then return end
         if busy then table.insert(at.queue, 1, q); return coroutine.schedule(at_next, 1) end
@@ -2513,7 +2514,7 @@ local pv = {};
     -- items, so turning auto-toss on turns Treasury's off for this character, and says so. It reads
     -- Treasury's settings file to see whether its auto-drop is on (this character's section, else global).
     function pv.treasury_check()
-        if not st.autotoss or not me then return end
+        if not st or not st.autotoss or not me then return end
         local f = windower.windower_path and io.open(windower.windower_path .. 'addons/Treasury/data/settings.xml', 'r')
         if not f then return end
         local xml = f:read('*a'); f:close()
@@ -3064,7 +3065,7 @@ local pv = {};
             if w.hover == r.it.slot then hr = r end
             if is_marked(r.it) then mr = r end
             local t = is_gone(r.it) and '' or row_text(r)
-            if t ~= r.last then r.t:text(t); r.last = t end
+            if t ~= r.last then r.t:text(t); r.last = t; r.changed = pv.frame or 0 end
         end
         if mr then slab_put(U.mark, mr.x + mh_icon(mr), mr.y, mr.w - mh_icon(mr), mr.h, RED, 95) else U.mark:hide() end
         -- "x2 to drop" at the right end of the marked line
@@ -3328,11 +3329,18 @@ local pv = {};
                 local tw = fix(r.t, U.cols[r.col].tx, r.y, r.h, z.fs)
                 local n = #plain(r.t:text())
                 -- a reading is only taken when it is believable for this font size: while Windower is still
-                -- setting up a lot of new text it can report sizes far too small, not just zero
-                if tw and tw > 0 and (n < 4 or tw / n >= z.fs * 0.45) then
+                -- setting up a lot of new text it can report sizes far too small, not just zero. And not for
+                -- a line whose text just changed: for a few frames Windower still reports the old text's
+                -- width, which over the new text's length gave a far too wide character (and a wide window)
+                local fresh_text = r.changed and (pv.frame or 0) - r.changed < 8
+                if fresh_text then
+                    waiting = true
+                elseif tw and tw > 0 and (n < 4 or tw / n >= z.fs * 0.45) then
                     need[r.col] = math.max(need[r.col] or 0, tw)
                     local cw = n >= 8 and tw / n
-                    if cw and cw <= z.fs * 1.4 then text_cw[z.fs] = cw end
+                    -- (fixed-width text: once known, a reading far from it is a stale one, not a new truth)
+                    local known = text_cw[z.fs]
+                    if cw and cw <= z.fs * 1.4 and not (known and math.abs(cw - known) > known * 0.2) then text_cw[z.fs] = cw end
                 else
                     waiting = true                      -- Windower hasn't drawn this text properly yet
                 end
@@ -3400,6 +3408,7 @@ local pv = {};
     end
 
     function pv.tick()
+        pv.frame = (pv.frame or 0) + 1
         if w.poof and U and U.poof then                 -- the drop animation
             local pf = w.poof
             local f = math.floor((os.clock() - pf.t0) / POOF_STEP) + 1
