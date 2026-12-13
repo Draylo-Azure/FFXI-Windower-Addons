@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.31.2'
+_addon.version = '1.32.0'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -203,6 +203,7 @@ local defaults = {
     others_show = 'free',       -- free | used
     anon = false,               -- show made-up names for characters (for videos and screenshots)
     wardrobes = false,          -- the bag window also shows a "Wardrobes" tab (view, move, drop, toss junk)
+    game_order = true,          -- the bag window lists items like the game's Auto sort (else as the owner tracked them)
     move_fx = 'combo',          -- the effect when an item is moved from the bag window: combo (whoosh, fly, warp), whoosh, warp, fly or off
     fx_v = 0,                   -- (settings version for the move effect)
     autotoss = false,           -- junk that arrives is dropped by itself (never protected or Rare/Ex items)
@@ -1283,6 +1284,8 @@ local function menu_entries()
     opt(2, 'Other characters\' inventory (above)', 'others')
     opt(2, 'Hide names (for videos)', 'anon')
     opt(2, 'Wardrobes tab in the bag window', 'wardrobes')
+    add(2, {kind = 'check', text = "Bag window in the game's Auto sort order", on = function() return st.game_order end,
+        act = function() st.game_order = not st.game_order; save(); if hooks.refresh_order then hooks.refresh_order() end end})
     do
         local FX_NAME = {combo = 'Whoosh, fly, warp', whoosh = 'Whoosh', warp = 'Warp swirl', fly = 'Fly to the tab', off = 'Off'}
         local FX_NEXT = {combo = 'whoosh', whoosh = 'warp', warp = 'fly', fly = 'off', off = 'combo'}
@@ -1921,6 +1924,30 @@ local pv = {};
         return res_items[id]
     end
     local function item_name(id) local r = item(id); return r and r.en or ('Item ' .. tostring(id)) end
+    -- The game's Auto sort order (the order its menu shows with Sort Auto): usable items and crystals first,
+    -- then equipment by slot (weapons, shields, ranged, ammo, head, body, hands, legs, feet, neck, waist,
+    -- ears, rings, back), then everything else; inside each group by item number.
+    local ORDER_RANK = {Usable = 1, Weapon = 2, Armor = 2, Automaton = 3, Maze = 4, Instinct = 5, General = 6}
+    local function low_slot(n)
+        n = n or 0
+        for b = 0, 15 do if math.floor(n / 2 ^ b) % 2 == 1 then return b end end
+        return 16
+    end
+    local function game_order(items)
+        if not items or not st.game_order then return items end
+        local key = {}
+        for _, it in ipairs(items) do
+            local r = item(it.id)
+            local rank = r and ORDER_RANK[r.category] or 6
+            key[it] = {rank, rank == 2 and low_slot(r.slots) or 0, it.id, it.slot}
+        end
+        table.sort(items, function(a, b)
+            local x, y = key[a], key[b]
+            for i = 1, 4 do if x[i] ~= y[i] then return x[i] < y[i] end end
+            return false
+        end)
+        return items
+    end
     local function has_flag(id, f) local r = item(id); return r and r.flags and r.flags[f] and true or false end
     local function rex_label(id)
         local rare, ex = has_flag(id, 'Rare'), has_flag(id, 'Exclusive')
@@ -3517,6 +3544,7 @@ local pv = {};
         if demo then
             w.items, w.count, w.max = {}, #DEMO_ITEMS, 80
             for _, d in ipairs(DEMO_ITEMS) do w.items[#w.items + 1] = {slot = d[1], id = d[2], count = d[3], status = d[4]} end
+            game_order(w.items)
         else
             send(name, ('isp q %s %s %s %s'):format(me, name, bagkey, w.req))
         end
@@ -3524,6 +3552,8 @@ local pv = {};
         -- 0.4 s, so it normally appears straight away with the list, not as a small "Asking..." box first.
         if not w.cw_probe and (w.items or (not U and not (w.first_wait and os.clock() < w.first_wait))) then pv.render() end
     end
+    function pv.refresh_order() if w.open and w.target then request(w.target, w.bag) end end
+    hooks.refresh_order = pv.refresh_order
 
     function pv.close()
         if w.open and w.target then send(w.target, ('isp uw %s %s'):format(me, w.target)) end   -- stop its updates
@@ -4201,8 +4231,8 @@ local pv = {};
                             if sl then items[#items + 1] = {slot = tonumber(sl), id = tonumber(id), count = tonumber(c), status = tonumber(stt)} end
                         end
                     end
-                    -- kept in the order the owner sent: the order its game menu shows
-                    w.items = items
+                    -- the game's Auto sort order, or else as the owner sent them (the order it tracked)
+                    w.items = game_order(items)
                     if not w.cw_probe then pv.render_soon() end      -- (else shown once the font is measured)
                 end
             end
@@ -4911,6 +4941,12 @@ windower.register_event('addon command', function(cmd, ...)
         msg('Auto-toss junk: ' .. onoff(st.autotoss) .. (st.autotoss and (st.autotoss_all and ' (every carried bag)' or ' (inventory only)') or '')
             .. (st.autotoss and '. Only junk that arrives from now on; protected and Rare/Ex items are never tossed.' or ''))
         return
+
+    elseif cmd == 'order' then
+        if v == 'game' or v == 'auto' or v == 'on' then st.game_order = true elseif v == 'tracked' or v == 'off' then st.game_order = false
+        else st.game_order = not st.game_order end
+        msg(st.game_order and "Bag window: the game's Auto sort order." or 'Bag window: the order items arrived in (like Sort Manual).')
+        if pv.is_open() then pv.refresh_order() end
 
     elseif cmd == 'movefx' or cmd == 'moveeffect' then
         local NEXT = {combo = 'whoosh', whoosh = 'warp', warp = 'fly', fly = 'off', off = 'combo'}
