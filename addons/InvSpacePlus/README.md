@@ -45,7 +45,7 @@ Click a box in the other-characters strip (e.g. `Ty`) to open that character's *
 
 - Each column of items is a bordered list with the item's icon beside its name. Icons are read from the game's files the first time an item is shown (with Rubenator's `icon_extractor`, as in EquipViewerPlus) and kept in `icons/items/`.
 - The blue **Sort** beside the bag's count sorts that bag with the game's own Sort (the request its menu sends), sent by that character's own window; the list refreshes after.
-- **Double-click** an item to mark it, **double-click it again** to drop it. Items in the satchel, sack or case are moved to the inventory first, then dropped (the inventory needs a free slot). A dropped item goes up in a little puff of smoke. A moved item gets an effect too, pick one in the menu (Move effect) or with `//isp movefx whoosh|warp|fly|off`: its name speeds off with a streak, a swirl takes it, or a name tag flies up into the bag's tab. The bag's tab flashes and "+12" floats up beside it.
+- **Double-click** an item to mark it, **double-click it again** to drop it. Items in the satchel, sack or case are moved to the inventory first, then dropped (the inventory needs a free slot). A dropped item goes up in a little puff of smoke. A moved item gets an effect too: by default its name whooshes off, a name tag flies up to the bag's tab, sparks swirl round the tab as it lands, the tab flashes and "+12" floats up. Pick another in the menu (Move effect) or with `//isp movefx combo|whoosh|warp|fly|off` (just the whoosh, a swirl over its line, just the fly, or none).
 - Equipped items, and items on your **protect** list, can't be dropped. Rare/Ex items are marked in red and get a warning before the second double-click.
 - **Right-click** an item to add it to (or take it off) the **junk** or **protect** list.
 - Under a line in the same right-click list, **Move to:** sends the item to another of that character's bags (Inventory, Satchel, Sack or Case). A move between the satchel, sack and case passes through the inventory, so it needs a free inventory slot. Equipped items can't be moved. For a stack of more than one, the teal **Amount** line moves the whole stack unless you click it and type a number (Enter, or just click a bag; Esc stops typing).
@@ -78,7 +78,7 @@ The game only sends currency totals when you open its Currencies menu. InvSpaceP
 | `total` | The "Carried" box |
 | `currency add <name>` / `remove <name>` / `find <text>` / `list` / `refresh` | Currency boxes |
 | `currency` / `currency box <name>` | The all-currencies window / a currency in its own box, on or off |
-| `movefx [whoosh, warp, fly or off]` | The effect when you move an item from the bag window |
+| `movefx [combo, whoosh, warp, fly or off]` | The effect when you move an item from the bag window |
 | `alert <off\|chat\|sound\|both>` / `alert bags <inventory\|carried\|all>` / `alert at <full\|warn>` / `alert test` | Full-bag alert |
 | `view <name\|me> [inventory\|satchel\|sack\|case]` | Open a character's bag window |
 | `junk add\|remove\|list <item>` / `protect add\|remove\|list <item>` | The junk and protect lists (item name or ID) |

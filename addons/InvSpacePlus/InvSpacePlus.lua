@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.29.1'
+_addon.version = '1.30.0'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -203,7 +203,8 @@ local defaults = {
     others_show = 'free',       -- free | used
     anon = false,               -- show made-up names for characters (for videos and screenshots)
     wardrobes = false,          -- the bag window also shows a "Wardrobes" tab (view, move, drop, toss junk)
-    move_fx = 'whoosh',         -- the effect when an item is moved from the bag window: whoosh, warp, fly or off
+    move_fx = 'combo',          -- the effect when an item is moved from the bag window: combo (whoosh, fly, warp), whoosh, warp, fly or off
+    fx_v = 0,                   -- (settings version for the move effect)
     autotoss = false,           -- junk that arrives is dropped by itself (never protected or Rare/Ex items)
     autotoss_all = false,       -- ...from every carried bag (satchel, sack, case, wardrobes too), not just the inventory
     share_lists = false,        -- the junk and protect lists are the same on all your characters
@@ -292,7 +293,8 @@ local function sanitize()
     st.menu.scale = math.max(0.6, math.min(1.8, tonumber(st.menu.scale) or 1))
     st.peerwin.scale = math.max(0.6, math.min(1.8, tonumber(st.peerwin.scale) or 1))
     st.size = math.max(14, math.min(60, st.size))
-    if st.move_fx ~= 'whoosh' and st.move_fx ~= 'warp' and st.move_fx ~= 'fly' and st.move_fx ~= 'off' then st.move_fx = 'whoosh' end
+    if st.fx_v ~= 2 then st.move_fx, st.fx_v = 'combo', 2 end   -- (1.30: the combined effect becomes the default once)
+    if st.move_fx ~= 'combo' and st.move_fx ~= 'whoosh' and st.move_fx ~= 'warp' and st.move_fx ~= 'fly' and st.move_fx ~= 'off' then st.move_fx = 'combo' end
     for _, b in pairs(st.cur_boxes) do b.size = math.max(14, math.min(60, tonumber(b.size) or st.size)) end
 end
 
@@ -1282,10 +1284,10 @@ local function menu_entries()
     opt(2, 'Hide names (for videos)', 'anon')
     opt(2, 'Wardrobes tab in the bag window', 'wardrobes')
     do
-        local FX_NAME = {whoosh = 'Whoosh', warp = 'Warp swirl', fly = 'Fly to the tab', off = 'Off'}
-        local FX_NEXT = {whoosh = 'warp', warp = 'fly', fly = 'off', off = 'whoosh'}
-        add(2, {kind = 'act', text = 'Move effect: ' .. FX_NAME[st.move_fx or 'whoosh'] .. '  (click to change)', keep_panel = true, restructure = true,
-            act = function() st.move_fx = FX_NEXT[st.move_fx or 'whoosh'] or 'whoosh'; save() end})
+        local FX_NAME = {combo = 'Whoosh, fly, warp', whoosh = 'Whoosh', warp = 'Warp swirl', fly = 'Fly to the tab', off = 'Off'}
+        local FX_NEXT = {combo = 'whoosh', whoosh = 'warp', warp = 'fly', fly = 'off', off = 'combo'}
+        add(2, {kind = 'act', text = 'Move effect: ' .. FX_NAME[st.move_fx or 'combo'] .. '  (click to change)', keep_panel = true, restructure = true,
+            act = function() st.move_fx = FX_NEXT[st.move_fx or 'combo'] or 'combo'; save() end})
     end
     add(2, {kind = 'check', text = 'Auto-toss junk when it arrives', on = function() return st.autotoss == true end,
         act = function() st.autotoss = not st.autotoss; if st.autotoss and hooks.treasury_check then hooks.treasury_check() end end})
@@ -3213,6 +3215,8 @@ local pv = {};
         U.fx_tag = k(label()); U.fx_tag:show()
         U.fx_tag:bg_visible(true); U.fx_tag:bg_alpha(0); U.fx_tag:pad(3)
         U.fx_plus = k(label()); U.fx_plus:show()
+        U.fx_dots = {}                                  -- the little swirl at the tab (text too, so it shows there)
+        for i = 1, 9 do U.fx_dots[i] = k(slab()) end
         U.refresh:text(cs(TEAL) .. 'Refresh' .. '\\cr')
     end
 
@@ -3575,14 +3579,23 @@ local pv = {};
     -- Move effects, when an item is moved from this window: "whoosh" (its name speeds off with a streak),
     -- "warp" (a swirl takes it), "fly" (a name tag arcs up into the bag's tab). With each, the bag's tab
     -- flashes gold and "+N" floats up next to it; a whole stack then leaves the list straight away.
-    local FX_LEN = 0.6
+    -- each effect is a timeline (seconds): its parts, when the bag's tab flashes, when "+N" starts,
+    -- when the list closes up, and when it's all over
+    local FX_PLAN = {
+        whoosh = {whoosh = {0, 0.6, 11}, flash = {0.27, 0.72}, plus = 0.33, done = 0.6, over = 1.1},
+        warp   = {shrink = {0, 0.6}, flash = {0.27, 0.72}, plus = 0.33, done = 0.6, over = 1.1},
+        fly    = {fly = {0, 0.6}, flash = {0.27, 0.72}, plus = 0.33, done = 0.6, over = 1.1},
+        combo  = {whoosh = {0, 0.35, 4}, fly = {0.22, 0.75}, swirl = {0.68, 1.1}, flash = {0.7, 1.2}, plus = 0.8, done = 1.1, over = 1.9},
+    }
     local function fx_clear()
         if not U or not U.fx_name then return end
         U.fx_name:text(''); U.fx_tag:text(''); U.fx_tag:bg_alpha(0); U.fx_plus:text('')
         for _, o in ipairs(U.fx_streak) do o:hide() end
+        for _, o in ipairs(U.fx_dots or {}) do o:hide() end
     end
     local function fx_start(it, bk, n)
-        if not U or not U.fx_name or (st.move_fx or 'whoosh') == 'off' then return end
+        local kind = st.move_fx or 'combo'
+        if not U or not U.fx_name or not FX_PLAN[kind] then return end
         for _, r in ipairs(U.rows) do
             if r.it and r.it.slot == it.slot and r.it.id == it.id and r.x then
                 local tab
@@ -3591,13 +3604,13 @@ local pv = {};
                 end
                 local full = n >= (it.count or 1)
                 fx_clear()
-                w.fx = {kind = st.move_fx, t0 = os.clock(), x0 = U.cols[r.col].tx, y0 = r.y, h = r.h, col = r.col, row = r.row,
+                w.fx = {kind = kind, plan = FX_PLAN[kind], t0 = os.clock(), x0 = U.cols[r.col].tx, y0 = r.y, h = r.h, col = r.col, row = r.row,
                     name = (item_name(it.id) or '?') .. (n > 1 and (' x' .. n) or ''), n = n, bag = bk, tab = tab, full = full}
                 if full then
                     w.gone = {target = w.target, bag = w.bag, slot = it.slot, id = it.id, ends = os.clock() + 4}
                     r.t:text(''); r.last = ''; r.icon:hide()
                 end
-                if st.move_fx == 'warp' then                -- the swirl: pictures, in a gap like the poof's
+                if kind == 'warp' then                      -- the swirl: pictures, in a gap like the poof's
                     if w.poof_tail and U.cols[w.poof_tail.col] then U.cols[w.poof_tail.col].area2:hide() end
                     w.poof_tail = nil
                     w.poof = {col = r.col, row = r.row, t0 = os.clock(), frames = U.warp}
@@ -3607,10 +3620,15 @@ local pv = {};
             end
         end
     end
+    local function phase(t, span)                       -- 0..1 inside the span, nil outside it
+        if not span or t < span[1] or t > span[2] then return nil end
+        return (t - span[1]) / (span[2] - span[1])
+    end
     function pv.fx_tick()
         local fx = w.fx
-        local p = (os.clock() - fx.t0) / FX_LEN
-        if p >= 1.8 or not w.open then
+        local plan = fx.plan
+        local t = os.clock() - fx.t0
+        if t >= plan.over or not w.open then
             w.fx = nil
             fx_clear()
             if w.open then pv.decorate() end
@@ -3618,54 +3636,92 @@ local pv = {};
         end
         local z = sizes()
         local mh, fs = z.mh, z.fs
-        -- the effect itself
-        if p <= 1 then
-            if fx.kind == 'whoosh' then
-                local e = p * p
-                local dx = math.floor(e * mh * 11)
-                local a = math.floor(255 * (1 - p))
-                U.fx_name:font(st.font); U.fx_name:size(fs)
-                U.fx_name:text(cs({235, 235, 235}) .. fx.name .. '\\cr'); U.fx_name:alpha(a); U.fx_name:stroke_alpha(math.floor(a * 0.8))
-                place_text(U.fx_name, fx.x0 + dx, fx.y0, fx.h, fs)
-                local sw = math.floor(mh * 0.7)
-                for k2, o in ipairs(U.fx_streak) do
-                    local sx = fx.x0 + dx - k2 * (sw + 2)
-                    if sx > fx.x0 - mh then
-                        slab_put(o, sx, fx.y0 + math.floor(fx.h * 0.38), sw, math.max(2, math.floor(fx.h * 0.24)), TEAL, math.floor(170 * (1 - p) * (1 - k2 / 6)))
-                    else
-                        o:hide()
-                    end
+        local WHITE_ = {235, 235, 235}
+        -- 1. whoosh: the name speeds off to the right with a teal streak
+        local pw = phase(t, plan.whoosh)
+        if pw then
+            local e = pw * pw
+            local dx = math.floor(e * mh * plan.whoosh[3])
+            fx.wx = fx.x0 + dx                          -- where the fly starts (combo)
+            local a = math.floor(255 * (1 - pw))
+            U.fx_name:font(st.font); U.fx_name:size(fs)
+            U.fx_name:text(cs(WHITE_) .. fx.name .. '\\cr'); U.fx_name:alpha(a); U.fx_name:stroke_alpha(math.floor(a * 0.8))
+            place_text(U.fx_name, fx.x0 + dx, fx.y0, fx.h, fs)
+            local sw = math.floor(mh * 0.7)
+            for k2, o in ipairs(U.fx_streak) do
+                local sx = fx.x0 + dx - k2 * (sw + 2)
+                if sx > fx.x0 - mh then
+                    slab_put(o, sx, fx.y0 + math.floor(fx.h * 0.38), sw, math.max(2, math.floor(fx.h * 0.24)), TEAL, math.floor(170 * (1 - pw) * (1 - k2 / 6)))
+                else
+                    o:hide()
                 end
-            elseif fx.kind == 'warp' then
-                local keep = math.max(0, math.ceil(#fx.name * (1 - p * 1.3)))
-                local a = math.floor(255 * math.max(0, 1 - p * 1.2))
-                U.fx_name:font(st.font); U.fx_name:size(fs)
-                U.fx_name:text(keep > 0 and (cs({200, 220, 255}) .. fx.name:sub(1, keep) .. '\\cr') or '')
-                U.fx_name:alpha(a); U.fx_name:stroke_alpha(math.floor(a * 0.8))
-                place_text(U.fx_name, fx.x0, fx.y0, fx.h, fs)
-            elseif fx.kind == 'fly' and fx.tab then
-                local e = 1 - (1 - p) * (1 - p)
-                local tx, ty = fx.tab.x + math.floor(fx.tab.w * 0.25), fx.tab.y
-                local x = fx.x0 + (tx - fx.x0) * e
-                local y = fx.y0 + (ty - fx.y0) * e - mh * 3 * math.sin(p * math.pi)
-                local a = p > 0.85 and math.floor(255 * (1 - (p - 0.85) / 0.15)) or 255
-                U.fx_tag:font(st.font); U.fx_tag:size(math.max(6, math.floor(fs * (1 - 0.35 * p))))
-                U.fx_tag:text(cs({235, 235, 235}) .. fx.name .. '\\cr')
-                U.fx_tag:bg_color(40, 110, 150); U.fx_tag:bg_alpha(math.floor(a * 0.9))
-                U.fx_tag:alpha(a); U.fx_tag:stroke_alpha(math.floor(a * 0.6))
-                U.fx_tag:pos(math.floor(x), math.floor(y))
             end
-        elseif not fx.ended then
-            fx.ended = true
-            U.fx_name:text(''); U.fx_tag:text(''); U.fx_tag:bg_alpha(0)
+        elseif plan.whoosh and not fx.w_done and t > plan.whoosh[2] then
+            fx.w_done = true
+            U.fx_name:text('')
             for _, o in ipairs(U.fx_streak) do o:hide() end
-            if not w.poof then pv.render() end       -- the list closes up / takes the newest list now
         end
-        -- the bag's tab flashes, and "+N" floats up beside it
-        local flash = p >= 0.45 and p <= 1.2
+        -- (warp on its own) the name shrinks away while the swirl pictures play over its line
+        local ps = phase(t, plan.shrink)
+        if ps then
+            local keep = math.max(0, math.ceil(#fx.name * (1 - ps * 1.3)))
+            local a = math.floor(255 * math.max(0, 1 - ps * 1.2))
+            U.fx_name:font(st.font); U.fx_name:size(fs)
+            U.fx_name:text(keep > 0 and (cs({200, 220, 255}) .. fx.name:sub(1, keep) .. '\\cr') or '')
+            U.fx_name:alpha(a); U.fx_name:stroke_alpha(math.floor(a * 0.8))
+            place_text(U.fx_name, fx.x0, fx.y0, fx.h, fs)
+        elseif plan.shrink and not fx.s_done and t > plan.shrink[2] then
+            fx.s_done = true
+            U.fx_name:text('')
+        end
+        -- 2. fly: a name tag arcs up into the bag's tab
+        local pf = fx.tab and phase(t, plan.fly)
+        if pf then
+            local e = 1 - (1 - pf) * (1 - pf)
+            local sx = fx.wx or fx.x0
+            local tx, ty = fx.tab.x + math.floor(fx.tab.w * 0.25), fx.tab.y
+            local x = sx + (tx - sx) * e
+            local y = fx.y0 + (ty - fx.y0) * e - mh * 3 * math.sin(pf * math.pi)
+            local a = math.floor(255 * math.min(1, pf * 5)) -- fades in (after the whoosh), fades out on arrival
+            if pf > 0.85 then a = math.floor(255 * (1 - (pf - 0.85) / 0.15)) end
+            U.fx_tag:font(st.font); U.fx_tag:size(math.max(6, math.floor(fs * (1 - 0.35 * pf))))
+            U.fx_tag:text(cs(WHITE_) .. fx.name .. '\\cr')
+            U.fx_tag:bg_color(40, 110, 150); U.fx_tag:bg_alpha(math.floor(a * 0.9))
+            U.fx_tag:alpha(a); U.fx_tag:stroke_alpha(math.floor(a * 0.6))
+            U.fx_tag:pos(math.floor(x), math.floor(y))
+        elseif plan.fly and not fx.f_done and t > plan.fly[2] then
+            fx.f_done = true
+            U.fx_tag:text(''); U.fx_tag:bg_alpha(0)
+        end
+        -- 3. swirl at the tab: little sparks spin round it and close in
+        local pd = fx.tab and phase(t, plan.swirl)
+        if pd then
+            local cx, cy = fx.tab.x + math.floor(fx.tab.w * 0.4), fx.tab.y + math.floor(fx.tab.h / 2)
+            local r = mh * (0.4 + 1.3 * math.sin(math.min(1, pd * 1.2) * math.pi)) * (1 - 0.5 * pd)
+            local a = pd < 0.6 and 230 or math.floor(230 * (1 - (pd - 0.6) / 0.4))
+            local ds = math.max(3, math.floor(mh * 0.22))
+            for i = 1, 8 do
+                local ang = pd * 9 + i * (math.pi / 4)
+                local x = cx + math.cos(ang) * r * 1.6
+                local y = cy + math.sin(ang) * r * 0.6
+                slab_put(U.fx_dots[i], math.floor(x - ds / 2), math.floor(y - ds / 2), ds, ds, {170, 210, 255}, a)
+            end
+            local gs = math.max(4, math.floor(mh * 0.5 * math.sin(pd * math.pi)))
+            slab_put(U.fx_dots[9], cx - math.floor(gs / 2), cy - math.floor(gs / 2), gs, gs, {230, 242, 255}, math.floor(a * 0.8))
+        elseif plan.swirl and not fx.d_done and t > plan.swirl[2] then
+            fx.d_done = true
+            for _, o in ipairs(U.fx_dots) do o:hide() end
+        end
+        -- the list closes up once the item has gone
+        if not fx.ended and t >= plan.done then
+            fx.ended = true
+            if not w.poof then pv.render() end
+        end
+        -- the bag's tab flashes, and "+N" floats up above it
+        local flash = phase(t, plan.flash) ~= nil
         if flash ~= fx.flash then fx.flash = flash; pv.decorate() end
-        if fx.tab and p >= 0.55 then
-            local q = (p - 0.55) / 1.25
+        if fx.tab and t >= plan.plus then
+            local q = (t - plan.plus) / (plan.over - plan.plus)
             local a = math.floor(255 * math.max(0, 1 - q))
             U.fx_plus:font(st.font); U.fx_plus:size(fs + 2)
             U.fx_plus:text(cs(GOLD) .. '+' .. fx.n .. '\\cr'); U.fx_plus:alpha(a); U.fx_plus:stroke_alpha(math.floor(a * 0.8))
@@ -4831,9 +4887,9 @@ windower.register_event('addon command', function(cmd, ...)
         return
 
     elseif cmd == 'movefx' or cmd == 'moveeffect' then
-        local NEXT = {whoosh = 'warp', warp = 'fly', fly = 'off', off = 'whoosh'}
-        if v == 'whoosh' or v == 'warp' or v == 'fly' or v == 'off' then st.move_fx = v else st.move_fx = NEXT[st.move_fx or 'whoosh'] end
-        msg('Move effect: ' .. st.move_fx .. '  (whoosh | warp | fly | off)')
+        local NEXT = {combo = 'whoosh', whoosh = 'warp', warp = 'fly', fly = 'off', off = 'combo'}
+        if v == 'combo' or v == 'whoosh' or v == 'warp' or v == 'fly' or v == 'off' then st.move_fx = v else st.move_fx = NEXT[st.move_fx or 'combo'] end
+        msg('Move effect: ' .. st.move_fx .. '  (combo = whoosh, fly and warp | whoosh | warp | fly | off)')
 
     elseif cmd == 'wardrobes' or cmd == 'wardrobe' then
         st.wardrobes = toggle(st.wardrobes, v)
