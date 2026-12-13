@@ -47,7 +47,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.21.0'
+_addon.version = '1.21.1'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -1968,7 +1968,7 @@ local pv = {};
         return icon_path(id)
     end
 
-    local function set_status(ok, text) w.status, w.status_ok = text, ok end
+    local function set_status(ok, text, undo) w.status, w.status_ok, w.undo = text, ok, undo end   -- undo: {list, id, at}
 
 
     -- what a row says, and whether it can be dropped
@@ -2330,6 +2330,11 @@ local pv = {};
         end
         U.lgeo = {x = lx, w = lw, gap = p * 2}
         U.status:font(st.font); U.status:size(fs); place_text(U.status, ix + p, fy + mh * 2, mh, fs)
+        U.undo:font(st.font); U.undo:size(fs)
+        local sw0 = math.ceil(#plain(w.status or '') * (text_cw[fs] or fs * 0.6))
+        place_text(U.undo, ix + p + sw0 + p, fy + mh * 2, mh, fs)
+        U.undo_el = {kind = 'undo', x = ix + p + sw0 + p - 2, y = fy + mh * 2, w = math.ceil(6 * (text_cw[fs] or fs * 0.6)) + 4, h = mh}
+        els[#els + 1] = U.undo_el
         U.help:font(st.font); U.help:size(hfs); place_text(U.help, ix, fy + mh * 3, mh, hfs, iw); U.help:show()   -- centred
         U.inner = {x = ix, w = iw}
         U.fy = fy
@@ -2396,6 +2401,21 @@ local pv = {};
         else
             U.status:hide()
         end
+        if w.status and w.undo then                     -- after the status text, by its measured width
+            local z2 = sizes()
+            local sw = U.status:extents()
+            if not sw or sw <= 0 then sw = math.ceil(#plain(w.status) * (text_cw[z2.fs] or z2.fs * 0.6)) end
+            if U.undo_el and U.inner then
+                local ux = U.inner.x + z2.p + sw + z2.p
+                local _, uh = U.undo:extents()
+                U.undo:pos(ux, U.fy + z2.mh * 2 + math.floor((z2.mh - ((uh and uh > 0) and uh or z2.fs * 1.4)) / 2))
+                U.undo_el.x, U.undo_el.w = ux - 2, math.ceil(6 * (text_cw[z2.fs] or z2.fs * 0.6)) + 4
+            end
+            U.undo:show()
+        else
+            U.undo:hide()
+            if U.undo_el then U.undo_el.w = 0 end
+        end
         if not w.items then
             local late = os.clock() - (w.asked or 0) > 3
             U.note:text(cs(GREY) .. (late and ('No answer from ' .. shown_name(w.target) .. '. Is InvSpacePlus loaded there?')
@@ -2440,6 +2460,8 @@ local pv = {};
         U.hint = k(label())                             -- "x2 to drop", made after the lines so it sits on the red bar
         U.hint:text(cs({255, 215, 215}) .. 'x2 to drop' .. '\\cr')
         U.junk, U.refresh, U.status, U.help = k(label()), k(label()), k(label()), k(label())
+        U.undo = k(label())                             -- "(Undo)" after the status line, when something was taken off a list
+        U.undo:text(cs(TEAL) .. '(Undo)' .. '\\cr')
         U.ljunk, U.lprot, U.lfind = k(label()), k(label()), k(label())
         U.refresh:text(cs(TEAL) .. 'Refresh' .. '\\cr')
     end
@@ -2804,10 +2826,12 @@ local pv = {};
             {text = j and 'Remove from junk' or 'Add to junk', act = function()
                 if j then table.remove(st.junk, j) else st.junk[#st.junk + 1] = it.id end
                 save(); msg(name .. (j and ' taken off' or ' added to') .. ' the junk list.')
+                if j then set_status(true, name .. ' taken off the junk list.', {list = 'junk', id = it.id, at = j}) end
             end},
             {text = p2 and 'Unprotect' or 'Protect (never drop)', act = function()
                 if p2 then table.remove(st.protect, p2) else st.protect[#st.protect + 1] = it.id end
                 save(); msg(name .. (p2 and ' is no longer protected.' or ' is protected: it won\'t be dropped from here.'))
+                if p2 then set_status(true, name .. ' is no longer protected.', {list = 'protect', id = it.id, at = p2}) end
             end},
         }}
         if sp then table.insert(pop.entries, 2, {text = ('NPC: ~%sg each'):format(comma(sp)), note = true}) end   -- what a shop pays
@@ -2957,7 +2981,8 @@ local pv = {};
         if at then
             table.remove(list, at)
             save()
-            set_status(true, item_name(r.it.id) .. ' taken off the ' .. (w.view == 'junk' and 'junk' or 'protect') .. ' list.')
+            set_status(true, item_name(r.it.id) .. ' taken off the ' .. (w.view == 'junk' and 'junk' or 'protect') .. ' list.',
+                {list = w.view, id = r.it.id, at = at})
             pv.render()
         end
     end
@@ -3036,11 +3061,11 @@ local pv = {};
             if hv ~= w.hover or hx ~= w.hover_x then w.hover, w.hover_x = hv, hx; pv.decorate() end
         elseif t == 1 then
             if w.input and not el_at(x, y, els, {item = true}) then w.input = nil; pv.decorate() end
-            if not el_at(x, y, els, {item = true, tab = true, x = true, junk = true, refresh = true, ljunk = true, lprot = true, lfind = true, sort = true}) then
+            if not el_at(x, y, els, {item = true, tab = true, x = true, junk = true, refresh = true, ljunk = true, lprot = true, lfind = true, sort = true, undo = true}) then
                 wdrag = {dx = x - geo_w.x, dy = y - geo_w.y}           -- not on anything: move the window
             end
         elseif t == 2 then
-            local e = el_at(x, y, els, {item = true, tab = true, x = true, junk = true, refresh = true, ljunk = true, lprot = true, lfind = true, sort = true})
+            local e = el_at(x, y, els, {item = true, tab = true, x = true, junk = true, refresh = true, ljunk = true, lprot = true, lfind = true, sort = true, undo = true})
             if e then
                 if e.kind == 'x' then pv.close()
                 elseif e.kind == 'tab' and e.bag == 'wardrobes' then pv.ward_pick(x, y)   -- pick which wardrobe
@@ -3053,6 +3078,12 @@ local pv = {};
                         pv.decorate()
                     end
                 elseif e.kind == 'ljunk' then show_list('junk')
+                elseif e.kind == 'undo' and w.undo then      -- put back what was just taken off a list
+                    local u = w.undo
+                    local list = st[u.list]
+                    if not listed(list, u.id) then table.insert(list, math.min(u.at, #list + 1), u.id); save() end
+                    set_status(true, item_name(u.id) .. (u.list == 'junk' and ' is back on the junk list.' or ' is protected again.'))
+                    pv.render()
                 elseif e.kind == 'lprot' then show_list('protect')
                 elseif e.kind == 'lfind' then                -- the search view, ready to type
                     if w.view ~= 'find' then show_list('find') end
