@@ -11,7 +11,7 @@ Windower 4 addons for Final Fantasy XI, built for **multiboxing**. Each one work
 ---
 
 ## AddonManager — pick which addons load on which character, in game
-![AddonManager](previews/addonmanager.png)
+![AddonManager](previews/addonmanager.gif)
 
 A rework of Byrth's plugin_manager with an in-game window, so you never have to edit `settings.xml` by hand again. The loading side is still Byrth's: same file, same per-character lists. The first time it runs it copies your lists over from plugin_manager, so nothing has to be set up again.
 
