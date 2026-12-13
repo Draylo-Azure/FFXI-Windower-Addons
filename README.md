@@ -10,6 +10,32 @@ Windower 4 addons for Final Fantasy XI, built for **multiboxing**. Each one work
 
 ---
 
+## AddonManager — pick which addons load on which character, in game
+![AddonManager](previews/addonmanager.png)
+
+A rework of Byrth's plugin_manager with an in-game window, so you never have to edit `settings.xml` by hand again. The loading side is still Byrth's: same file, same per-character lists. The first time it runs it copies your lists over from plugin_manager, so nothing has to be set up again.
+
+- **One row per addon** with a short note on what it does and a box for Global and for each character. Click a box and it's saved; with "Load now" on, the addon also loads or unloads on that character straight away, even in another game window.
+- **Find things fast:** tabs sort your addons into groups (Combat, Job HUDs, Targeting, Content, Craft/Items, Chat/UI, Misc), there's a search box, and an A–Z row (or just press a letter with the mouse over the window) shows every addon starting with that letter.
+- **Recently Added / Recently Adjusted** tabs list addons that are new in your folder, or whose code or settings changed, in the last 30 days.
+- **All column:** adds an addon to everyone or removes it from everyone. Solid green means everyone has it, a green ring means some do.
+- **Tools:** `[R]` restarts just that addon wherever it's ticked. `[S]` copies that addon's position and size from the character you're on to all your characters. It works out where the addon keeps them (shared `settings.xml`, one file per character, XML or Lua), only touches display settings, and keeps a backup of every file it changes.
+- **Outside column:** shows addons that also load from the Windower launcher or `init.txt` (those load no matter what the list says), with a button to open `init.txt`.
+- **Notes fill themselves in** from Windower's addon descriptions and each addon's readme; double-click a note to write your own.
+- **Double-click a character's name** to see only their addons; drag a name to reorder the columns.
+- **Safer clicking:** boxes can need a double-click, and a lock button stops any changes while you're busy.
+- **Gentler reloads:** reloading AddonManager doesn't restart your addons. `[Reload my addons]` and `[Reload everyone]` do it on purpose.
+- **Multibox friendly:** each change re-reads the file and touches only that one entry, so windows never overwrite each other. `[Sync: on]` shares the window's position and size with your other characters.
+- Drag the window from anywhere, Ctrl + mouse wheel resizes it, hover any button for help, Esc closes it.
+
+![AddonManager tab](previews/addonmanager_tab.png)
+
+Commands: `//adm` · `find <text>` · `add|remove <addon> [who]` · `load` · `reload` · `reloadall` · `sync <addon>|all|on|off` · `theme <name>` · `all <command>` · `click single|double` · `cat <addon> <tab>` · `desc <addon> <text>` · `demo` · `size <n>` · `resetpos`. The full list is at the top of the lua file. `//pm` still works.
+
+`//adm demo` shows made-up characters and addons, which is what the pictures here show. Use `lua load AddonManager` in `init.txt` in place of plugin_manager. It unloads plugin_manager by itself so the two never run together; once you're happy, switch plugin_manager off in the launcher and delete its folder. **3.0 is new**, so please report anything odd in the Issues tab.
+
+*By Byrth (BSD 3-Clause); 3.0 window by Draylo.* [Download](downloads/AddonManager.zip)
+
 ## WyvHUD — Dragoon wyvern HUD
 | Normal | With TP bar | Low HP |
 |---|---|---|
@@ -192,6 +218,6 @@ All of the original commands still work, see the addon's [README](addons/XivPart
 
 - **Terms of service:** like all Windower addons, these are against Square Enix's terms of service in principle. LimbusTarget changes your target and can disengage on its own, Hoxne equips and uses the Ampulla on its own, PeculiarFoes sets and removes Records of Eminence objectives (the same request the RoE menu sends), and InvSpacePlus drops, moves and sorts items when you ask it to (the same requests the item menus send). Use them at your own risk.
 - **Built with AI help:** written with Claude and tested on my own multibox setup. Bug reports are welcome in the Issues tab.
-- **Licence:** LimbusTarget and Draylo's additions are BSD 3-Clause (see [`LICENSE`](LICENSE)). WyvHUD (Nalfey), Reraise (DTR), TreasurePool and InvSpacePlus (Kenshi), Skillchains (Ivaar) and XivParty (Tylas) keep their original authors' licences, which are in their files.
-- **Credits:** thanks to Nalfey, DTR, Kenshi, Ivaar and Nsane (Skillchains), Tylas (XivParty), Key (Bars, the idea for party actions), Rubenator (icon_extractor), LandSandBoat and BG-Wiki (PeculiarFoes' footprint positions, objective names and routes; InvSpacePlus' sell prices) and the Windower team.
+- **Licence:** LimbusTarget and Draylo's additions are BSD 3-Clause (see [`LICENSE`](LICENSE)). AddonManager (Byrth's plugin_manager), WyvHUD (Nalfey), Reraise (DTR), TreasurePool and InvSpacePlus (Kenshi), Skillchains (Ivaar) and XivParty (Tylas) keep their original authors' licences, which are in their files.
+- **Credits:** thanks to Byrth (plugin_manager), Nalfey, DTR, Kenshi, Ivaar and Nsane (Skillchains), Tylas (XivParty), Key (Bars, the idea for party actions), Rubenator (icon_extractor), LandSandBoat and BG-Wiki (PeculiarFoes' footprint positions, objective names and routes; InvSpacePlus' sell prices) and the Windower team.
 - **Item icons:** Reraise and TreasurePool pull icons from your own game files the first time they're needed. Skillchains is the exception: it includes weapon skill icons and effect frames rendered from the game files.
