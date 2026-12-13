@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.32.0'
+_addon.version = '1.32.1'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -1928,8 +1928,16 @@ local pv = {};
     -- then equipment by slot (weapons, shields, ranged, ammo, head, body, hands, legs, feet, neck, waist,
     -- ears, rings, back), then everything else; inside each group by item number.
     local ORDER_RANK = {Usable = 1, Weapon = 2, Armor = 2, Automaton = 3, Maze = 4, Instinct = 5, General = 6}
-    local function low_slot(n)
-        n = n or 0
+    local function low_slot(n)                      -- the item's first equipment slot (0 = main ... 15 = back)
+        if type(n) == 'table' then                  -- Windower's resources give the slots as a set of slot numbers
+            local lo = 16
+            for k, v in pairs(n) do
+                local sl = tonumber(type(k) == 'number' and v == true and k or v)
+                if sl and sl < lo then lo = sl end
+            end
+            return lo
+        end
+        n = tonumber(n) or 0
         for b = 0, 15 do if math.floor(n / 2 ^ b) % 2 == 1 then return b end end
         return 16
     end
