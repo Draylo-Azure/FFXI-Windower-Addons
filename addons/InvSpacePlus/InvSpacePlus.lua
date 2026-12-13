@@ -47,7 +47,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.21.1'
+_addon.version = '1.22.0'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -1291,6 +1291,7 @@ local pv = {};
         end
         return t
     end
+    BAG_ID.recycle, BAG_LABEL.recycle = 17, 'Recycle Bin'    -- what you dropped, until you zone (items can only come out)
     local mh_of = {}                -- which Mog House bags each character can use now (each tells the window asking it)
     -- towns with a Nomad Moogle, which opens the safe, safe 2 and locker (never the storage) to someone
     -- standing next to it, as the game's own menu does: Selbina, Mhaura, Rabao, Kazham, Norg,
@@ -1497,6 +1498,42 @@ local pv = {};
         coroutine.schedule(look, 0.3)
     end
 
+    -- The Recycle Bin: items only come out (back to the inventory). InvSpacePlus only sends what it has
+    -- seen the game's own Recycle Bin menu send: the first time you take an item out from the game's menu,
+    -- it notes the request (an item move from bag 17 to the inventory) and from then on it may do the same.
+    -- Until then, Take out is refused with a note saying so. The note is kept in data/_recycle_ok.lua.
+    local RECYCLE_OK = DATA .. '_recycle_ok.lua'
+    local function recycle_ok() return st.recycle_ok == true or windower.file_exists(RECYCLE_OK) end
+    windower.register_event('outgoing chunk', function(id, data, modified, injected)
+        if id ~= 0x029 or injected or not data or #data < 10 then return end
+        if data:byte(9) ~= 17 then return end           -- from the Recycle Bin (bag 17)
+        if not recycle_ok() then
+            st.recycle_ok = true; save()
+            if not windower.file_exists(RECYCLE_OK) then
+                local tmp = RECYCLE_OK .. '.' .. (me or 'x') .. '.tmp'
+                local f = io.open(tmp, 'w')
+                if f then f:write('return true -- seen the game take an item out of the Recycle Bin\n'); f:close(); os.rename(tmp, RECYCLE_OK) end
+            end
+            msg('Seen how the game takes an item out of the Recycle Bin: "Take out" in the bag window works from now on.')
+        end
+    end)
+    local function handle_takeout(to, slot, id, count)
+        if not recycle_ok() then
+            return reply(to, false, 'Take out isn\'t enabled yet: take any item out of the Recycle Bin once from the game\'s own menu (Items, Switch, Recycle Bin), so InvSpacePlus can see how the game does it.')
+        end
+        local items = windower.ffxi.get_items(17)
+        local it = type(items) == 'table' and items[slot]
+        local name = item_name(id)
+        if type(it) ~= 'table' or it.id ~= id or (it.count or 1) ~= count then
+            return reply(to, false, name .. ' isn\'t in the Recycle Bin any more (it empties when you zone). Refresh and try again.')
+        end
+        local inv = (windower.ffxi.get_bag_info() or {}).inventory or {}
+        if (inv.count or 0) >= (inv.max or 0) then return reply(to, false, 'Inventory is full, so ' .. name .. ' can\'t come out.') end
+        packets.inject(packets.new('outgoing', 0x029, {['Count'] = count, ['Bag'] = 17, ['Target Bag'] = 0,
+            ['Current Index'] = slot, ['Target Index'] = 0x52}))
+        reply(to, true, ('Took %s x%d out of the Recycle Bin.'):format(name, count))
+    end
+
     -- the game's own Sort for one bag (the request its menu sends)
     local last_sort = 0
     local function mh_only(to, bagkey, bagkey2)        -- the Mog House bags can only be used inside one
@@ -1598,7 +1635,7 @@ local pv = {};
 
     -- search: every bag this character can read (looking sends nothing to the server), matched by name
     local READ_ORDER = {}
-    for _, l in ipairs({BAG_ORDER, MH_ORDER, WARD_ORDER}) do for _, bk in ipairs(l) do READ_ORDER[#READ_ORDER + 1] = bk end end
+    for _, l in ipairs({BAG_ORDER, MH_ORDER, WARD_ORDER, {'recycle'}}) do for _, bk in ipairs(l) do READ_ORDER[#READ_ORDER + 1] = bk end end
     local function handle_find(to, req, text)
         local low = text:lower()
         if not res_items then item(1) end
@@ -2286,7 +2323,7 @@ local pv = {};
         local tw0 = U.title:extents()
         local sx = ix + p + ((tw0 and tw0 > 0) and tw0 or math.ceil(#plain(U.title:text()) * (text_cw[fs] or fs * 0.75))) + p * 2
         U.sort:font(st.font); U.sort:size(fs); place_text(U.sort, sx, iy, th, fs)
-        if w.view == 'bag' and w.items then
+        if w.view == 'bag' and w.items and w.bag ~= 'recycle' then        -- (the Recycle Bin can't be sorted)
             U.sort:show()
             U.sort_el = {kind = 'sort', x = sx - 4, y = iy, w = math.ceil(4 * (text_cw[fs] or fs * 0.75)) + 8, h = th}
             els[#els + 1] = U.sort_el
@@ -2449,6 +2486,7 @@ local pv = {};
         for _, bk in ipairs(BAG_ORDER) do U.tabs[#U.tabs + 1] = {bag = bk, t = k(label())} end
         for _, bk in ipairs(MH_ORDER) do U.tabs[#U.tabs + 1] = {bag = bk, t = k(label())} end
         U.tabs[#U.tabs + 1] = {bag = 'wardrobes', wide = true, t = k(label())}   -- one tab, a list of wardrobes when clicked
+        U.tabs[#U.tabs + 1] = {bag = 'recycle', wide = true, t = k(label())}     -- what was dropped, until you zone
         for _, tb in ipairs(U.tabs) do tb.t:show() end   -- drawn (empty or not) from the start
         U.note = k(label())
         for i = 1, cap do
@@ -2492,6 +2530,7 @@ local pv = {};
             tb.off = MH_BAG[tb.bag] and not (mh_of[w.target] or {})[tb.bag]   -- Mog House bags: only where usable
             local lab = BAG_LABEL[tb.bag]
             local on = tb.bag == w.bag and not listing
+            if tb.bag == 'recycle' then tb.off = false end
             if tb.bag == 'wardrobes' then                -- only with the setting on and wardrobes known
                 local n = #(wd_of[w.target] or {})
                 tb.off = not st.wardrobes or n == 0
@@ -2520,6 +2559,7 @@ local pv = {};
         end
         U.help:text(cs(GREY) .. (w.view == 'find'
             and 'Click "Find", type part of a name, press Enter: every character searches all its bags.  Click a result to open that bag.'
+            or (w.bag == 'recycle' and not listing) and 'Double-click an item (or right-click: Take out) to put it back in the inventory.  The Recycle Bin empties when you zone or log out.'
             or listing and 'Double-click an item to take it off the list.  "+ Add item...": click it, type a name, press Enter.  A bag tab goes back.'
             or 'Double-click: mark, again: drop.  Right-click an item: junk / protect.  Dropped items wait in the Recycle Bin until you zone.') .. '\\cr')
         U.age, U.ready, U.align_left = 0, nil, 300
@@ -2784,6 +2824,15 @@ local pv = {};
         pv.decorate()
     end
 
+    local function ask_takeout(it)
+        w.marked = nil
+        if demo then set_status(true, 'Demo: nothing is taken out.'); return pv.decorate() end
+        set_status(true, ('Asking %s to take %s out of the Recycle Bin...'):format(shown_name(w.target), item_name(it.id)))
+        send(w.target, ('isp t %s %s %d %d %d'):format(me, w.target, it.slot, it.id, it.count))
+        pv.decorate()
+    end
+    pv.ask_takeout = ask_takeout
+
     function pv.ask_gather(id, bk)
         w.marked = nil
         if demo then set_status(true, 'Demo: nothing is moved.'); return pv.decorate() end
@@ -2835,7 +2884,11 @@ local pv = {};
             end},
         }}
         if sp then table.insert(pop.entries, 2, {text = ('NPC: ~%sg each'):format(comma(sp)), note = true}) end   -- what a shop pays
-        if w.view ~= 'junk' and w.view ~= 'protect' and BAG_ID[w.bag] then   -- move it to another of that character's bags
+        if w.bag == 'recycle' and w.view == 'bag' then   -- items only come out of the Recycle Bin
+            local e = pop.entries
+            e[#e + 1] = {sep = true}
+            e[#e + 1] = {text = 'Take out (to the inventory)', act = function() pv.ask_takeout(it) end}
+        elseif w.view ~= 'junk' and w.view ~= 'protect' and BAG_ID[w.bag] then   -- move it to another of that character's bags
             local e = pop.entries
             e[#e + 1] = {sep = true}
             e[#e + 1] = {text = 'Move to:', head = true}
@@ -2884,6 +2937,7 @@ local pv = {};
     local function click_item(r)
         local it = r.it
         if not double('item' .. it.slot .. ':' .. it.id) then return end
+        if w.bag == 'recycle' then return pv.ask_takeout(it) end   -- the Recycle Bin: double-click takes it out
         local _, can, why = row_info(it)
         if not can then
             set_status(false, item_name(it.id) .. ' can\'t be dropped: ' .. why .. '.')
@@ -3241,6 +3295,11 @@ local pv = {};
         local dto, dfrom, dbk, slot, id, c = m:match('^isp d (%S+) (%S+) (%w+) (%d+) (%d+) (%d+)$')
         if dto then                                                              -- viewer asks owner to drop
             if dfrom == me and BAG_ID[dbk] then handle_drop(dto, dbk, tonumber(slot), tonumber(id), tonumber(c)) end
+            return true
+        end
+        local tto, tfrom, tslot, tid, tc = m:match('^isp t (%S+) (%S+) (%d+) (%d+) (%d+)$')
+        if tto then                                                              -- viewer asks owner to take an item out of its Recycle Bin
+            if tfrom == me then handle_takeout(tto, tonumber(tslot), tonumber(tid), tonumber(tc)) end
             return true
         end
         local mto, mfrom, mbk, mslot, mid, mc, mtg, mn = m:match('^isp m (%S+) (%S+) (%w+) (%d+) (%d+) (%d+) (%w+) ?(%d*)$')
