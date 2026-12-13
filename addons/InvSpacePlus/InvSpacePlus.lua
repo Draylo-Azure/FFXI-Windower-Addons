@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.24.0'
+_addon.version = '1.25.0'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -406,6 +406,144 @@ local demo_bags = {
     safe = {count = 120, max = 150}, safe2 = {count = 80, max = 80}, storage = {count = 40, max = 80},
     locker = {count = 63, max = 80}, temporary = {count = 2, max = 80},
 }
+
+----------------------------------------------------------------------------- currency help text
+-- Hover over a currency for the game's own help text from its Currencies menus. It is read from your game
+-- files (ROM/165/75.DAT, the English menu help), never shipped with the addon. Each currency's line in that
+-- file, counted from the line that opens the Currencies menu; if an update moves the lines, that opening
+-- line is looked for and everything moves with it.
+local HELP_FILE, HELP_ANCHOR, HELP_ANCHOR_TEXT = 'ROM/165/75.DAT', 720, 'Displays the currencies'
+local HELP_LINE = {
+    ["Conquest Points (San d'Oria)"] = 722, ["Conquest Points (Bastok)"] = 723, ["Conquest Points (Windurst)"] = 724,
+    ["Beastman Seals"] = 725, ["Kindred Seals"] = 726, ["Kindred Crests"] = 727, ["High Kindred Crests"] = 728,
+    ["Sacred Kindred Crests"] = 729, ["Ancient Beastcoins"] = 730, ["Valor Points"] = 731, ["Scylds"] = 732,
+    ["Guild Points (Fishing)"] = 733, ["Guild Points (Woodworking)"] = 734, ["Guild Points (Smithing)"] = 735,
+    ["Guild Points (Goldsmithing)"] = 736, ["Guild Points (Weaving)"] = 737, ["Guild Points (Leathercraft)"] = 738,
+    ["Guild Points (Bonecraft)"] = 739, ["Guild Points (Alchemy)"] = 740, ["Guild Points (Cooking)"] = 741,
+    ["Cinders"] = 742, ["Synergy Fewell (Fire)"] = 743, ["Synergy Fewell (Ice)"] = 744,
+    ["Synergy Fewell (Wind)"] = 745, ["Synergy Fewell (Earth)"] = 746, ["Synergy Fewell (Lightning)"] = 747,
+    ["Synergy Fewell (Water)"] = 748, ["Synergy Fewell (Light)"] = 749, ["Synergy Fewell (Dark)"] = 750,
+    ["Ballista Points"] = 751, ["Fellow Points"] = 752, ["Chocobucks (San d'Oria)"] = 753,
+    ["Chocobucks (Bastok)"] = 754, ["Chocobucks (Windurst)"] = 755, ["Daily Tally"] = 809, ["Research Marks"] = 756,
+    ["Wizened Tunnel Worms"] = 757, ["Wizened Morion Worms"] = 758, ["Wizened Phantom Worms"] = 759,
+    ["Moblin Marbles"] = 760, ["Infamy"] = 761, ["Prestige"] = 762, ["Legion Points"] = 763,
+    ["Sparks of Eminence"] = 764, ["Shining Stars"] = 765, ["Imperial Standing"] = 766,
+    ["Assault Points (Leujaoam Sanctum)"] = 767, ["Assault Points (M.J.T.G.)"] = 768,
+    ["Assault Points (Lebros Cavern)"] = 769, ["Assault Points (Periqia)"] = 770,
+    ["Assault Points (Ilrusi Atoll)"] = 771, ["Nyzul Tokens"] = 772, ["Zeni"] = 773, ["Jettons"] = 774,
+    ["Therion Ichor"] = 775, ["Allied Notes"] = 776, ["A.M.A.N. Vouchers Stored"] = 810, ["Login Points"] = 1000,
+    ["Cruor"] = 783, ["Resistance Credits"] = 784, ["Dominion Notes"] = 785, ["5th Echelon Battle Trophies"] = 786,
+    ["4th Echelon Battle Trophies"] = 787, ["3rd Echelon Battle Trophies"] = 788,
+    ["2nd Echelon Battle Trophies"] = 789, ["1st Echelon Battle Trophies"] = 790, ["Cave Conservation Points"] = 791,
+    ["Imperial Army ID Tags"] = 793, ["Op Credits"] = 794, ["Traverser Stones"] = 796, ["Voidstones"] = 797,
+    ["Kupofried's Corundums"] = 798, ["Moblin Pheromone Sacks"] = 792, ["Rems Tale Chapter 1"] = 970,
+    ["Rems Tale Chapter 2"] = 971, ["Rems Tale Chapter 3"] = 972, ["Rems Tale Chapter 4"] = 973,
+    ["Rems Tale Chapter 5"] = 974, ["Rems Tale Chapter 6"] = 975, ["Rems Tale Chapter 7"] = 976,
+    ["Rems Tale Chapter 8"] = 977, ["Rems Tale Chapter 9"] = 978, ["Rems Tale Chapter 10"] = 979,
+    ["Reclamation Marks"] = 980, ["Unity Accolades"] = 893, ["Fire Crystals"] = 1001, ["Ice Crystals"] = 1002,
+    ["Wind Crystals"] = 1003, ["Earth Crystals"] = 1004, ["Lightning Crystals"] = 1005, ["Water Crystals"] = 1006,
+    ["Light Crystals"] = 1007, ["Dark Crystals"] = 1008, ["Deeds"] = 1012, ["Bayld"] = 777, ["Kinetic Units"] = 778,
+    ["Coalition Imprimaturs"] = 795, ["Mystical Canteens"] = 1040, ["Obsidian Fragments"] = 779,
+    ["Lebondopt Wings Stored"] = 780, ["Pulchridopt Wings Stored"] = 781, ["Mweya Plasm Corpuscles"] = 782,
+    ["Ghastly Stones Stored"] = 839, ["Ghastly Stones +1 Stored"] = 840, ["Ghastly Stones +2 Stored"] = 841,
+    ["Verdigris Stones Stored"] = 842, ["Verdigris Stones +1 Stored"] = 843, ["Verdigris Stones +2 Stored"] = 844,
+    ["Wailing Stones Stored"] = 845, ["Wailing Stones +1 Stored"] = 846, ["Wailing Stones +2 Stored"] = 847,
+    ["Snowslit Stones Stored"] = 848, ["Snowslit Stones +1 Stored"] = 849, ["Snowslit Stones +2 Stored"] = 850,
+    ["Snowtip Stones Stored"] = 851, ["Snowtip Stones +1 Stored"] = 852, ["Snowtip Stones +2 Stored"] = 853,
+    ["Snowdim Stones Stored"] = 854, ["Snowdim Stones +1 Stored"] = 855, ["Snowdim Stones +2 Stored"] = 856,
+    ["Snoworb Stones Stored"] = 857, ["Snoworb Stones +1 Stored"] = 858, ["Snoworb Stones +2 Stored"] = 859,
+    ["Leafslit Stones Stored"] = 860, ["Leafslit Stones +1 Stored"] = 861, ["Leafslit Stones +2 Stored"] = 862,
+    ["Leaftip Stones Stored"] = 863, ["Leaftip Stones +1 Stored"] = 864, ["Leaftip Stones +2 Stored"] = 865,
+    ["Leafdim Stones Stored"] = 866, ["Leafdim Stones +1 Stored"] = 867, ["Leafdim Stones +2 Stored"] = 868,
+    ["Leaforb Stones Stored"] = 869, ["Leaforb Stones +1 Stored"] = 870, ["Leaforb Stones +2 Stored"] = 871,
+    ["Duskslit Stones Stored"] = 872, ["Duskslit Stones +1 Stored"] = 873, ["Duskslit Stones +2 Stored"] = 874,
+    ["Dusktip Stones Stored"] = 875, ["Dusktip Stones +1 Stored"] = 876, ["Dusktip Stones +2 Stored"] = 877,
+    ["Duskdim Stones Stored"] = 878, ["Duskdim Stones +1 Stored"] = 879, ["Duskdim Stones +2 Stored"] = 880,
+    ["Duskorb Stones Stored"] = 881, ["Duskorb Stones +1 Stored"] = 882, ["Duskorb Stones +2 Stored"] = 883,
+    ["Pellucid Stones Stored"] = 981, ["Fern Stones Stored"] = 982, ["Taupe Stones Stored"] = 983,
+    ["Mellidopt Wings Stored"] = 923, ["Escha Beads"] = 941, ["Escha Silt"] = 940, ["Potpourri"] = 984,
+    ["Hallmarks"] = 1009, ["Total Hallmarks"] = 1010, ["Badges of Gallantry"] = 1011, ["Crafter Points"] = 1013,
+    ["Fire Crystals Set"] = 1014, ["Ice Crystals Set"] = 1015, ["Wind Crystals Set"] = 1016,
+    ["Earth Crystals Set"] = 1017, ["Lightning Crystals Set"] = 1018, ["Water Crystals Set"] = 1019,
+    ["Light Crystals Set"] = 1020, ["Dark Crystals Set"] = 1021, ["MC-S-SR01s Set"] = 1022,
+    ["MC-S-SR02s Set"] = 1023, ["MC-S-SR03s Set"] = 1024, ["Liquefaction Spheres Set"] = 1025,
+    ["Induration Spheres Set"] = 1026, ["Detonation Spheres Set"] = 1027, ["Scission Spheres Set"] = 1028,
+    ["Impaction Spheres Set"] = 1029, ["Reverberation Spheres Set"] = 1030, ["Transfixion Spheres Set"] = 1031,
+    ["Compression Spheres Set"] = 1032, ["Fusion Spheres Set"] = 1033, ["Distortion Spheres Set"] = 1034,
+    ["Fragmentation Spheres Set"] = 1035, ["Gravitation Spheres Set"] = 1036, ["Light Spheres Set"] = 1037,
+    ["Darkness Spheres Set"] = 1038, ["Silver A.M.A.N. Vouchers Stored"] = 1039, ["Domain Points"] = 1041,
+    ["Domain Points Earned Today"] = 1042, ["Mog Segments"] = 1087, ["Gallimaufry"] = 1086,
+    ["Imperial Standing Accolades"] = 1093, ["Temenos Units"] = 1094, ["Apollyon Units"] = 1095,
+}
+local help_text = nil       -- currency name -> help text, once read; false = not to be had
+local function read_help()
+    help_text = false
+    local base = windower.ffxi_path
+    if not base then return end
+    if not base:match('[/\\]$') then base = base .. '/' end
+    local f = io.open(base .. HELP_FILE, 'rb')
+    if not f then return end
+    local d = f:read('*a'); f:close()
+    if #d < 0x40 or d:sub(1, 5) ~= 'd_msg' then return end
+    local function u32(at, xor)                   -- little-endian; the table and text are stored inverted
+        local a, b, c, e = d:byte(at + 1, at + 4)
+        if not e then return nil end
+        if xor then a, b, c, e = 255 - a, 255 - b, 255 - c, 255 - e end
+        return a + b * 256 + c * 65536 + e * 16777216
+    end
+    local hdr, toc = u32(0x18), u32(0x1C)
+    local count = u32(0x28)
+    if not hdr or not toc or not count then return end
+    local function line(i)
+        if i < 0 or i >= count then return nil end
+        local off = u32(0x40 + i * 8, true)
+        if not off then return nil end
+        local e = hdr + toc + off
+        local n = u32(e, true)
+        if n ~= 1 then return nil end
+        local so = u32(e + 4, true)
+        if not so then return nil end
+        local at, out = e + so + 28 + 1, {}
+        while at <= #d do
+            local ch = 255 - d:byte(at)
+            if ch == 0 then break end
+            out[#out + 1] = string.char(ch)
+            at = at + 1
+        end
+        return table.concat(out)
+    end
+    local shift = 0
+    local a = line(HELP_ANCHOR)
+    if not (a and a:sub(1, #HELP_ANCHOR_TEXT) == HELP_ANCHOR_TEXT) then
+        shift = nil
+        for i = 0, count - 1 do
+            local t = line(i)
+            if t and t:sub(1, #HELP_ANCHOR_TEXT) == HELP_ANCHOR_TEXT then shift = i - HELP_ANCHOR; break end
+        end
+        if not shift then return end
+    end
+    help_text = {}
+    for l, i in pairs(HELP_LINE) do
+        local t = line(i + shift)
+        if t and t ~= '' then
+            t = t:gsub('\129\70', ': '):gsub('[\128-\255]', ''):gsub('%s+', ' ')
+            help_text[l] = t
+        end
+    end
+end
+local function cur_help(l)
+    if help_text == nil then pcall(read_help) end
+    return help_text and help_text[l] or nil
+end
+local function wrap(text, width)
+    local lines, cur = {}, ''
+    for word in text:gmatch('%S+') do
+        if cur ~= '' and #cur + 1 + #word > width then lines[#lines + 1] = cur; cur = word
+        else cur = cur == '' and word or (cur .. ' ' .. word) end
+    end
+    if cur ~= '' then lines[#lines + 1] = cur end
+    return lines
+end
 local demo_gil = 12345678
 local demo_cur = {['Sparks of Eminence'] = 97450, ['Unity Accolades'] = 41200, ['Bayld'] = 1862340}
 
@@ -633,6 +771,7 @@ local function label()
     return o
 end
 
+local ui_gen = 0             -- goes up whenever text is made (newer text draws over older)
 local function destroy()
     if not ui then return end
     for _, o in ipairs(ui.all) do o:destroy() end
@@ -643,6 +782,7 @@ end
 -- the currencies in boxes of their own are made apart from the panel, so adding or taking one away
 -- doesn't make the whole panel again (new text takes Windower a moment to draw)
 local function build_own()
+    ui_gen = ui_gen + 1
     for _, o in ipairs(ui.own_all or {}) do o:destroy() end
     ui.own_all, ui.own = {}, {}
     local function keep(o) ui.own_all[#ui.own_all + 1] = o; return o end
@@ -661,6 +801,7 @@ local function build_own()
 end
 
 local function build()
+    ui_gen = ui_gen + 1
     destroy()
     ui = {all = {}, border = {}, rows = {}}
     local function keep(o) ui.all[#ui.all + 1] = o; return o end
@@ -1180,7 +1321,7 @@ local function cur_entries()
         local it = list[base + r]
         if it then
             local l = it.l
-            add(1, {kind = 'cur', text = cur_short(l), value = it.v, cap = CAPS[l]})
+            add(1, {kind = 'cur', text = cur_short(l), value = it.v, cap = CAPS[l], cur = l})
             add(2, {kind = 'check', text = 'under Gil', keep_panel = true, on = function() return under_index(l) ~= nil end,
                 act = function() set_under(l, not under_index(l)) end})
             add(3, {kind = 'check', text = 'own box', keep_panel = true, on = function() return st.cur_boxes[l] ~= nil end,
@@ -1209,7 +1350,7 @@ local function cpop_entries()
     local function add(e) col[#col + 1] = e end
     if not l then return {col} end
     local v = cur_value(l)
-    add({kind = 'cur', text = cur_short(l), value = v, cap = CAPS[l]})
+    add({kind = 'cur', text = cur_short(l), value = v, cap = CAPS[l], cur = l})
     if where == 'own' then
         add({kind = 'act', text = 'Remove this box', done = true, act = function() st.cur_boxes[l] = nil end})
         add({kind = 'act', text = 'Move it under Gil', done = true, act = function() st.cur_boxes[l] = nil; set_under(l, true) end})
@@ -1406,6 +1547,7 @@ local function menu_build()
         return t
     end
     if not menu.objs then
+        ui_gen = ui_gen + 1
         menu.objs, menu.pool, menu.labels, menu.revealed = {}, {}, {}, false
         menu.reveal_at = os.clock() + 1.5
         -- made in this order, so each is drawn over the one before
@@ -1588,6 +1730,47 @@ local function own_at(x, y)
     return nil
 end
 local opress, odrag = nil, nil     -- a currency box of its own: pressed, being dragged
+
+-- the help text shown while the mouse is over a currency (one text with its own background: text is drawn
+-- over pictures, so it sits above the panel; it is made again when newer text would cover it)
+local tip = {}
+local function tip_hide()
+    if tip.o then tip.o:hide() end
+    tip.l = nil
+end
+local function tip_show(l, x, y)
+    if not l then return tip_hide() end
+    local help = cur_help(l)
+    if not help then return tip_hide() end
+    if not tip.o or tip.gen ~= ui_gen then
+        if tip.o then tip.o:destroy() end
+        tip.o = texts.new('', {
+            pos = {x = 0, y = 0},
+            text = {font = st.font, size = 10, alpha = 255, red = 235, green = 235, blue = 235,
+                stroke = {width = 1, alpha = 160, red = 0, green = 0, blue = 0}},
+            bg = {visible = true, alpha = 235, red = st.bg.red, green = st.bg.green, blue = st.bg.blue},
+            flags = {draggable = false, bold = true},
+            padding = 6,
+        })
+        tip.gen, tip.l = ui_gen, nil
+    end
+    if tip.l ~= l then
+        tip.l = l
+        local lines = wrap(help, 46)
+        tip.o:text(cs(GOLD) .. l .. '\\cr\n' .. table.concat(lines, '\n'))
+        tip.o:size(math.max(8, math.floor(st.size * 0.42 + 0.5)))
+        tip.o:font(st.font)
+        tip.o:bg_color(st.bg.red, st.bg.green, st.bg.blue)
+    end
+    local ws = windower.get_windower_settings()
+    local tw, th = tip.o:extents()
+    tw, th = (tw and tw > 0) and tw or 360, (th and th > 0) and th or 80
+    local px, py = x + 18, y + 22
+    if px + tw > ws.ui_x_res then px = x - tw - 12 end
+    if py + th > ws.ui_y_res then py = y - th - 12 end
+    tip.o:pos(math.max(0, px), math.max(0, py))
+    tip.o:show()
+end
 local function row_at(x, y)
     if not ui then return nil end
     for i, r in ipairs(ui.rows) do
@@ -3767,7 +3950,27 @@ local pv = {};
     end
 end)()
 
+local function tip_update(x, y)
+    if not st or not ui or press or opress or menu.mdrag or (bagwin and under_bagwin(x, y, 1, 1)) then return tip_hide() end
+    local l = nil
+    if in_menu(x, y) and menu.cols then
+        for _, col in ipairs(menu.cols) do
+            for _, e in ipairs(col) do
+                if e.cur and e.x and x >= e.x and x < e.x + e.w and y >= e.y and y < e.y + e.h then l = e.cur end
+            end
+        end
+    elseif own_at(x, y) then
+        local d = orows[own_at(x, y)]
+        l = d and d.cur
+    elseif on_panel(x, y) then
+        local i = row_at(x, y)
+        l = i and rows[i] and rows[i].cur
+    end
+    tip_show(l, x, y)
+end
+
 windower.register_event('mouse', function(t, x, y, delta, blocked)
+    if t == 0 then tip_update(x, y) elseif t == 1 or t == 4 then tip_hide() end
     if st and pv.mouse(t, x, y, delta, ctrl_down) then return true end     -- another character's bag window
     if not st or not ui then return end
     if menu.open then
@@ -3986,6 +4189,8 @@ local function stop()
     pv.close()
     if me then windower.send_ipc_message('isp bye ' .. me) end
     press, drag, opress, odrag = nil, nil, nil, nil
+    if tip.o then tip.o:destroy(); tip.o = nil end
+    tip.l = nil
     menu.open = false
     menu_destroy()
     save()
@@ -4016,6 +4221,7 @@ windower.register_event('incoming chunk', function(id, data)
         redraw()
     elseif id == 0x00B then                         -- zoning
         menu_close()
+        tip_hide()
         zoning = true
         if st.hide_on_zone then press, drag = nil, nil end
         redraw()
