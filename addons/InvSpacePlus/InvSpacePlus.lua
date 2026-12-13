@@ -47,7 +47,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.22.0'
+_addon.version = '1.22.1'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -1447,6 +1447,36 @@ local pv = {};
         end
     end
 
+    -- While another window (or this one) shows one of this character's bags, the bag is checked once a
+    -- second and sent again when anything in it changes (an item arrives, is dropped, moved or used), so
+    -- the window stays up to date by itself. A watch ends when that window closes, or after 10 minutes.
+    local watchers = {}
+    local function bag_sig(bagkey)
+        local items = windower.ffxi.get_items(BAG_ID[bagkey])
+        if type(items) ~= 'table' then return '' end
+        local t = {}
+        for slot = 1, items.max or 80 do
+            local it = items[slot]
+            if type(it) == 'table' and (it.id or 0) > 0 then t[#t + 1] = slot .. ':' .. it.id .. ':' .. (it.count or 1) .. ':' .. (it.status or 0) end
+        end
+        return table.concat(t, ',')
+    end
+    function pv.watch(viewer, bagkey, req)
+        watchers[viewer] = {bag = bagkey, req = req, sig = bag_sig(bagkey), ends = os.clock() + 600}
+    end
+    function pv.unwatch(viewer) watchers[viewer] = nil end
+    local function watch_tick()
+        local now = os.clock()
+        for viewer, wt in pairs(watchers) do
+            if now > wt.ends then watchers[viewer] = nil
+            else
+                local sig = bag_sig(wt.bag)
+                if sig ~= wt.sig then wt.sig = sig; send_list(viewer, wt.bag, wt.req) end
+            end
+        end
+    end
+    pv.watch_tick = watch_tick
+
     -- drop one stack: straight from the inventory; from the satchel, sack or case it is moved to the
     -- inventory first (where it may join a stack already there), then that many are dropped
     local function drop_one(bagkey, slot, id, count, done, amount)
@@ -2714,6 +2744,7 @@ local pv = {};
             if U.fresh_n > 90 then U.fresh = false; layout() end
         end
         track_all()                                     -- this character's own bags, in the menu's order
+        if (pv.watch_last or 0) + 1 <= os.clock() then pv.watch_last = os.clock(); pv.watch_tick() end
         pv.autotoss_tick()                              -- junk that just arrived (when turned on)
         if (pv.align_frames or 0) > 0 then pv.align_frames = pv.align_frames - 1; pv.align() end
         -- some icons each frame, so opening a full bag doesn't stall the game
@@ -2763,6 +2794,7 @@ local pv = {};
     end
 
     function pv.close()
+        if w.open and w.target then send(w.target, ('isp uw %s %s'):format(me, w.target)) end   -- stop its updates
         w.open = false
         if w.cw_probe then w.cw_probe:destroy(); w.cw_probe = nil end
         pop_close()
@@ -3221,12 +3253,16 @@ local pv = {};
                 for _, wd in ipairs(my_wardrobes()) do wl[#wl + 1] = ('%s:%d:%d'):format(wd[1], wd[2], wd[3]) end
                 send(to, ('isp wd %s %s %s'):format(to, me, #wl > 0 and table.concat(wl, ',') or '-'))     -- and its wardrobes
                 send_list(to, bk, req)
+                pv.watch(to, bk, req)                   -- and again whenever that bag changes, while it's shown
             end
             return true
         end
+        local uto, ufrom = m:match('^isp uw (%S+) (%S+)$')
+        if uto then if ufrom == me then pv.unwatch(uto) end; return true end     -- the viewer closed its window
         local rto, rfrom, rbk, rreq, part, parts, cnt, mx, data = m:match('^isp l (%S+) (%S+) (%w+) (%S+) (%d+) (%d+) (%d+) (%d+) (%S+)$')
         if rto then                                                              -- owner's answer, in parts
             if rto == me and w.open and rfrom == w.target and rbk == w.bag and rreq == w.req then
+                if tonumber(part) == 1 then w.got = {} end      -- a fresh copy (the owner resends when the bag changes)
                 w.got[tonumber(part)] = data
                 w.parts, w.count, w.max = tonumber(parts), tonumber(cnt), tonumber(mx)
                 local all = true
