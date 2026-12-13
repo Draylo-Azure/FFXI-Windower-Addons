@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.30.0'
+_addon.version = '1.30.1'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -5001,7 +5001,8 @@ windower.register_event('addon command', function(cmd, ...)
 
     elseif cmd == 'demo' then
         demo = not demo
-        msg(demo and 'Demo on: made-up numbers. //isp demo again to go back.' or 'Demo off.')
+        msg(demo and 'Demo on: made-up numbers. //isp demo again to go back.'
+            or ('Demo off.' .. (st.anon and ' Character names are still made up (that is "Hide names"): //isp anon off shows the real ones.' or '')))
         alert_state = {}
         rebuild = true
 
