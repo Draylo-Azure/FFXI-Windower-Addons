@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.23.0'
+_addon.version = '1.24.0'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -553,6 +553,7 @@ local orows = {}            -- the currencies in boxes of their own, same order 
 local own_w = {}            -- measured width of each of those boxes
 local signature = ''        -- which boxes exist; a change means rebuild
 local snapshot = ''         -- what they last showed; no change means nothing to redraw
+local own_signature = ''    -- which currencies have boxes of their own
 local zoning, cutscene = false, false
 local geo = {}
 local fit_w = nil           -- inner width that fits the widest text, worked out once the text is drawn
@@ -635,7 +636,28 @@ end
 local function destroy()
     if not ui then return end
     for _, o in ipairs(ui.all) do o:destroy() end
+    for _, o in ipairs(ui.own_all or {}) do o:destroy() end
     ui = nil
+end
+
+-- the currencies in boxes of their own are made apart from the panel, so adding or taking one away
+-- doesn't make the whole panel again (new text takes Windower a moment to draw)
+local function build_own()
+    for _, o in ipairs(ui.own_all or {}) do o:destroy() end
+    ui.own_all, ui.own = {}, {}
+    local function keep(o) ui.own_all[#ui.own_all + 1] = o; return o end
+    for i, d in ipairs(orows) do
+        local r = {edge = {}}
+        r.bg = keep(rect())
+        r.card = keep(rect())
+        r.fill = keep(rect())
+        for e = 1, 4 do r.edge[e] = keep(rect()) end
+        r.icon = keep(picture())
+        if windower.file_exists(ICONS .. d.icon .. '.png') then r.icon:path(ICONS .. d.icon .. '.png'); r.has_icon = true end
+        r.name = keep(label())
+        r.num = keep(label())
+        ui.own[i] = r
+    end
 end
 
 local function build()
@@ -655,19 +677,7 @@ local function build()
         r.num = keep(label())
         ui.rows[i] = r
     end
-    ui.own = {}
-    for i, d in ipairs(orows) do
-        local r = {edge = {}}
-        r.bg = keep(rect())
-        r.card = keep(rect())
-        r.fill = keep(rect())
-        for e = 1, 4 do r.edge[e] = keep(rect()) end
-        r.icon = keep(picture())
-        if windower.file_exists(ICONS .. d.icon .. '.png') then r.icon:path(ICONS .. d.icon .. '.png'); r.has_icon = true end
-        r.name = keep(label())
-        r.num = keep(label())
-        ui.own[i] = r
-    end
+    build_own()
     ui.peers = {}
     for i = 1, #peer_list do
         local e = {edge = {}}
@@ -854,23 +864,24 @@ local function redraw()
         local rx, ry = bx.x + obw, bx.y + obw
         r.x, r.y, r.w, r.h, r.k, r.rbw = rx, ry, ow, osz, ok, orbw
         local c = status_col(d)
+        local ivis = ovis and own_w[d.key] ~= nil          -- the box waits for its text (no empty box first)
         r.bg:color(b.red, b.green, b.blue); r.bg:alpha(b.on and b.alpha or 0)
-        place(r.bg, bx.x, bx.y, tw, th, ovis)
+        place(r.bg, bx.x, bx.y, tw, th, ivis)
         r.card:color(st.bg.red, st.bg.green, st.bg.blue); r.card:alpha(math.max(st.bg.alpha, 200))
-        place(r.card, rx, ry, ow, osz, ovis)
+        place(r.card, rx, ry, ow, osz, ivis)
         for e = 1, 4 do r.edge[e]:color(c[1], c[2], c[3]); r.edge[e]:alpha(st.boxes.alpha) end
-        local eon = ovis and orbw > 0
+        local eon = ivis and orbw > 0
         place(r.edge[1], rx, ry, ow, orbw, eon)
         place(r.edge[2], rx, ry + osz - orbw, ow, orbw, eon)
         place(r.edge[3], rx, ry + orbw, orbw, osz - orbw * 2, eon)
         place(r.edge[4], rx + ow - orbw, ry + orbw, orbw, osz - orbw * 2, eon)
         local fw = math.floor((ow - orbw * 2) * fill_ratio(d) + 0.5)
         r.fill:color(c[1], c[2], c[3]); r.fill:alpha(st.bar_alpha)
-        place(r.fill, rx + orbw, ry + orbw, fw, osz - orbw * 2, ovis and fw > 0 and st.bar == 'full')
+        place(r.fill, rx + orbw, ry + orbw, fw, osz - orbw * 2, ivis and fw > 0 and st.bar == 'full')
         local oisz = math.max(8, math.floor((osz - orbw * 2) * 0.82 + 0.5))
         local icon_on = st.icons and r.has_icon
         local ip = math.floor(4 * ok + 0.5) + orbw
-        place(r.icon, rx + ip, ry + math.floor((osz - oisz) / 2), oisz, oisz, ovis and icon_on)
+        place(r.icon, rx + ip, ry + math.floor((osz - oisz) / 2), oisz, oisz, ivis and icon_on)
         r.tx = rx + ip + (icon_on and (oisz + math.floor(5 * ok + 0.5)) or math.floor(2 * ok + 0.5))
         local covered = under_bagwin(rx, ry, ow, osz)
         local ofs = math.max(6, math.floor(osz * 0.45 + 0.5))
@@ -880,6 +891,11 @@ local function redraw()
         end
         r.name:text(d.label)
         r.num:text(cs(c) .. (d.value and comma(d.value) or '...') .. '\\cr')
+        if r.nw then                                    -- placed straight away (a dragged box keeps its text)
+            local otp = math.floor(6 * ok + 0.5) + orbw
+            r.name:pos(r.tx, ry + math.floor((osz - r.nh) / 2))
+            r.num:pos(rx + ow - otp - r.mw, ry + math.floor((osz - r.mh) / 2))
+        end
     end
     align_frames = 10
 end
@@ -922,6 +938,7 @@ local function align()
             local otp = math.floor(6 * r.k + 0.5) + r.rbw
             r.name:pos(r.tx, r.y + math.floor((r.h - nh) / 2))
             r.num:pos(r.x + r.w - otp - mw, r.y + math.floor((r.h - mh) / 2))
+            r.nw, r.nh, r.mw, r.mh = nw, nh, mw, mh
             local need_w = (r.tx - r.x) + nw + mw + otp + math.floor(14 * r.k)
             if not own_w[d.key] or math.abs(own_w[d.key] - need_w) > 2 then own_w[d.key] = need_w; ochanged = true end
         end
@@ -1001,8 +1018,9 @@ local function refresh()
         sig[#sig + 1] = d.key
         snap[#snap + 1] = d.key .. ':' .. tostring(d.gil or d.value or (d.count and (d.count .. '/' .. d.max)))
     end
+    local osig = {}
     for _, d in ipairs(onew) do
-        sig[#sig + 1] = d.key
+        osig[#osig + 1] = d.key
         snap[#snap + 1] = d.key .. ':' .. tostring(d.value) .. '@' .. d.box.x .. ',' .. d.box.y .. ',' .. d.box.size
     end
     local pn, pc = {}, {}
@@ -1010,9 +1028,13 @@ local function refresh()
     sig = table.concat(sig, ',') .. '|' .. table.concat(pn, ',')
     snap = table.concat(snap, ',') .. (gil_t and ('|' .. gil_delta) or '') .. (warn and '|w' or '') .. '|' .. table.concat(pc, ',')
     rows, orows = new, onew
+    osig = table.concat(osig, ',')
     if sig ~= signature or not ui then
-        signature, snapshot = sig, snap
+        signature, own_signature, snapshot = sig, osig, snap
         build(); redraw()
+    elseif osig ~= own_signature then                -- only the boxes of their own changed
+        own_signature, snapshot = osig, snap
+        build_own(); redraw()
     elseif snap ~= snapshot then
         snapshot = snap
         redraw()
@@ -1107,82 +1129,108 @@ local function menu_entries()
     return cols
 end
 
--- the all-currencies window (double-click Gil): every currency the game's two currency menus hold, 40 to a page,
--- each with a tick for 'under Gil' (a box in the panel, as before) and one for 'own box' (a box of its own,
--- dragged anywhere). Both can be on.
-local CUR_PER = 20             -- lines in each half of a page
+-- the all-currencies window (double-click Gil): every currency the game's two currency menus hold, 20 to a
+-- page, with a search. Each has a tick for 'under Gil' (a box in the panel, as before) and one for 'own box'
+-- (a box of its own, dragged anywhere). Both can be on.
+local CUR_PER = 20
+local function new_own_box(l)
+    local n = 0
+    for _ in pairs(st.cur_boxes) do n = n + 1 end
+    st.cur_boxes[l] = {x = math.max(0, (geo.x or 300) - math.floor(st.size * 9)), y = (geo.y or 300) + n * (st.size + 10), size = st.size}
+end
+local function under_index(l)
+    for i, c in ipairs(st.currencies) do if c == l then return i end end
+end
+local function set_under(l, on)
+    local i = under_index(l)
+    if on and not i then st.currencies[#st.currencies + 1] = l
+    elseif not on and i then table.remove(st.currencies, i); st.collapsed['cur:' .. l] = nil end
+end
+local function cur_value(l) return demo and (demo_cur[l] or ((#l * 1373) % 4000)) or cur_values[l] end
 local function cur_entries()
     cur_index()
+    local q = norm(menu.search or '')
     local list = {}
     for _, l in ipairs(CUR_LABELS) do
-        local v = demo and (demo_cur[l] or ((#l * 1373) % 4000)) or cur_values[l]
-        if not (st.cur_hide_zero and v == 0) then list[#list + 1] = {l = l, v = v} end
-    end
-    local pages = math.max(1, math.ceil(#list / (CUR_PER * 2)))
-    menu.page = math.max(1, math.min(menu.page or 1, pages))
-    local cols = {{}, {}, {}, {}, {}, {}}
-    local function add(c, e) cols[c][#cols[c] + 1] = e end
-    local base = (menu.page - 1) * CUR_PER * 2
-    local used = math.min(CUR_PER * 2, #list - base)
-    for g = 0, (used > CUR_PER and 1 or 0) do
-        add(g * 3 + 1, {kind = 'head', text = 'Currency'})
-        add(g * 3 + 2, {kind = 'head', text = 'Under Gil'})
-        add(g * 3 + 3, {kind = 'head', text = 'Own box'})
-        for r = 1, CUR_PER do
-            local it = list[base + g * CUR_PER + r]
-            if it then
-                local l = it.l
-                local function index()
-                    for i, c in ipairs(st.currencies) do if c == l then return i end end
-                end
-                add(g * 3 + 1, {kind = 'cur', text = cur_short(l), value = it.v, cap = CAPS[l]})
-                add(g * 3 + 2, {kind = 'check', text = 'under Gil', on = function() return index() ~= nil end,
-                    act = function()
-                        local i = index()
-                        if i then table.remove(st.currencies, i); st.collapsed['cur:' .. l] = nil
-                        else st.currencies[#st.currencies + 1] = l end
-                    end})
-                add(g * 3 + 3, {kind = 'check', text = 'own box', on = function() return st.cur_boxes[l] ~= nil end,
-                    act = function()
-                        if st.cur_boxes[l] then st.cur_boxes[l] = nil
-                        else                                -- starts just under the panel, below any others
-                            local n = 0
-                            for _ in pairs(st.cur_boxes) do n = n + 1 end
-                            st.cur_boxes[l] = {x = geo.x or 300, y = (geo.y or 300) + (geo.h or 100) + 8 + n * (st.size + 10), size = st.size}
-                        end
-                    end})
-            elseif g == 0 and used > 0 then
-                for c = 1, 3 do add(c, {kind = 'note', blank = true, text = ''}) end
-            end
+        local v = cur_value(l)
+        if q ~= '' then                             -- searching: every match, 0 or not
+            if norm(l):find(q, 1, true) or norm(cur_short(l)):find(q, 1, true) then list[#list + 1] = {l = l, v = v} end
+        elseif not (st.cur_hide_zero and v == 0) then
+            list[#list + 1] = {l = l, v = v}
         end
     end
-    if used <= 0 then add(1, {kind = 'note', text = st.cur_hide_zero and 'Nothing above 0 yet.' or 'Waiting for the game...'}) end
-    -- the last line, under the first half: hide zeros, pages, refresh, close
-    local n = 0
-    for c = 1, #cols do n = math.max(n, #cols[c]) end
-    for c = 1, 3 do while #cols[c] < n do add(c, {kind = 'note', blank = true, text = ''}) end end
-    add(1, {kind = 'check', text = 'Hide the ones at 0', on = function() return st.cur_hide_zero end,
-        act = function() st.cur_hide_zero = not st.cur_hide_zero end})
-    add(2, {kind = 'act', text = '< Prev', light = true, act = function() menu.page = (menu.page or 1) - 1 end})
-    add(3, {kind = 'act', text = ('Next >    page %d/%d'):format(menu.page, pages), light = true,
-        act = function() menu.page = (menu.page or 1) + 1 end})
-    if #cols[4] > 0 then
-        for c = 4, 6 do while #cols[c] < n do add(c, {kind = 'note', blank = true, text = ''}) end end
-        add(4, {kind = 'act', text = 'Ask the game again', light = true, act = function() request_currencies(true, true) end})
-        add(5, {kind = 'act', text = 'Settings menu', light = true, act = function() menu.mode, menu.cw = nil, nil end})
-        add(6, {kind = 'act', text = 'Close', close = true})
-    else
-        cols[4], cols[5], cols[6] = nil, nil, nil
-        add(1, {kind = 'act', text = 'Ask the game again', light = true, act = function() request_currencies(true, true) end})
-        add(2, {kind = 'act', text = 'Settings menu', light = true, act = function() menu.mode, menu.cw = nil, nil end})
-        add(3, {kind = 'act', text = 'Close', close = true})
+    local pages = math.max(1, math.ceil(#list / CUR_PER))
+    menu.page = math.max(1, math.min(menu.page or 1, pages))
+    local cols = {{}, {}, {}}
+    local function add(c, e) cols[c][#cols[c] + 1] = e end
+    -- the search line
+    local stext = menu.search or ''
+    add(1, {kind = 'act', search = true, light = true, wide = true,
+        text = menu.typing and (cs(GOLD) .. 'Search: ' .. stext .. '_' .. '\\cr') or ('Search: ' .. (stext ~= '' and stext or cs(GREY) .. '(click, then type)' .. '\\cr')),
+        act = function() menu.typing = true end})
+    add(2, {kind = stext ~= '' and 'act' or 'note', text = stext ~= '' and 'Clear' or '', blank = stext == '', light = true,
+        act = function() menu.search, menu.typing, menu.page = '', false, 1 end})
+    add(3, {kind = 'check', text = 'hide 0s', on = function() return st.cur_hide_zero end, keep_panel = true,
+        act = function() st.cur_hide_zero = not st.cur_hide_zero end, restructure = true})
+    add(1, {kind = 'head', text = 'Currency'})
+    add(2, {kind = 'head', text = 'Under Gil'})
+    add(3, {kind = 'head', text = 'Own box'})
+    local base = (menu.page - 1) * CUR_PER
+    for r = 1, CUR_PER do
+        local it = list[base + r]
+        if it then
+            local l = it.l
+            add(1, {kind = 'cur', text = cur_short(l), value = it.v, cap = CAPS[l]})
+            add(2, {kind = 'check', text = 'under Gil', keep_panel = true, on = function() return under_index(l) ~= nil end,
+                act = function() set_under(l, not under_index(l)) end})
+            add(3, {kind = 'check', text = 'own box', keep_panel = true, on = function() return st.cur_boxes[l] ~= nil end,
+                act = function() if st.cur_boxes[l] then st.cur_boxes[l] = nil else new_own_box(l) end end})
+        elseif r == 1 then
+            add(1, {kind = 'note', text = q ~= '' and 'No currency matches.' or (st.cur_hide_zero and 'Nothing above 0 yet.' or 'Waiting for the game...')})
+            add(2, {kind = 'note', blank = true, text = ''}); add(3, {kind = 'note', blank = true, text = ''})
+        else
+            for c = 1, 3 do add(c, {kind = 'note', blank = true, text = ''}) end
+        end
     end
+    add(1, {kind = 'act', text = '< Prev', light = true, act = function() menu.page = (menu.page or 1) - 1 end})
+    add(2, {kind = 'act', text = 'Next >', light = true, act = function() menu.page = (menu.page or 1) + 1 end})
+    add(3, {kind = 'note', text = ('page %d/%d  (%d)'):format(menu.page, pages, #list)})
+    add(1, {kind = 'act', text = 'Ask the game again', light = true, act = function() request_currencies(true, true) end})
+    add(2, {kind = 'act', text = 'Settings menu', light = true, act = function() menu.mode, menu.cw, menu.typing = nil, nil, false end})
+    add(3, {kind = 'act', text = 'Close', close = true})
     return cols
+end
+
+-- right-click a currency (under Gil, or a box of its own): take it away or move it
+local function cpop_entries()
+    local t = menu.target or {}
+    local l, where = t.l, t.where
+    local col = {}
+    local function add(e) col[#col + 1] = e end
+    if not l then return {col} end
+    local v = cur_value(l)
+    add({kind = 'cur', text = cur_short(l), value = v, cap = CAPS[l]})
+    if where == 'own' then
+        add({kind = 'act', text = 'Remove this box', done = true, act = function() st.cur_boxes[l] = nil end})
+        add({kind = 'act', text = 'Move it under Gil', done = true, act = function() st.cur_boxes[l] = nil; set_under(l, true) end})
+        if not under_index(l) then add({kind = 'act', text = 'Also show it under Gil', done = true, act = function() set_under(l, true) end}) end
+        add({kind = 'act', text = 'Back to the panel\'s size', done = true,
+            act = function() if st.cur_boxes[l] then st.cur_boxes[l].size = st.size end end})
+    else
+        add({kind = 'act', text = 'Remove from under Gil', done = true, act = function() set_under(l, false) end})
+        add({kind = 'act', text = 'Move it to its own box', done = true, act = function() set_under(l, false); if not st.cur_boxes[l] then new_own_box(l) end end})
+        if not st.cur_boxes[l] then add({kind = 'act', text = 'Also show it in its own box', done = true, act = function() new_own_box(l) end}) end
+    end
+    add({kind = 'act', text = 'All currencies...', light = true,
+        act = function() menu.mode, menu.cw, menu.page = 'cur', nil, 1; request_currencies(true, true) end})
+    add({kind = 'act', text = 'Close', close = true})
+    return {col}
 end
 
 local function menu_destroy()
     if menu.objs then for _, o in ipairs(menu.objs) do o:destroy() end end
-    menu.objs, menu.cols, menu.hover, menu.press, menu.mdrag = nil, nil, nil, nil, nil
+    menu.objs, menu.cols, menu.hover, menu.press, menu.mdrag, menu.pool = nil, nil, nil, nil, nil, nil
+    menu.typing = false
 end
 
 -- Windower always draws text above images, and newer text above older text. So the menu is made of
@@ -1243,7 +1291,10 @@ local function probe_read(pr)
     return false
 end
 
-local function mpos() return menu.mode == 'cur' and st.curwin or st.menu end
+local function mpos()
+    if menu.mode == 'cpop' then return menu.ppos end
+    return menu.mode == 'cur' and st.curwin or st.menu
+end
 local function menu_layout()
     if not menu.objs or not geo.x then return end
     local ms = st.size * st.menu.scale                             -- the menu's own size (Ctrl + wheel over it)
@@ -1283,12 +1334,14 @@ local function menu_layout()
 
     local b = st.border
     local bcol = {b.red, b.green, b.blue}
-    slab_put(menu.frame, x, y, w, h, bcol, 255)                                     -- border
-    slab_put(menu.inner, x + bw, y + bw, w - bw * 2, h - bw * 2, {st.bg.red, st.bg.green, st.bg.blue}, 245)
-    slab_put(menu.bar, x + bw, y + bw, w - bw * 2, th, {math.floor(b.red * 0.35), math.floor(b.green * 0.35), math.floor(b.blue * 0.35)}, 255)
+    local va = menu.revealed and 1 or 0              -- see-through until its text has been drawn and measured
+    slab_put(menu.frame, x, y, w, h, bcol, 255 * va)                                -- border
+    slab_put(menu.inner, x + bw, y + bw, w - bw * 2, h - bw * 2, {st.bg.red, st.bg.green, st.bg.blue}, 245 * va)
+    slab_put(menu.bar, x + bw, y + bw, w - bw * 2, th, {math.floor(b.red * 0.35), math.floor(b.green * 0.35), math.floor(b.blue * 0.35)}, 255 * va)
 
     -- title bar: a strip to drag by, the name, and an X to close
-    menu.title:text(cs(GOLD) .. (menu.mode == 'cur' and 'Currencies' or 'InvSpacePlus') .. '\\cr' .. cs(GREY) .. '  drag to move, Ctrl + wheel to resize' .. '\\cr')
+    if menu.mode == 'cpop' then menu.title:text(cs(GOLD) .. 'Currency' .. '\\cr')
+    else menu.title:text(cs(GOLD) .. (menu.mode == 'cur' and 'Currencies' or 'InvSpacePlus') .. '\\cr' .. cs(GREY) .. '  drag to move, Ctrl + wheel to resize' .. '\\cr') end
     menu.title:font(st.font); menu.title:size(math.max(6, fs - 1)); menu.title:show()
     menu.close_x:text(cs(menu.hover == 'x' and RED or GREY) .. 'X' .. '\\cr')
     menu.close_x:font(st.font); menu.close_x:size(fs); menu.close_x:show()
@@ -1326,7 +1379,7 @@ local function menu_layout()
     end
 
     local hv = menu.hover
-    if type(hv) == 'table' then
+    if type(hv) == 'table' and menu.revealed then
         slab_put(menu.hl, hv.x, hv.y, hv.w, hv.h, {255, 255, 255}, 40)
     else
         menu.hl:hide()
@@ -1334,22 +1387,48 @@ local function menu_layout()
     menu.align_frames = math.max(menu.align_frames or 0, 3)
 end
 
+-- The window's pieces are made once, when it opens, and kept: paging, searching and ticking only change
+-- their text. It stays see-through until all its text has been drawn and measured (Windower takes a moment
+-- with a lot of new text), so it never shows up as an empty box first.
+local MENU_POOL = 72            -- lines made up front: enough for the biggest page
+local function menu_reveal()
+    if menu.revealed or not menu.objs then return end
+    menu.revealed = true
+    for _, t in ipairs(menu.labels) do t:alpha(255); t:stroke_alpha(200) end
+    menu_layout()
+end
 local function menu_build()
-    menu_destroy()
-    menu.objs = {}
     local function keep(o) menu.objs[#menu.objs + 1] = o; return o end
-    -- made in this order, so each is drawn over the one before
-    if not slab_m then menu.probe = probe_make(keep) end   -- measures slab text, once
-    menu.frame = keep(slab())
-    menu.inner = keep(slab())
-    menu.bar = keep(slab())
-    menu.hl = keep(slab())
-    menu.title = keep(label())
-    menu.close_x = keep(label())
-    menu.cols = menu.mode == 'cur' and cur_entries() or menu_entries()
-    for _, col in ipairs(menu.cols) do
-        for _, e in ipairs(col) do e.t = keep(label()) end
+    local function hidden_label()
+        local t = keep(label())
+        if not menu.revealed then t:alpha(0); t:stroke_alpha(0) end
+        menu.labels[#menu.labels + 1] = t
+        return t
     end
+    if not menu.objs then
+        menu.objs, menu.pool, menu.labels, menu.revealed = {}, {}, {}, false
+        menu.reveal_at = os.clock() + 1.5
+        -- made in this order, so each is drawn over the one before
+        if not slab_m then menu.probe = probe_make(keep) end   -- measures slab text, once
+        menu.frame = keep(slab())
+        menu.inner = keep(slab())
+        menu.bar = keep(slab())
+        menu.hl = keep(slab())
+        menu.title = hidden_label()
+        menu.close_x = hidden_label()
+        for i = 1, MENU_POOL do menu.pool[i] = hidden_label() end
+    end
+    menu.hover, menu.press = nil, nil
+    menu.cols = (menu.mode == 'cur' and cur_entries()) or (menu.mode == 'cpop' and cpop_entries()) or menu_entries()
+    local n = 0
+    for _, col in ipairs(menu.cols) do
+        for _, e in ipairs(col) do
+            n = n + 1
+            if not menu.pool[n] then menu.pool[n] = hidden_label() end
+            e.t = menu.pool[n]
+        end
+    end
+    for i = n + 1, #menu.pool do menu.pool[i]:hide() end
     menu.align_frames = 10
     menu_layout()
 end
@@ -1383,12 +1462,14 @@ local function menu_align()
         end
     end
     if not measured then return end
+    if not menu.revealed then menu.cw = nil end      -- (widths from the first measuring)
     menu.cw = menu.cw or {}
     local changed = false
     for c = 1, #menu.cols do
         if not menu.cw[c] or math.abs(menu.cw[c] - need[c]) > 2 then menu.cw[c] = need[c]; changed = true end
     end
     if changed then menu_layout() end
+    if not menu.revealed then menu_reveal() end
 end
 
 local function menu_item_at(x, y)
@@ -1413,11 +1494,12 @@ local function menu_close()
     menu_destroy()
     redraw()
 end
-local function menu_open(mode)
+local function menu_open(mode, target, mx, my)
     if not ui then return end
     if menu.mode ~= mode then menu.cw = nil end
-    menu.mode = mode
-    if mode == 'cur' then menu.page = 1; request_currencies(true, true) end
+    menu.mode, menu.typing = mode, false
+    if mode == 'cur' then menu.page, menu.search = 1, ''; request_currencies(true, true) end
+    if mode == 'cpop' then menu.target, menu.ppos = target, {x = (mx or 300) + 8, y = (my or 300) - 10} end
     menu.open = true
     redraw()
     menu_build()
@@ -1449,12 +1531,41 @@ local function menu_activate(e)
         return
     end
     if e.sync then sync_now(); return end
-    if e.light then                                 -- pages, asking the game, switching windows: no settings changed
-        e.act(); menu_build(); return
+    if not e.search then menu.typing = false end
+    if e.light then                                 -- pages, searching, switching windows: no settings changed
+        local was = menu.mode
+        e.act()
+        if menu.mode ~= was then menu.cw = nil end
+        menu_build(); return
     end
     e.act()
-    apply_change(true)
-    if menu.open then menu_build() end
+    apply_change(not e.keep_panel and not e.done)    -- (the panel sees for itself what changed)
+    if e.done then menu_close(); return end         -- a right-click choice: done
+    if menu.open then
+        if e.keep_panel and not e.restructure then menu_layout() else menu_build() end   -- a tick: just the tick
+    end
+end
+
+-- typing into the currencies window's search
+local MKEYS = {[57] = ' ', [12] = '-', [52] = '.', [40] = "'"}
+do
+    for _, rk in ipairs({{2, '1234567890'}, {16, 'qwertyuiop'}, {30, 'asdfghjkl'}, {44, 'zxcvbnm'}}) do
+        for i = 1, #rk[2] do MKEYS[rk[1] + i - 1] = rk[2]:sub(i, i) end
+    end
+end
+local function menu_type(dik, down)
+    if dik == 42 or dik == 54 or dik == 29 or dik == 157 then return false end
+    if not down then return true end
+    if dik == 1 then menu.typing, menu.search = false, ''              -- Esc: clear and stop
+    elseif dik == 28 or dik == 156 then menu.typing = false            -- Enter: keep it
+    elseif dik == 14 then menu.search = (menu.search or ''):sub(1, -2)
+    else
+        local ch = MKEYS[dik]
+        if ch and #(menu.search or '') < 30 then menu.search = (menu.search or '') .. ch end
+    end
+    menu.page = 1
+    menu_build()
+    return true                                     -- the game doesn't see keys while you type here
 end
 
 ----------------------------------------------------------------------------- mouse: drag to move, Ctrl + wheel to resize, right-click for the menu
@@ -3712,13 +3823,17 @@ windower.register_event('mouse', function(t, x, y, delta, blocked)
     if t == 4 and on_panel(x, y) then
         local peer = pv.peer_name_at(x, y)
         if peer then pv.chooser(peer, x, y); return true end           -- a strip box: which of their bags to see
-        if menu.open and menu.mode ~= 'cur' then menu_close() else menu_open() end
+        local ri = row_at(x, y)
+        local rk = ri and rows[ri] and rows[ri].key
+        if rk and rk:sub(1, 4) == 'cur:' then menu_open('cpop', {l = rows[ri].cur, where = 'gil'}, x, y); return true end
+        if menu.open and menu.mode == nil then menu_close() else menu_open() end
         return true
     end
     if (t == 5 or t == 6) and on_panel(x, y) then return true end
     -- a currency in a box of its own: drag it, Ctrl + wheel to resize, right-click or double-click for all currencies
     if t == 4 and own_at(x, y) then
-        if menu.open and menu.mode == 'cur' then menu_close() else menu_open('cur') end
+        local d = orows[own_at(x, y)]
+        if d then menu_open('cpop', {l = d.cur, where = 'own'}, x, y) end
         return true
     end
     if (t == 5 or t == 6) and own_at(x, y) then return true end
@@ -3804,6 +3919,7 @@ end)
 -- Ctrl held? (left 29 / right 157) - each game window only hears its own keyboard
 windower.register_event('keyboard', function(dik, down)
     if dik == 29 or dik == 157 then ctrl_down = down end
+    if st and menu.open and menu.typing and menu_type(dik, down) then return true end
     if st and pv.key(dik, down) then return true end                -- Esc closes the bag window first
     if dik == 1 and menu.open then                  -- Esc closes the menu
         if down then menu_close() end
@@ -3822,6 +3938,7 @@ windower.register_event('prerender', function()
     if menu.open then
         if geo.x and menu.gkey ~= ('%d,%d,%d,%d'):format(geo.x, geo.y, geo.w, geo.h) then menu_layout() end   -- the panel moved or changed size
         if (menu.align_frames or 0) > 0 then menu.align_frames = menu.align_frames - 1; menu_align() end
+        if not menu.revealed and menu.reveal_at and now > menu.reveal_at then menu_reveal() end
     end
 
     if gil_t and now - gil_t > 4 then             -- the +/- gil note has had its time
@@ -3890,7 +4007,7 @@ windower.register_event('incoming chunk', function(id, data)
     if id == 0x113 or id == 0x118 then              -- currency menu data
         take_currency_packet(id, data)
         snapshot = ''
-        if menu.open and menu.mode == 'cur' then coroutine.schedule(function() if menu.open and menu.mode == 'cur' then menu_build() end end, 0.1) end
+        if menu.open and menu.mode then coroutine.schedule(function() if menu.open and menu.mode then menu_build() end end, 0.1) end
     elseif id == 0x00A then                         -- finished zoning
         zoning = false
         last_gil = nil                              -- don't count the first gil read after a zone as a change
