@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.31.0'
+_addon.version = '1.31.1'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -3442,6 +3442,7 @@ local pv = {};
 
     function pv.tick()
         pv.frame = (pv.frame or 0) + 1
+        if wdrag and wdrag.nx then pv.drag_step() end    -- the window being moved: once per frame
         if w.poof and U and U.poof then                 -- the drop animation
             local pf = w.poof
             local f = math.floor((os.clock() - pf.t0) / POOF_STEP) + 1
@@ -4007,27 +4008,36 @@ local pv = {};
         pv.decorate()
     end
 
+    -- one step of moving the window: the pieces on show are shifted by the distance moved; nothing is
+    -- rebuilt or measured (hidden ones are placed by the full layout that follows when it's let go)
+    function pv.drag_step()
+        if not wdrag or not wdrag.nx or not geo_w or not U then return end
+        local ddx, ddy = wdrag.nx - geo_w.x, wdrag.ny - geo_w.y
+        wdrag.nx, wdrag.ny = nil, nil
+        if ddx == 0 and ddy == 0 then return end
+        for _, o in ipairs(U.all) do
+            if o:visible() then
+                local ox, oy = o:pos()
+                if ox then o:pos(ox + ddx, oy + ddy) end
+            end
+        end
+        geo_w.x, geo_w.y = geo_w.x + ddx, geo_w.y + ddy
+        st.peerwin.x, st.peerwin.y = geo_w.x, geo_w.y
+    end
+
     -- the mouse: returns true when the window or a pop-up used it
     function pv.mouse(t, x, y, delta, ctrl)
         if not w.open and not pop then return false end
         if wdrag then
             if t == 0 then
-                -- moving: every piece is shifted by the distance moved; nothing is rebuilt or measured
-                -- (a full layout follows when the window is let go)
+                -- moving: only remember where it should go. The mouse can report hundreds of moves a
+                -- second, so the pieces are shifted once per frame (pv.tick), not once per move
                 local ws = windower.get_windower_settings()
-                local nx = math.max(0, math.min(x - wdrag.dx, ws.ui_x_res - geo_w.w))
-                local ny = math.max(0, math.min(y - wdrag.dy, ws.ui_y_res - geo_w.h))
-                local ddx, ddy = nx - geo_w.x, ny - geo_w.y
-                if (ddx ~= 0 or ddy ~= 0) and U then
-                    for _, o in ipairs(U.all) do
-                        local ox, oy = o:pos()
-                        if ox then o:pos(ox + ddx, oy + ddy) end
-                    end
-                    geo_w.x, geo_w.y = nx, ny
-                    st.peerwin.x, st.peerwin.y = nx, ny
-                end
+                wdrag.nx = math.max(0, math.min(x - wdrag.dx, ws.ui_x_res - geo_w.w))
+                wdrag.ny = math.max(0, math.min(y - wdrag.dy, ws.ui_y_res - geo_w.h))
                 return true
             elseif t == 2 then
+                pv.drag_step()
                 wdrag = nil; pv.align_frames = math.max(pv.align_frames or 0, 2)
                 if geo_w then st.peerwin.x, st.peerwin.y = geo_w.x, geo_w.y end
                 save(); layout()
