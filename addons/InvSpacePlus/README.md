@@ -18,6 +18,7 @@ A reworked **InvSpace** (original by Kenshi). It shows how full your bags are, p
 - **Alert** when a bag fills up: a red chat line and/or a chime. Inventory only by default
 - **Auto-hide**: the panel only shows while a bag is nearly full
 - **Currency boxes** next to gil (sparks, accolades, bayld, any currency in the game's menus). Sparks and accolades turn orange near the 99,999 cap and red at it
+- **Double-click Gil** (or a currency box) for a window listing every currency with its total, 40 to a page (the ones at 0 hidden unless you untick that). Each has two ticks: **under Gil** puts it in the panel as before, **own box** gives it a box of its own that you can drag anywhere and resize with Ctrl + mouse wheel. Right-click or double-click an own box to bring the window back
 - **Other characters' inventory**: a strip of small boxes above the panel, one per character you have logged in (`Al 12` = a character whose name starts with Al, 12 free), coloured green, orange or red like the bags. Turn it on for one character (`//isp others` or the right-click menu), or for all of them at once (`//isp others all on|off`, or the menu's "...for all characters" lines). Each character's strip shows everyone except itself. Each game window tells the others its own inventory count through Windower's IPC messages (local to your PC, no shared file); a character drops off the strip when it logs out or isn't heard from for a minute. Demo mode shows made-up names
 - Gil changes show for a few seconds as +/- in the gil box
 - All 8 wardrobes, optionally combined into one "Wardrobes" box
@@ -56,7 +57,7 @@ Click a box in the other-characters strip (e.g. `Ty`) to open that character's *
 The icons are in `icons/` (32×32 PNG). Replace any of them with your own picture under the same name. A currency uses `icons/<name>.png` if that file exists (e.g. `sparks.png`, `accolades.png`, `bayld.png`); otherwise it uses `currency.png`. The alert chime is `sounds/full.wav`.
 
 ## Currencies
-The game only sends currency totals when you open its Currencies menu. InvSpacePlus asks for them the same way (the request the menu itself sends) when you log in, after each zone, and when you add a currency or type `//isp currency refresh`. It only asks for a menu's data when you show a currency from that menu. Opening the Currencies menu in game also updates the boxes.
+The game only sends currency totals when you open its Currencies menu. InvSpacePlus asks for them the same way (the request the menu itself sends) when you log in, after each zone, and when you add a currency or type `//isp currency refresh`. It only asks for a menu's data when you show a currency from that menu (the all-currencies window asks for both). Opening the Currencies menu in game also updates the boxes.
 
 ## Commands (`//isp` or `//invspaceplus`)
 | Command | What it does |
@@ -67,6 +68,7 @@ The game only sends currency totals when you open its Currencies menu. InvSpaceP
 | `combine` | Show all wardrobes in one box |
 | `total` | The "Carried" box |
 | `currency add <name>` / `remove <name>` / `find <text>` / `list` / `refresh` | Currency boxes |
+| `currency` / `currency box <name>` | The all-currencies window / a currency in its own box, on or off |
 | `alert <off\|chat\|sound\|both>` / `alert bags <inventory\|carried\|all>` / `alert at <full\|warn>` / `alert test` | Full-bag alert |
 | `view <name\|me> [inventory\|satchel\|sack\|case]` | Open a character's bag window |
 | `junk add\|remove\|list <item>` / `protect add\|remove\|list <item>` | The junk and protect lists (item name or ID) |

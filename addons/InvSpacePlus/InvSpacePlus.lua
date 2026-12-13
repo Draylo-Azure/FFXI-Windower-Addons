@@ -39,6 +39,7 @@
       * an alert (chat line and/or chime) when a bag fills up
       * auto-hide: the panel only shows while a bag is nearly full
       * currency boxes (sparks, accolades, bayld...) next to gil
+      * double-click Gil for every currency: show each under Gil or in its own box anywhere on screen
       * gil changes show briefly as +/- in the gil box
       * all 8 wardrobes, optionally combined into one "Wardrobes" box
       * drag the panel any time; Ctrl + mouse wheel over it resizes it
@@ -47,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.22.1'
+_addon.version = '1.23.0'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -214,6 +215,9 @@ local defaults = {
     bags = {inventory = true},
     collapsed = {},             -- box key -> true when folded into a strip
     currencies = {},            -- currency names, in the order shown
+    cur_boxes = {},             -- currency name -> {x, y, size}: shown in its own box, away from the panel
+    curwin = {x = -1, y = -1},  -- where the all-currencies window was left (-1 = beside the panel)
+    cur_hide_zero = true,       -- the all-currencies window leaves out the ones at 0
     locked = false,
     visible = true,
     hide_on_zone = true,
@@ -285,6 +289,7 @@ local function sanitize()
     st.menu.scale = math.max(0.6, math.min(1.8, tonumber(st.menu.scale) or 1))
     st.peerwin.scale = math.max(0.6, math.min(1.8, tonumber(st.peerwin.scale) or 1))
     st.size = math.max(14, math.min(60, st.size))
+    for _, b in pairs(st.cur_boxes) do b.size = math.max(14, math.min(60, tonumber(b.size) or st.size)) end
 end
 
 -- settings loaded from a file: the plain values go over the defaults; the open-ended lists are taken whole
@@ -294,6 +299,14 @@ local function from_file(t)
     -- (boxes folded by a click in 1.1 - 1.5.0 open again: folding was taken out)
     s.currencies = {}
     if type(t.currencies) == 'table' then for _, l in ipairs(t.currencies) do if type(l) == 'string' then s.currencies[#s.currencies + 1] = l end end end
+    s.cur_boxes = {}
+    if type(t.cur_boxes) == 'table' then
+        for l, b in pairs(t.cur_boxes) do
+            if type(l) == 'string' and type(b) == 'table' then
+                s.cur_boxes[l] = {x = tonumber(b.x) or 300, y = tonumber(b.y) or 300, size = tonumber(b.size) or s.size}
+            end
+        end
+    end
     for _, k in ipairs({'junk', 'protect'}) do                  -- item id lists
         s[k] = {}
         if type(t[k]) == 'table' then for _, id in ipairs(t[k]) do if tonumber(id) then s[k][#s[k] + 1] = tonumber(id) end end end
@@ -451,6 +464,21 @@ local function current_rows(info)
     return rows
 end
 
+-- the currencies shown in boxes of their own, anywhere on the screen (sorted, so they keep their order)
+local function own_rows()
+    local list = {}
+    for l, b in pairs(st.cur_boxes) do list[#list + 1] = l end
+    table.sort(list)
+    local out = {}
+    for _, l in ipairs(list) do
+        local own = norm(cur_short(l))
+        local icon = windower.file_exists(ICONS .. own .. '.png') and own or 'currency'
+        local v = demo and (demo_cur[l] or 1234) or cur_values[l]
+        out[#out + 1] = {key = 'own:' .. l, label = cur_short(l), icon = icon, cur = l, value = v, cap = CAPS[l], box = st.cur_boxes[l]}
+    end
+    return out
+end
+
 local function status_col(r)
     if r.gil then return GOLD end
     if r.cur then
@@ -494,8 +522,9 @@ end
 
 ----------------------------------------------------------------------------- currency requests
 local last_request = 0
-local function request_currencies(force)
-    if not st or demo or #st.currencies == 0 then return end
+local function request_currencies(force, all)
+    if not st or demo then return end
+    if not all and #st.currencies == 0 and next(st.cur_boxes) == nil then return end
     if not windower.ffxi.get_info().logged_in then return end
     local now = os.clock()
     if not force and now - last_request < 10 then return end
@@ -503,6 +532,8 @@ local function request_currencies(force)
     cur_index()
     local need = {}
     for _, l in ipairs(st.currencies) do if CUR_PKT[l] then need[CUR_PKT[l]] = true end end
+    for l in pairs(st.cur_boxes) do if CUR_PKT[l] then need[CUR_PKT[l]] = true end end
+    if all then need[0x113], need[0x118] = true, true end
     for id in pairs(need) do packets.inject(packets.new('outgoing', REQUEST[id])) end
 end
 
@@ -518,6 +549,8 @@ end
 ----------------------------------------------------------------------------- ui objects
 local ui = nil
 local rows = {}             -- what the boxes show, same order as ui.rows
+local orows = {}            -- the currencies in boxes of their own, same order as ui.own
+local own_w = {}            -- measured width of each of those boxes
 local signature = ''        -- which boxes exist; a change means rebuild
 local snapshot = ''         -- what they last showed; no change means nothing to redraw
 local zoning, cutscene = false, false
@@ -621,6 +654,19 @@ local function build()
         r.name = keep(label())
         r.num = keep(label())
         ui.rows[i] = r
+    end
+    ui.own = {}
+    for i, d in ipairs(orows) do
+        local r = {edge = {}}
+        r.bg = keep(rect())
+        r.card = keep(rect())
+        r.fill = keep(rect())
+        for e = 1, 4 do r.edge[e] = keep(rect()) end
+        r.icon = keep(picture())
+        if windower.file_exists(ICONS .. d.icon .. '.png') then r.icon:path(ICONS .. d.icon .. '.png'); r.has_icon = true end
+        r.name = keep(label())
+        r.num = keep(label())
+        ui.own[i] = r
     end
     ui.peers = {}
     for i = 1, #peer_list do
@@ -791,13 +837,70 @@ local function redraw()
         end
         geo.sx, geo.sy, geo.sw, geo.sh = sx - pg - total, sy, total, ph
     end
+
+    -- currencies in boxes of their own: each where it was dragged, each its own size (Ctrl + wheel over it)
+    local ovis = ui ~= nil and st.visible and not zoning and not cutscene
+    for i, d in ipairs(orows) do
+        local r, bx = ui.own[i], d.box
+        local osz = bx.size or size
+        local ok = osz / 22
+        local orbw = st.boxes.style ~= 'off' and math.max(1, math.floor(st.boxes.width * ok + 0.5)) or 0
+        local obw = math.max(1, math.floor(2 * ok + 0.5))
+        local ow = own_w[d.key] or math.floor(osz * 7)
+        local tw, th = ow + obw * 2, osz + obw * 2
+        bx.x = math.max(0, math.min(bx.x, ws.ui_x_res - tw))
+        bx.y = math.max(0, math.min(bx.y, ws.ui_y_res - th))
+        r.ox, r.oy, r.ow, r.oh = bx.x, bx.y, tw, th
+        local rx, ry = bx.x + obw, bx.y + obw
+        r.x, r.y, r.w, r.h, r.k, r.rbw = rx, ry, ow, osz, ok, orbw
+        local c = status_col(d)
+        r.bg:color(b.red, b.green, b.blue); r.bg:alpha(b.on and b.alpha or 0)
+        place(r.bg, bx.x, bx.y, tw, th, ovis)
+        r.card:color(st.bg.red, st.bg.green, st.bg.blue); r.card:alpha(math.max(st.bg.alpha, 200))
+        place(r.card, rx, ry, ow, osz, ovis)
+        for e = 1, 4 do r.edge[e]:color(c[1], c[2], c[3]); r.edge[e]:alpha(st.boxes.alpha) end
+        local eon = ovis and orbw > 0
+        place(r.edge[1], rx, ry, ow, orbw, eon)
+        place(r.edge[2], rx, ry + osz - orbw, ow, orbw, eon)
+        place(r.edge[3], rx, ry + orbw, orbw, osz - orbw * 2, eon)
+        place(r.edge[4], rx + ow - orbw, ry + orbw, orbw, osz - orbw * 2, eon)
+        local fw = math.floor((ow - orbw * 2) * fill_ratio(d) + 0.5)
+        r.fill:color(c[1], c[2], c[3]); r.fill:alpha(st.bar_alpha)
+        place(r.fill, rx + orbw, ry + orbw, fw, osz - orbw * 2, ovis and fw > 0 and st.bar == 'full')
+        local oisz = math.max(8, math.floor((osz - orbw * 2) * 0.82 + 0.5))
+        local icon_on = st.icons and r.has_icon
+        local ip = math.floor(4 * ok + 0.5) + orbw
+        place(r.icon, rx + ip, ry + math.floor((osz - oisz) / 2), oisz, oisz, ovis and icon_on)
+        r.tx = rx + ip + (icon_on and (oisz + math.floor(5 * ok + 0.5)) or math.floor(2 * ok + 0.5))
+        local covered = under_bagwin(rx, ry, ow, osz)
+        local ofs = math.max(6, math.floor(osz * 0.45 + 0.5))
+        for _, t in ipairs({r.name, r.num}) do
+            t:font(st.font); t:size(ofs)
+            if ovis and not covered then t:show() else t:hide() end
+        end
+        r.name:text(d.label)
+        r.num:text(cs(c) .. (d.value and comma(d.value) or '...') .. '\\cr')
+    end
     align_frames = 10
 end
 
 -- text sits by its measured size: names after the icon, numbers on the right, both centred in the box.
 -- Also widens or narrows the panel to fit the widest line.
 local function align()
-    if not ui or not shown() then return end
+    if not ui then return end
+    if not shown() then
+        for i, r in ipairs(ui.own or {}) do
+            local d = orows[i]
+            local nw, nh = r.name:extents()
+            local mw, mh = r.num:extents()
+            if d and r.x and nw and nw > 0 and mw and mw > 0 then
+                local otp = math.floor(6 * r.k + 0.5) + r.rbw
+                r.name:pos(r.tx, r.y + math.floor((r.h - nh) / 2))
+                r.num:pos(r.x + r.w - otp - mw, r.y + math.floor((r.h - mh) / 2))
+            end
+        end
+        return
+    end
     local tp = math.floor(6 * geo.k + 0.5) + geo.rbw
     local need, measured, any = 0, true, false
     for _, r in ipairs(ui.rows) do
@@ -810,6 +913,20 @@ local function align()
             need = math.max(need, (r.tx - r.x) + (nw or 0) + (mw or 0) + tp + math.floor(14 * geo.k))
         end
     end
+    local ochanged = false
+    for i, r in ipairs(ui.own or {}) do
+        local d = orows[i]
+        local nw, nh = r.name:extents()
+        local mw, mh = r.num:extents()
+        if d and r.x and nw and nw > 0 and mw and mw > 0 then
+            local otp = math.floor(6 * r.k + 0.5) + r.rbw
+            r.name:pos(r.tx, r.y + math.floor((r.h - nh) / 2))
+            r.num:pos(r.x + r.w - otp - mw, r.y + math.floor((r.h - mh) / 2))
+            local need_w = (r.tx - r.x) + nw + mw + otp + math.floor(14 * r.k)
+            if not own_w[d.key] or math.abs(own_w[d.key] - need_w) > 2 then own_w[d.key] = need_w; ochanged = true end
+        end
+    end
+    if ochanged then redraw(); return end
     local pchanged = false
     for _, e in ipairs(ui.peers or {}) do
         local tw, th = e.t:extents()
@@ -834,6 +951,7 @@ local function refresh()
     local info = read_info()
     if not zoning then check_alerts(info) end
     local new = current_rows(info)
+    local onew = own_rows()
 
     -- tell the other game windows this character's inventory: when it changes, and every 15 s
     local now = os.clock()
@@ -883,11 +1001,15 @@ local function refresh()
         sig[#sig + 1] = d.key
         snap[#snap + 1] = d.key .. ':' .. tostring(d.gil or d.value or (d.count and (d.count .. '/' .. d.max)))
     end
+    for _, d in ipairs(onew) do
+        sig[#sig + 1] = d.key
+        snap[#snap + 1] = d.key .. ':' .. tostring(d.value) .. '@' .. d.box.x .. ',' .. d.box.y .. ',' .. d.box.size
+    end
     local pn, pc = {}, {}
     for _, p in ipairs(plist) do pn[#pn + 1] = p.name; pc[#pc + 1] = p.count .. '/' .. p.max end
     sig = table.concat(sig, ',') .. '|' .. table.concat(pn, ',')
     snap = table.concat(snap, ',') .. (gil_t and ('|' .. gil_delta) or '') .. (warn and '|w' or '') .. '|' .. table.concat(pc, ',')
-    rows = new
+    rows, orows = new, onew
     if sig ~= signature or not ui then
         signature, snapshot = sig, snap
         build(); redraw()
@@ -980,7 +1102,81 @@ local function menu_entries()
                 else st.currencies[#st.currencies + 1] = l; request_currencies(true) end
             end})
     end
-    add(3, {kind = 'note', text = 'Others: //isp currency add <name>'})
+    add(3, {kind = 'act', text = 'All currencies... (or double-click Gil)', light = true,
+        act = function() menu.mode, menu.cw, menu.page = 'cur', nil, 1; request_currencies(true, true) end})
+    return cols
+end
+
+-- the all-currencies window (double-click Gil): every currency the game's two currency menus hold, 40 to a page,
+-- each with a tick for 'under Gil' (a box in the panel, as before) and one for 'own box' (a box of its own,
+-- dragged anywhere). Both can be on.
+local CUR_PER = 20             -- lines in each half of a page
+local function cur_entries()
+    cur_index()
+    local list = {}
+    for _, l in ipairs(CUR_LABELS) do
+        local v = demo and (demo_cur[l] or ((#l * 1373) % 4000)) or cur_values[l]
+        if not (st.cur_hide_zero and v == 0) then list[#list + 1] = {l = l, v = v} end
+    end
+    local pages = math.max(1, math.ceil(#list / (CUR_PER * 2)))
+    menu.page = math.max(1, math.min(menu.page or 1, pages))
+    local cols = {{}, {}, {}, {}, {}, {}}
+    local function add(c, e) cols[c][#cols[c] + 1] = e end
+    local base = (menu.page - 1) * CUR_PER * 2
+    local used = math.min(CUR_PER * 2, #list - base)
+    for g = 0, (used > CUR_PER and 1 or 0) do
+        add(g * 3 + 1, {kind = 'head', text = 'Currency'})
+        add(g * 3 + 2, {kind = 'head', text = 'Under Gil'})
+        add(g * 3 + 3, {kind = 'head', text = 'Own box'})
+        for r = 1, CUR_PER do
+            local it = list[base + g * CUR_PER + r]
+            if it then
+                local l = it.l
+                local function index()
+                    for i, c in ipairs(st.currencies) do if c == l then return i end end
+                end
+                add(g * 3 + 1, {kind = 'cur', text = cur_short(l), value = it.v, cap = CAPS[l]})
+                add(g * 3 + 2, {kind = 'check', text = 'under Gil', on = function() return index() ~= nil end,
+                    act = function()
+                        local i = index()
+                        if i then table.remove(st.currencies, i); st.collapsed['cur:' .. l] = nil
+                        else st.currencies[#st.currencies + 1] = l end
+                    end})
+                add(g * 3 + 3, {kind = 'check', text = 'own box', on = function() return st.cur_boxes[l] ~= nil end,
+                    act = function()
+                        if st.cur_boxes[l] then st.cur_boxes[l] = nil
+                        else                                -- starts just under the panel, below any others
+                            local n = 0
+                            for _ in pairs(st.cur_boxes) do n = n + 1 end
+                            st.cur_boxes[l] = {x = geo.x or 300, y = (geo.y or 300) + (geo.h or 100) + 8 + n * (st.size + 10), size = st.size}
+                        end
+                    end})
+            elseif g == 0 and used > 0 then
+                for c = 1, 3 do add(c, {kind = 'note', blank = true, text = ''}) end
+            end
+        end
+    end
+    if used <= 0 then add(1, {kind = 'note', text = st.cur_hide_zero and 'Nothing above 0 yet.' or 'Waiting for the game...'}) end
+    -- the last line, under the first half: hide zeros, pages, refresh, close
+    local n = 0
+    for c = 1, #cols do n = math.max(n, #cols[c]) end
+    for c = 1, 3 do while #cols[c] < n do add(c, {kind = 'note', blank = true, text = ''}) end end
+    add(1, {kind = 'check', text = 'Hide the ones at 0', on = function() return st.cur_hide_zero end,
+        act = function() st.cur_hide_zero = not st.cur_hide_zero end})
+    add(2, {kind = 'act', text = '< Prev', light = true, act = function() menu.page = (menu.page or 1) - 1 end})
+    add(3, {kind = 'act', text = ('Next >    page %d/%d'):format(menu.page, pages), light = true,
+        act = function() menu.page = (menu.page or 1) + 1 end})
+    if #cols[4] > 0 then
+        for c = 4, 6 do while #cols[c] < n do add(c, {kind = 'note', blank = true, text = ''}) end end
+        add(4, {kind = 'act', text = 'Ask the game again', light = true, act = function() request_currencies(true, true) end})
+        add(5, {kind = 'act', text = 'Settings menu', light = true, act = function() menu.mode, menu.cw = nil, nil end})
+        add(6, {kind = 'act', text = 'Close', close = true})
+    else
+        cols[4], cols[5], cols[6] = nil, nil, nil
+        add(1, {kind = 'act', text = 'Ask the game again', light = true, act = function() request_currencies(true, true) end})
+        add(2, {kind = 'act', text = 'Settings menu', light = true, act = function() menu.mode, menu.cw = nil, nil end})
+        add(3, {kind = 'act', text = 'Close', close = true})
+    end
     return cols
 end
 
@@ -1047,6 +1243,7 @@ local function probe_read(pr)
     return false
 end
 
+local function mpos() return menu.mode == 'cur' and st.curwin or st.menu end
 local function menu_layout()
     if not menu.objs or not geo.x then return end
     local ms = st.size * st.menu.scale                             -- the menu's own size (Ctrl + wheel over it)
@@ -1062,14 +1259,18 @@ local function menu_layout()
         cw[c] = (menu.cw and menu.cw[c]) or math.floor(ms * 7)
         total_w = total_w + cw[c]
     end
+    local function gap_after(c) return (menu.mode == 'cur' and c == 3) and cgap * 3 or cgap end
+    local gaps = 0
+    for c = 1, #menu.cols - 1 do gaps = gaps + gap_after(c) end
     local th = mh + math.floor(p / 2)                              -- title bar
-    local w = bw * 2 + p * 2 + total_w + cgap * (#menu.cols - 1)
+    local w = bw * 2 + p * 2 + total_w + gaps
     local h = bw * 2 + p * 2 + th + rows_n * mh
 
     local ws = windower.get_windower_settings()
     local x, y
-    if st.menu.x >= 0 then                                         -- where you dragged it
-        x, y = st.menu.x, st.menu.y
+    local mp = mpos()
+    if mp.x >= 0 then                                              -- where you dragged it
+        x, y = mp.x, mp.y
     else                                                           -- beside the panel, on whichever side has room
         x = geo.x + geo.w + 6
         if x + w > ws.ui_x_res then x = geo.x - w - 6 end
@@ -1087,7 +1288,7 @@ local function menu_layout()
     slab_put(menu.bar, x + bw, y + bw, w - bw * 2, th, {math.floor(b.red * 0.35), math.floor(b.green * 0.35), math.floor(b.blue * 0.35)}, 255)
 
     -- title bar: a strip to drag by, the name, and an X to close
-    menu.title:text(cs(GOLD) .. 'InvSpacePlus' .. '\\cr' .. cs(GREY) .. '  drag to move, Ctrl + wheel to resize' .. '\\cr')
+    menu.title:text(cs(GOLD) .. (menu.mode == 'cur' and 'Currencies' or 'InvSpacePlus') .. '\\cr' .. cs(GREY) .. '  drag to move, Ctrl + wheel to resize' .. '\\cr')
     menu.title:font(st.font); menu.title:size(math.max(6, fs - 1)); menu.title:show()
     menu.close_x:text(cs(menu.hover == 'x' and RED or GREY) .. 'X' .. '\\cr')
     menu.close_x:font(st.font); menu.close_x:size(fs); menu.close_x:show()
@@ -1101,7 +1302,15 @@ local function menu_layout()
             e.x, e.y, e.w, e.h = cx - math.floor(p / 2), ey, cw[c] + p, mh
             e.tx = cx
             local body
-            if e.kind == 'check' then
+            if e.blank then
+                body = ''
+            elseif e.kind == 'cur' then
+                local vc = TEAL
+                if e.value == nil then vc = GREY
+                elseif e.cap and e.value >= e.cap then vc = RED
+                elseif e.cap and e.value >= e.cap * 0.9 then vc = ORANGE end
+                body = e.text .. '  ' .. cs(vc) .. (e.value and comma(e.value) or '...') .. '\\cr'
+            elseif e.kind == 'check' then
                 local on = e.on()
                 local tick = on and (cs(e.dim and GREY or GREEN) .. '[x]' .. '\\cr') or (cs(GREY) .. '[ ]' .. '\\cr')
                 body = tick .. ' ' .. (e.dim and (cs(GREY) .. e.text .. '\\cr') or e.text)
@@ -1111,9 +1320,9 @@ local function menu_layout()
             end
             e.t:text(body)
             e.t:font(st.font); e.t:size(e.kind == 'note' and math.max(6, fs - 2) or fs)
-            e.t:show()
+            if e.blank then e.t:hide() else e.t:show() end
         end
-        cx = cx + cw[c] + cgap
+        cx = cx + cw[c] + gap_after(c)
     end
 
     local hv = menu.hover
@@ -1137,7 +1346,7 @@ local function menu_build()
     menu.hl = keep(slab())
     menu.title = keep(label())
     menu.close_x = keep(label())
-    menu.cols = menu_entries()
+    menu.cols = menu.mode == 'cur' and cur_entries() or menu_entries()
     for _, col in ipairs(menu.cols) do
         for _, e in ipairs(col) do e.t = keep(label()) end
     end
@@ -1164,7 +1373,8 @@ local function menu_align()
         need[c] = 0
         for _, e in ipairs(col) do
             local tw, th = e.t:extents()
-            if tw and tw > 0 then
+            if e.blank then
+            elseif tw and tw > 0 then
                 e.t:pos(e.tx, e.y + math.floor((e.h - th) / 2))
                 need[c] = math.max(need[c], (e.tx - e.x) + tw)
             else
@@ -1203,8 +1413,11 @@ local function menu_close()
     menu_destroy()
     redraw()
 end
-local function menu_open()
+local function menu_open(mode)
     if not ui then return end
+    if menu.mode ~= mode then menu.cw = nil end
+    menu.mode = mode
+    if mode == 'cur' then menu.page = 1; request_currencies(true, true) end
     menu.open = true
     redraw()
     menu_build()
@@ -1236,6 +1449,9 @@ local function menu_activate(e)
         return
     end
     if e.sync then sync_now(); return end
+    if e.light then                                 -- pages, asking the game, switching windows: no settings changed
+        e.act(); menu_build(); return
+    end
     e.act()
     apply_change(true)
     if menu.open then menu_build() end
@@ -1252,6 +1468,15 @@ local function on_panel(x, y)
     return geo.sx ~= nil and x >= geo.sx and x < geo.sx + geo.sw and y >= geo.sy and y < geo.sy + geo.sh
 end
 local panel_click = {t = 0}  -- the last click on one of the panel's own boxes (for a double-click)
+local function own_at(x, y)
+    if not ui or not ui.own or not st.visible or zoning or cutscene then return nil end
+    for i = #ui.own, 1, -1 do
+        local r = ui.own[i]
+        if r.ox and x >= r.ox and x < r.ox + r.ow and y >= r.oy and y < r.oy + r.oh then return i end
+    end
+    return nil
+end
+local opress, odrag = nil, nil     -- a currency box of its own: pressed, being dragged
 local function row_at(x, y)
     if not ui then return nil end
     for i, r in ipairs(ui.rows) do
@@ -2609,6 +2834,9 @@ local pv = {};
         local function k(o) P.all[#P.all + 1] = o; return o end
         if not slab_m and not (U and U.probe) then P.probe = probe_make(k) end
         local pw = math.floor(z.ms * 9)
+        local longest = 0
+        for _, en in ipairs(pop.entries) do if en.text then longest = math.max(longest, #en.text) end end
+        pw = math.max(pw, math.floor(longest * (text_cw[fs] or fs * 0.62) + p * 2 + 4))
         local sh = math.max(4, math.floor(mh / 2))       -- a separator line's row
         local ph = p
         for _, en in ipairs(pop.entries) do ph = ph + (en.sep and sh or mh) end
@@ -3438,13 +3666,15 @@ windower.register_event('mouse', function(t, x, y, delta, blocked)
         end
         if menu.mdrag then                               -- moving the menu
             if t == 0 then
-                st.menu.x, st.menu.y = math.max(0, x - menu.mdrag.dx), math.max(0, y - menu.mdrag.dy)   -- -1 would mean 'beside the panel'
+                local mp = mpos()
+                mp.x, mp.y = math.max(0, x - menu.mdrag.dx), math.max(0, y - menu.mdrag.dy)   -- -1 would mean 'beside the panel'
                 local now = os.clock()
                 if now - (menu.mdrag.t or 0) >= 0.02 then menu.mdrag.t = now; menu_layout() end
                 return true
             elseif t == 2 then
                 menu.mdrag = nil
-                st.menu.x, st.menu.y = menu.geo.x, menu.geo.y        -- where it ended up, kept on screen
+                local mp = mpos()
+                mp.x, mp.y = menu.geo.x, menu.geo.y                  -- where it ended up, kept on screen
                 save(); menu_layout()
                 return true
             end
@@ -3476,16 +3706,46 @@ windower.register_event('mouse', function(t, x, y, delta, blocked)
             return true                                  -- nothing under the menu gets its clicks or wheel
         end
         if t == 0 and menu.hover then menu.hover = nil; menu_layout() end
-        if t == 1 and not on_panel(x, y) then menu_close() end      -- clicked elsewhere: close, and let the click through
+        if t == 1 and not on_panel(x, y) and not own_at(x, y) then menu_close() end      -- clicked elsewhere: close, and let the click through
     end
     -- right button (4 down, 5 up): the menu. Kept from the game, so it doesn't turn the camera.
     if t == 4 and on_panel(x, y) then
         local peer = pv.peer_name_at(x, y)
         if peer then pv.chooser(peer, x, y); return true end           -- a strip box: which of their bags to see
-        if menu.open then menu_close() else menu_open() end
+        if menu.open and menu.mode ~= 'cur' then menu_close() else menu_open() end
         return true
     end
     if (t == 5 or t == 6) and on_panel(x, y) then return true end
+    -- a currency in a box of its own: drag it, Ctrl + wheel to resize, right-click or double-click for all currencies
+    if t == 4 and own_at(x, y) then
+        if menu.open and menu.mode == 'cur' then menu_close() else menu_open('cur') end
+        return true
+    end
+    if (t == 5 or t == 6) and own_at(x, y) then return true end
+    if t == 2 and opress then
+        local was, d = odrag, opress
+        opress, odrag = nil, nil
+        if was then save()
+        else
+            local now = os.clock()
+            if panel_click.key == d.key and now - panel_click.t <= 0.45 then
+                panel_click.key = nil
+                menu_open('cur')
+            else
+                panel_click.key, panel_click.t = d.key, now
+            end
+        end
+        return true
+    end
+    if t == 0 and opress then
+        local bx = st.cur_boxes[opress.cur]
+        if not bx then opress, odrag = nil, nil; return end
+        if not odrag and (math.abs(x - opress.x) > 3 or math.abs(y - opress.y) > 3) then
+            odrag = {dx = opress.x - bx.x, dy = opress.y - bx.y}
+        end
+        if odrag then bx.x, bx.y = x - odrag.dx, y - odrag.dy; dirty = true end
+        return true
+    end
     if t == 2 and press then                        -- left up: finish a drag
         local was_drag, at = drag, press
         press, drag = nil, nil
@@ -3498,9 +3758,10 @@ windower.register_event('mouse', function(t, x, y, delta, blocked)
                 local key = i and rows[i] and rows[i].key
                 local OWN_BAG = {inventory = 'inventory', satchel = 'satchel', sack = 'sack', case = 'case', total = 'inventory'}
                 local now = os.clock()
-                if key and OWN_BAG[key] and panel_click.key == key and now - panel_click.t <= 0.45 then
+                local is_cur = key and (key == 'gil' or key:sub(1, 4) == 'cur:')
+                if key and (OWN_BAG[key] or is_cur) and panel_click.key == key and now - panel_click.t <= 0.45 then
                     panel_click.key = nil
-                    pv.open(me, OWN_BAG[key])
+                    if is_cur then menu_open('cur') else pv.open(me, OWN_BAG[key]) end
                 else
                     panel_click.key, panel_click.t = key, now
                 end
@@ -3517,8 +3778,21 @@ windower.register_event('mouse', function(t, x, y, delta, blocked)
             if drag then st.x, st.y = x - drag.dx, y - drag.dy; dirty = true; return true end
         end
     elseif t == 1 then                              -- left down
+        local oi = not on_panel(x, y) and own_at(x, y)
+        if oi then
+            local d = orows[oi]
+            if d and not st.locked then opress = {x = x, y = y, key = d.key, cur = d.cur} end
+            return true
+        end
         if not st.locked and on_panel(x, y) then press = {x = x, y = y}; return true end
     elseif t == 10 then                             -- wheel
+        local oi = ctrl_down and not on_panel(x, y) and own_at(x, y)
+        if oi and orows[oi] then
+            local bx = orows[oi].box
+            local n = math.max(14, math.min(60, (bx.size or st.size) + (delta > 0 and 1 or -1)))
+            if n ~= bx.size then bx.size = n; own_w[orows[oi].key] = nil; save(); redraw() end
+            return true
+        end
         if ctrl_down and on_panel(x, y) then
             local n = math.max(14, math.min(60, st.size + (delta > 0 and 1 or -1)))
             if n ~= st.size then st.size = n; fit_w = nil; save(); redraw() end
@@ -3594,7 +3868,7 @@ end
 local function stop()
     pv.close()
     if me then windower.send_ipc_message('isp bye ' .. me) end
-    press, drag = nil, nil
+    press, drag, opress, odrag = nil, nil, nil, nil
     menu.open = false
     menu_destroy()
     save()
@@ -3616,6 +3890,7 @@ windower.register_event('incoming chunk', function(id, data)
     if id == 0x113 or id == 0x118 then              -- currency menu data
         take_currency_packet(id, data)
         snapshot = ''
+        if menu.open and menu.mode == 'cur' then coroutine.schedule(function() if menu.open and menu.mode == 'cur' then menu_build() end end, 0.1) end
     elseif id == 0x00A then                         -- finished zoning
         zoning = false
         last_gil = nil                              -- don't count the first gil read after a zone as a change
@@ -3693,7 +3968,7 @@ local function help()
     msg('Drag the panel to move it. Ctrl + mouse wheel over it to resize.')
     msg('Right-click the panel (or //isp menu) for a menu: tick bags, boxes, alerts and currencies on or off.')
     msg('//isp bag <name|all|wardrobes> [on|off]   //isp bags   //isp combine   //isp total')
-    msg('//isp currency add <name> | remove <name> | find <text> | list | refresh')
+    msg('//isp currency add <name> | remove <name> | box <name> | find <text> | list | refresh   //isp currencies (all, in a window)')
     msg('//isp alert <off|chat|sound|both> | alert bags <inventory|carried|all> | alert at <full|warn> | alert test')
     msg('//isp autohide (only show while a bag is nearly full)')
     msg("//isp others [on|off|free|used] | others all [on|off]  (your other characters' inventory, above the panel)")
@@ -3751,8 +4026,23 @@ local function currency_command(a)
     elseif sub == 'refresh' then
         request_currencies(true); msg('Asked the game for your currency totals.')
         return false
+    elseif sub == 'box' then                        -- a box of its own, on or off
+        local hits = cur_find(text)
+        if #hits ~= 1 then msg(#hits == 0 and ('No currency called "' .. text .. '".') or ('Which one? ' .. table.concat(hits, ', ', 1, math.min(8, #hits)))); return false end
+        local l = hits[1]
+        if st.cur_boxes[l] then st.cur_boxes[l] = nil; msg(l .. ': own box off.')
+        else
+            local n = 0
+            for _ in pairs(st.cur_boxes) do n = n + 1 end
+            st.cur_boxes[l] = {x = geo.x or 300, y = (geo.y or 300) + (geo.h or 100) + 8 + n * (st.size + 10), size = st.size}
+            msg(l .. ': own box on. Drag it where you like; Ctrl + wheel over it to resize.')
+            request_currencies(true)
+        end
+        return true
+    elseif sub == '' or sub == 'all' or sub == 'window' then
+        menu_open('cur'); return false
     end
-    msg('//isp currency add <name> | remove <name> | find <text> | list | refresh')
+    msg('//isp currency add <name> | remove <name> | box <name> | find <text> | list | refresh')
     return false
 end
 
