@@ -43,6 +43,7 @@ Click a box in the other-characters strip (e.g. `Ty`) to open that character's *
 - **Sell prices**: junk items show roughly what an NPC would pay for the stack (`[junk ~36g]`), the Toss junk button adds up the junk in that bag, the Junk list shows the price of each item, and the right-click list shows the price per item. Prices come from LandSandBoat's item table (`sellprices.lua`) and can be a little off in game, hence the `~`.
 - **Junk list** and **Protected** (below Refresh) show those lists in the window. Double-click an entry to take it off; click **+ Add item...**, type the item's name (Enter adds it, Esc cancels). While you type there, the game doesn't see the keys. A bag tab goes back to the bag.
 - **Toss junk** (double-click, then double-click again) drops every junk item from that character's inventory, satchel, sack and case, one at a time; also from its safe, safe 2, locker and storage where those can be used (Mog House; next to a Nomad Moogle without the storage).
+- **Auto-toss junk** (off by default; right-click menu or `//isp autotoss on`): junk that *arrives* is dropped by itself, with a chat line saying what went and roughly what it was worth. Only new arrivals count: what you already hold is never touched, and moving items between your own bags doesn't count as arriving. Protected items and Rare/Ex items are never auto-tossed, even if they're on the junk list. Inventory only by default; `//isp autotoss all` (or "...from every carried bag") also watches the satchel, sack, case and unlocked wardrobes. It waits a few seconds after zoning or logging in while the game loads your bags. Each character's window only handles that character's own items.
 - Dropped items go to the game's Recycle Bin, where they can be taken back until you zone or log out.
 - Only the owner's game window ever touches its items: the window you click in asks, and the owner checks the item is still in that slot, not equipped and not protected, then drops it with the same requests the game's menus send. In demo mode nothing is dropped.
 - `//isp anon` (or "Hide names (for videos)" in the right-click menu) swaps every character name shown, in the strip, the window, pop-ups and chat, for a made-up one, so you can record or screenshot your real bags. `//isp demo` makes up the items too.
@@ -68,6 +69,7 @@ The game only sends currency totals when you open its Currencies menu. InvSpaceP
 | `view <name\|me> [inventory\|satchel\|sack\|case]` | Open a character's bag window |
 | `junk add\|remove\|list <item>` / `protect add\|remove\|list <item>` | The junk and protect lists (item name or ID) |
 | `find <part of a name>` | Search every character's bags for an item |
+| `autotoss [on\|off\|inventory\|all]` | Drop junk as it arrives (inventory only, or every carried bag) |
 | `wardrobes [on\|off]` | The Wardrobes tab in the bag window |
 | `others [on\|off\|free\|used]` / `others all [on\|off]` | Your other characters' inventory above the panel, as free slots or used/max |
 | `autohide` | Only show the panel while a bag has `warn` free slots or fewer |

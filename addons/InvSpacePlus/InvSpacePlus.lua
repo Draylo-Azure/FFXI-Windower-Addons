@@ -47,7 +47,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.18.0'
+_addon.version = '1.19.0'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -202,6 +202,8 @@ local defaults = {
     others_show = 'free',       -- free | used
     anon = false,               -- show made-up names for characters (for videos and screenshots)
     wardrobes = false,          -- the bag window also shows a "Wardrobes" tab (view, move, drop, toss junk)
+    autotoss = false,           -- junk that arrives is dropped by itself (never protected or Rare/Ex items)
+    autotoss_all = false,       -- ...from every carried bag (satchel, sack, case, wardrobes too), not just the inventory
     menu = {x = -1, y = -1, scale = 1},     -- where the right-click menu was left (-1 = beside the panel) and its size
     peerwin = {x = -1, y = -1, scale = 1},  -- the window showing another character's bag: where it was left, its size
     junk = {},                  -- item ids "Toss junk" drops
@@ -937,6 +939,8 @@ local function menu_entries()
     opt(2, 'Other characters\' inventory (above)', 'others')
     opt(2, 'Hide names (for videos)', 'anon')
     opt(2, 'Wardrobes tab in the bag window', 'wardrobes')
+    opt(2, 'Auto-toss junk when it arrives', 'autotoss')
+    opt(2, '  ...from every carried bag, not just the inventory', 'autotoss_all')
     add(2, {kind = 'act', text = '  ...turn it on for all characters', all_others = true, on = true})
     add(2, {kind = 'act', text = '  ...turn it off for all characters', all_others = true, on = false})
     add(2, {kind = 'head', text = 'Alert'})
@@ -1345,6 +1349,20 @@ local pv = {};
     local busy = false
     local function reply(to, ok, text) send(to, ('isp r %s %s %s %s'):format(to, me, ok and 'ok' or 'no', text)) end
 
+    -- what an NPC pays for an item (sellprices.lua, from LandSandBoat's item table; nil if it can't be sold)
+    local sell_prices = nil
+    local function sell_price(id)
+        if sell_prices == nil then
+            local f = loadfile(windower.addon_path .. 'sellprices.lua')
+            local ok, t = false, nil
+            if f then ok, t = pcall(f) end
+            sell_prices = (ok and type(t) == 'table') and t or {}
+        end
+        local v = sell_prices[id]
+        return (v and v > 0) and v or nil
+    end
+
+
     -- The game's menu shows a bag in its own order: an item that arrives goes to the bottom (even though
     -- the server puts it in the first free slot) until the bag is sorted. Windower only gives slot numbers,
     -- so each window follows its own bags about once a second and keeps that order the same way: items
@@ -1426,8 +1444,9 @@ local pv = {};
 
     -- drop one stack: straight from the inventory; from the satchel, sack or case it is moved to the
     -- inventory first (where it may join a stack already there), then that many are dropped
-    local function drop_one(bagkey, slot, id, count, done)
+    local function drop_one(bagkey, slot, id, count, done, amount)
         local bag = BAG_ID[bagkey]
+        local n = math.max(1, math.min(amount or count, count))     -- how many of the stack to drop
         local items = bag and windower.ffxi.get_items(bag)
         local it = items and items[slot]
         local name = item_name(id)
@@ -1439,8 +1458,8 @@ local pv = {};
         end
         if listed(st.protect, id) then return done(false, name .. ' is on the protect list.') end
         if bag == 0 then
-            packets.inject(packets.new('outgoing', 0x028, {['Count'] = count, ['Bag'] = 0, ['Inventory Index'] = slot}))
-            return done(true, ('Dropped %s x%d.'):format(name, count))
+            packets.inject(packets.new('outgoing', 0x028, {['Count'] = n, ['Bag'] = 0, ['Inventory Index'] = slot}))
+            return done(true, ('Dropped %s x%d.'):format(name, n))
         end
         local info = (windower.ffxi.get_bag_info() or {}).inventory or {}
         if (info.count or 0) >= (info.max or 0) then
@@ -1452,7 +1471,7 @@ local pv = {};
             local i2 = inv[s]
             if type(i2) == 'table' and i2.id == id then before[s] = i2.count or 1 end
         end
-        packets.inject(packets.new('outgoing', 0x029, {['Count'] = count, ['Bag'] = bag, ['Target Bag'] = 0,
+        packets.inject(packets.new('outgoing', 0x029, {['Count'] = n, ['Bag'] = bag, ['Target Bag'] = 0,
             ['Current Index'] = slot, ['Target Index'] = 0x52}))
         local tries = 0
         local function look()
@@ -1462,9 +1481,9 @@ local pv = {};
                 local i2 = now_inv[s]
                 if type(i2) == 'table' and i2.id == id and (i2.status or 0) == 0 then
                     local c = i2.count or 1
-                    if (not before[s] and c >= count) or (before[s] and c >= before[s] + count) then
-                        packets.inject(packets.new('outgoing', 0x028, {['Count'] = count, ['Bag'] = 0, ['Inventory Index'] = s}))
-                        return done(true, ('Took %s x%d out of the %s and dropped it.'):format(name, count, BAG_LABEL[bagkey]:lower()))
+                    if (not before[s] and c >= n) or (before[s] and c >= before[s] + n) then
+                        packets.inject(packets.new('outgoing', 0x028, {['Count'] = n, ['Bag'] = 0, ['Inventory Index'] = s}))
+                        return done(true, ('Took %s x%d out of the %s and dropped it.'):format(name, n, BAG_LABEL[bagkey]:lower()))
                     end
                 end
             end
@@ -1655,6 +1674,100 @@ local pv = {};
         step()
     end
 
+    -- Auto-toss: once a second this window adds up how many of each item it holds across all its bags.
+    -- When a junk item's total goes up (it arrived: a drop, a trade, a purchase), the new ones are dropped
+    -- from the bag they landed in. Moving items between your own bags doesn't change the total, so it
+    -- never counts as arriving, and what you already had is never touched. Protected and Rare/Ex items
+    -- are never auto-tossed. After zoning or logging in it waits while the game loads your bags.
+    local at = {totals = nil, per = nil, hold = os.clock() + 8, last = 0, queue = {}}
+    local function at_hold(sec) at.totals, at.per, at.hold = nil, nil, os.clock() + (sec or 8) end
+    pv.autotoss_hold = at_hold
+    local function at_watched()
+        local t = {'inventory'}
+        if st.autotoss_all then
+            for _, bk in ipairs({'satchel', 'sack', 'case'}) do t[#t + 1] = bk end
+            for _, wd in ipairs(my_wardrobes()) do t[#t + 1] = wd[1] end
+        end
+        return t
+    end
+    local function at_count()
+        local totals, per = {}, {}
+        local watched = {}
+        for _, bk in ipairs(at_watched()) do watched[bk] = true end
+        for _, bk in ipairs(READ_ORDER) do
+            local items = windower.ffxi.get_items(BAG_ID[bk])
+            if type(items) == 'table' and items.max then
+                for s2 = 1, items.max do
+                    local it = items[s2]
+                    if type(it) == 'table' and (it.id or 0) > 0 then
+                        totals[it.id] = (totals[it.id] or 0) + (it.count or 1)
+                        if watched[bk] then
+                            per[bk] = per[bk] or {}
+                            per[bk][it.id] = (per[bk][it.id] or 0) + (it.count or 1)
+                        end
+                    end
+                end
+            end
+        end
+        return totals, per
+    end
+    local function at_next()                            -- drop the next queued arrival (one at a time)
+        local q = table.remove(at.queue, 1)
+        if not q then return end
+        if busy then table.insert(at.queue, 1, q); return coroutine.schedule(at_next, 1) end
+        local items = windower.ffxi.get_items(BAG_ID[q.bag]) or {}
+        local slot, stack = nil, 0                      -- the stack it landed in (the biggest, if split)
+        for s2 = 1, items.max or 0 do
+            local it = items[s2]
+            if type(it) == 'table' and it.id == q.id and (it.status or 0) == 0 and (it.count or 1) > stack then slot, stack = s2, it.count or 1 end
+        end
+        if not slot then return at_next() end           -- already gone: on to the next
+        busy = true
+        drop_one(q.bag, slot, q.id, stack, function(ok, text)
+            busy = false
+            local sp = sell_price(q.id)
+            if ok then
+                windower.add_to_chat(207, ('[InvSpacePlus] Auto-tossed %s x%d%s.'):format(item_name(q.id), math.min(q.n, stack),
+                    sp and (' (~' .. comma(sp * math.min(q.n, stack)) .. 'g)') or ''))
+            else
+                windower.add_to_chat(167, '[InvSpacePlus] Auto-toss skipped: ' .. text)
+            end
+            coroutine.schedule(at_next, 0.6)
+        end, q.n)
+    end
+    function pv.autotoss_tick()
+        local now = os.clock()
+        if now - at.last < 1 then return end
+        at.last = now
+        if not st.autotoss or demo then at.totals = nil; return end
+        if now < at.hold then return end
+        local totals, per = at_count()
+        if not at.totals then at.totals, at.per = totals, per; return end      -- the starting point
+        local arrived, kinds = {}, 0
+        for id, c in pairs(totals) do
+            local before = at.totals[id] or 0
+            if c > before then arrived[id] = c - before; kinds = kinds + 1 end
+        end
+        if kinds > 12 then at_hold(5); return end      -- the bags were reloading (zone, login): start again
+        for id, n in pairs(arrived) do
+            if listed(st.junk, id) and not listed(st.protect, id) and not rex_label(id) then
+                for bk, ids in pairs(per) do              -- the watched bag it landed in
+                    local gain = (ids[id] or 0) - ((at.per[bk] or {})[id] or 0)
+                    if gain > 0 then at.queue[#at.queue + 1] = {bag = bk, id = id, n = math.min(gain, n)}; break end
+                end
+            end
+        end
+        at.totals, at.per = totals, per
+        if #at.queue > 0 and not at.running then
+            at.running = true
+            coroutine.schedule(function() at.running = false; at_next() end, 0.3)
+        end
+    end
+    windower.register_event('incoming chunk', function(id)
+        if id == 0x00A or id == 0x00B then at_hold(8) end    -- zoning: the bags reload
+    end)
+    windower.register_event('login', function() at_hold(10) end)
+
     local function toss_junk(to, ids, with_wardrobes)
         if busy then return reply(to, false, 'Still busy with the last request.') end
         local want = {}
@@ -1749,18 +1862,6 @@ local pv = {};
 
     local function set_status(ok, text) w.status, w.status_ok = text, ok end
 
-    -- what an NPC pays for an item (sellprices.lua, from LandSandBoat's item table; nil if it can't be sold)
-    local sell_prices = nil
-    local function sell_price(id)
-        if sell_prices == nil then
-            local f = loadfile(windower.addon_path .. 'sellprices.lua')
-            local ok, t = false, nil
-            if f then ok, t = pcall(f) end
-            sell_prices = (ok and type(t) == 'table') and t or {}
-        end
-        local v = sell_prices[id]
-        return (v and v > 0) and v or nil
-    end
 
     -- what a row says, and whether it can be dropped
     local function row_info(it)
@@ -2389,6 +2490,7 @@ local pv = {};
             if U.fresh_n > 90 then U.fresh = false; layout() end
         end
         track_all()                                     -- this character's own bags, in the menu's order
+        pv.autotoss_tick()                              -- junk that just arrived (when turned on)
         if (pv.align_frames or 0) > 0 then pv.align_frames = pv.align_frames - 1; pv.align() end
         -- some icons each frame, so opening a full bag doesn't stall the game
         for _ = 1, 12 do
@@ -3431,6 +3533,15 @@ windower.register_event('addon command', function(cmd, ...)
 
     elseif cmd == 'find' or cmd == 'search' then
         pv.find_command(table.concat(a, ' '))
+        return
+
+    elseif cmd == 'autotoss' then
+        if v == 'all' then st.autotoss, st.autotoss_all = true, true
+        elseif v == 'inventory' or v == 'inv' then st.autotoss, st.autotoss_all = true, false
+        else st.autotoss = toggle(st.autotoss, v) end
+        save()
+        msg('Auto-toss junk: ' .. onoff(st.autotoss) .. (st.autotoss and (st.autotoss_all and ' (every carried bag)' or ' (inventory only)') or '')
+            .. (st.autotoss and '. Only junk that arrives from now on; protected and Rare/Ex items are never tossed.' or ''))
         return
 
     elseif cmd == 'wardrobes' or cmd == 'wardrobe' then

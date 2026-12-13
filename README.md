@@ -93,6 +93,7 @@ A reworked InvSpace. A bordered panel shows how full each bag is, your gil and a
 - Only the character who owns an item ever touches it, using the same requests the game's menus send. Protected and equipped items are never dropped, and dropped items wait in the Recycle Bin until you zone
 - "Carried" total, full-bag alert and pulse, auto-hide, gil +/- and currency boxes
 - **Find** searches every character's bags for an item, **Gather here** has every character move its copies into the same bag, and junk shows roughly what an NPC would pay
+- Optional **auto-toss**: junk that arrives is dropped by itself (never protected or Rare/Ex items, never what you already hold)
 - `//isp anon` hides every character name for videos; `//isp demo` makes up the items too
 - Settings are saved per character, so several windows never write to the same file
 
