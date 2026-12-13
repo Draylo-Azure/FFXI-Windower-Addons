@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.28.0'
+_addon.version = '1.28.1'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -2947,19 +2947,19 @@ local pv = {};
             local ax, ay, aw, ah = cx + cb + icw, gy0 + cb, cw - cb * 2 - icw, grid_h - cb * 2
             local pf = w.poof
             if pf and pf.col == c and U.poof_back then        -- a gap around the dropped line, for the poof
-                local hy0 = math.max(ay, ay + (pf.row - 1) * mh - math.floor(mh * 0.7))
-                local hy1 = math.min(ay + ah, ay + pf.row * mh + math.floor(mh * 0.7))
+                local hy0 = math.max(ay, ay + (pf.row - 1) * mh - mh)
+                local hy1 = math.min(ay + ah, ay + pf.row * mh + mh)
                 slab_put(col.area, ax, ay, aw, hy0 - ay, areac, 250)
                 slab_put(col.area2, ax, hy1, aw, ay + ah - hy1, areac, 250)
                 U.poof_back:color(areac[1], areac[2], areac[3]); U.poof_back:alpha(250)
                 U.poof_back:pos(ax, hy0); U.poof_back:size(aw, hy1 - hy0); U.poof_back:show()
-                local ps = math.floor(mh * 2.4)
-                pf.x = cx + cb + icw + tpad + math.floor(mh * 0.9) - math.floor(ps / 2)
+                local ps = math.floor(mh * 3)
+                pf.x = cx + cb + icw + tpad + math.floor(mh * 1.2) - math.floor(ps / 2)
                 pf.y = ay + (pf.row - 1) * mh + math.floor(mh / 2) - math.floor(ps / 2)
                 pf.s = ps
             else
                 slab_put(col.area, ax, ay, aw, ah, areac, 250)
-                col.area2:hide()
+                if not (w.poof_tail and w.poof_tail.col == c) then col.area2:hide() end
             end
             col.strip:pos(cx + cb, gy0 + cb); col.strip:size(icw, grid_h - cb * 2)
             if U.fresh then col.strip:hide() else col.strip:show() end
@@ -2968,7 +2968,7 @@ local pv = {};
             col.right = cx + cw - cb - tpad                    -- where a line's text may end
             cx = cx + cw + cgap
         end
-        if not w.poof and U.poof_back then U.poof_back:hide() end
+        if not w.poof and not w.poof_tail and U.poof_back then U.poof_back:hide() end
         for _, r in ipairs(U.rows) do
             local col = U.cols[r.col]
             r.x, r.y, r.w, r.h = col.x + cb, gy0 + cb + (r.row - 1) * mh, col.w - cb * 2, mh
@@ -2976,7 +2976,8 @@ local pv = {};
             place_text(r.t, col.tx, r.y, mh, fs)
             r.t:show()
             r.icon:pos(r.x + 1, r.y + 1); r.icon:size(icw - 2, mh - 2)
-            if r.has_icon and not U.fresh then r.icon:show() else r.icon:hide() end
+            local poofed = w.poof and r.col == w.poof.col and r.row == w.poof.row
+            if r.has_icon and not U.fresh and not poofed then r.icon:show() else r.icon:hide() end
             els[#els + 1] = {kind = 'item', x = r.x, y = r.y, w = r.w, h = r.h, r = r}
         end
 
@@ -3085,6 +3086,7 @@ local pv = {};
         elseif U.hint then
             U.hint:hide(); U.hint_bg:hide(); U.hint_row = nil
         end
+        if hr and w.poof and hr.col == w.poof.col and hr.row == w.poof.row then hr = nil end   -- (not over the poof)
         if hr and hr ~= mr then slab_put(U.hover, hr.x + mh_icon(hr), hr.y, hr.w - mh_icon(hr), hr.h, {255, 255, 255}, 35) else U.hover:hide() end
         local jn = junk_here()
         local nb = #bags_for(w.target)                  -- 4, or more in a Mog House / by a Nomad Moogle / with wardrobes
@@ -3390,14 +3392,23 @@ local pv = {};
             local pf = w.poof
             local f = math.floor((os.clock() - pf.t0) / POOF_STEP) + 1
             if f > POOF_FRAMES or not w.open then
+                -- the list's background closes the gap again, but Windower takes a frame or two to redraw it,
+                -- so the pieces that filled the gap stay a moment longer (same colour, underneath): no flash
                 w.poof = nil
                 for _, o in ipairs(U.poof) do o:hide() end
+                w.poof_tail = w.open and {col = pf.col, ends = os.clock() + 0.5} or nil
                 if w.open then layout() end
             elseif pf.x then
                 for i, o in ipairs(U.poof) do
                     if i == f then o:pos(pf.x, pf.y); o:size(pf.s, pf.s); o:show() else o:hide() end
                 end
             end
+        end
+        if w.poof_tail and U and (os.clock() > w.poof_tail.ends or not w.open) then
+            local c = w.poof_tail.col
+            w.poof_tail = nil
+            if U.poof_back then U.poof_back:hide() end
+            if U.cols[c] and U.cols[c].area2 then U.cols[c].area2:hide() end
         end
         if U and U.veiled then pv.align_frames = math.max(pv.align_frames or 0, 1) end   -- measure until it can be shown
         retire_tick()
@@ -3626,6 +3637,8 @@ local pv = {};
         if not U or not U.poof then return end
         for _, r in ipairs(U.rows) do
             if r.it and r.it.slot == it.slot and r.it.id == it.id then
+                if w.poof_tail and U.cols[w.poof_tail.col] then U.cols[w.poof_tail.col].area2:hide() end
+                w.poof_tail = nil
                 w.poof = {col = r.col, row = r.row, t0 = os.clock()}
                 r.t:text(''); r.icon:hide()                  -- gone in a puff (the list catches up a moment later)
                 layout()
