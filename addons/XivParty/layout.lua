@@ -380,7 +380,7 @@ local layout = {
 			}),
 			-- buff icons
 			buffIcons = element({
-				pos = L{ 337, 0 }, -- a little right of the original 293, to leave room for party actions
+				pos = L{ 294, 0 }, -- lined up with the left end of the TP bar
 				path = 'assets/buffIcons/', -- directory where buff icons can be found. must follow naming pattern: <buffId>.png
 				size = L{ 20, 20 }, -- size of all buff icon images
 				color = '#FFFFFFFF', -- color of all buff icon images
