@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.29.0'
+_addon.version = '1.29.1'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -2589,6 +2589,12 @@ local pv = {};
     -- so the strip is a picture background with the icons on it.
     local w = {open = false}        -- target, bag, req, items, max, count, marked, junk_mark, status
     function pv.render_if_open() if w.open then pv.render() end end
+    -- a new list while a drop or move effect plays waits for the effect to end (else the lines below
+    -- would move up under it); the effect's end redraws the window anyway
+    function pv.render_soon()
+        if w.poof or (w.fx and not w.fx.ended) then return end
+        pv.render()
+    end
     local pop = nil                 -- a small right-click list: {x, y, entries = {{text, act}}}
     -- how full one of the shown character's bags is: {count, max}, or nil if not known yet
     local function bag_fill(name, bk)
@@ -3215,7 +3221,7 @@ local pv = {};
         if not w.open then destroy_U(true); return end
         local listing = w.view == 'junk' or w.view == 'protect' or w.view == 'find'
         local items = listing and list_rows(w.view) or (w.items or {})
-        if not listing and w.gone and not w.poof then     -- the poof is over: the list closes up
+        if not listing and w.gone and not w.poof and not (w.fx and not w.fx.ended) then     -- the effect is over: the list closes up
             local kept = {}
             for _, it in ipairs(items) do if not is_gone(it) then kept[#kept + 1] = it end end
             items = kept
@@ -3607,7 +3613,7 @@ local pv = {};
         if p >= 1.8 or not w.open then
             w.fx = nil
             fx_clear()
-            if w.open then pv.decorate(); if fx.full and not w.poof then pv.render() end end
+            if w.open then pv.decorate() end
             return
         end
         local z = sizes()
@@ -3653,6 +3659,7 @@ local pv = {};
             fx.ended = true
             U.fx_name:text(''); U.fx_tag:text(''); U.fx_tag:bg_alpha(0)
             for _, o in ipairs(U.fx_streak) do o:hide() end
+            if not w.poof then pv.render() end       -- the list closes up / takes the newest list now
         end
         -- the bag's tab flashes, and "+N" floats up beside it
         local flash = p >= 0.45 and p <= 1.2
@@ -3662,7 +3669,7 @@ local pv = {};
             local a = math.floor(255 * math.max(0, 1 - q))
             U.fx_plus:font(st.font); U.fx_plus:size(fs + 2)
             U.fx_plus:text(cs(GOLD) .. '+' .. fx.n .. '\\cr'); U.fx_plus:alpha(a); U.fx_plus:stroke_alpha(math.floor(a * 0.8))
-            U.fx_plus:pos(fx.tab.x + fx.tab.w - math.floor(mh * 0.6), fx.tab.y - math.floor(q * mh * 0.9))
+            U.fx_plus:pos(fx.tab.x + math.floor(fx.tab.w * 0.35), fx.tab.y - math.floor(mh * 0.55) - math.floor(q * mh * 0.6))
         end
     end
 
@@ -4114,7 +4121,7 @@ local pv = {};
                     end
                     -- kept in the order the owner sent: the order its game menu shows
                     w.items = items
-                    if not w.cw_probe then pv.render() end      -- (else shown once the font is measured)
+                    if not w.cw_probe then pv.render_soon() end      -- (else shown once the font is measured)
                 end
             end
             return true
@@ -4151,7 +4158,7 @@ local pv = {};
                 local t = {}
                 for bk, c, mx in cv:gmatch('(%w+):(%d+):(%d+)') do t[bk] = {tonumber(c), tonumber(mx)} end
                 bc_of[cfrom] = t
-                if w.open and w.target == cfrom and not pop then pv.render() end
+                if w.open and w.target == cfrom and not pop then pv.render_soon() end
             end
             return true
         end
