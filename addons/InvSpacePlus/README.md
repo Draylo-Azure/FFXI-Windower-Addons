@@ -38,6 +38,9 @@ Click a box in the other-characters strip (e.g. `Ty`) to open that character's *
 - Equipped items, and items on your **protect** list, can't be dropped. Rare/Ex items are marked in red and get a warning before the second double-click.
 - **Right-click** an item to add it to (or take it off) the **junk** or **protect** list.
 - Under a line in the same right-click list, **Move to:** sends the item to another of that character's bags (Inventory, Satchel, Sack or Case). A move between the satchel, sack and case passes through the inventory, so it needs a free inventory slot. Equipped items can't be moved. For a stack of more than one, the teal **Amount** line moves the whole stack unless you click it and type a number (Enter, or just click a bag; Esc stops typing).
+- **Gather here (everyone)**, at the bottom of the same right-click list: every logged-in character moves its own copies of that item into the same kind of bag (e.g. all into their case). Each window only moves its own items, from the bags it can use where it stands; a character that has none stays quiet.
+- **Find** (below Refresh, or `//isp find <name>`): type part of an item's name and every character searches all its bags (inventory, satchel, sack, case, Mog House bags, wardrobes) and answers. Results list the item, the count, whose it is and which bag; click one to open that bag. Searching only reads your bags, it sends nothing to the server.
+- **Sell prices**: junk items show roughly what an NPC would pay for the stack (`[junk ~36g]`), the Toss junk button adds up the junk in that bag, the Junk list shows the price of each item, and the right-click list shows the price per item. Prices come from LandSandBoat's item table (`sellprices.lua`) and can be a little off in game, hence the `~`.
 - **Junk list** and **Protected** (below Refresh) show those lists in the window. Double-click an entry to take it off; click **+ Add item...**, type the item's name (Enter adds it, Esc cancels). While you type there, the game doesn't see the keys. A bag tab goes back to the bag.
 - **Toss junk** (double-click, then double-click again) drops every junk item from that character's inventory, satchel, sack and case, one at a time; also from its safe, safe 2, locker and storage where those can be used (Mog House; next to a Nomad Moogle without the storage).
 - Dropped items go to the game's Recycle Bin, where they can be taken back until you zone or log out.
@@ -64,6 +67,8 @@ The game only sends currency totals when you open its Currencies menu. InvSpaceP
 | `alert <off\|chat\|sound\|both>` / `alert bags <inventory\|carried\|all>` / `alert at <full\|warn>` / `alert test` | Full-bag alert |
 | `view <name\|me> [inventory\|satchel\|sack\|case]` | Open a character's bag window |
 | `junk add\|remove\|list <item>` / `protect add\|remove\|list <item>` | The junk and protect lists (item name or ID) |
+| `find <part of a name>` | Search every character's bags for an item |
+| `wardrobes [on\|off]` | The Wardrobes tab in the bag window |
 | `others [on\|off\|free\|used]` / `others all [on\|off]` | Your other characters' inventory above the panel, as free slots or used/max |
 | `autohide` | Only show the panel while a bag has `warn` free slots or fewer |
 | `theme <name>` / `icons` | Colour theme; icons on or off |
@@ -76,3 +81,6 @@ The game only sends currency totals when you open its Currencies menu. InvSpaceP
 | `font <name>` / `size <14-60>` / `pad` / `gap` / `pos <x> <y>` | Look and placement |
 | `gil` / `gildelta` / `pulse` / `lock` / `hidelocked` / `hideonzone` / `hideoncutscene` | Toggles |
 | `show` / `hide` / `demo` / `reset` / `sync` | `sync` copies all of this character's settings, position included, to your other characters. A character that isn't logged in picks it up when it next loads. AddonManager's `//adm sync invspaceplus` runs the same thing |
+
+## Credits
+InvSpace by Kenshi. `icon_extractor` by Rubenator. Sell prices from LandSandBoat's item table (https://github.com/LandSandBoat/server).

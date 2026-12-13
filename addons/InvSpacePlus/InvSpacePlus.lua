@@ -47,7 +47,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.17.0'
+_addon.version = '1.18.0'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -1573,6 +1573,88 @@ local pv = {};
         move_one(bagkey, slot, id, count, target, function(ok, text) busy = false; reply(to, ok, text) end, amount)
     end
 
+    -- search: every bag this character can read (looking sends nothing to the server), matched by name
+    local READ_ORDER = {}
+    for _, l in ipairs({BAG_ORDER, MH_ORDER, WARD_ORDER}) do for _, bk in ipairs(l) do READ_ORDER[#READ_ORDER + 1] = bk end end
+    local function handle_find(to, req, text)
+        local low = text:lower()
+        if not res_items then item(1) end
+        local found, order, seen = {}, {}, {}
+        for _, bk in ipairs(READ_ORDER) do
+            local items = windower.ffxi.get_items(BAG_ID[bk])
+            if type(items) == 'table' and items.max then
+                for s2 = 1, items.max do
+                    local it = items[s2]
+                    if type(it) == 'table' and (it.id or 0) > 0 then
+                        local hit = seen[it.id]
+                        if hit == nil then
+                            local r = res_items[it.id]
+                            local en, enl = r and r.en and r.en:lower(), r and r.enl and r.enl:lower()
+                            hit = (en and en:find(low, 1, true) or enl and enl:find(low, 1, true)) and true or false
+                            seen[it.id] = hit
+                        end
+                        if hit then
+                            local key = bk .. ':' .. it.id
+                            if not found[key] then found[key] = 0; order[#order + 1] = key end
+                            found[key] = found[key] + (it.count or 1)
+                        end
+                    end
+                end
+            end
+        end
+        local list = {}
+        for _, key in ipairs(order) do if #list < 120 then list[#list + 1] = key .. ':' .. found[key] end end
+        local parts = math.max(1, math.ceil(#list / PART))
+        for p2 = 1, parts do
+            local chunk = {}
+            for i = (p2 - 1) * PART + 1, math.min(#list, p2 * PART) do chunk[#chunk + 1] = list[i] end
+            send(to, ('isp fr %s %s %s %d %d %s'):format(to, req, me, p2, parts, #chunk > 0 and table.concat(chunk, ',') or '-'))
+        end
+    end
+
+    -- gather: this character moves its own copies of an item into one of its bags (asked of every window)
+    local function handle_gather(to, id, target, with_wardrobes)
+        local here = mh_here()
+        local from = {}
+        for _, bk in ipairs(BAG_ORDER) do from[#from + 1] = bk end
+        for _, bk in ipairs(MH_ORDER) do if here[bk] then from[#from + 1] = bk end end
+        if with_wardrobes then for _, wd in ipairs(my_wardrobes()) do from[#from + 1] = wd[1] end end
+        local stacks = {}
+        for _, bk in ipairs(from) do
+            if bk ~= target then
+                local items = windower.ffxi.get_items(BAG_ID[bk]) or {}
+                for s2 = 1, items.max or 0 do
+                    local it = items[s2]
+                    if type(it) == 'table' and it.id == id and (it.status or 0) == 0 then stacks[#stacks + 1] = {bk, s2, it.count or 1} end
+                end
+            end
+        end
+        if #stacks == 0 then return end                 -- nothing to gather: stays quiet
+        local name = item_name(id)
+        if MH_BAG[target] and not here[target] then
+            return reply(to, false, ('has %s but can\'t reach the %s here.'):format(name, BAG_LABEL[target]:lower()))
+        end
+        if busy then return reply(to, false, 'Still busy with the last request, so ' .. name .. ' wasn\'t gathered.') end
+        busy = true
+        local moved, fails, i = 0, {}, 0
+        local function step()
+            i = i + 1
+            local q = stacks[i]
+            if not q then
+                busy = false
+                local text = moved > 0 and ('Gathered %s x%d into the %s.'):format(name, moved, BAG_LABEL[target]:lower()) or (name .. ' wasn\'t moved.')
+                if #fails > 0 then text = text .. ' ' .. fails[1] end
+                return reply(to, #fails == 0, text)
+            end
+            move_one(q[1], q[2], id, q[3], target, function(ok, text)
+                if ok then moved = moved + q[3] else fails[#fails + 1] = text end
+                if not ok and text:find('full') then i = #stacks end      -- the bag is full: stop
+                coroutine.schedule(step, 0.6)
+            end)
+        end
+        step()
+    end
+
     local function toss_junk(to, ids, with_wardrobes)
         if busy then return reply(to, false, 'Still busy with the last request.') end
         local want = {}
@@ -1667,6 +1749,19 @@ local pv = {};
 
     local function set_status(ok, text) w.status, w.status_ok = text, ok end
 
+    -- what an NPC pays for an item (sellprices.lua, from LandSandBoat's item table; nil if it can't be sold)
+    local sell_prices = nil
+    local function sell_price(id)
+        if sell_prices == nil then
+            local f = loadfile(windower.addon_path .. 'sellprices.lua')
+            local ok, t = false, nil
+            if f then ok, t = pcall(f) end
+            sell_prices = (ok and type(t) == 'table') and t or {}
+        end
+        local v = sell_prices[id]
+        return (v and v > 0) and v or nil
+    end
+
     -- what a row says, and whether it can be dropped
     local function row_info(it)
         local name = item_name(it.id)
@@ -1676,7 +1771,10 @@ local pv = {};
         if it.status == 5 then can, why = false, 'equipped'; tags[#tags + 1] = cs(GREY) .. '(equipped)' .. '\\cr'
         elseif it.status ~= 0 then can, why = false, 'in use'; tags[#tags + 1] = cs(GREY) .. '(in use)' .. '\\cr' end
         if listed(st.protect, it.id) then can, why = false, 'protected'; tags[#tags + 1] = cs(TEAL) .. '[protected]' .. '\\cr' end
-        if listed(st.junk, it.id) then tags[#tags + 1] = cs(ORANGE) .. '[junk]' .. '\\cr' end
+        if listed(st.junk, it.id) then                  -- junk shows what an NPC would pay for the stack
+            local sp = sell_price(it.id)
+            tags[#tags + 1] = cs(ORANGE) .. '[junk' .. (sp and (' ~' .. comma(sp * it.count) .. 'g') or '') .. ']' .. '\\cr'
+        end
         local rex = rex_label(it.id)
         if rex then tags[#tags + 1] = cs(RED) .. rex .. '\\cr' end
         local body = (can and txt or (cs(GREY) .. txt .. '\\cr')) .. (#tags > 0 and (' ' .. table.concat(tags, ' ')) or '')
@@ -1687,15 +1785,31 @@ local pv = {};
     local function plain(str) return (str:gsub('\\cs%b()', ''):gsub('\\cr', '')) end
     local function row_text(r)                          -- a marked row shows by its red bar (and the status line)
         if r.it.add then
-            if w.input then return cs(GOLD) .. '> ' .. w.input .. '_' .. '\\cr' .. cs(GREY) .. '   Enter: add   Esc: cancel' .. '\\cr' end
-            return cs(TEAL) .. '+ Add item...' .. '\\cr'
+            local find = w.view == 'find'
+            if w.input then return cs(GOLD) .. '> ' .. w.input .. '_' .. '\\cr' .. cs(GREY) .. (find and '   Enter: search   Esc: cancel' or '   Enter: add   Esc: cancel') .. '\\cr' end
+            if find and w.find then return cs(TEAL) .. 'Find: ' .. w.find.text .. '\\cr' .. cs(GREY) .. '   (click to search again)' .. '\\cr' end
+            return cs(TEAL) .. (find and '+ Find an item on every character...' or '+ Add item...') .. '\\cr'
         end
-        if r.it.listrow then return item_name(r.it.id) end
+        if r.it.listrow then
+            local sp = w.view == 'junk' and sell_price(r.it.id)
+            return item_name(r.it.id) .. (sp and (cs(GREY) .. ('  ~%sg each'):format(comma(sp)) .. '\\cr') or '')
+        end
+        if r.it.findrow then                            -- a search result: whose, and which bag
+            local f = r.it.findrow
+            return item_name(r.it.id) .. (r.it.count > 1 and (' x' .. r.it.count) or '')
+                .. cs(GREY) .. '  ' .. shown_name(f.owner) .. ', ' .. BAG_LABEL[f.bag] .. '\\cr'
+        end
         return (row_info(r.it))
     end
     -- the rows of the junk or protect list (first row: "+ Add item...")
     local function list_rows(which)
         local rows = {{slot = 0, id = 0, count = 1, status = 0, add = true}}
+        if which == 'find' then
+            for i, f in ipairs(w.find and w.find.rows or {}) do
+                rows[#rows + 1] = {slot = i, id = f.id, count = f.count, status = 0, findrow = f}
+            end
+            return rows
+        end
         for i, id in ipairs(st[which] or {}) do rows[#rows + 1] = {slot = i, id = id, count = 1, status = 0, listrow = true} end
         return rows
     end
@@ -1945,11 +2059,12 @@ local pv = {};
         els[#els + 1] = U.refresh_el
         -- the junk and protect lists, below Refresh
         local lw = math.floor(z.ms * 7)
-        local lx = ix + math.floor((iw - lw * 2 - p * 2) / 2)
-        U.ljunk:font(st.font); U.ljunk:size(fs); place_text(U.ljunk, lx, fy + mh, mh, fs, lw); U.ljunk:show()
-        U.lprot:font(st.font); U.lprot:size(fs); place_text(U.lprot, lx + lw + p * 2, fy + mh, mh, fs, lw); U.lprot:show()
-        els[#els + 1] = {kind = 'ljunk', x = lx, y = fy + mh, w = lw, h = mh}
-        els[#els + 1] = {kind = 'lprot', x = lx + lw + p * 2, y = fy + mh, w = lw, h = mh}
+        local lx = ix + math.floor((iw - lw * 3 - p * 4) / 2)
+        for i, pair in ipairs({{U.ljunk, 'ljunk'}, {U.lprot, 'lprot'}, {U.lfind, 'lfind'}}) do
+            local bx = lx + (i - 1) * (lw + p * 2)
+            pair[1]:font(st.font); pair[1]:size(fs); place_text(pair[1], bx, fy + mh, mh, fs, lw); pair[1]:show()
+            els[#els + 1] = {kind = pair[2], x = bx, y = fy + mh, w = lw, h = mh}
+        end
         U.lgeo = {x = lx, w = lw, gap = p * 2}
         U.status:font(st.font); U.status:size(fs); place_text(U.status, ix + p, fy + mh * 2, mh, fs)
         U.help:font(st.font); U.help:size(hfs); place_text(U.help, ix, fy + mh * 3, mh, hfs, iw); U.help:show()   -- centred
@@ -2003,11 +2118,16 @@ local pv = {};
         end
         if hr and hr ~= mr then slab_put(U.hover, hr.x + mh_icon(hr), hr.y, hr.w - mh_icon(hr), hr.h, {255, 255, 255}, 35) else U.hover:hide() end
         local jn = junk_here()
-        local nb = #bags_for(w.target)                  -- 4, or up to 8 in a Mog House / Mhaura / Rabao
+        local nb = #bags_for(w.target)                  -- 4, or more in a Mog House / by a Nomad Moogle / with wardrobes
+        local jval = 0                                  -- what the junk here would sell for
+        for _, it in ipairs(w.items or {}) do
+            if listed(st.junk, it.id) and not listed(st.protect, it.id) then jval = jval + (sell_price(it.id) or 0) * it.count end
+        end
         U.junk:text(w.junk_mark and (cs(RED) .. ('Double-click again to toss junk from all %d bags'):format(nb) .. '\\cr')
-            or (cs(#st.junk > 0 and TEAL or GREY) .. ('Toss junk (%d here, all %d bags)'):format(jn, nb) .. '\\cr'))
+            or (cs(#st.junk > 0 and TEAL or GREY) .. ('Toss junk (%d here%s, all %d bags)'):format(jn, jval > 0 and (', ~' .. comma(jval) .. 'g') or '', nb) .. '\\cr'))
         U.ljunk:text(cs(w.view == 'junk' and GOLD or TEAL) .. ('Junk list (%d)'):format(#st.junk) .. '\\cr')
         U.lprot:text(cs(w.view == 'protect' and GOLD or TEAL) .. ('Protected (%d)'):format(#st.protect) .. '\\cr')
+        U.lfind:text(cs(w.view == 'find' and GOLD or TEAL) .. 'Find' .. '\\cr')
         if w.status then
             U.status:text(cs(w.status_ok and GREEN or RED) .. w.status .. '\\cr'); U.status:show()
         else
@@ -2057,14 +2177,14 @@ local pv = {};
         U.hint = k(label())                             -- "x2 to drop", made after the lines so it sits on the red bar
         U.hint:text(cs({255, 215, 215}) .. 'x2 to drop' .. '\\cr')
         U.junk, U.refresh, U.status, U.help = k(label()), k(label()), k(label()), k(label())
-        U.ljunk, U.lprot = k(label()), k(label())
+        U.ljunk, U.lprot, U.lfind = k(label()), k(label()), k(label())
         U.refresh:text(cs(TEAL) .. 'Refresh' .. '\\cr')
     end
 
     -- show the list it has now in the window's pieces (made first if the window isn't open yet)
     function pv.render()
         if not w.open then destroy_U(true); return end
-        local listing = w.view == 'junk' or w.view == 'protect'
+        local listing = w.view == 'junk' or w.view == 'protect' or w.view == 'find'
         local items = listing and list_rows(w.view) or (w.items or {})
         if not U or (U.cap or 0) < #items then            -- opening (or a junk list longer than a bag)
             destroy_U(true)
@@ -2073,7 +2193,11 @@ local pv = {};
         U.anon = st.anon == true
         cw_seen = {}                                    -- a new list: measured again (the estimate sizes it meanwhile)
         U.cols = U.pool_cols                            -- all lists shown, empty or not: the window keeps its size
-        if listing then
+        if w.view == 'find' then
+            local n = w.find and #w.find.rows or 0
+            U.title:text(cs(GOLD) .. 'Find' .. '\\cr' .. cs(GREY) .. (w.find and ('  "%s": %d found%s'):format(w.find.text, n,
+                os.clock() - w.find.asked < 1.5 and ' (still asking...)' or '') or '  type a name, every character searches all its bags') .. '\\cr')
+        elseif listing then
             U.title:text(cs(GOLD) .. LIST_LABEL[w.view] .. '\\cr' .. cs(GREY) .. ('  %d item%s'):format(#st[w.view], #st[w.view] == 1 and '' or 's') .. '\\cr')
         else
             U.title:text(cs(GOLD) .. shown_name(w.target) .. '\\cr' .. cs(GREY) .. '  ' .. BAG_LABEL[w.bag]
@@ -2109,8 +2233,9 @@ local pv = {};
                 r.icon:hide()
             end
         end
-        U.help:text(cs(GREY) .. (listing
-            and 'Double-click an item to take it off the list.  "+ Add item...": click it, type a name, press Enter.  A bag tab goes back.'
+        U.help:text(cs(GREY) .. (w.view == 'find'
+            and 'Click "Find", type part of a name, press Enter: every character searches all its bags.  Click a result to open that bag.'
+            or listing and 'Double-click an item to take it off the list.  "+ Add item...": click it, type a name, press Enter.  A bag tab goes back.'
             or 'Double-click: mark, again: drop.  Right-click an item: junk / protect.  Dropped items wait in the Recycle Bin until you zone.') .. '\\cr')
         U.age, U.ready, U.align_left = 0, nil, 300
         layout()
@@ -2145,7 +2270,8 @@ local pv = {};
                 ey = ey + sh
             else
                 local t = k(label())
-                t:text((en.head and cs(GOLD) or '') .. en.text .. (en.head and '\\cr' or '')); t:font(st.font); t:size(fs)
+                local col = en.head and GOLD or en.note and GREY
+                t:text((col and cs(col) or '') .. en.text .. (col and '\\cr' or '')); t:font(st.font); t:size(fs)
                 place_text(t, px + p, ey, mh, fs); t:show()
                 P.els[#P.els + 1] = {kind = 'pop', x = px + 1, y = ey, w = pw - 2, h = mh, t = t, i = #P.els + 1, en = en, tx = px + p}
                 ey = ey + mh
@@ -2231,7 +2357,7 @@ local pv = {};
                     U.help:pos(U.inner.x + math.floor((U.inner.w - hw) / 2), U.fy + z.mh * 3 + math.floor((z.mh - hh) / 2))
                     if not help_w[hfs] or math.abs(help_w[hfs] - hw) > 2 then help_w[hfs] = hw; changed = true end
                 end
-                for _, pair in ipairs({{U.ljunk, 0}, {U.lprot, 1}}) do     -- the two list buttons, centred in their places
+                for _, pair in ipairs({{U.ljunk, 0}, {U.lprot, 1}, {U.lfind, 2}}) do     -- the list buttons, centred in their places
                     local bw2, bh2 = pair[1]:extents()
                     if bw2 and bw2 > 0 and U.lgeo then
                         local bx = U.lgeo.x + pair[2] * (U.lgeo.w + U.lgeo.gap)
@@ -2372,6 +2498,16 @@ local pv = {};
         pv.decorate()
     end
 
+    function pv.ask_gather(id, bk)
+        w.marked = nil
+        if demo then set_status(true, 'Demo: nothing is moved.'); return pv.decorate() end
+        set_status(true, ('Asking every character to gather %s into their %s...'):format(item_name(id), BAG_LABEL[bk]:lower()))
+        local m = ('isp g * %s %d %s %s'):format(me, id, bk, st.wardrobes and 'w' or '-')
+        windower.send_ipc_message(m)
+        pv.ipc(m)
+        pv.decorate()
+    end
+
     -- the amount line under "Move to:" (a stack of more than one): click it and type a number
     local function amt_text()
         local a = pop and pop.amt
@@ -2398,6 +2534,7 @@ local pv = {};
     local function item_pop(it, x, y)
         local name = item_name(it.id)
         local j, p2 = listed(st.junk, it.id), listed(st.protect, it.id)
+        local sp = sell_price(it.id)
         pop = {x = x, y = y, entries = {
             {text = name, head = true},
             {text = j and 'Remove from junk' or 'Add to junk', act = function()
@@ -2409,6 +2546,7 @@ local pv = {};
                 save(); msg(name .. (p2 and ' is no longer protected.' or ' is protected: it won\'t be dropped from here.'))
             end},
         }}
+        if sp then table.insert(pop.entries, 2, {text = ('NPC: ~%sg each'):format(comma(sp)), note = true}) end   -- what a shop pays
         if w.view ~= 'junk' and w.view ~= 'protect' and BAG_ID[w.bag] then   -- move it to another of that character's bags
             local e = pop.entries
             e[#e + 1] = {sep = true}
@@ -2425,6 +2563,8 @@ local pv = {};
                     e[#e + 1] = {text = '  ' .. BAG_LABEL[bk], act = function(n) ask_move(it, bk, n) end}
                 end
             end
+            e[#e + 1] = {sep = true}                    -- every character moves its copies into this kind of bag
+            e[#e + 1] = {text = 'Gather here (everyone)', act = function() pv.ask_gather(it.id, w.bag) end}
         end
         pv.pop_build()
     end
@@ -2476,9 +2616,27 @@ local pv = {};
         w.marked, w.junk_mark, w.hover = nil, nil, nil
         pv.render()
     end
+    -- search every character for an item: each window searches its own bags and answers (isp f / isp fr)
+    local function start_find(text)
+        w.view, w.input = 'find', nil
+        w.marked, w.junk_mark, w.hover = nil, nil, nil
+        w.find = {text = text, req = tostring(math.random(100000, 999999)), rows = {}, asked = os.clock()}
+        local m = ('isp f * %s %s %s'):format(me, w.find.req, text)
+        windower.send_ipc_message(m)                    -- the other windows
+        pv.ipc(m)                                       -- and this one
+        coroutine.schedule(function() if w.open and w.view == 'find' then pv.render() end end, 1.6)
+        pv.render()
+    end
+    function pv.find_command(text)
+        if text == '' then msg('//isp find <part of an item name>'); return end
+        if not w.open then pv.open(me, 'inventory') end
+        start_find(text)
+    end
+
     local function add_typed()
         local text = (w.input or ''):gsub('^%s+', ''):gsub('%s+$', '')
         if text == '' then w.input = nil; return pv.render() end
+        if w.view == 'find' then return start_find(text) end
         local id, hits = find_item(text)
         if not id then
             if #hits == 0 then set_status(false, 'No item called "' .. text .. '".')
@@ -2504,6 +2662,7 @@ local pv = {};
             if not w.input then w.input = '' end      -- start typing
             return pv.decorate()
         end
+        if r.it.findrow then return pv.open(r.it.findrow.owner, r.it.findrow.bag) end   -- open the bag it's in
         if not double('list' .. r.it.id) then return end
         local list = st[w.view]
         local at = listed(list, r.it.id)
@@ -2589,11 +2748,11 @@ local pv = {};
             if hv ~= w.hover or hx ~= w.hover_x then w.hover, w.hover_x = hv, hx; pv.decorate() end
         elseif t == 1 then
             if w.input and not el_at(x, y, els, {item = true}) then w.input = nil; pv.decorate() end
-            if not el_at(x, y, els, {item = true, tab = true, x = true, junk = true, refresh = true, ljunk = true, lprot = true, sort = true}) then
+            if not el_at(x, y, els, {item = true, tab = true, x = true, junk = true, refresh = true, ljunk = true, lprot = true, lfind = true, sort = true}) then
                 wdrag = {dx = x - geo_w.x, dy = y - geo_w.y}           -- not on anything: move the window
             end
         elseif t == 2 then
-            local e = el_at(x, y, els, {item = true, tab = true, x = true, junk = true, refresh = true, ljunk = true, lprot = true, sort = true})
+            local e = el_at(x, y, els, {item = true, tab = true, x = true, junk = true, refresh = true, ljunk = true, lprot = true, lfind = true, sort = true})
             if e then
                 if e.kind == 'x' then pv.close()
                 elseif e.kind == 'tab' and e.bag == 'wardrobes' then pv.ward_pick(x, y)   -- pick which wardrobe
@@ -2607,6 +2766,9 @@ local pv = {};
                     end
                 elseif e.kind == 'ljunk' then show_list('junk')
                 elseif e.kind == 'lprot' then show_list('protect')
+                elseif e.kind == 'lfind' then                -- the search view, ready to type
+                    if w.view ~= 'find' then show_list('find') end
+                    w.input = ''; pv.decorate()
                 elseif e.kind == 'item' and w.view ~= 'bag' then click_list_row(e.r)
                 elseif e.kind == 'refresh' then local s1, s2 = w.status, w.status_ok; pv.open(w.target, w.bag); w.status, w.status_ok = s1, s2
                 elseif e.kind == 'junk' then click_junk()
@@ -2709,6 +2871,31 @@ local pv = {};
                     if not w.cw_probe then pv.render() end      -- (else shown once the font is measured)
                 end
             end
+            return true
+        end
+        local fto, freq, ftext = m:match('^isp f %* (%S+) (%S+) (.+)$')
+        if fto then handle_find(fto, freq, ftext); return true end                -- every window searches its own bags
+        local rto2, rreq2, rown, rp, rps, rdata = m:match('^isp fr (%S+) (%S+) (%S+) (%d+) (%d+) (%S+)$')
+        if rto2 then                                                             -- search results from one character
+            if rto2 == me and w.find and w.find.req == rreq2 then
+                for bk, id, c in rdata:gmatch('(%w+):(%d+):(%d+)') do
+                    if BAG_ID[bk] then w.find.rows[#w.find.rows + 1] = {owner = rown, bag = bk, id = tonumber(id), count = tonumber(c)} end
+                end
+                local order = {}
+                for i, bk in ipairs(READ_ORDER) do order[bk] = i end
+                table.sort(w.find.rows, function(a, b)
+                    local na, nb2 = item_name(a.id), item_name(b.id)
+                    if na ~= nb2 then return na < nb2 end
+                    if a.owner ~= b.owner then return a.owner < b.owner end
+                    return (order[a.bag] or 0) < (order[b.bag] or 0)
+                end)
+                if w.open and w.view == 'find' then pv.render() end
+            end
+            return true
+        end
+        local gto, gid, gbag, gw = m:match('^isp g %* (%S+) (%d+) (%w+) ([w%-])$')
+        if gto then                                                              -- every window gathers its own copies
+            if BAG_ID[gbag] then handle_gather(gto, tonumber(gid), gbag, gw == 'w') end
             return true
         end
         local wto, wfrom, wv = m:match('^isp wd (%S+) (%S+) (%S+)$')
@@ -3241,6 +3428,10 @@ windower.register_event('addon command', function(cmd, ...)
         msg('Made-up character names: ' .. onoff(st.anon) .. (st.anon and ' (your real items still show; //isp demo makes up those too)' or ''))
         rebuild = true
         if pv.is_open() then pv.render() end
+
+    elseif cmd == 'find' or cmd == 'search' then
+        pv.find_command(table.concat(a, ' '))
+        return
 
     elseif cmd == 'wardrobes' or cmd == 'wardrobe' then
         st.wardrobes = toggle(st.wardrobes, v)
