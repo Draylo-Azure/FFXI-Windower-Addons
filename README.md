@@ -203,11 +203,12 @@ The completion sound is `snd/complete.wav`; swap it for any WAV you like. Full d
 ## XivParty — draggable party list with party actions
 ![XivParty](previews/xivparty.png)
 
-Tylas's XivParty with a few changes. Drag the party list anywhere at any time (a quick click still targets). A line above each member's MP bar shows what they're doing: white while a spell or item is in progress, gold when a spell, ability or weapon skill finishes, red if it was interrupted. HP, MP and TP bars are salmon, green and blue, and settings are saved per character so multiboxed windows don't overwrite each other.
+Tylas's XivParty with a few changes. Drag the party list anywhere at any time (a quick click still targets). Each member's current action shows over their MP bar, starting at the same spot on every row: white while a spell or item is in progress, gold when a spell, ability or weapon skill finishes, red if it was interrupted. A name too long to fit is shortened for a moment while that person acts, then comes back in full. HP, MP and TP bars are salmon, green and blue, and settings are saved per character so multiboxed windows don't overwrite each other.
 
 - Drag to move · CTRL while dragging for grid snap · CTRL + mouse wheel to resize
 - `//xp showcase` a sample party for screenshots · `//xp setup` the original setup mode
-- Job icons become random Artifact, Relic or Empyrean helmets each zone, pulled from your own game files (delete `afhelmets.lua` to turn it off)
+- Job icons are animated moogles wearing each job's Artifact hat, for all 22 jobs (rendered from the game's own models) · `//xp moogles off` switches back to job helmets
+- With moogles off, job icons are random Artifact, Relic or Empyrean helmets each zone, pulled from your own game files (delete `afhelmets.lua` to turn that off too)
 
 All of the original commands still work, see the addon's [README](addons/XivParty/README.md). Party actions were inspired by Bars by Key (Keylesta@Valefor).
 

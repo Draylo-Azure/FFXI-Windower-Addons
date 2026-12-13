@@ -380,7 +380,7 @@ local layout = {
 			}),
 			-- buff icons
 			buffIcons = element({
-				pos = L{ 293, 0 },
+				pos = L{ 337, 0 }, -- a little right of the original 293, to leave room for party actions
 				path = 'assets/buffIcons/', -- directory where buff icons can be found. must follow naming pattern: <buffId>.png
 				size = L{ 20, 20 }, -- size of all buff icon images
 				color = '#FFFFFFFF', -- color of all buff icon images
@@ -436,16 +436,16 @@ local layout = {
 			}),
 			-- what the party member is doing (spell, item, weapon skill, ability)
 			txtAction = text({
-				pos = L{ 214, 3 }, -- y is used; x is worked out from centerX
-				centerX = 214, -- the text is centered on this x (middle of the MP bar), and moved right if the name would touch it
-				nameGap = 6, -- minimum space between the end of the name and the action text
+				pos = L{ 197, 4 }, -- y is used; x comes from startX
+				startX = 197, -- every row's action text starts at this x (over the MP bar); a name too long to fit is cut short while an action shows
+				nameGap = 6, -- if a long player name would reach the text, that row starts this far after the name
 				font = 'Arial',
-				size = 12,
+				size = 11,
 				color = '#FFFFFFFF',
 				stroke = '#062D54C8',
 				strokeWidth = 2,
 				alignRight = false,
-				maxChars = 22,
+				maxChars = 0,
 				snapToRaster = true,
 				zOrder = 10,
 				castingColor = '#FFFFFFFF', -- while casting / readying
@@ -456,4 +456,4 @@ local layout = {
 	}
 }
 
-return layout
+return layout

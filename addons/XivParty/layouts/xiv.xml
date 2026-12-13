@@ -337,7 +337,7 @@
                     <numIconsByRow>19,13</numIconsByRow>
                     <offsetByRow>0,6</offsetByRow>
                     <path>assets/buffIcons/</path>
-                    <pos>293,0</pos>
+                    <pos>337,0</pos>
                     <size>20,20</size>
                     <spacing>0,1</spacing>
                     <zOrder>12</zOrder>
@@ -392,16 +392,16 @@
                 <txtAction>
                     <enabled>true</enabled>
                     <alignRight>false</alignRight>
-                    <centerX>214</centerX>
+                    <startX>197</startX>
                     <nameGap>6</nameGap>
                     <castingColor>#FFFFFFFF</castingColor>
                     <color>#FFFFFFFF</color>
                     <doneColor>#FFD27AFF</doneColor>
                     <font>Arial</font>
                     <interruptedColor>#FF8C8CFF</interruptedColor>
-                    <maxChars>22</maxChars>
-                    <pos>214,3</pos>
-                    <size>12</size>
+                    <maxChars>0</maxChars>
+                    <pos>197,4</pos>
+                    <size>11</size>
                     <snapToRaster>true</snapToRaster>
                     <stroke>#062D54C8</stroke>
                     <strokeWidth>2</strokeWidth>

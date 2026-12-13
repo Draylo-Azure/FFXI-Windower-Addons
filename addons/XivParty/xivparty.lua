@@ -244,6 +244,7 @@ local function showHelp()
 	log('hideAlliance - hides alliance party lists')
 	log('hideCutscene - hides the UI during cutscenes')
 	log('mouseTargeting - toggles targeting party members using the mouse')
+	log('moogles - toggles the animated moogles in AF1 hats as job icons (off = AF helmets)')
 	log('swapSingleAlliance - shows single alliance in the 2nd alliance list')
 	log('alignBottom - expands the party list from bottom to top')
 	log('showEmptyRows - show empty rows in partially filled parties')
@@ -392,6 +393,10 @@ windower.register_event('addon command', function(...)
 	elseif command == 'hidecutscene' then
 		local ret = handleCommandOnOff(Settings.hideCutscene, args[2], 'Party list hiding during cutscenes')
 		Settings.hideCutscene = ret
+		Settings:save()
+	elseif command == 'moogle' or command == 'moogles' then
+		local ret = handleCommandOnOff(Settings.moogles, args[2], 'Animated job moogles', true)
+		Settings.moogles = ret
 		Settings:save()
 	elseif command == 'mousetargeting' then
 		local ret = handleCommandOnOff(Settings.mouseTargeting, args[2], 'Targeting party members using the mouse')
@@ -572,4 +577,4 @@ windower.register_event('keyboard', function(key, down)
 	if Settings and Settings.hideKeyCode > 0 and key == Settings.hideKeyCode then
 		view:visible(not down, const.visKeyboard)
 	end
-end)
+end)

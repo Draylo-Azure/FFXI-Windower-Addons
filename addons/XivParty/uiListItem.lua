@@ -200,10 +200,12 @@ function uiListItem:updateAction()
 		self.txtAction:color(self.actionColors[state])
 	end
 
-	if text then self:placeAction() end
+	self:placeAction(text ~= nil)
 end
 
--- center the action text over the MP bar, but keep it clear of the end of the player name
+-- Party action line: every row starts at the same x (just above the MP bar) and shows the
+-- full text. While an action shows, a name long enough to reach it is cut short so it ends
+-- before the action; with no action the full name is back.
 local function textWidth(uiTextElement)
 	local wrapped = uiTextElement.wrappedText
 	if not wrapped then return 0 end
@@ -211,23 +213,33 @@ local function textWidth(uiTextElement)
 	return w or 0
 end
 
-function uiListItem:placeAction()
+function uiListItem:placeAction(acting)
 	local lay = self.layout.txtAction
 	local scale = self.absoluteScale.x
 	if not scale or scale <= 0 then return end
 
-	local actionW = textWidth(self.txtAction) / scale
-	local nameW = textWidth(self.txtName) / scale
-
-	local x = (lay.centerX or self.txtAction.posX) - actionW / 2
-	if nameW > 0 then
-		x = math.max(x, self.txtName.posX + nameW + (lay.nameGap or 6))
-	end
-	x = math.floor(x)
-
+	local x = math.floor(lay.startX or 163)
 	if x ~= self.txtAction.posX then
 		self.txtAction:pos(x, self.txtAction.posY)
 	end
+
+	-- cut a long name so it ends before the action (update() has just put the full name back)
+	local name = self.player and self.player.name
+	if not acting or not name or #name < 2 then self.cutName = nil return end
+	local room = x - (lay.nameGap or 6) - self.txtName.posX
+	if self.cutName and self.cutName.full == name then           -- already worked out for this name
+		if self.cutName.text then self.txtName:update(self.cutName.text) end
+		return
+	end
+	local w = textWidth(self.txtName) / scale                  -- width of the full name, once it has been drawn
+	if w <= 0 then return end
+	local text = nil
+	if w > room then
+		local n = math.max(1, math.floor(#name * room / w) - 1)     -- characters that fit, from the average width
+		text = name:sub(1, n) .. '.'
+	end
+	self.cutName = {full = name, text = text}
+	if text then self.txtName:update(text) end
 end
 
 function uiListItem:updateCursor()
@@ -271,4 +283,4 @@ function uiListItem:handleWindowerMouse(type, x, y, delta, blocked)
     return false
 end
 
-return uiListItem
+return uiListItem

@@ -34,6 +34,19 @@ local jobs = require('jobs')
 local const = require('const')
 local afhelmets_ok, afhelmets = pcall(require, 'afhelmets')   -- random AF helmets (added)
 
+-- Animated job moogles (added by Draylo): a moogle wearing the job's AF1 hat, 16 idle frames rendered from the
+-- game's own models, in assets/jobIcons/moogle/<JOB>/00-15.png. Each icon loads its job's 16 frames once and
+-- then only switches which one is visible, so nothing is read from disk while it animates.
+local MOG_DIR, MOG_FRAMES, MOG_FPS = 'assets/jobIcons/moogle/', 16, 7
+local mogHave = {}
+local function mogPath(job)
+	if not job then return nil end
+	if mogHave[job] == nil then
+		mogHave[job] = windower.file_exists(windower.addon_path .. MOG_DIR .. job .. '/00.png') and (MOG_DIR .. job .. '/') or false
+	end
+	return mogHave[job] or nil
+end
+
 -- create the class, derive from uiContainer
 local uiJobIcon = classes.class(uiContainer)
 
@@ -54,6 +67,12 @@ function uiJobIcon:init(layout, player)
 		self.jobIcon = self:addChild(uiImage.new(layout.imgIcon))
 		self.jobIcon:hide(const.visFeature)
 
+		self.mog = {}
+		for i = 1, MOG_FRAMES do
+			self.mog[i] = self:addChild(uiImage.new(layout.imgIcon))
+			self.mog[i]:hide(const.visFeature)
+		end
+
 		self.jobFrame = self:addChild(uiImage.new(layout.imgFrame))
 		self.jobFrame:hide(const.visFeature)
 	end
@@ -68,10 +87,19 @@ function uiJobIcon:update()
 
 	local visibility = false
 	local highlightVisibility = false
+	local mog = nil
 
 	if not self.player.isOutsideZone and self.player.job then
-		local af = afhelmets_ok and afhelmets.path(self.player.name, self.player.job)
-		self.jobIcon:path(af or (self.layout.path .. self.player.job .. '.png'))
+		mog = Settings.moogles and mogPath(self.player.job)
+		if mog then
+			if self.mogJob ~= self.player.job then          -- new job: point the 16 frames at its moogle (loaded once)
+				self.mogJob = self.player.job
+				for i = 1, MOG_FRAMES do self.mog[i]:path(mog .. string.format('%02d.png', i - 1)) end
+			end
+		else
+			local af = afhelmets_ok and afhelmets.path(self.player.name, self.player.job)
+			self.jobIcon:path(af or (self.layout.path .. self.player.job .. '.png'))
+		end
 		self.jobBg:color(jobs:getRoleColor(self.player.job, self.layout.colors))
 		visibility = true
 
@@ -83,10 +111,17 @@ function uiJobIcon:update()
 	self.jobHighlight:visible(highlightVisibility, const.visFeature)
 	self.jobBg:visible(visibility, const.visFeature)
 	self.jobGradient:visible(visibility, const.visFeature)
-	self.jobIcon:visible(visibility, const.visFeature)
+	self.jobIcon:visible(visibility and not mog, const.visFeature)
+	-- show one moogle frame; each party member starts at a different frame so they don't bob in step
+	local shown = 0
+	if visibility and mog then
+		local offset = self.player.name and (#self.player.name * 5) or 0
+		shown = (math.floor(os.clock() * MOG_FPS) + offset) % MOG_FRAMES + 1
+	end
+	for i = 1, MOG_FRAMES do self.mog[i]:visible(i == shown, const.visFeature) end
 	self.jobFrame:visible(visibility, const.visFeature)
 
 	self.super:update()
 end
 
-return uiJobIcon
+return uiJobIcon

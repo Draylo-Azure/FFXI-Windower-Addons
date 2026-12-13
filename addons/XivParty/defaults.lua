@@ -37,6 +37,7 @@ local defaults = {
 	hideAlliance = false, -- hides UI for alliance parties
 	hideCutscene = true, -- hides UI during cutscenes or when talking to NPCs
 	mouseTargeting = true, -- enables targeting party members using the mouse
+	moogles = true, -- job icon = an animated moogle in that job's AF1 hat (assets/jobIcons/moogle/<JOB>/), else the AF helmet
 	swapSingleAlliance = false, -- when only one alliance party exists, show the members in the 2nd alliance list
 
 	rangeNumeric = false, -- enables numeric display of party member distances
@@ -74,4 +75,4 @@ local defaults = {
 	}
 }
 
-return defaults
+return defaults
