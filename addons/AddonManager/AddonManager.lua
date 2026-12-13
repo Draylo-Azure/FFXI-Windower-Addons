@@ -515,9 +515,19 @@ local function metrics()
 end
 
 local function T()
+    gui.made = (gui.made or 0) + 1
     local t = texts.new('', {pos = {x = 0, y = 0},
         text = {size = gs.size, font = 'Consolas', stroke = {width = 1, alpha = 220}},
         bg = {visible = false}, flags = {draggable = false}})
+    -- setting the same text again still makes Windower rebuild it, and the window resets every
+    -- row on each redraw, so an unchanged text is skipped
+    local last
+    t.text = function(self, str)
+        if str == nil then return texts.text(self) end
+        if str == last then return end
+        last = str
+        return texts.text(self, str)
+    end
     objs[#objs + 1] = t
     return t
 end
@@ -554,6 +564,7 @@ do
         o.t:pad(pad); o.t:text(table.concat(t, '\n'))
         o.t:bg_color(o.c[1], o.c[2], o.c[3]); o.t:bg_alpha(o.a)
         o.t:pos(o.x, o.y); o.t:show()
+        o.rw, o.rh, o.rm = o.w, o.h, slab_m        -- what the text was built for
     end
     local Slab = {}
     Slab.__index = Slab
@@ -567,7 +578,16 @@ do
     end
     function Slab:color(r, g, b) self.c = {r, g, b}; self.t:bg_color(r, g, b) end
     function Slab:alpha(a) self.a = a; self.t:bg_alpha(a) end
-    function Slab:show() if not self.vis then self.vis = true; slab_render(self) end end
+    function Slab:show()
+        if self.vis then return end
+        self.vis = true
+        -- same size as when its text was built: just switch it back on (rebuilding the text is the slow part)
+        if self.rw == self.w and self.rh == self.h and self.rm == slab_m and self.w >= 1 and self.h >= 1 then
+            self.t:pos(self.x, self.y); self.t:show()
+        else
+            slab_render(self)
+        end
+    end
     function Slab:hide() self.vis = false; self.t:hide() end
     function Slab:visible() return self.vis end
     function Slab:hover(x, y) return self.vis and x >= self.x and x < self.x + self.w and y >= self.y and y < self.y + self.h end
@@ -595,6 +615,7 @@ do
     end)
 
     I = function(r, g, b, a)
+        gui.made = (gui.made or 0) + 1                -- Windower draws newer things on top: see show_tip
         local i = new_slab(r, g, b, a)
         imgs[#imgs + 1] = i
         return i
@@ -887,6 +908,29 @@ local function move_all()
     for obj, r in pairs(rel) do obj:pos(px + r[1], py + r[2]) end
 end
 
+-- While the window is dragged only its background, title bar and title move:
+-- moving the hundreds of other pieces on every mouse move dropped the frame
+-- rate. They are hidden when the window starts to move and shown again, in
+-- their new place, when it is let go.
+function gui.drag_begin(keep)
+    gui.drag_hidden, gui.drag_keep = {}, keep
+    for obj in pairs(rel) do
+        if not keep[obj] and obj.visible and obj:visible() then obj:hide(); gui.drag_hidden[#gui.drag_hidden + 1] = obj end
+    end
+end
+function gui.drag_move()
+    local px, py = gs.pos.x, gs.pos.y
+    for obj in pairs(gui.drag_keep) do
+        local r = rel[obj]
+        if r then obj:pos(px + r[1], py + r[2]) end
+    end
+end
+function gui.drag_end()
+    move_all()
+    for _, obj in ipairs(gui.drag_hidden or {}) do obj:show() end
+    gui.drag_hidden, gui.drag_keep = nil, nil
+end
+
 local function cut(s, n)
     if #s > n then return s:sub(1, n - 1) .. '~' end
     return s
@@ -1060,7 +1104,7 @@ draw = function()
     shown = filtered()
     clamp_top()
 
-    place(bg, 0, 0); bg:size(W, H); bg:alpha(gui.demo and 255 or 225); bg:show()
+    place(bg, 0, 0); bg:size(W, H); bg:alpha(255); bg:show()
     place(head, 0, 0); head:size(W, pad + rh + 2); head:show()
 
     -- a border around each part of the list, with a line under its heading
@@ -1986,12 +2030,12 @@ end
 
 local function make_window()
     if bg then return end
-    bg    = I(14, 18, 30, 225)
-    head  = I(35, 45, 75, 235)
+    bg    = I(14, 18, 30, 255)          -- fully solid: the window is the focus while it's open
+    head  = I(35, 45, 75, 255)
     for n = 1, 30 do lines[n] = I(70, 92, 145, 255) end
-    tabhl = I(60, 80, 130, 235)
-    gui.abc.hl = I(60, 80, 130, 235)
-    focus_hl = I(45, 110, 70, 235)
+    tabhl = I(60, 80, 130, 255)
+    gui.abc.hl = I(60, 80, 130, 255)
+    focus_hl = I(45, 110, 70, 255)
     sbox  = I(34, 40, 62, 255)
     rowhl = I(120, 160, 255, 45)
     title = T()
@@ -2034,8 +2078,9 @@ local function make_window()
     b_dn    = button(function() gui.top = gui.top + ROWS end)
     pos_lbl, h_name, h_desc, h_all, h_rl, h_out = T(), T(), T(), T(), T(), T()
     for i = 1, ROWS do rows[i] = {name = T(), desc = T(), rl = T(), sy = T(), out = T(), checks = {}} end
-    tip_bg = I(24, 32, 56, 250)                      -- before its text, so the text sits on it
+    tip_bg = I(24, 32, 56, 255)                      -- before its text, so the text sits on it
     tip_txt = T()
+    gui.tip_made = gui.made
     b_sync.tip = function()
         return gs.sync and 'Window sync is ON\nYour other characters copy this window\'s position,\nsize and options now and whenever they load.\nClick to turn it off.  (//adm sync off)'
             or 'Window sync is off\nClick to share this window\'s position, size and\noptions with your other characters: they copy\nthem now and whenever they load.  (//adm sync on)'
@@ -2052,8 +2097,9 @@ local function make_window()
     for n = 1, 3 do leg[n] = I(58, 64, 84, 255); legend[n] = T() end
     legend_more = T()
     leg_mark = I(14, 18, 30, 255)
-    ghost_bg = I(35, 45, 75, 245); grab_line = I(120, 230, 255, 255)   -- before the ghost text
+    ghost_bg = I(35, 45, 75, 255); grab_line = I(120, 230, 255, 255)   -- before the ghost text
     ghost = T()
+    gui.ghost_made = gui.made
     sb_track = I(30, 36, 56, 255)
     sb_thumb = I(110, 140, 200, 255)
 end
@@ -2098,7 +2144,14 @@ end
 local function show_tip(text, x, y)
     if text == tip_key then return end           -- already showing this one
     tip_key = text
-    if not tip_bg then tip_bg = I(24, 32, 56, 250) end
+    -- Boxes made after the tooltip (row checkboxes are made the first time a row needs them) would be
+    -- drawn on top of it, so if anything newer exists the tooltip is made again, on top of everything.
+    if not tip_bg or (gui.made or 0) > (gui.tip_made or 0) then
+        if tip_bg then tip_bg:hide() end
+        if tip_txt then tip_txt:hide() end
+        tip_bg = I(24, 32, 56, 255); tip_txt = T()
+        gui.tip_made = gui.made
+    end
     local lines, w = 0, 0
     for line in (text .. '\n'):gmatch('(.-)\n') do
         lines = lines + 1
@@ -2164,7 +2217,12 @@ local function paint_grab(x)
     local from = gui.grab
     local col = cols[from]
     if not col then return end
-    if not ghost_bg then ghost_bg = I(35, 45, 75, 245); grab_line = I(120, 230, 255, 255) end
+    if not ghost_bg or (gui.made or 0) > (gui.ghost_made or 0) then   -- on top of everything, like the tooltip
+        if ghost_bg then ghost_bg:hide(); grab_line:hide() end
+        if ghost then ghost:hide() end
+        ghost_bg = I(35, 45, 75, 255); grab_line = I(120, 230, 255, 255); ghost = T()
+        gui.ghost_made = gui.made
+    end
     local rx = x - gs.pos.x
     local tw = math.floor(#col.label * L.gw) + 12
     local gx, gy = rx - math.floor(tw / 2), L.y_list + 1
@@ -2258,10 +2316,14 @@ windower.register_event('mouse', function(t, x, y, delta, blocked)
 
     if t == 0 then                                   -- move
         if drag then
-            hide_tip()
-            gs.pos.x, gs.pos.y = x - drag.dx, y - drag.dy
-            local now = os.clock()
-            if now - (drag.t or 0) >= 0.016 then drag.t = now; move_all() end
+            local nx, ny = x - drag.dx, y - drag.dy
+            if not drag.moved then                   -- a click that hasn't moved yet: leave everything showing
+                if math.abs(nx - gs.pos.x) + math.abs(ny - gs.pos.y) < 3 then return true end
+                drag.moved = true
+                hide_tip(); gui.drag_begin({[bg] = true, [head] = true, [title] = true})
+            end
+            gs.pos.x, gs.pos.y = nx, ny
+            gui.drag_move()
             return true
         end
         if gui.sdrag then                            -- dragging the scroll bar
@@ -2396,7 +2458,12 @@ windower.register_event('mouse', function(t, x, y, delta, blocked)
             draw(); return true
         end
         if gui.sdrag then gui.sdrag = nil; draw(); return true end
-        if drag then drag = nil; move_all(); save_gs(); return true end
+        if drag then
+            local moved = drag.moved
+            drag = nil
+            if moved then gui.drag_end(); save_gs() end
+            return true
+        end
         if inside then return true end
         return
     end
