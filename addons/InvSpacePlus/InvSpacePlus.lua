@@ -47,7 +47,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.20.0'
+_addon.version = '1.21.0'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -204,6 +204,8 @@ local defaults = {
     wardrobes = false,          -- the bag window also shows a "Wardrobes" tab (view, move, drop, toss junk)
     autotoss = false,           -- junk that arrives is dropped by itself (never protected or Rare/Ex items)
     autotoss_all = false,       -- ...from every carried bag (satchel, sack, case, wardrobes too), not just the inventory
+    share_lists = false,        -- the junk and protect lists are the same on all your characters
+    lists_stamp = 0,            -- when this character's lists last changed (the newest copy wins)
     menu = {x = -1, y = -1, scale = 1},     -- where the right-click menu was left (-1 = beside the panel) and its size
     peerwin = {x = -1, y = -1, scale = 1},  -- the window showing another character's bag: where it was left, its size
     junk = {},                  -- item ids "Toss junk" drops
@@ -1676,6 +1678,84 @@ local pv = {};
         step()
     end
 
+    -- Shared lists: with "Same junk and protect lists on all my characters" on, a change to either list
+    -- on any character is sent to the others (Windower's messages between your game windows; no shared
+    -- file), and each window saves the copy in its own settings. The newest copy wins, so a character
+    -- that logs in later asks the others and takes theirs if it's newer.
+    local share = {sig = nil, got = {}}
+    local function lists_sig() return table.concat(st.junk or {}, ',') .. '|' .. table.concat(st.protect or {}, ',') end
+    local function share_send(stamp)
+        if not stamp then st.lists_stamp = os.time(); save(); stamp = st.lists_stamp end
+        for _, which in ipairs({'junk', 'protect'}) do
+            local ids = st[which] or {}
+            local parts = math.max(1, math.ceil(#ids / 60))
+            for p2 = 1, parts do
+                local chunk = {}
+                for i = (p2 - 1) * 60 + 1, math.min(#ids, p2 * 60) do chunk[#chunk + 1] = ids[i] end
+                windower.send_ipc_message(('isp ls %s %d %s %d %d %s'):format(me, stamp, which, p2, parts, #chunk > 0 and table.concat(chunk, ',') or '-'))
+            end
+        end
+    end
+    function pv.share_set(on, quiet)
+        st.share_lists = on and true or false
+        save()
+        windower.send_ipc_message(('isp share %s %s'):format(on and 'on' or 'off', me))
+        if on then
+            share.sig = lists_sig()
+            share_send()                                -- the others take this character's lists
+            if not quiet then msg('Junk and protect lists are now shared: your other characters use this character\'s lists, and a change on any of them reaches all.') end
+        elseif not quiet then
+            msg('Junk and protect lists are no longer shared. Each character keeps the lists it has now.')
+        end
+    end
+    local function share_ipc(m)
+        local on, from = m:match('^isp share (%a+) (%S+)$')
+        if on then
+            if from ~= me then st.share_lists = on == 'on'; save(); share.sig = lists_sig(); pv.render_if_open() end
+            return true
+        end
+        local who = m:match('^isp lsreq (%S+)$')
+        if who then
+            if who ~= me and st.share_lists and (st.lists_stamp or 0) > 0 then share_send(st.lists_stamp) end
+            return true
+        end
+        local lfrom, stamp, which, p2, parts, ids = m:match('^isp ls (%S+) (%d+) (%a+) (%d+) (%d+) (%S+)$')
+        if lfrom then
+            stamp, p2, parts = tonumber(stamp), tonumber(p2), tonumber(parts)
+            if lfrom == me or not st.share_lists or (which ~= 'junk' and which ~= 'protect') then return true end
+            if stamp < (st.lists_stamp or 0) then return true end      -- older than ours
+            local key = lfrom .. stamp .. which
+            local g = share.got[key] or {n = 0, parts = {}}
+            share.got[key] = g
+            if not g.parts[p2] then g.parts[p2] = ids; g.n = g.n + 1 end
+            if g.n >= parts then
+                local list = {}
+                for i = 1, parts do for id in (g.parts[i] or ''):gmatch('%d+') do list[#list + 1] = tonumber(id) end end
+                st[which] = list
+                st.lists_stamp = stamp
+                share.got[key] = nil
+                share.sig = lists_sig()
+                save()
+                pv.render_if_open()
+            end
+            return true
+        end
+        return false
+    end
+    pv.share_ipc = share_ipc
+    function pv.share_tick()                            -- a change made here goes to the others
+        if not st.share_lists then share.sig = nil; return end
+        local sig = lists_sig()
+        if share.sig == nil then share.sig = sig
+        elseif sig ~= share.sig then share.sig = sig; share_send() end
+    end
+    windower.register_event('login', function()
+        coroutine.schedule(function() if st and st.share_lists then windower.send_ipc_message('isp lsreq ' .. me) end end, 8)
+    end)
+    windower.register_event('load', function()
+        coroutine.schedule(function() if st and st.share_lists and me then windower.send_ipc_message('isp lsreq ' .. me) end end, 4)
+    end)
+
     -- Auto-toss: once a second this window adds up how many of each item it holds across all its bags.
     -- When a junk item's total goes up (it arrived: a drop, a trade, a purchase), the new ones are dropped
     -- from the bag they landed in. Moving items between your own bags doesn't change the total, so it
@@ -1741,6 +1821,7 @@ local pv = {};
         local now = os.clock()
         if now - at.last < 1 then return end
         at.last = now
+        pv.share_tick()
         if not st.autotoss or demo then at.totals = nil; return end
         if now < at.hold then return end
         local totals, per = at_count()
@@ -1840,6 +1921,7 @@ local pv = {};
     -- except each list's icon strip: item icons are pictures, and Windower draws pictures under all text,
     -- so the strip is a picture background with the icons on it.
     local w = {open = false}        -- target, bag, req, items, max, count, marked, junk_mark, status
+    function pv.render_if_open() if w.open then pv.render() end end
     local pop = nil                 -- a small right-click list: {x, y, entries = {{text, act}}}
     local P = nil                   -- the pop-up's objects
     local U = nil                   -- the window's objects
@@ -1921,6 +2003,10 @@ local pv = {};
             local listed_already = listed(st[w.view] or {}, r.it.id)
             return item_name(r.it.id) .. cs(GREY) .. (listed_already and '  (already on the list)' or '  click to add') .. '\\cr'
         end
+        if r.it.toggle == 'share_lists' then
+            return cs(st.share_lists and GREEN or GREY) .. (st.share_lists and '[x]' or '[ ]') .. '\\cr'
+                .. ' Same junk and protect lists on all my characters'
+        end
         if r.it.toggle == 'autotoss' then
             return cs(st.autotoss and GREEN or GREY) .. (st.autotoss and '[x]' or '[ ]') .. '\\cr' .. ' Auto-toss junk when it arrives'
                 .. cs(GREY) .. '  (never protected or Rare/Ex items)' .. '\\cr'
@@ -1973,6 +2059,9 @@ local pv = {};
         local rows = {{slot = 0, id = 0, count = 1, status = 0, add = true}}
         if (which == 'junk' or which == 'protect') and w.input then          -- suggestions while typing
             for i, id in ipairs(suggest(w.input)) do rows[#rows + 1] = {slot = -i, id = id, count = 1, status = 0, sugg = true} end
+        end
+        if which == 'junk' or which == 'protect' then                       -- share the lists with every character
+            rows[#rows + 1] = {slot = -22, id = 0, count = 1, status = 0, toggle = 'share_lists'}
         end
         if which == 'junk' then                                              -- the auto-toss switches
             rows[#rows + 1] = {slot = -20, id = 0, count = 1, status = 0, toggle = 'autotoss'}
@@ -2839,6 +2928,10 @@ local pv = {};
             return pv.decorate()
         end
         if r.it.findrow then return pv.open(r.it.findrow.owner, r.it.findrow.bag) end   -- open the bag it's in
+        if r.it.toggle == 'share_lists' then            -- share the lists: every window follows
+            pv.share_set(not st.share_lists)
+            return pv.render()
+        end
         if r.it.toggle then                             -- the auto-toss switches in the junk list
             st[r.it.toggle] = not st[r.it.toggle]
             if r.it.toggle == 'autotoss_all' and st.autotoss_all then st.autotoss = true end
@@ -3068,6 +3161,7 @@ local pv = {};
             end
             return true
         end
+        if m:match('^isp ls') or m:match('^isp share ') then return pv.share_ipc(m) end
         local fto, freq, ftext = m:match('^isp f %* (%S+) (%S+) (.+)$')
         if fto then handle_find(fto, freq, ftext); return true end                -- every window searches its own bags
         local rto2, rreq2, rown, rp, rps, rdata = m:match('^isp fr (%S+) (%S+) (%S+) (%d+) (%d+) (%S+)$')
@@ -3626,6 +3720,12 @@ windower.register_event('addon command', function(cmd, ...)
 
     elseif cmd == 'find' or cmd == 'search' then
         pv.find_command(table.concat(a, ' '))
+        return
+
+    elseif cmd == 'sharelists' or cmd == 'share' then
+        local on = (v == 'on') or (v ~= 'off' and not st.share_lists)
+        pv.share_set(on)
+        if pv.is_open() then pv.render() end
         return
 
     elseif cmd == 'autotoss' then
