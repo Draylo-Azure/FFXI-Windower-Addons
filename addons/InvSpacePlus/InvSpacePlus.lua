@@ -47,7 +47,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.19.1'
+_addon.version = '1.20.0'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -1917,6 +1917,18 @@ local pv = {};
             if find and w.find then return cs(TEAL) .. 'Find: ' .. w.find.text .. '\\cr' .. cs(GREY) .. '   (click to search again)' .. '\\cr' end
             return cs(TEAL) .. (find and '+ Find an item on every character...' or '+ Add item...') .. '\\cr'
         end
+        if r.it.sugg then                               -- a suggestion while typing
+            local listed_already = listed(st[w.view] or {}, r.it.id)
+            return item_name(r.it.id) .. cs(GREY) .. (listed_already and '  (already on the list)' or '  click to add') .. '\\cr'
+        end
+        if r.it.toggle == 'autotoss' then
+            return cs(st.autotoss and GREEN or GREY) .. (st.autotoss and '[x]' or '[ ]') .. '\\cr' .. ' Auto-toss junk when it arrives'
+                .. cs(GREY) .. '  (never protected or Rare/Ex items)' .. '\\cr'
+        end
+        if r.it.toggle == 'autotoss_all' then
+            return '   ' .. cs(st.autotoss_all and GREEN or GREY) .. (st.autotoss_all and '[x]' or '[ ]') .. '\\cr'
+                .. (st.autotoss and ' ' or cs(GREY) .. ' ') .. 'from every carried bag, not just the inventory' .. (st.autotoss and '' or '\\cr')
+        end
         if r.it.listrow then
             local sp = w.view == 'junk' and sell_price(r.it.id)
             return item_name(r.it.id) .. (sp and (cs(GREY) .. ('  ~%sg each'):format(comma(sp)) .. '\\cr') or '')
@@ -1929,8 +1941,43 @@ local pv = {};
         return (row_info(r.it))
     end
     -- the rows of the junk or protect list (first row: "+ Add item...")
+    -- names matching what's being typed in "+ Add item...", best first: names that start with it, then
+    -- shorter names (one line per name; up to 8)
+    local sug_cache = {}
+    local function suggest(text)
+        text = (text or ''):gsub('^%s+', ''):gsub('%s+$', '')
+        if #text < 2 then return {} end
+        if sug_cache.text == text then return sug_cache.ids end
+        if not res_items then item(1) end
+        local low, out, seen = text:lower(), {}, {}
+        for id, r in pairs(res_items or {}) do
+            local en = r.en
+            if en and en ~= '' and not seen[en] then
+                local at = en:lower():find(low, 1, true)
+                if at then seen[en] = true; out[#out + 1] = {id = id, pre = at == 1, en = en} end
+            end
+        end
+        table.sort(out, function(a, b)
+            if a.pre ~= b.pre then return a.pre end
+            if #a.en ~= #b.en then return #a.en < #b.en end
+            return a.en < b.en
+        end)
+        local ids = {}
+        for i = 1, math.min(8, #out) do ids[i] = out[i].id end
+        sug_cache.text, sug_cache.ids = text, ids
+        return ids
+    end
+    pv.suggest = suggest
+
     local function list_rows(which)
         local rows = {{slot = 0, id = 0, count = 1, status = 0, add = true}}
+        if (which == 'junk' or which == 'protect') and w.input then          -- suggestions while typing
+            for i, id in ipairs(suggest(w.input)) do rows[#rows + 1] = {slot = -i, id = id, count = 1, status = 0, sugg = true} end
+        end
+        if which == 'junk' then                                              -- the auto-toss switches
+            rows[#rows + 1] = {slot = -20, id = 0, count = 1, status = 0, toggle = 'autotoss'}
+            rows[#rows + 1] = {slot = -21, id = 0, count = 1, status = 0, toggle = 'autotoss_all'}
+        end
         if which == 'find' then
             for i, f in ipairs(w.find and w.find.rows or {}) do
                 rows[#rows + 1] = {slot = i, id = f.id, count = f.count, status = 0, findrow = f}
@@ -2350,9 +2397,9 @@ local pv = {};
             r.last, r.has_icon = nil, false
             if it then
                 r.it, r.col, r.row = it, math.floor((i - 1) / ROWS) + 1, (i - 1) % ROWS + 1
-                local ip = not it.add and icon_path(it.id)
+                local ip = not it.add and not it.toggle and icon_path(it.id)
                 if ip then r.icon:path(ip); r.has_icon = true
-                elseif not it.add and not icon_queued[it.id] then icon_queued[it.id] = true; icon_queue[#icon_queue + 1] = it.id end
+                elseif not it.add and not it.toggle and not icon_queued[it.id] then icon_queued[it.id] = true; icon_queue[#icon_queue + 1] = it.id end
                 U.rows[i] = r
             else
                 r.it = nil
@@ -2766,6 +2813,7 @@ local pv = {};
         if text == '' then w.input = nil; return pv.render() end
         if w.view == 'find' then return start_find(text) end
         local id, hits = find_item(text)
+        if not id and #hits > 1 then id = suggest(text)[1] end      -- Enter takes the top suggestion
         if not id then
             if #hits == 0 then set_status(false, 'No item called "' .. text .. '".')
             else
@@ -2791,6 +2839,25 @@ local pv = {};
             return pv.decorate()
         end
         if r.it.findrow then return pv.open(r.it.findrow.owner, r.it.findrow.bag) end   -- open the bag it's in
+        if r.it.toggle then                             -- the auto-toss switches in the junk list
+            st[r.it.toggle] = not st[r.it.toggle]
+            if r.it.toggle == 'autotoss_all' and st.autotoss_all then st.autotoss = true end
+            save()
+            if st.autotoss and hooks.treasury_check then hooks.treasury_check() end
+            set_status(true, 'Auto-toss junk: ' .. (st.autotoss and ('on, ' .. (st.autotoss_all and 'every carried bag' or 'inventory only')) or 'off') .. '.')
+            return pv.render()
+        end
+        if r.it.sugg then                               -- pick a suggestion: added to the list
+            local list = st[w.view]
+            if listed(list, r.it.id) then set_status(false, item_name(r.it.id) .. ' is already on the list.')
+            else
+                list[#list + 1] = r.it.id
+                save()
+                set_status(true, item_name(r.it.id) .. ' added to the ' .. (w.view == 'junk' and 'junk' or 'protect') .. ' list.')
+            end
+            w.input = nil
+            return pv.render()
+        end
         if not double('list' .. r.it.id) then return end
         local list = st[w.view]
         local at = listed(list, r.it.id)
@@ -2934,7 +3001,7 @@ local pv = {};
                 if #w.input < 40 then w.input = w.input .. ch end
             end
         end
-        pv.decorate()
+        if w.view == 'junk' or w.view == 'protect' then pv.render() else pv.decorate() end   -- suggestions follow the typing
         return true                                     -- the game doesn't see keys while you type here
     end
 
