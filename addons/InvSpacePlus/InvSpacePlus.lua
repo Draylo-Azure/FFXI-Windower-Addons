@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.30.1'
+_addon.version = '1.31.0'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -3586,6 +3586,8 @@ local pv = {};
         warp   = {shrink = {0, 0.6}, flash = {0.27, 0.72}, plus = 0.33, done = 0.6, over = 1.1},
         fly    = {fly = {0, 0.6}, flash = {0.27, 0.72}, plus = 0.33, done = 0.6, over = 1.1},
         combo  = {whoosh = {0, 0.35, 4}, fly = {0.22, 0.75}, swirl = {0.68, 1.1}, flash = {0.7, 1.2}, plus = 0.8, done = 1.1, over = 1.9},
+        -- a drop: after the poof, a tag flies from the smoke into the Recycle Bin tab
+        drop   = {fly = {0.3, 0.8}, swirl = {0.75, 1.15}, flash = {0.75, 1.25}, plus = 0.85, done = 0.5, over = 1.9},
     }
     local function fx_clear()
         if not U or not U.fx_name then return end
@@ -3619,6 +3621,17 @@ local pv = {};
                 return
             end
         end
+    end
+    function pv.fx_drop(it, r)                         -- called by the poof (a drop goes to the Recycle Bin)
+        if not U or not U.fx_name or (st.move_fx or 'combo') == 'off' or w.bag == 'recycle' then return end
+        local tab
+        for _, e in ipairs(els) do if e.kind == 'tab' and e.bag == 'recycle' then tab = e end end
+        if not tab then return end
+        fx_clear()
+        local z = sizes()
+        w.fx = {kind = 'drop', plan = FX_PLAN.drop, t0 = os.clock(), x0 = U.cols[r.col].tx, y0 = r.y, h = r.h, col = r.col, row = r.row,
+            wx = U.cols[r.col].tx + math.floor(z.mh * 0.4),
+            name = (item_name(it.id) or '?') .. ((it.count or 1) > 1 and (' x' .. it.count) or ''), n = it.count or 1, bag = 'recycle', tab = tab, full = false}
     end
     local function phase(t, span)                       -- 0..1 inside the span, nil outside it
         if not span or t < span[1] or t > span[2] then return nil end
@@ -3853,6 +3866,7 @@ local pv = {};
                 w.gone = {target = w.target, bag = w.bag, slot = it.slot, id = it.id, ends = os.clock() + 4}
                 r.t:text(''); r.icon:hide()                  -- gone in a puff (the list catches up a moment later)
                 layout()
+                if pv.fx_drop then pv.fx_drop(it, r) end     -- ...and on into the Recycle Bin
                 return
             end
         end
