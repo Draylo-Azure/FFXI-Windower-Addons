@@ -72,6 +72,8 @@ A reworked InvSpace. A bordered panel shows how full each bag is, your gil and a
 
 ![Move to with an amount](previews/invspaceplus_move.gif)
 
+![Currency boxes](previews/invspaceplus_currencies.gif)
+
 Commands: `//isp menu` · `//isp view <name|me> [bag]` · `//isp find <name>` · `//isp junk|protect add|remove|list <item>` · `//isp others [on|off]` · `//isp wardrobes [on|off]` · `//isp theme <name>|next|prev` · `//isp sync` · the full list is in the [addon README](addons/InvSpacePlus/README.md).
 
 *Based on InvSpace 3.2 by Kenshi (BSD 3-Clause).* [Download](downloads/InvSpacePlus.zip)
