@@ -57,6 +57,26 @@ A draggable treasure pool with item icons, a timer bar for each item, and the cu
 
 *By Kenshi (BSD 3-Clause); 3.0+ UI rework by Draylo.* [Download](downloads/TreasurePool.zip)
 
+## InvSpacePlus — bag space panel, and your other characters' bags
+![InvSpacePlus](previews/invspaceplus_switch.gif)
+
+A reworked InvSpace. A bordered panel shows how full each bag is, your gil and any currencies you pick, with 31 themes. Drag it anywhere, Ctrl + mouse wheel to resize it, right-click it for every option.
+
+- A strip above the panel shows each logged-in character's free inventory space. Click a box to open that character's bags in a window (inventory, satchel, sack, case; Mog House bags in the Mog House or next to a Nomad Moogle; wardrobes if you turn them on)
+- In that window: double-click twice to drop, right-click an item for junk, protect or **Move to:** another bag (type an amount for stacks), **Toss junk**, and the game's own **Sort**
+- Only the character who owns an item ever touches it, using the same requests the game's menus send. Protected and equipped items are never dropped, and dropped items wait in the Recycle Bin until you zone
+- "Carried" total, full-bag alert and pulse, auto-hide, gil +/- and currency boxes
+- `//isp anon` hides every character name for videos; `//isp demo` makes up the items too
+- Settings are saved per character, so several windows never write to the same file
+
+![Move to with an amount](previews/invspaceplus_move.gif)
+
+Commands: `//isp menu` · `//isp view <name|me> [bag]` · `//isp junk|protect add|remove|list <item>` · `//isp others [on|off]` · `//isp wardrobes [on|off]` · `//isp theme <name>|next|prev` · `//isp sync` · the full list is in the [addon README](addons/InvSpacePlus/README.md).
+
+*Based on InvSpace 3.2 by Kenshi (BSD 3-Clause).* [Download](downloads/InvSpacePlus.zip)
+
+---
+
 ## EquipViewerPlus — gear panel
 ![EquipViewerPlus](previews/equipviewerplus_themes.png)
 
@@ -167,8 +187,8 @@ All of the original commands still work, see the addon's [README](addons/XivPart
 
 ## Notes
 
-- **Terms of service:** like all Windower addons, these are against Square Enix's terms of service in principle. LimbusTarget changes your target and can disengage on its own, Hoxne equips and uses the Ampulla on its own, and PeculiarFoes sets and removes Records of Eminence objectives (the same request the RoE menu sends). Use them at your own risk.
+- **Terms of service:** like all Windower addons, these are against Square Enix's terms of service in principle. LimbusTarget changes your target and can disengage on its own, Hoxne equips and uses the Ampulla on its own, PeculiarFoes sets and removes Records of Eminence objectives (the same request the RoE menu sends), and InvSpacePlus drops, moves and sorts items when you ask it to (the same requests the item menus send). Use them at your own risk.
 - **Built with AI help:** written with Claude and tested on my own multibox setup. Bug reports are welcome in the Issues tab.
-- **Licence:** LimbusTarget and Draylo's additions are BSD 3-Clause (see [`LICENSE`](LICENSE)). WyvHUD (Nalfey), Reraise (DTR), TreasurePool (Kenshi), Skillchains (Ivaar) and XivParty (Tylas) keep their original authors' licences, which are in their files.
+- **Licence:** LimbusTarget and Draylo's additions are BSD 3-Clause (see [`LICENSE`](LICENSE)). WyvHUD (Nalfey), Reraise (DTR), TreasurePool and InvSpacePlus (Kenshi), Skillchains (Ivaar) and XivParty (Tylas) keep their original authors' licences, which are in their files.
 - **Credits:** thanks to Nalfey, DTR, Kenshi, Ivaar and Nsane (Skillchains), Tylas (XivParty), Key (Bars, the idea for party actions), Rubenator (icon_extractor), LandSandBoat and BG-Wiki (PeculiarFoes' footprint positions, objective names and routes) and the Windower team.
 - **Item icons:** Reraise and TreasurePool pull icons from your own game files the first time they're needed. Skillchains is the exception: it includes weapon skill icons and effect frames rendered from the game files.

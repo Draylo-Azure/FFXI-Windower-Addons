@@ -1,0 +1,3374 @@
+--[[
+        InvSpacePlus - a reworked InvSpace.
+        Based on InvSpace 3.2, Copyright © 2016, Kenshi.
+        All rights reserved.
+
+        Redistribution and use in source and binary forms, with or without
+        modification, are permitted provided that the following conditions are met:
+
+            * Redistributions of source code must retain the above copyright
+              notice, this list of conditions and the following disclaimer.
+            * Redistributions in binary form must reproduce the above copyright
+              notice, this list of conditions and the following disclaimer in the
+              documentation and/or other materials provided with the distribution.
+            * Neither the name of InvSpace nor the
+              names of its contributors may be used to endorse or promote products
+              derived from this software without specific prior written permission.
+
+        THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+        ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+        WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+        DISCLAIMED. IN NO EVENT SHALL Kenshi BE LIABLE FOR ANY
+        DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+        (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+        LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+        ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+        (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+        SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+]]
+--[[
+    What is new over InvSpace:
+      * a panel with a border, and each bag (and gil) in its own bordered box with an icon
+      * a fill bar in each box shows how full the bag is (full, thin or off)
+      * box borders can take the bag's colour: green (room), orange (nearly full), red (full)
+      * a full bag's border pulses
+      * right-click the panel for a menu: tick bags, boxes, alerts and currencies on or off
+      * a strip above the panel with your other characters' inventory space (each game window tells
+        the others its own count through Windower's IPC; no shared file)
+      * a "Carried" box with the free slots of every bag you carry, added up
+      * an alert (chat line and/or chime) when a bag fills up
+      * auto-hide: the panel only shows while a bag is nearly full
+      * currency boxes (sparks, accolades, bayld...) next to gil
+      * gil changes show briefly as +/- in the gil box
+      * all 8 wardrobes, optionally combined into one "Wardrobes" box
+      * drag the panel any time; Ctrl + mouse wheel over it resizes it
+      * colour themes, as in EquipViewerPlus
+      * settings are kept per character (data/<name>.lua), so several game windows never share a file
+      * //isp demo fills the panel with made-up numbers for testing and screenshots
+]]
+_addon.name = 'InvSpacePlus'
+_addon.version = '1.17.0'
+_addon.author = 'Draylo (InvSpace by Kenshi)'
+_addon.commands = {'invspaceplus', 'isp'}
+
+require('luau')
+local images = require('images')
+local texts = require('texts')
+local packets = require('packets')
+
+local PATH = windower.addon_path
+local DATA = PATH .. 'data/'
+local ICONS = PATH .. 'icons/'
+local SOUND = PATH .. 'sounds/full.wav'
+
+local function msg(s) windower.add_to_chat(207, '[InvSpacePlus] ' .. s) end
+
+----------------------------------------------------------------------------- bags
+local BAGS = {
+    {key = 'inventory', label = 'Inventory'},
+    {key = 'satchel',   label = 'Satchel'},
+    {key = 'sack',      label = 'Sack'},
+    {key = 'case',      label = 'Case'},
+    {key = 'wardrobe',  label = 'Wardrobe'},
+    {key = 'wardrobe2', label = 'Wardrobe 2'},
+    {key = 'wardrobe3', label = 'Wardrobe 3'},
+    {key = 'wardrobe4', label = 'Wardrobe 4'},
+    {key = 'wardrobe5', label = 'Wardrobe 5'},
+    {key = 'wardrobe6', label = 'Wardrobe 6'},
+    {key = 'wardrobe7', label = 'Wardrobe 7'},
+    {key = 'wardrobe8', label = 'Wardrobe 8'},
+    {key = 'safe',      label = 'Mog Safe'},
+    {key = 'safe2',     label = 'Mog Safe 2'},
+    {key = 'storage',   label = 'Storage'},
+    {key = 'locker',    label = 'Mog Locker'},
+    {key = 'temporary', label = 'Temporary'},
+}
+local BAG_BY_KEY = {}
+for _, b in ipairs(BAGS) do BAG_BY_KEY[b.key] = b end
+local function is_wardrobe(key) return key:sub(1, 8) == 'wardrobe' end
+-- the bags that travel with you: these make up the "Carried" box and the "carried" alert
+local CARRIED = {inventory = true, satchel = true, sack = true, case = true}
+for i = 1, 8 do CARRIED[i == 1 and 'wardrobe' or 'wardrobe' .. i] = true end
+
+local GREEN  = {120, 230, 120}
+local ORANGE = {255, 170, 60}
+local RED    = {255, 80, 80}
+local GOLD   = {255, 215, 90}
+local TEAL   = {110, 210, 235}
+local GREY   = {150, 150, 150}
+
+----------------------------------------------------------------------------- currencies
+-- every number in the game's two currency menus, read from Windower's packet descriptions
+local CUR_PKT = nil         -- label -> incoming packet id (0x113 or 0x118)
+local CUR_LABELS = {}       -- labels in menu order
+local REQUEST = {[0x113] = 0x10F, [0x118] = 0x115}  -- the request the game sends when you open each menu
+local CAPS = {['Sparks of Eminence'] = 99999, ['Unity Accolades'] = 99999}
+local SHORT = {
+    ['Sparks of Eminence'] = 'Sparks', ['Unity Accolades'] = 'Accolades', ['Resistance Credits'] = 'Res. Credits',
+    ['Coalition Imprimaturs'] = 'Imprimaturs', ['A.M.A.N. Vouchers Stored'] = 'A.M.A.N. Vouchers',
+    ['Ballista Points'] = 'Ballista', ['Imperial Standing'] = 'Imp. Standing',
+}
+local function cur_short(label) return SHORT[label] or (label:gsub(' Stored$', '')) end
+
+local function cur_index()
+    if CUR_PKT then return end
+    CUR_PKT = {}
+    for _, id in ipairs({0x113, 0x118}) do
+        local fl = packets.fields('incoming', id)
+        if fl then
+            for f in fl:it() do
+                if f.label and f.label:sub(1, 1) ~= '_' and f.type ~= 'data' and not CUR_PKT[f.label] then
+                    CUR_PKT[f.label] = id
+                    CUR_LABELS[#CUR_LABELS + 1] = f.label
+                end
+            end
+        end
+    end
+end
+
+local function norm(s) return s:lower():gsub('[%s%p]', '') end
+-- all currencies whose name holds the text; an exact name wins on its own
+local function cur_find(text)
+    cur_index()
+    local t, hits = norm(text), {}
+    if t == '' then return hits end
+    for _, l in ipairs(CUR_LABELS) do
+        local n = norm(l)
+        if n == t or norm(cur_short(l)) == t then return {l} end
+        if n:find(t, 1, true) then hits[#hits + 1] = l end
+    end
+    return hits
+end
+
+----------------------------------------------------------------------------- settings (one file per character)
+local themes = {
+    classic    = {bg = {0, 0, 0, 72}, border = false, cells = false},
+    slate      = {bg = {16, 18, 24, 190}, border = {150, 160, 180, 255, 2}, cells = {255, 255, 255, 18}},
+    vanadiel   = {bg = {10, 20, 60, 200}, border = {170, 190, 255, 255, 2}, cells = {120, 150, 255, 30}},
+    azure      = {bg = {4, 22, 40, 200}, border = {60, 180, 230, 255, 2}, cells = {90, 200, 255, 26}},
+    gold       = {bg = {20, 14, 4, 200}, border = {220, 180, 90, 255, 2}, cells = {255, 210, 120, 24}},
+    crimson    = {bg = {30, 6, 8, 200}, border = {200, 70, 70, 255, 2}, cells = {255, 120, 120, 24}},
+    glass      = {bg = {255, 255, 255, 28}, border = {255, 255, 255, 120, 1}, cells = false},
+    sandoria   = {bg = {40, 8, 12, 205}, border = {200, 200, 215, 255, 2}, cells = {255, 120, 120, 24}},
+    bastok     = {bg = {18, 26, 36, 205}, border = {80, 150, 230, 255, 2}, cells = {120, 170, 240, 24}},
+    windurst   = {bg = {8, 28, 14, 205}, border = {220, 190, 80, 255, 2}, cells = {140, 220, 120, 24}},
+    jeuno      = {bg = {30, 12, 34, 205}, border = {225, 185, 90, 255, 2}, cells = {230, 180, 255, 24}},
+    ahturhgan  = {bg = {4, 32, 34, 205}, border = {215, 180, 110, 255, 2}, cells = {100, 220, 210, 24}},
+    adoulin    = {bg = {34, 40, 44, 200}, border = {225, 240, 225, 255, 2}, cells = {140, 220, 160, 24}},
+    ffwindow   = {bg = {8, 16, 96, 215}, border = {225, 230, 240, 255, 2}, cells = {120, 140, 255, 28}},
+    promathia  = {bg = {8, 6, 12, 215}, border = {190, 170, 230, 255, 2}, cells = {190, 170, 230, 20}},
+    abyssea    = {bg = {24, 6, 30, 210}, border = {220, 60, 200, 255, 2}, cells = {220, 90, 220, 24}},
+    dynamis    = {bg = {16, 2, 4, 215}, border = {170, 20, 30, 255, 2}, cells = {200, 40, 50, 24}},
+    moghouse   = {bg = {40, 26, 16, 210}, border = {235, 220, 180, 255, 2}, cells = {240, 210, 160, 22}},
+    crystal    = {bg = {170, 220, 235, 60}, border = {235, 250, 255, 200, 1}, cells = {255, 255, 255, 30}},
+    fire       = {bg = {36, 8, 4, 205}, border = {240, 90, 40, 255, 2}, cells = {255, 120, 80, 24}},
+    ice        = {bg = {10, 26, 40, 200}, border = {170, 230, 255, 255, 2}, cells = {190, 235, 255, 26}},
+    wind       = {bg = {6, 30, 16, 200}, border = {90, 220, 120, 255, 2}, cells = {120, 240, 150, 24}},
+    earth      = {bg = {34, 24, 6, 205}, border = {220, 160, 50, 255, 2}, cells = {240, 190, 90, 24}},
+    lightning  = {bg = {24, 8, 40, 205}, border = {190, 120, 255, 255, 2}, cells = {200, 150, 255, 24}},
+    water      = {bg = {4, 12, 40, 205}, border = {50, 120, 240, 255, 2}, cells = {90, 150, 255, 24}},
+    light      = {bg = {40, 36, 24, 190}, border = {255, 245, 200, 255, 2}, cells = {255, 250, 220, 26}},
+    dark       = {bg = {8, 4, 14, 220}, border = {120, 70, 170, 255, 2}, cells = {140, 90, 190, 20}},
+    moogle     = {bg = {40, 34, 40, 200}, border = {230, 50, 70, 255, 2}, cells = {255, 170, 200, 26}},
+    chocobo    = {bg = {44, 36, 6, 205}, border = {250, 210, 60, 255, 2}, cells = {255, 225, 110, 24}},
+    mythril    = {bg = {28, 32, 38, 200}, border = {200, 210, 225, 255, 2}, cells = {220, 230, 245, 22}},
+    tonberry   = {bg = {14, 30, 20, 205}, border = {255, 150, 40, 255, 2}, cells = {120, 200, 140, 24}},
+}
+local theme_names = {'classic', 'slate', 'vanadiel', 'azure', 'gold', 'crimson', 'glass', 'sandoria', 'bastok', 'windurst', 'jeuno', 'ahturhgan', 'adoulin', 'ffwindow', 'promathia', 'abyssea', 'dynamis', 'moghouse', 'crystal', 'fire', 'ice', 'wind', 'earth', 'lightning', 'water', 'light', 'dark', 'moogle', 'chocobo', 'mythril', 'tonberry'}
+
+local defaults = {
+    x = 500, y = 400,
+    size = 22,                  -- height of one box in pixels; text, icons, padding and borders scale with it
+    theme = 'slate',
+    pad = 4, gap = 3,
+    bg = {red = 16, green = 18, blue = 24, alpha = 190},
+    border = {on = true, width = 2, red = 150, green = 160, blue = 180, alpha = 255},
+    cells = {on = true, red = 255, green = 255, blue = 255, alpha = 14},
+    boxes = {style = 'status', width = 1, alpha = 200},    -- box borders: off | on | status
+    bar = 'full',               -- full | thin | off
+    bar_alpha = 70,
+    numbers = 'both',           -- both | used | free
+    warn = 10,                  -- this many free slots or fewer = orange
+    font = 'Consolas',
+    icons = true,
+    gil = true,
+    gil_delta = true,
+    total = false,              -- the "Carried" box
+    pulse = true,
+    combine_wardrobes = false,
+    hide_locked = true,
+    autohide = false,           -- only show while a bag is nearly full
+    others = false,             -- the strip with your other characters' inventory space
+    others_show = 'free',       -- free | used
+    anon = false,               -- show made-up names for characters (for videos and screenshots)
+    wardrobes = false,          -- the bag window also shows a "Wardrobes" tab (view, move, drop, toss junk)
+    menu = {x = -1, y = -1, scale = 1},     -- where the right-click menu was left (-1 = beside the panel) and its size
+    peerwin = {x = -1, y = -1, scale = 1},  -- the window showing another character's bag: where it was left, its size
+    junk = {},                  -- item ids "Toss junk" drops
+    protect = {},               -- item ids never dropped from the bag window
+    alert = {mode = 'both', bags = 'inventory', at = 'full'},   -- mode off|chat|sound|both, bags inventory|carried|all, at full|warn
+    bags = {inventory = true},
+    collapsed = {},             -- box key -> true when folded into a strip
+    currencies = {},            -- currency names, in the order shown
+    locked = false,
+    visible = true,
+    hide_on_zone = true,
+    hide_on_cutscene = true,
+    synced = 0,
+}
+for _, b in ipairs(BAGS) do if defaults.bags[b.key] == nil then defaults.bags[b.key] = false end end
+
+local st = nil              -- this character's settings
+local me = nil              -- this character's name
+
+local function copy(t)
+    local o = {}
+    for k, v in pairs(t) do o[k] = type(v) == 'table' and copy(v) or v end
+    return o
+end
+local function overlay(base, over)
+    for k, v in pairs(over) do
+        if type(v) == 'table' and type(base[k]) == 'table' then overlay(base[k], v)
+        elseif type(v) == type(base[k]) then base[k] = v end
+    end
+    return base
+end
+local function ser(v, ind)
+    if type(v) == 'table' then
+        local keys = {}
+        for k in pairs(v) do keys[#keys + 1] = k end
+        table.sort(keys, function(a, b)
+            if type(a) == type(b) then return a < b end
+            return type(a) == 'number'
+        end)
+        local out = {'{\n'}
+        for _, k in ipairs(keys) do
+            local kk = type(k) == 'number' and ('[' .. k .. ']') or ('[%q]'):format(k)
+            out[#out + 1] = ind .. '    ' .. kk .. ' = ' .. ser(v[k], ind .. '    ') .. ',\n'
+        end
+        out[#out + 1] = ind .. '}'
+        return table.concat(out)
+    elseif type(v) == 'string' then
+        return ('%q'):format(v)
+    end
+    return tostring(v)
+end
+
+local function save()
+    if not st or not me then return end
+    local file, tmp = DATA .. me .. '.lua', DATA .. me .. '.tmp'
+    local f = io.open(tmp, 'w')
+    if not f then return end
+    f:write('return ' .. ser(st, '') .. '\n')
+    f:close()
+    os.remove(file)
+    os.rename(tmp, file)
+end
+
+local function pick(v, ...)
+    for _, ok in ipairs({...}) do if v == ok then return v end end
+    return (...)
+end
+local function sanitize()
+    if not themes[st.theme] then st.theme = 'slate' end
+    st.boxes.style = pick(st.boxes.style, 'status', 'on', 'off')
+    st.bar = pick(st.bar, 'full', 'thin', 'off')
+    st.numbers = pick(st.numbers, 'both', 'used', 'free')
+    st.alert.mode = pick(st.alert.mode, 'both', 'chat', 'sound', 'off')
+    st.alert.bags = pick(st.alert.bags, 'inventory', 'carried', 'all')
+    st.alert.at = pick(st.alert.at, 'full', 'warn')
+    st.others_show = pick(st.others_show, 'free', 'used')
+    st.menu.scale = math.max(0.6, math.min(1.8, tonumber(st.menu.scale) or 1))
+    st.peerwin.scale = math.max(0.6, math.min(1.8, tonumber(st.peerwin.scale) or 1))
+    st.size = math.max(14, math.min(60, st.size))
+end
+
+-- settings loaded from a file: the plain values go over the defaults; the open-ended lists are taken whole
+local function from_file(t)
+    local s = overlay(copy(defaults), t)
+    s.collapsed = {}
+    -- (boxes folded by a click in 1.1 - 1.5.0 open again: folding was taken out)
+    s.currencies = {}
+    if type(t.currencies) == 'table' then for _, l in ipairs(t.currencies) do if type(l) == 'string' then s.currencies[#s.currencies + 1] = l end end end
+    for _, k in ipairs({'junk', 'protect'}) do                  -- item id lists
+        s[k] = {}
+        if type(t[k]) == 'table' then for _, id in ipairs(t[k]) do if tonumber(id) then s[k][#s[k] + 1] = tonumber(id) end end end
+    end
+    return s
+end
+
+-- first time only: take this character's place and bag choices from the stock InvSpace
+local function import_stock()
+    local f = io.open(PATH .. '../InvSpace/data/settings.xml', 'r')
+    if not f then return end
+    local xml = f:read('*a'); f:close()
+    local sec = xml:match('<' .. me:lower() .. '>(.-)</' .. me:lower() .. '>') or xml:match('<global>(.-)</global>')
+    if not sec then return end
+    local x, y = sec:match('<pos>.-<x>(%-?%d+)</x>.-<y>(%-?%d+)</y>')
+    if x and y then st.x, st.y = tonumber(x), tonumber(y) end
+    local size = sec:match('<text>.-<size>(%d+)</size>')
+    if size then st.size = math.floor(tonumber(size) * 2.2 + 0.5) end
+    local old = {Inventory = 'inventory', Satchel = 'satchel', Sack = 'sack', Case = 'case',
+        Wardrobe = 'wardrobe', Wardrobe2 = 'wardrobe2', Wardrobe3 = 'wardrobe3', Wardrobe4 = 'wardrobe4',
+        Safe = 'safe', Safe2 = 'safe2', Storage = 'storage', Locker = 'locker', Temporary = 'temporary'}
+    for name, key in pairs(old) do
+        local v = sec:match('<Show' .. name .. '>(%a+)</Show' .. name .. '>')
+        if v then st.bags[key] = v == 'true' end
+    end
+    local g = sec:match('<ShowGil>(%a+)</ShowGil>')
+    if g then st.gil = g == 'true' end
+end
+
+local function load_settings()
+    local fn = loadfile(DATA .. me .. '.lua')
+    local t = nil
+    if fn then
+        local ok, r = pcall(fn)
+        if ok and type(r) == 'table' then t = r end
+    end
+    if t then st = from_file(t) else st = copy(defaults); import_stock() end
+    sanitize()
+end
+
+-- //isp sync: one character's settings (position included) copied to the others. Each character still keeps
+-- its own file; data/_sync.lua only says whose file to copy and when, and is written by the character that
+-- typed the command. A character that wasn't loaded at the time picks the copy up when it next loads.
+local SYNC_PATH = DATA .. '_sync.lua'
+local function read_table(path)
+    local fn = loadfile(path)
+    if not fn then return nil end
+    local ok, t = pcall(fn)
+    return ok and type(t) == 'table' and t or nil
+end
+local function adopt(from, stamp)
+    if not st or not me or from == me or (st.synced or 0) >= stamp then return false end
+    local t = read_table(DATA .. from .. '.lua')
+    if not t then return false end
+    st = from_file(t)
+    sanitize()
+    st.synced = stamp
+    save()
+    return true
+end
+local function adopt_pending()
+    local s = read_table(SYNC_PATH)
+    if s and type(s.from) == 'string' and type(s.t) == 'number' then return adopt(s.from, s.t) end
+    return false
+end
+
+local function step_theme(cur, dir)              -- 'next' / 'prev' through the list
+    local at = 1
+    for i, n in ipairs(theme_names) do if n == cur then at = i end end
+    return theme_names[(at - 1 + dir) % #theme_names + 1]
+end
+
+local function apply_theme(name)
+    local t = themes[name]
+    if not t then return false end
+    st.theme = name
+    st.bg.red, st.bg.green, st.bg.blue, st.bg.alpha = t.bg[1], t.bg[2], t.bg[3], t.bg[4]
+    st.border.on = t.border and true or false
+    if t.border then
+        st.border.red, st.border.green, st.border.blue, st.border.alpha, st.border.width =
+            t.border[1], t.border[2], t.border[3], t.border[4], t.border[5]
+    end
+    st.cells.on = t.cells and true or false
+    if t.cells then
+        st.cells.red, st.cells.green, st.cells.blue, st.cells.alpha = t.cells[1], t.cells[2], t.cells[3], t.cells[4]
+    end
+    return true
+end
+
+----------------------------------------------------------------------------- data
+local demo = false
+local demo_bags = {
+    inventory = {count = 77, max = 80}, satchel = {count = 31, max = 80}, sack = {count = 80, max = 80},
+    case = {count = 12, max = 80}, wardrobe = {count = 80, max = 80}, wardrobe2 = {count = 74, max = 80},
+    wardrobe3 = {count = 66, max = 80}, wardrobe4 = {count = 52, max = 80}, wardrobe5 = {count = 80, max = 80},
+    wardrobe6 = {count = 41, max = 80}, wardrobe7 = {count = 9, max = 80}, wardrobe8 = {count = 0, max = 80},
+    safe = {count = 120, max = 150}, safe2 = {count = 80, max = 80}, storage = {count = 40, max = 80},
+    locker = {count = 63, max = 80}, temporary = {count = 2, max = 80},
+}
+local demo_gil = 12345678
+local demo_cur = {['Sparks of Eminence'] = 97450, ['Unity Accolades'] = 41200, ['Bayld'] = 1862340}
+
+local cur_values = {}       -- currency name -> amount, from the last currency menu data
+
+local function comma(n)
+    local s = tostring(math.floor(math.abs(n)))
+    s = s:reverse():gsub('(%d%d%d)', '%1,'):reverse():gsub('^,', '')
+    return (n < 0 and '-' or '') .. s
+end
+
+local function read_info()
+    return demo and demo_bags or windower.ffxi.get_bag_info() or {}
+end
+local function unlocked(key, d)
+    local max = d and d.max or 0
+    return max > 0 and not (is_wardrobe(key) and d.enabled == false)
+end
+
+-- the boxes to show right now, top to bottom
+local function current_rows(info)
+    local rows = {}
+    local wc, wm, any_w = 0, 0, false
+    for _, b in ipairs(BAGS) do
+        local d = info[b.key]
+        local count, max = d and d.count or 0, d and d.max or 0
+        local show = unlocked(b.key, d) or not st.hide_locked
+        if st.combine_wardrobes and is_wardrobe(b.key) then
+            if show and st.bags[b.key] then wc, wm, any_w = wc + count, wm + max, true end
+            if b.key == 'wardrobe8' and any_w then
+                rows[#rows + 1] = {key = 'wardrobes', label = 'Wardrobes', icon = 'wardrobe', count = wc, max = wm, bag = true}
+            end
+        elseif st.bags[b.key] and show then
+            local icon = is_wardrobe(b.key) and 'wardrobe' or (b.key == 'safe2' and 'safe' or b.key)
+            rows[#rows + 1] = {key = b.key, label = b.label, icon = icon, count = count, max = max, bag = true}
+        end
+    end
+    if st.total then
+        local c, m = 0, 0
+        for key in pairs(CARRIED) do
+            local d = info[key]
+            if unlocked(key, d) then c, m = c + (d.count or 0), m + d.max end
+        end
+        rows[#rows + 1] = {key = 'total', label = 'Carried', icon = 'total', count = c, max = m, bag = true}
+    end
+    if st.gil then
+        local g = demo and demo_gil or ((windower.ffxi.get_items() or {}).gil or 0)
+        rows[#rows + 1] = {key = 'gil', label = 'Gil', icon = 'gil', gil = g}
+    end
+    for _, l in ipairs(st.currencies) do
+        local own = norm(cur_short(l))
+        local icon = windower.file_exists(ICONS .. own .. '.png') and own or 'currency'
+        local v = demo and (demo_cur[l] or 1234) or cur_values[l]
+        rows[#rows + 1] = {key = 'cur:' .. l, label = cur_short(l), icon = icon, cur = l, value = v, cap = CAPS[l]}
+    end
+    return rows
+end
+
+local function status_col(r)
+    if r.gil then return GOLD end
+    if r.cur then
+        if r.cap and r.value then
+            if r.value >= r.cap then return RED elseif r.value >= r.cap * 0.9 then return ORANGE end
+        end
+        return TEAL
+    end
+    if r.max == 0 then return GREY end
+    local free = r.max - r.count
+    if free <= 0 then return RED elseif free <= st.warn then return ORANGE end
+    return GREEN
+end
+local function fill_ratio(r)
+    if r.bag and r.max > 0 then return math.min(1, r.count / r.max) end
+    if r.cur and r.cap and r.value then return math.min(1, r.value / r.cap) end
+    return 0
+end
+
+----------------------------------------------------------------------------- alerts (each character only ever alerts about its own bags)
+local alert_state = {}      -- bag key -> was it at the alert level last time; nil = not known yet (just loaded or zoned)
+
+local function check_alerts(info)
+    if demo or st.alert.mode == 'off' then return end
+    for _, b in ipairs(BAGS) do
+        local key, d = b.key, info[b.key]
+        local watched = st.alert.bags == 'all' or (st.alert.bags == 'carried' and CARRIED[key]) or key == 'inventory'
+        if watched and unlocked(key, d) then
+            local free = d.max - (d.count or 0)
+            local hit = free <= 0 or (st.alert.at == 'warn' and free <= st.warn)
+            if hit and alert_state[key] == false then
+                local what = free <= 0 and ('is full (%d/%d)'):format(d.count, d.max)
+                    or ('is nearly full (%d/%d, %d free)'):format(d.count, d.max, free)
+                if st.alert.mode ~= 'sound' then windower.add_to_chat(167, '[InvSpacePlus] ' .. b.label .. ' ' .. what .. '.') end
+                if st.alert.mode ~= 'chat' and windower.file_exists(SOUND) then windower.play_sound(SOUND) end
+            end
+            alert_state[key] = hit
+        end
+    end
+end
+
+----------------------------------------------------------------------------- currency requests
+local last_request = 0
+local function request_currencies(force)
+    if not st or demo or #st.currencies == 0 then return end
+    if not windower.ffxi.get_info().logged_in then return end
+    local now = os.clock()
+    if not force and now - last_request < 10 then return end
+    last_request = now
+    cur_index()
+    local need = {}
+    for _, l in ipairs(st.currencies) do if CUR_PKT[l] then need[CUR_PKT[l]] = true end end
+    for id in pairs(need) do packets.inject(packets.new('outgoing', REQUEST[id])) end
+end
+
+local function take_currency_packet(id, data)
+    cur_index()
+    local ok, p = pcall(packets.parse, 'incoming', data)
+    if not ok or not p then return end
+    for _, l in ipairs(CUR_LABELS) do
+        if CUR_PKT[l] == id and type(p[l]) == 'number' then cur_values[l] = p[l] end
+    end
+end
+
+----------------------------------------------------------------------------- ui objects
+local ui = nil
+local rows = {}             -- what the boxes show, same order as ui.rows
+local signature = ''        -- which boxes exist; a change means rebuild
+local snapshot = ''         -- what they last showed; no change means nothing to redraw
+local zoning, cutscene = false, false
+local geo = {}
+local fit_w = nil           -- inner width that fits the widest text, worked out once the text is drawn
+local align_frames = 0      -- text is placed by its measured size, which shows up a frame after a change
+local last_gil, gil_delta, gil_t = nil, 0, nil
+local warn_any = false      -- is any bag box orange or red (auto-hide shows the panel then)
+
+-- other characters' inventory, heard over IPC: name -> {count, max, t}
+local peers = {}
+local peer_list = {}        -- what the strip shows, sorted by name
+local peer_w = {}           -- measured width of each strip box
+local last_sent, last_sent_t = nil, 0
+local DEMO_PEERS = {        -- made-up names for demo mode and screenshots
+    {name = 'Aldric', count = 80, max = 80}, {name = 'Brienne', count = 71, max = 80},
+    {name = 'Cairn', count = 33, max = 80}, {name = 'Dovra', count = 12, max = 80}, {name = 'Eshe', count = 78, max = 80},
+}
+-- two letters of each name; three where two letters would be the same for two characters
+-- //isp anon: every character name shown is swapped for a made-up one (the same one all session);
+-- the real names are still used between the game windows
+local ANON = {'Aldric', 'Brienne', 'Cairn', 'Dovra', 'Eshe', 'Faro', 'Gwyn', 'Halden', 'Ilse', 'Joren', 'Kesh', 'Lunet'}
+local anon_map, anon_n = {}, 0
+local function shown_name(name)
+    if not name or not st or not st.anon then return name end
+    if not anon_map[name] then
+        anon_n = anon_n + 1
+        anon_map[name] = ANON[(anon_n - 1) % #ANON + 1] .. (anon_n > #ANON and tostring(math.floor((anon_n - 1) / #ANON) + 1) or '')
+    end
+    return anon_map[name]
+end
+local function short_names(list)
+    local count = {}
+    for _, p in ipairs(list) do p.disp = shown_name(p.name) end
+    for _, p in ipairs(list) do local s2 = p.disp:sub(1, 2):lower(); count[s2] = (count[s2] or 0) + 1 end
+    for _, p in ipairs(list) do
+        local n = count[p.disp:sub(1, 2):lower()] > 1 and 3 or 2
+        p.short = p.disp:sub(1, 1):upper() .. p.disp:sub(2, n):lower()
+    end
+end
+local press, drag = nil, nil
+local menu = {open = false}  -- the right-click menu
+
+local function shown()
+    return ui ~= nil and st.visible and not zoning and not cutscene
+        and (not st.autohide or demo or warn_any or drag ~= nil or menu.open)
+end
+
+-- Windower works through text/picture changes a few frames behind when a lot happen at once, so a
+-- window that has to stay invisible is made invisible from the start: while VEILING, new pieces are
+-- created fully transparent and the look they should have is kept in VREC until the window is shown.
+local VEILING = false
+local VREC = setmetatable({}, {__mode = 'k'})
+local function rect(r, g, b, a)
+    local o = images.new({color = {alpha = VEILING and 0 or (a or 255), red = r or 255, green = g or 255, blue = b or 255},
+        pos = {x = 0, y = 0}, size = {width = 1, height = 1}, draggable = false})
+    o:hide()
+    if VEILING then VREC[o] = {alpha = a or 255} end
+    return o
+end
+local function picture()
+    local o = images.new({color = {alpha = VEILING and 0 or 255, red = 255, green = 255, blue = 255}, texture = {fit = false},
+        pos = {x = 0, y = 0}, size = {width = 32, height = 32}, draggable = false})
+    o:hide()
+    if VEILING then VREC[o] = {alpha = 255} end
+    return o
+end
+local function label()
+    local o = texts.new('', {
+        pos = {x = 0, y = 0},
+        text = {font = st.font, size = 10, alpha = VEILING and 0 or 255, red = 235, green = 235, blue = 235,
+            stroke = {width = 1, alpha = VEILING and 0 or 200, red = 0, green = 0, blue = 0}},
+        bg = {visible = false, alpha = 0},
+        flags = {draggable = false, bold = true},
+        padding = 0,
+    })
+    o:hide()
+    if VEILING then VREC[o] = {alpha = 255, stroke_alpha = 200} end
+    return o
+end
+
+local function destroy()
+    if not ui then return end
+    for _, o in ipairs(ui.all) do o:destroy() end
+    ui = nil
+end
+
+local function build()
+    destroy()
+    ui = {all = {}, border = {}, rows = {}}
+    local function keep(o) ui.all[#ui.all + 1] = o; return o end
+    ui.bg = keep(rect())
+    for i = 1, 4 do ui.border[i] = keep(rect()) end
+    for i, d in ipairs(rows) do
+        local r = {edge = {}}
+        r.card = keep(rect())
+        r.fill = keep(rect())
+        for e = 1, 4 do r.edge[e] = keep(rect()) end
+        r.icon = keep(picture())
+        if windower.file_exists(ICONS .. d.icon .. '.png') then r.icon:path(ICONS .. d.icon .. '.png'); r.has_icon = true end
+        r.name = keep(label())
+        r.num = keep(label())
+        ui.rows[i] = r
+    end
+    ui.peers = {}
+    for i = 1, #peer_list do
+        local e = {edge = {}}
+        e.bg = keep(rect())
+        for j = 1, 4 do e.edge[j] = keep(rect()) end
+        e.t = keep(label())
+        ui.peers[i] = e
+    end
+end
+
+local function cs(c) return ('\\cs(%d,%d,%d)'):format(c[1], c[2], c[3]) end
+
+-- where the bag window is while it's open. The bag window is made once and kept, so the panel's text
+-- (redrawn as numbers change) can end up drawn on top of it; any panel text under it is hidden instead.
+local bagwin = nil
+local function under_bagwin(x, y, w, h)
+    local b = bagwin
+    return b ~= nil and x < b.x + b.w and x + w > b.x and y < b.y + b.h and y + h > b.y
+end
+
+local function row_texts(i)
+    local d, r = rows[i], ui.rows[i]
+    local c = status_col(d)
+    if d.gil then
+        if gil_t and st.gil_delta then
+            r.name:text(cs(gil_delta >= 0 and GREEN or RED) .. (gil_delta >= 0 and '+' or '') .. comma(gil_delta) .. '\\cr')
+        else
+            r.name:text('Gil')
+        end
+        r.num:text(cs(GOLD) .. comma(d.gil) .. '\\cr')
+    elseif d.cur then
+        r.name:text(d.label)
+        r.num:text(cs(c) .. (d.value and comma(d.value) or '...') .. '\\cr')
+    else
+        r.name:text(d.label)
+        local free = d.max - d.count
+        local s
+        if st.numbers == 'used' then s = ('%d/%d'):format(d.count, d.max)
+        elseif st.numbers == 'free' then s = ('%d free'):format(free)
+        else s = ('%d/%d → %d'):format(d.count, d.max, free) end
+        r.num:text(cs(c) .. s .. '\\cr')
+    end
+end
+
+-- positions, sizes, colours and visibility of everything, from the settings and the numbers
+local function redraw()
+    if not ui then return end
+    local vis = shown()
+    local size = st.size
+    local k = size / 22
+    local bw = st.border.on and math.max(1, math.floor(st.border.width * k + 0.5)) or 0
+    local pad = math.floor(st.pad * k + 0.5)
+    local gap = math.floor(st.gap * k + 0.5)
+    local rbw = st.boxes.style ~= 'off' and math.max(1, math.floor(st.boxes.width * k + 0.5)) or 0
+    local strip = math.max(4, math.floor(size * 0.3 + 0.5))     -- height of a folded box
+    local inner = fit_w or math.floor(size * 10.5)
+    local n = #rows
+    local rows_h = 0
+    for _, d in ipairs(rows) do rows_h = rows_h + (st.collapsed[d.key] and strip or size) end
+    local w = bw * 2 + pad * 2 + inner
+    local h = bw * 2 + pad * 2 + rows_h + math.max(0, n - 1) * gap
+
+    local ws = windower.get_windower_settings()
+    st.x = math.max(0, math.min(st.x, ws.ui_x_res - w))         -- never off the screen
+    st.y = math.max(0, math.min(st.y, ws.ui_y_res - h))
+    local x, y = st.x, st.y
+    geo.x, geo.y, geo.w, geo.h, geo.rbw, geo.k = x, y, w, h, rbw, k
+
+    local function place(o, px, py, pw, ph, on)
+        o:pos(px, py); o:size(math.max(1, pw), math.max(1, ph))
+        if on then o:show() else o:hide() end
+    end
+
+    ui.bg:color(st.bg.red, st.bg.green, st.bg.blue); ui.bg:alpha(st.bg.alpha)
+    place(ui.bg, x + bw, y + bw, w - bw * 2, h - bw * 2, vis)
+    local b = st.border
+    for i = 1, 4 do ui.border[i]:color(b.red, b.green, b.blue); ui.border[i]:alpha(b.alpha) end
+    place(ui.border[1], x, y, w, bw, vis and b.on)
+    place(ui.border[2], x, y + h - bw, w, bw, vis and b.on)
+    place(ui.border[3], x, y + bw, bw, h - bw * 2, vis and b.on)
+    place(ui.border[4], x + w - bw, y + bw, bw, h - bw * 2, vis and b.on)
+
+    local fs = math.max(6, math.floor(size * 0.45 + 0.5))
+    local isz = math.max(8, math.floor((size - rbw * 2) * 0.82 + 0.5))
+    local ry = y + bw + pad
+    for i, d in ipairs(rows) do
+        local r = ui.rows[i]
+        local folded = st.collapsed[d.key] == true
+        local rh = folded and strip or size
+        local rx = x + bw + pad
+        r.x, r.y, r.w, r.h, r.folded = rx, ry, inner, rh, folded
+        local c = status_col(d)
+
+        r.card:color(st.cells.red, st.cells.green, st.cells.blue); r.card:alpha(st.cells.alpha)
+        place(r.card, rx, ry, inner, rh, vis and st.cells.on)
+
+        local ec, ea = c, st.boxes.alpha
+        if st.boxes.style == 'on' then ec, ea = {b.red, b.green, b.blue}, math.floor(b.alpha * 0.6) end
+        for e = 1, 4 do r.edge[e]:color(ec[1], ec[2], ec[3]); r.edge[e]:alpha(ea) end
+        local ebw = folded and math.min(rbw, 1) or rbw
+        local eon = vis and ebw > 0
+        place(r.edge[1], rx, ry, inner, ebw, eon)
+        place(r.edge[2], rx, ry + rh - ebw, inner, ebw, eon)
+        place(r.edge[3], rx, ry + ebw, ebw, rh - ebw * 2, eon and rh > ebw * 2)
+        place(r.edge[4], rx + inner - ebw, ry + ebw, ebw, rh - ebw * 2, eon and rh > ebw * 2)
+        r.full = (d.bag or d.cur) and c == RED
+
+        local fw = math.floor((inner - ebw * 2) * fill_ratio(d) + 0.5)
+        r.fill:color(c[1], c[2], c[3])
+        if folded then                                  -- a folded box is all bar
+            r.fill:alpha(math.max(st.bar_alpha, 150))
+            place(r.fill, rx + ebw, ry + ebw, fw, rh - ebw * 2, vis and fw > 0 and st.bar ~= 'off')
+        elseif st.bar == 'full' then
+            r.fill:alpha(st.bar_alpha)
+            place(r.fill, rx + rbw, ry + rbw, fw, rh - rbw * 2, vis and fw > 0)
+        else
+            local th = math.max(2, math.floor(size * 0.12 + 0.5))
+            r.fill:alpha(230)
+            place(r.fill, rx + rbw, ry + rh - rbw - th, fw, th, vis and st.bar == 'thin' and fw > 0)
+        end
+
+        local icon_on = st.icons and r.has_icon
+        local ip = math.floor(4 * k + 0.5) + rbw
+        place(r.icon, rx + ip, ry + math.floor((rh - isz) / 2), isz, isz, vis and icon_on and not folded)
+        r.tx = rx + ip + (icon_on and (isz + math.floor(5 * k + 0.5)) or math.floor(2 * k + 0.5))
+
+        local covered = under_bagwin(rx, ry, inner, rh)
+        for _, t in ipairs({r.name, r.num}) do
+            t:font(st.font); t:size(fs)
+            if vis and not folded and not covered then t:show() else t:hide() end
+        end
+        row_texts(i)
+        ry = ry + rh + gap
+    end
+
+    -- the other characters' strip: just above the panel, or just below if there is no room above
+    geo.sx = nil
+    if #peer_list > 0 then
+        local ph = math.max(12, math.floor(size * 0.85 + 0.5))
+        local pg = math.max(2, math.floor(3 * k + 0.5))
+        local pbw = math.max(1, rbw)
+        local sy = y - ph - pg
+        if sy < 0 then sy = y + h + pg end
+        local total = 0                                 -- the row is centred over the panel
+        for _, pd in ipairs(peer_list) do total = total + (peer_w[pd.name] or math.floor(size * 2.6)) + pg end
+        total = total - pg
+        local sx = math.max(0, math.min(x + math.floor((w - total) / 2), ws.ui_x_res - total))
+        for i, pd in ipairs(peer_list) do
+            local e = ui.peers[i]
+            local pw = peer_w[pd.name] or math.floor(size * 2.6)
+            local free = pd.max - pd.count
+            local c = pd.max == 0 and GREY or (free <= 0 and RED) or (free <= st.warn and ORANGE) or GREEN
+            e.x, e.y, e.w, e.h, e.name = sx, sy, pw, ph, pd.name
+            e.bg:color(st.bg.red, st.bg.green, st.bg.blue); e.bg:alpha(math.max(st.bg.alpha, 170))
+            place(e.bg, sx, sy, pw, ph, vis)
+            for j = 1, 4 do e.edge[j]:color(c[1], c[2], c[3]); e.edge[j]:alpha(st.boxes.alpha) end
+            place(e.edge[1], sx, sy, pw, pbw, vis)
+            place(e.edge[2], sx, sy + ph - pbw, pw, pbw, vis)
+            place(e.edge[3], sx, sy + pbw, pbw, ph - pbw * 2, vis)
+            place(e.edge[4], sx + pw - pbw, sy + pbw, pbw, ph - pbw * 2, vis)
+            local val = st.others_show == 'used' and ('%d/%d'):format(pd.count, pd.max) or tostring(free)
+            e.t:text(pd.short .. ' ' .. cs(c) .. val .. '\\cr')
+            e.t:font(st.font); e.t:size(math.max(6, math.floor(size * 0.4 + 0.5)))
+            if vis and not under_bagwin(sx, sy, pw, ph) then e.t:show() else e.t:hide() end
+            sx = sx + pw + pg
+        end
+        geo.sx, geo.sy, geo.sw, geo.sh = sx - pg - total, sy, total, ph
+    end
+    align_frames = 10
+end
+
+-- text sits by its measured size: names after the icon, numbers on the right, both centred in the box.
+-- Also widens or narrows the panel to fit the widest line.
+local function align()
+    if not ui or not shown() then return end
+    local tp = math.floor(6 * geo.k + 0.5) + geo.rbw
+    local need, measured, any = 0, true, false
+    for _, r in ipairs(ui.rows) do
+        if not r.folded then
+            any = true
+            local nw, nh = r.name:extents()
+            local mw, mh = r.num:extents()
+            if nw and nw > 0 then r.name:pos(r.tx, r.y + math.floor((r.h - nh) / 2)) else measured = false end
+            if mw and mw > 0 then r.num:pos(r.x + r.w - tp - mw, r.y + math.floor((r.h - mh) / 2)) else measured = false end
+            need = math.max(need, (r.tx - r.x) + (nw or 0) + (mw or 0) + tp + math.floor(14 * geo.k))
+        end
+    end
+    local pchanged = false
+    for _, e in ipairs(ui.peers or {}) do
+        local tw, th = e.t:extents()
+        if tw and tw > 0 then
+            local pad = math.floor(5 * geo.k + 0.5) + 1
+            e.t:pos(e.x + pad, e.y + math.floor((e.h - th) / 2))
+            local need_w = tw + pad * 2
+            if not peer_w[e.name] or math.abs(peer_w[e.name] - need_w) > 2 then peer_w[e.name] = need_w; pchanged = true end
+        end
+    end
+    if any and measured and need > 0 then
+        need = math.max(need, math.floor(st.size * 5))
+        if not fit_w or math.abs(need - fit_w) > 2 then fit_w = need; redraw(); return end
+    end
+    if pchanged then redraw() end
+end
+
+local function refresh()
+    if not st then return end
+    local logged = windower.ffxi.get_info().logged_in and windower.ffxi.get_player()
+    if not logged and not demo then return end
+    local info = read_info()
+    if not zoning then check_alerts(info) end
+    local new = current_rows(info)
+
+    -- tell the other game windows this character's inventory: when it changes, and every 15 s
+    local now = os.clock()
+    if not demo and not zoning and me then
+        local inv = windower.ffxi.get_bag_info().inventory
+        if inv and inv.max and inv.max > 0 then
+            local m = ('isp inv %s %d %d'):format(me, inv.count or 0, inv.max)
+            if m ~= last_sent or now - last_sent_t > 15 then
+                windower.send_ipc_message(m); last_sent, last_sent_t = m, now
+            end
+        end
+    end
+    local plist = {}
+    if st.others then
+        if demo then
+            for i, p in ipairs(DEMO_PEERS) do plist[i] = {name = p.name, count = p.count, max = p.max} end
+        else
+            for name, p in pairs(peers) do
+                if now - p.t < 60 then plist[#plist + 1] = {name = name, count = p.count, max = p.max}
+                else peers[name] = nil end                  -- not heard from in a minute: gone
+            end
+            table.sort(plist, function(a, b) return a.name < b.name end)
+        end
+        short_names(plist)
+    end
+    peer_list = plist
+
+    local g = nil
+    for _, d in ipairs(new) do if d.gil then g = d.gil end end
+    if g and not demo then
+        if last_gil and g ~= last_gil then
+            if gil_t and os.clock() - gil_t < 4 then gil_delta = gil_delta + (g - last_gil) else gil_delta = g - last_gil end
+            gil_t = os.clock()
+        end
+        last_gil = g
+    end
+
+    local warn = false
+    for _, d in ipairs(new) do
+        if d.bag and d.key ~= 'total' and d.max > 0 and d.max - d.count <= st.warn then warn = true end
+    end
+    for _, p in ipairs(plist) do if p.max > 0 and p.max - p.count <= st.warn then warn = true end end
+    warn_any = warn
+
+    local sig, snap = {}, {}
+    for _, d in ipairs(new) do
+        sig[#sig + 1] = d.key
+        snap[#snap + 1] = d.key .. ':' .. tostring(d.gil or d.value or (d.count and (d.count .. '/' .. d.max)))
+    end
+    local pn, pc = {}, {}
+    for _, p in ipairs(plist) do pn[#pn + 1] = p.name; pc[#pc + 1] = p.count .. '/' .. p.max end
+    sig = table.concat(sig, ',') .. '|' .. table.concat(pn, ',')
+    snap = table.concat(snap, ',') .. (gil_t and ('|' .. gil_delta) or '') .. (warn and '|w' or '') .. '|' .. table.concat(pc, ',')
+    rows = new
+    if sig ~= signature or not ui then
+        signature, snapshot = sig, snap
+        build(); redraw()
+    elseif snap ~= snapshot then
+        snapshot = snap
+        redraw()
+    end
+end
+
+-- a setting changed: save it and show it
+local function apply_change(rebuild)
+    sanitize()
+    save()
+    if rebuild then signature = '' end
+    snapshot = ''
+    refresh()
+    redraw()
+end
+
+----------------------------------------------------------------------------- right-click menu
+-- Opens beside the panel. Three columns: bags; boxes, alert and more; currencies.
+-- Tick a line to turn it on or off. Right-click the panel again, click elsewhere or press Esc to close it.
+local POPULAR = {'Sparks of Eminence', 'Unity Accolades', 'Bayld', 'Allied Notes', 'Imperial Standing', 'Resistance Credits',
+    'Coalition Imprimaturs', 'Kinetic Units', 'Cruor', 'Mweya Plasm Corpuscles', 'Mystical Canteens'}
+
+local function menu_entries()
+    local info = read_info()
+    local cols = {{}, {}, {}}
+    local function add(c, e) cols[c][#cols[c] + 1] = e end
+    local function opt(c, text, field, refit)
+        add(c, {kind = 'check', text = text, on = function() return st[field] == true end,
+            act = function() st[field] = not st[field]; if refit then fit_w = nil end end})
+    end
+
+    add(1, {kind = 'head', text = 'Bags'})
+    for _, b in ipairs(BAGS) do
+        local key = b.key
+        local ok = unlocked(key, info[key])
+        add(1, {kind = 'check', text = b.label .. (ok and '' or ' (locked)'), dim = not ok,
+            on = function() return st.bags[key] == true end,
+            act = function() st.bags[key] = not st.bags[key] end})
+    end
+
+    add(2, {kind = 'head', text = 'Boxes'})
+    opt(2, 'Wardrobes in one box', 'combine_wardrobes', true)
+    opt(2, 'Carried (all you carry, added up)', 'total')
+    opt(2, 'Gil', 'gil')
+    opt(2, 'Gil +/- when it changes', 'gil_delta')
+    opt(2, 'Icons', 'icons', true)
+    opt(2, 'Pulse when a bag is full', 'pulse')
+    opt(2, 'Auto-hide until a bag is nearly full', 'autohide')
+    opt(2, 'Other characters\' inventory (above)', 'others')
+    opt(2, 'Hide names (for videos)', 'anon')
+    opt(2, 'Wardrobes tab in the bag window', 'wardrobes')
+    add(2, {kind = 'act', text = '  ...turn it on for all characters', all_others = true, on = true})
+    add(2, {kind = 'act', text = '  ...turn it off for all characters', all_others = true, on = false})
+    add(2, {kind = 'head', text = 'Alert'})
+    add(2, {kind = 'check', text = 'Alert when a bag fills',
+        on = function() return st.alert.mode ~= 'off' end,
+        act = function() alert_state = {}; st.alert.mode = st.alert.mode == 'off' and 'both' or 'off' end})
+    add(2, {kind = 'check', text = 'Satchel, sack, case, wardrobes too',
+        on = function() return st.alert.bags ~= 'inventory' end,
+        act = function() alert_state = {}; st.alert.bags = st.alert.bags == 'inventory' and 'carried' or 'inventory' end})
+    add(2, {kind = 'check', text = 'Alert when nearly full, too',
+        on = function() return st.alert.at == 'warn' end,
+        act = function() alert_state = {}; st.alert.at = st.alert.at == 'warn' and 'full' or 'warn' end})
+    add(2, {kind = 'head', text = 'More'})
+    add(2, {kind = 'act', text = 'Copy to my other characters', sync = true})
+    add(2, {kind = 'act', text = 'Put this menu back beside the panel',
+        act = function() st.menu.x, st.menu.y = -1, -1 end})
+    add(2, {kind = 'act', text = 'Close', close = true})
+
+    add(3, {kind = 'head', text = 'Currencies'})
+    cur_index()
+    local list, seen = {}, {}
+    for _, l in ipairs(POPULAR) do if CUR_PKT[l] then list[#list + 1] = l; seen[l] = true end end
+    for _, l in ipairs(st.currencies) do if not seen[l] then list[#list + 1] = l; seen[l] = true end end
+    for _, l in ipairs(list) do
+        local function index()
+            for i, c in ipairs(st.currencies) do if c == l then return i end end
+        end
+        add(3, {kind = 'check', text = cur_short(l),
+            on = function() return index() ~= nil end,
+            act = function()
+                local i = index()
+                if i then table.remove(st.currencies, i); st.collapsed['cur:' .. l] = nil
+                else st.currencies[#st.currencies + 1] = l; request_currencies(true) end
+            end})
+    end
+    add(3, {kind = 'note', text = 'Others: //isp currency add <name>'})
+    return cols
+end
+
+local function menu_destroy()
+    if menu.objs then for _, o in ipairs(menu.objs) do o:destroy() end end
+    menu.objs, menu.cols, menu.hover, menu.press, menu.mdrag = nil, nil, nil, nil, nil
+end
+
+-- Windower always draws text above images, and newer text above older text. So the menu is made of
+-- text only - even its background and border are "slabs": text objects whose characters are invisible
+-- and whose background is the colour wanted. Made when the menu opens, they sit above other addons'
+-- text and pictures (a party list, for one) instead of letting them show through.
+local slab_m = nil          -- measured slab text: {cw = character width, lh = one line's height, step = spacing of stacked lines}
+local function slab()
+    local o = texts.new('', {
+        pos = {x = 0, y = 0},
+        text = {font = 'Consolas', size = 1, alpha = 0, red = 0, green = 0, blue = 0,
+            stroke = {width = 0, alpha = 0, red = 0, green = 0, blue = 0}},
+        bg = {visible = true, alpha = 0, red = 0, green = 0, blue = 0},
+        flags = {draggable = false},
+        padding = 0,
+    })
+    o:hide()
+    if VEILING then VREC[o] = {bg_alpha = 0} end
+    return o
+end
+-- a slab covering x, y, w, h: one line of n invisible characters, padded out to the height wanted
+local function slab_put(o, x, y, w, h, c, a)
+    if w < 1 or h < 1 then o:hide(); return end
+    local cw, lh = slab_m and slab_m.cw or 1, slab_m and slab_m.lh or 2
+    local step = slab_m and slab_m.step or lh
+    local pad = math.max(0, math.floor((h - lh) / 2))
+    local lines = 1
+    if w - pad * 2 < cw then                        -- taller than wide: stack lines instead
+        pad = math.max(0, math.floor((w - cw) / 2))
+        -- stacked lines sit closer together than one line is tall: one line, then 'step' for each more
+        lines = math.max(1, math.floor((h - pad * 2 - lh) / step + 1 + 0.5))
+    end
+    local n = math.max(1, math.floor((w - pad * 2) / cw + 0.5))
+    local line = ('.'):rep(n)
+    local t = {}
+    for i = 1, lines do t[i] = line end
+    o:pad(pad); o:text(table.concat(t, '\n'))
+    o:bg_color(c[1], c[2], c[3])
+    if VREC[o] then VREC[o].bg_alpha = a else o:bg_alpha(a) end     -- a hidden window keeps it for later
+    o:pos(x, y); o:show()
+end
+-- measuring slab text, once: a line of 100 characters, and 11 stacked lines (for the spacing between lines)
+local function probe_make(keep)
+    local a, b = keep(slab()), keep(slab())
+    a:pad(0); a:text(('.'):rep(100)); a:bg_alpha(0); a:pos(0, 0); a:show()
+    b:pad(0); b:text(('.\n'):rep(10) .. '.'); b:bg_alpha(0); b:pos(0, 0); b:show()
+    return {a = a, b = b}
+end
+local function probe_read(pr)
+    if slab_m or not pr then return false end
+    local wa, ha = pr.a:extents()
+    local _, hb = pr.b:extents()
+    if wa and wa > 0 and ha and ha > 0 and hb and hb > ha then
+        slab_m = {cw = wa / 100, lh = ha, step = (hb - ha) / 10}
+        pr.a:hide(); pr.b:hide()
+        return true
+    end
+    return false
+end
+
+local function menu_layout()
+    if not menu.objs or not geo.x then return end
+    local ms = st.size * st.menu.scale                             -- the menu's own size (Ctrl + wheel over it)
+    local k = ms / 22
+    local mh = math.max(12, math.floor(ms * 0.85 + 0.5))           -- one line
+    local fs = math.max(6, math.floor(ms * 0.42 + 0.5))
+    local p = math.floor(6 * k + 0.5) + 2
+    local bw = st.border.on and math.max(1, math.floor(st.border.width * k + 0.5)) or 1
+    local cgap = p * 2
+    local rows_n, cw, total_w = 0, {}, 0
+    for c, col in ipairs(menu.cols) do
+        rows_n = math.max(rows_n, #col)
+        cw[c] = (menu.cw and menu.cw[c]) or math.floor(ms * 7)
+        total_w = total_w + cw[c]
+    end
+    local th = mh + math.floor(p / 2)                              -- title bar
+    local w = bw * 2 + p * 2 + total_w + cgap * (#menu.cols - 1)
+    local h = bw * 2 + p * 2 + th + rows_n * mh
+
+    local ws = windower.get_windower_settings()
+    local x, y
+    if st.menu.x >= 0 then                                         -- where you dragged it
+        x, y = st.menu.x, st.menu.y
+    else                                                           -- beside the panel, on whichever side has room
+        x = geo.x + geo.w + 6
+        if x + w > ws.ui_x_res then x = geo.x - w - 6 end
+        y = geo.y
+    end
+    x = math.max(0, math.min(x, ws.ui_x_res - w))
+    y = math.max(0, math.min(y, ws.ui_y_res - h))
+    menu.geo = {x = x, y = y, w = w, h = h}
+    menu.gkey = ('%d,%d,%d,%d'):format(geo.x, geo.y, geo.w, geo.h)
+
+    local b = st.border
+    local bcol = {b.red, b.green, b.blue}
+    slab_put(menu.frame, x, y, w, h, bcol, 255)                                     -- border
+    slab_put(menu.inner, x + bw, y + bw, w - bw * 2, h - bw * 2, {st.bg.red, st.bg.green, st.bg.blue}, 245)
+    slab_put(menu.bar, x + bw, y + bw, w - bw * 2, th, {math.floor(b.red * 0.35), math.floor(b.green * 0.35), math.floor(b.blue * 0.35)}, 255)
+
+    -- title bar: a strip to drag by, the name, and an X to close
+    menu.title:text(cs(GOLD) .. 'InvSpacePlus' .. '\\cr' .. cs(GREY) .. '  drag to move, Ctrl + wheel to resize' .. '\\cr')
+    menu.title:font(st.font); menu.title:size(math.max(6, fs - 1)); menu.title:show()
+    menu.close_x:text(cs(menu.hover == 'x' and RED or GREY) .. 'X' .. '\\cr')
+    menu.close_x:font(st.font); menu.close_x:size(fs); menu.close_x:show()
+    menu.tgeo = {x = x + bw, y = y + bw, w = w - bw * 2, h = th, p = p}
+    menu.xgeo = {x = x + w - bw - th, y = y + bw, w = th, h = th}
+
+    local cx = x + bw + p
+    for c, col in ipairs(menu.cols) do
+        for i, e in ipairs(col) do
+            local ey = y + bw + th + p + (i - 1) * mh
+            e.x, e.y, e.w, e.h = cx - math.floor(p / 2), ey, cw[c] + p, mh
+            e.tx = cx
+            local body
+            if e.kind == 'check' then
+                local on = e.on()
+                local tick = on and (cs(e.dim and GREY or GREEN) .. '[x]' .. '\\cr') or (cs(GREY) .. '[ ]' .. '\\cr')
+                body = tick .. ' ' .. (e.dim and (cs(GREY) .. e.text .. '\\cr') or e.text)
+            else
+                local col_txt = (e.kind == 'head' and GOLD) or (e.kind == 'act' and TEAL) or GREY
+                body = cs(col_txt) .. e.text .. '\\cr'
+            end
+            e.t:text(body)
+            e.t:font(st.font); e.t:size(e.kind == 'note' and math.max(6, fs - 2) or fs)
+            e.t:show()
+        end
+        cx = cx + cw[c] + cgap
+    end
+
+    local hv = menu.hover
+    if type(hv) == 'table' then
+        slab_put(menu.hl, hv.x, hv.y, hv.w, hv.h, {255, 255, 255}, 40)
+    else
+        menu.hl:hide()
+    end
+    menu.align_frames = math.max(menu.align_frames or 0, 3)
+end
+
+local function menu_build()
+    menu_destroy()
+    menu.objs = {}
+    local function keep(o) menu.objs[#menu.objs + 1] = o; return o end
+    -- made in this order, so each is drawn over the one before
+    if not slab_m then menu.probe = probe_make(keep) end   -- measures slab text, once
+    menu.frame = keep(slab())
+    menu.inner = keep(slab())
+    menu.bar = keep(slab())
+    menu.hl = keep(slab())
+    menu.title = keep(label())
+    menu.close_x = keep(label())
+    menu.cols = menu_entries()
+    for _, col in ipairs(menu.cols) do
+        for _, e in ipairs(col) do e.t = keep(label()) end
+    end
+    menu.align_frames = 10
+    menu_layout()
+end
+
+-- text sits by its measured size, and each column is as wide as its longest line
+local function menu_align()
+    if not menu.cols then return end
+    if probe_read(menu.probe) then
+        menu_layout()
+    end
+    if menu.tgeo then
+        local tw, th = menu.title:extents()
+        if th and th > 0 then menu.title:pos(menu.tgeo.x + menu.tgeo.p, menu.tgeo.y + math.floor((menu.tgeo.h - th) / 2)) end
+        local xw, xh = menu.close_x:extents()
+        if xw and xw > 0 then
+            menu.close_x:pos(menu.xgeo.x + math.floor((menu.xgeo.w - xw) / 2), menu.xgeo.y + math.floor((menu.xgeo.h - xh) / 2))
+        end
+    end
+    local need, measured = {}, true
+    for c, col in ipairs(menu.cols) do
+        need[c] = 0
+        for _, e in ipairs(col) do
+            local tw, th = e.t:extents()
+            if tw and tw > 0 then
+                e.t:pos(e.tx, e.y + math.floor((e.h - th) / 2))
+                need[c] = math.max(need[c], (e.tx - e.x) + tw)
+            else
+                measured = false
+            end
+        end
+    end
+    if not measured then return end
+    menu.cw = menu.cw or {}
+    local changed = false
+    for c = 1, #menu.cols do
+        if not menu.cw[c] or math.abs(menu.cw[c] - need[c]) > 2 then menu.cw[c] = need[c]; changed = true end
+    end
+    if changed then menu_layout() end
+end
+
+local function menu_item_at(x, y)
+    if not menu.cols then return nil end
+    for _, col in ipairs(menu.cols) do
+        for _, e in ipairs(col) do
+            if (e.kind == 'check' or e.kind == 'act') and x >= e.x and x < e.x + e.w and y >= e.y and y < e.y + e.h then
+                return e
+            end
+        end
+    end
+    return nil
+end
+local function in_menu(x, y)
+    local g = menu.geo
+    return menu.open and g ~= nil and x >= g.x and x < g.x + g.w and y >= g.y and y < g.y + g.h
+end
+
+local function menu_close()
+    if not menu.open then return end
+    menu.open = false
+    menu_destroy()
+    redraw()
+end
+local function menu_open()
+    if not ui then return end
+    menu.open = true
+    redraw()
+    menu_build()
+end
+
+local function sync_now()
+    save()
+    local stamp = os.time()
+    local f = io.open(SYNC_PATH, 'w')
+    if f then f:write(('return {from = %q, t = %d}\n'):format(me, stamp)); f:close() end
+    st.synced = stamp
+    windower.send_ipc_message(('isp sync %s %d'):format(me, stamp))
+    msg('Your other characters now use these settings and this position.')
+end
+
+-- the other-characters strip on or off in every game window: each window changes only its own file
+local function others_all(on)
+    windower.send_ipc_message('isp others ' .. (on and 'on' or 'off'))
+    msg("Other characters' inventory " .. (on and 'on' or 'off') .. ' for all your characters.')
+end
+
+local function menu_activate(e)
+    if e.close then menu_close(); return end
+    if e.all_others then
+        st.others = e.on
+        others_all(e.on)
+        apply_change(true)
+        if menu.open then menu_build() end
+        return
+    end
+    if e.sync then sync_now(); return end
+    e.act()
+    apply_change(true)
+    if menu.open then menu_build() end
+end
+
+----------------------------------------------------------------------------- mouse: drag to move, Ctrl + wheel to resize, right-click for the menu
+local dirty = false
+local last_draw, last_poll = 0, 0
+local ctrl_down = false
+
+local function on_panel(x, y)
+    if not shown() or geo.x == nil then return false end
+    if x >= geo.x and x < geo.x + geo.w and y >= geo.y and y < geo.y + geo.h then return true end
+    return geo.sx ~= nil and x >= geo.sx and x < geo.sx + geo.sw and y >= geo.sy and y < geo.sy + geo.sh
+end
+local panel_click = {t = 0}  -- the last click on one of the panel's own boxes (for a double-click)
+local function row_at(x, y)
+    if not ui then return nil end
+    for i, r in ipairs(ui.rows) do
+        if r.x and x >= r.x and x < r.x + r.w and y >= r.y and y < r.y + r.h then return i end
+    end
+    return nil
+end
+
+----------------------------------------------------------------------------- another character's bags
+-- Click a box in the other-characters strip to see that character's bag; right-click it to pick the bag
+-- (inventory, satchel, sack or case). Double-click an item to mark it, double-click it again to drop it.
+-- Only the owner's game window ever touches its own items: this window asks, the owner checks and acts,
+-- with the same requests the game's own menus send (0x029 move to inventory, 0x028 drop). Dropped items
+-- go to the game's Recycle Bin, where they can be taken back until you zone or log out.
+-- Everything lives in this block, behind the one name pv, to keep the file under Lua's 200-local limit.
+local pv = {};
+(function()      -- its own function: it has its own allowance of local names
+    local BAG_ID = {inventory = 0, satchel = 5, sack = 6, case = 7, safe = 1, safe2 = 9, storage = 2, locker = 4}
+    local BAG_ORDER = {'inventory', 'satchel', 'sack', 'case'}
+    local MH_ORDER = {'safe', 'safe2', 'storage', 'locker'}     -- only while that character is in a Mog House
+    local MH_BAG = {safe = true, safe2 = true, storage = true, locker = true}
+    local BAG_LABEL = {inventory = 'Inventory', satchel = 'Satchel', sack = 'Sack', case = 'Case',
+        safe = 'Safe', safe2 = 'Safe 2', storage = 'Storage', locker = 'Locker'}
+    local WARD_ORDER = {'wardrobe', 'wardrobe2', 'wardrobe3', 'wardrobe4', 'wardrobe5', 'wardrobe6', 'wardrobe7', 'wardrobe8'}
+    local WARD_BAG = {}
+    for i, bk in ipairs(WARD_ORDER) do
+        WARD_BAG[bk] = true
+        BAG_ID[bk] = ({8, 10, 11, 12, 13, 14, 15, 16})[i]
+        BAG_LABEL[bk] = i == 1 and 'Wardrobe' or ('Wardrobe ' .. i)
+    end
+    local wd_of = {}                -- each character's unlocked wardrobes: {key, count, max} (it tells the window asking it)
+    local function my_wardrobes()   -- this character's unlocked wardrobes, in order
+        local bi, t = windower.ffxi.get_bag_info() or {}, {}
+        for _, bk in ipairs(WARD_ORDER) do
+            local d = bi[bk]
+            if d and (d.max or 0) > 0 and d.enabled ~= false then t[#t + 1] = {bk, d.count or 0, d.max} end
+        end
+        return t
+    end
+    local mh_of = {}                -- which Mog House bags each character can use now (each tells the window asking it)
+    -- towns with a Nomad Moogle, which opens the safe, safe 2 and locker (never the storage) to someone
+    -- standing next to it, as the game's own menu does: Selbina, Mhaura, Rabao, Kazham, Norg,
+    -- Tavnazian Safehold, Nashmau
+    local NOMAD_ZONES = {[248] = true, [249] = true, [247] = true, [250] = true, [252] = true, [26] = true, [53] = true}
+    local NOMAD_RANGE = 6           -- yalms, as Windower's own Organizer checks
+    local function near_nomad()
+        local mobs = windower.ffxi.get_mob_list() or {}
+        for idx, name in pairs(mobs) do
+            if name == 'Nomad Moogle' then
+                local m = windower.ffxi.get_mob_by_index(idx)
+                if m and m.valid_target ~= false and m.distance and math.sqrt(m.distance) <= NOMAD_RANGE then return true end
+            end
+        end
+        return false
+    end
+    local function mh_here()        -- the Mog House bags this character can use where it stands
+        local i = windower.ffxi.get_info() or {}
+        if i.mog_house then return {safe = true, safe2 = true, storage = true, locker = true} end
+        if NOMAD_ZONES[i.zone] and near_nomad() then return {safe = true, safe2 = true, locker = true} end
+        return {}
+    end
+    local function bags_for(name)   -- the bags that can be shown for a character now
+        local t = {}
+        for _, bk in ipairs(BAG_ORDER) do t[#t + 1] = bk end
+        local ok = mh_of[name] or {}
+        for _, bk in ipairs(MH_ORDER) do if ok[bk] then t[#t + 1] = bk end end
+        if st.wardrobes then for _, wd in ipairs(wd_of[name] or {}) do t[#t + 1] = wd[1] end end
+        return t
+    end
+    local PART = 20                 -- items per message between windows
+    local ROWS = 20                 -- items per column in the window
+    local LINE_CHARS = 32           -- the window's lists are wide enough for a line this long
+    local DOUBLE = 0.45             -- seconds between the clicks of a double-click
+    local MARK_TIME = 8             -- a mark is forgotten after this many seconds
+
+    local res_items = nil
+    local function item(id)
+        if not res_items then
+            local ok, r = pcall(require, 'resources')
+            res_items = ok and r and r.items or {}
+        end
+        return res_items[id]
+    end
+    local function item_name(id) local r = item(id); return r and r.en or ('Item ' .. tostring(id)) end
+    local function has_flag(id, f) local r = item(id); return r and r.flags and r.flags[f] and true or false end
+    local function rex_label(id)
+        local rare, ex = has_flag(id, 'Rare'), has_flag(id, 'Exclusive')
+        return (rare and ex and 'Rare/Ex') or (rare and 'Rare') or (ex and 'Ex') or nil
+    end
+    local function listed(list, id)
+        for i, v in ipairs(list or {}) do if v == id then return i end end
+        return nil
+    end
+    local function send(to, m)                      -- to another window, or straight back to this one
+        if to == me then pv.ipc(m) else windower.send_ipc_message(m) end
+    end
+
+    --------------------------------------------------------------- the owner's side: answers and acts
+    local busy = false
+    local function reply(to, ok, text) send(to, ('isp r %s %s %s %s'):format(to, me, ok and 'ok' or 'no', text)) end
+
+    -- The game's menu shows a bag in its own order: an item that arrives goes to the bottom (even though
+    -- the server puts it in the first free slot) until the bag is sorted. Windower only gives slot numbers,
+    -- so each window follows its own bags about once a second and keeps that order the same way: items
+    -- keep their place, new or changed ones go to the bottom, a sort starts again from the slots.
+    -- (After a reload it starts from the slots, as it can't see what happened before.)
+    local order = {}                -- bagkey -> {slots = {slot, ...} in menu order, id = {slot = item id}, reset_until}
+    local function current(bagkey)
+        local items = windower.ffxi.get_items(BAG_ID[bagkey])
+        if type(items) ~= 'table' then return nil end
+        local cur = {}
+        for slot = 1, items.max or 80 do
+            local it = items[slot]
+            if type(it) == 'table' and it.id and it.id ~= 0 then cur[slot] = it.id end
+        end
+        return cur, items
+    end
+    local function track_bag(bagkey)
+        local info = (windower.ffxi.get_bag_info() or {})[bagkey]
+        if not info or (info.max or 0) == 0 then return end
+        local cur = current(bagkey)
+        if not cur then return end
+        local o = order[bagkey]
+        local fresh = not o or (o.reset_until and os.clock() < o.reset_until)
+        local changed = 0
+        if o and not fresh then for sl, id in pairs(cur) do if o.id[sl] ~= id then changed = changed + 1 end end end
+        if fresh or changed >= 8 then                           -- new, just sorted, or so much moved that it was a sort
+            local slots = {}
+            for sl = 1, 80 do if cur[sl] then slots[#slots + 1] = sl end end
+            order[bagkey] = {slots = slots, id = cur, reset_until = o and o.reset_until}
+            return
+        end
+        local keep, kept = {}, {}
+        for _, sl in ipairs(o.slots) do
+            if cur[sl] and cur[sl] == o.id[sl] then keep[#keep + 1] = sl; kept[sl] = true end
+        end
+        for sl = 1, 80 do if cur[sl] and not kept[sl] then keep[#keep + 1] = sl end end   -- arrived or changed: at the bottom
+        o.slots, o.id = keep, cur
+    end
+    local function sorted_bag(bag_id)                            -- a sort was sent: follow the slots again for a moment
+        for bk, id in pairs(BAG_ID) do
+            if id == bag_id then order[bk] = {slots = {}, id = {}, reset_until = os.clock() + 3} end
+        end
+    end
+    local last_track = 0
+    local function track_all()
+        local now = os.clock()
+        if now - last_track < 1 or zoning or not windower.ffxi.get_info().logged_in then return end
+        last_track = now
+        for _, bk in ipairs(BAG_ORDER) do track_bag(bk) end
+    end
+    windower.register_event('outgoing chunk', function(id, data)  -- the game's own Sort (from its menu)
+        if id == 0x03A and data and #data >= 5 then sorted_bag(data:byte(5)) end
+    end)
+
+    local function send_list(to, bagkey, reqid)
+        local bag = BAG_ID[bagkey]
+        local _, items = current(bagkey)
+        items = items or {}
+        local info = (windower.ffxi.get_bag_info() or {})[bagkey] or {}
+        track_bag(bagkey)
+        local list, done = {}, {}
+        local function add(slot)
+            local it = items[slot]
+            if not done[slot] and type(it) == 'table' and it.id and it.id ~= 0 then
+                done[slot] = true
+                list[#list + 1] = ('%d,%d,%d,%d'):format(slot, it.id, it.count or 1, it.status or 0)
+            end
+        end
+        for _, slot in ipairs(order[bagkey] and order[bagkey].slots or {}) do add(slot) end   -- in the menu's order
+        for slot = 1, items.max or info.max or 80 do add(slot) end                           -- anything not followed yet
+        local parts = math.max(1, math.ceil(#list / PART))
+        for p = 1, parts do
+            local chunk = {}
+            for i = (p - 1) * PART + 1, math.min(#list, p * PART) do chunk[#chunk + 1] = list[i] end
+            send(to, ('isp l %s %s %s %s %d %d %d %d %s'):format(to, me, bagkey, reqid, p, parts,
+                info.count or #list, info.max or items.max or 0, #chunk > 0 and table.concat(chunk, ';') or '-'))
+        end
+    end
+
+    -- drop one stack: straight from the inventory; from the satchel, sack or case it is moved to the
+    -- inventory first (where it may join a stack already there), then that many are dropped
+    local function drop_one(bagkey, slot, id, count, done)
+        local bag = BAG_ID[bagkey]
+        local items = bag and windower.ffxi.get_items(bag)
+        local it = items and items[slot]
+        local name = item_name(id)
+        if type(it) ~= 'table' or it.id ~= id or (it.count or 1) ~= count then
+            return done(false, name .. ' has moved since the list was read. Refresh and try again.')
+        end
+        if (it.status or 0) ~= 0 then
+            return done(false, name .. (it.status == 5 and ' is equipped.' or ' is in use (equipped, bazaar or similar).'))
+        end
+        if listed(st.protect, id) then return done(false, name .. ' is on the protect list.') end
+        if bag == 0 then
+            packets.inject(packets.new('outgoing', 0x028, {['Count'] = count, ['Bag'] = 0, ['Inventory Index'] = slot}))
+            return done(true, ('Dropped %s x%d.'):format(name, count))
+        end
+        local info = (windower.ffxi.get_bag_info() or {}).inventory or {}
+        if (info.count or 0) >= (info.max or 0) then
+            return done(false, ('Inventory is full, so %s can\'t come out of the %s to be dropped.'):format(name, BAG_LABEL[bagkey]:lower()))
+        end
+        local inv = windower.ffxi.get_items(0) or {}
+        local before = {}
+        for s = 1, inv.max or 80 do
+            local i2 = inv[s]
+            if type(i2) == 'table' and i2.id == id then before[s] = i2.count or 1 end
+        end
+        packets.inject(packets.new('outgoing', 0x029, {['Count'] = count, ['Bag'] = bag, ['Target Bag'] = 0,
+            ['Current Index'] = slot, ['Target Index'] = 0x52}))
+        local tries = 0
+        local function look()
+            tries = tries + 1
+            local now_inv = windower.ffxi.get_items(0) or {}
+            for s = 1, now_inv.max or 80 do
+                local i2 = now_inv[s]
+                if type(i2) == 'table' and i2.id == id and (i2.status or 0) == 0 then
+                    local c = i2.count or 1
+                    if (not before[s] and c >= count) or (before[s] and c >= before[s] + count) then
+                        packets.inject(packets.new('outgoing', 0x028, {['Count'] = count, ['Bag'] = 0, ['Inventory Index'] = s}))
+                        return done(true, ('Took %s x%d out of the %s and dropped it.'):format(name, count, BAG_LABEL[bagkey]:lower()))
+                    end
+                end
+            end
+            if tries < 12 then coroutine.schedule(look, 0.25)
+            else done(false, name .. ' was moved to the inventory but not dropped (it didn\'t show up in time).') end
+        end
+        coroutine.schedule(look, 0.3)
+    end
+
+    -- the game's own Sort for one bag (the request its menu sends)
+    local last_sort = 0
+    local function mh_only(to, bagkey, bagkey2)        -- the Mog House bags can only be used inside one
+        for _, bk in ipairs({bagkey, bagkey2}) do
+            if MH_BAG[bk] and not mh_here()[bk] then
+                reply(to, false, ('The %s can only be used %s.'):format(BAG_LABEL[bk]:lower(),
+                    bk == 'storage' and 'in the Mog House' or 'in the Mog House or next to a Nomad Moogle'))
+                return true
+            end
+        end
+        return false
+    end
+
+    local function handle_sort(to, bagkey)
+        if mh_only(to, bagkey) then return end
+        if busy then return reply(to, false, 'Still busy with the last request.') end
+        local now = os.clock()
+        if now - last_sort < 2 then return reply(to, false, 'Sorted a moment ago.') end
+        last_sort = now
+        packets.inject(packets.new('outgoing', 0x03A, {['Bag'] = BAG_ID[bagkey]}))
+        sorted_bag(BAG_ID[bagkey])
+        reply(to, true, ('Sorted the %s.'):format(BAG_LABEL[bagkey]:lower()))
+    end
+
+    local function handle_drop(to, bagkey, slot, id, count)
+        if mh_only(to, bagkey) then return end
+        if busy then return reply(to, false, 'Still busy with the last request.') end
+        busy = true
+        drop_one(bagkey, slot, id, count, function(ok, text) busy = false; reply(to, ok, text) end)
+    end
+
+    -- move one stack to another bag. The game only moves items in and out of the inventory, so a move
+    -- between the satchel, sack and case goes through the inventory (it needs a free inventory space)
+    local function move_one(bagkey, slot, id, count, target, done, amount)
+        local bag, tbag = BAG_ID[bagkey], BAG_ID[target]
+        local stack = count                                  -- the stack as the viewer saw it
+        count = math.max(1, math.min(amount or stack, stack))   -- how many to move
+        local items = bag and windower.ffxi.get_items(bag)
+        local it = items and items[slot]
+        local name = item_name(id)
+        if type(it) ~= 'table' or it.id ~= id or (it.count or 1) ~= stack then
+            return done(false, name .. ' has moved since the list was read. Refresh and try again.')
+        end
+        if (it.status or 0) ~= 0 then
+            return done(false, name .. (it.status == 5 and ' is equipped.' or ' is in use (equipped, bazaar or similar).'))
+        end
+        local bi = windower.ffxi.get_bag_info() or {}
+        local tinfo = bi[target] or {}
+        if (tinfo.count or 0) >= (tinfo.max or 0) then
+            return done(false, ('The %s is full (or not available here).'):format(BAG_LABEL[target]:lower()))
+        end
+        local function put(from, s2)
+            packets.inject(packets.new('outgoing', 0x029, {['Count'] = count, ['Bag'] = from, ['Target Bag'] = tbag,
+                ['Current Index'] = s2, ['Target Index'] = 0x52}))
+        end
+        if bag == 0 or tbag == 0 then
+            put(bag, slot)
+            return done(true, ('Moved %s x%d to the %s.'):format(name, count, BAG_LABEL[target]:lower()))
+        end
+        local inv = bi.inventory or {}
+        if (inv.count or 0) >= (inv.max or 0) then
+            return done(false, ('Inventory is full, so %s can\'t pass through it to the %s.'):format(name, BAG_LABEL[target]:lower()))
+        end
+        local now_inv = windower.ffxi.get_items(0) or {}
+        local before = {}
+        for s2 = 1, now_inv.max or 80 do
+            local i2 = now_inv[s2]
+            if type(i2) == 'table' and i2.id == id then before[s2] = i2.count or 1 end
+        end
+        local put_in = packets.new('outgoing', 0x029, {['Count'] = count, ['Bag'] = bag, ['Target Bag'] = 0,
+            ['Current Index'] = slot, ['Target Index'] = 0x52})
+        packets.inject(put_in)
+        local tries = 0
+        local function look()
+            tries = tries + 1
+            local inv2 = windower.ffxi.get_items(0) or {}
+            for s2 = 1, inv2.max or 80 do
+                local i2 = inv2[s2]
+                if type(i2) == 'table' and i2.id == id and (i2.status or 0) == 0 then
+                    local c = i2.count or 1
+                    if (not before[s2] and c >= count) or (before[s2] and c >= before[s2] + count) then
+                        put(0, s2)
+                        return done(true, ('Moved %s x%d from the %s to the %s.'):format(name, count, BAG_LABEL[bagkey]:lower(), BAG_LABEL[target]:lower()))
+                    end
+                end
+            end
+            if tries < 12 then coroutine.schedule(look, 0.25)
+            else done(false, name .. ' was moved to the inventory but no further (it didn\'t show up in time).') end
+        end
+        coroutine.schedule(look, 0.3)
+    end
+
+    local function handle_move(to, bagkey, slot, id, count, target, amount)
+        if mh_only(to, bagkey, target) then return end
+        if busy then return reply(to, false, 'Still busy with the last request.') end
+        busy = true
+        move_one(bagkey, slot, id, count, target, function(ok, text) busy = false; reply(to, ok, text) end, amount)
+    end
+
+    local function toss_junk(to, ids, with_wardrobes)
+        if busy then return reply(to, false, 'Still busy with the last request.') end
+        local want = {}
+        for _, id in ipairs(ids) do if not listed(st.protect, id) then want[id] = true end end
+        local queue = {}
+        local bags = {}                                         -- inventory first, then the bags that need a move;
+        for _, bk in ipairs(BAG_ORDER) do bags[#bags + 1] = bk end   -- the Mog House bags only where they can be used
+        local here = mh_here()
+        for _, bk in ipairs(MH_ORDER) do if here[bk] then bags[#bags + 1] = bk end end
+        if with_wardrobes then for _, wd in ipairs(my_wardrobes()) do bags[#bags + 1] = wd[1] end end
+        for _, bk in ipairs(bags) do
+            local items = windower.ffxi.get_items(BAG_ID[bk]) or {}
+            for s = 1, items.max or 80 do
+                local it = items[s]
+                if type(it) == 'table' and want[it.id] and (it.status or 0) == 0 then queue[#queue + 1] = {bk, s, it.id, it.count or 1} end
+            end
+        end
+        if #queue == 0 then return reply(to, true, 'No junk found.') end
+        busy = true
+        local done_n, fails, got, i = 0, {}, {}, 0
+        local function step()
+            i = i + 1
+            local q = queue[i]
+            if not q then
+                busy = false
+                local parts = {}
+                for id, c in pairs(got) do parts[#parts + 1] = ('%s x%d'):format(item_name(id), c) end
+                table.sort(parts)
+                local text = done_n > 0 and ('Tossed ' .. table.concat(parts, ', ') .. '.') or 'Nothing tossed.'
+                if #fails > 0 then text = text .. ' Skipped: ' .. table.concat(fails, ' ') end
+                return reply(to, #fails == 0, text)
+            end
+            drop_one(q[1], q[2], q[3], q[4], function(ok, text)
+                if ok then done_n = done_n + 1; got[q[3]] = (got[q[3]] or 0) + q[4] else fails[#fails + 1] = text end
+                coroutine.schedule(step, 0.6)
+            end)
+        end
+        step()
+    end
+
+    --------------------------------------------------------------- the viewer's side: the window
+    -- Built once for each list it shows (U), then only moved and recoloured as you hover, mark and drag,
+    -- so it doesn't flicker. Backgrounds are text slabs (other addons' text doesn't show through them),
+    -- except each list's icon strip: item icons are pictures, and Windower draws pictures under all text,
+    -- so the strip is a picture background with the icons on it.
+    local w = {open = false}        -- target, bag, req, items, max, count, marked, junk_mark, status
+    local pop = nil                 -- a small right-click list: {x, y, entries = {{text, act}}}
+    local P = nil                   -- the pop-up's objects
+    local U = nil                   -- the window's objects
+    local reqn = 0
+    local last_up = {t = 0}         -- for double-clicks
+    local cw_seen = {}              -- measured text width of each column
+    local text_h = {}               -- measured height of a line of text, by font size
+    local text_cw = {}              -- measured width of one character, by font size (item text is fixed-width)
+    local help_w = {}               -- measured width of the help line, by font size
+    local shift_down = false        -- for typing an item name into the junk / protect list
+    local geo_w = nil               -- the window's place {x, y, w, h}
+    local els = {}                  -- what can be clicked in the window
+    local wdrag = nil
+
+    local DEMO_ITEMS = {            -- demo mode: made-up contents, and nothing is ever dropped
+        {1, 4096, 12, 0}, {2, 640, 3, 0}, {3, 847, 9, 0}, {4, 4112, 6, 0}, {5, 16588, 1, 5},
+        {6, 18270, 1, 0}, {7, 1126, 1, 0}, {8, 13014, 1, 0}, {9, 4116, 12, 0}, {10, 857, 4, 0},
+    }
+
+    -- item icons, taken from the game's files once and kept in icons/items/<id>.bmp
+    local ICON_DIR = PATH .. 'icons/items/'
+    local extractor = nil
+    local icon_queue, icon_queued = {}, {}
+    local function icon_path(id)
+        local p = ICON_DIR .. id .. '.bmp'
+        return windower.file_exists(p) and p or nil
+    end
+    local function extract(id)
+        if extractor == nil then
+            local ok, m = pcall(require, 'icon_extractor')
+            extractor = ok and m or false
+        end
+        if not extractor then return nil end
+        if not windower.dir_exists(ICON_DIR) then windower.create_dir(ICON_DIR) end
+        local p = ICON_DIR .. id .. '.bmp'
+        if windower.file_exists(p) then return p end
+        local tmp = p .. '.' .. me .. '.tmp'       -- each game window writes its own file, then moves it into place
+        local ok = pcall(extractor.item_by_id, id, tmp)
+        if ok and windower.file_exists(tmp) then
+            if windower.file_exists(p) then os.remove(tmp) else os.rename(tmp, p) end
+        else
+            os.remove(tmp)
+        end
+        return icon_path(id)
+    end
+
+    local function set_status(ok, text) w.status, w.status_ok = text, ok end
+
+    -- what a row says, and whether it can be dropped
+    local function row_info(it)
+        local name = item_name(it.id)
+        local txt = name .. (it.count > 1 and (' x' .. it.count) or '')
+        local can, why = true, nil
+        local tags = {}
+        if it.status == 5 then can, why = false, 'equipped'; tags[#tags + 1] = cs(GREY) .. '(equipped)' .. '\\cr'
+        elseif it.status ~= 0 then can, why = false, 'in use'; tags[#tags + 1] = cs(GREY) .. '(in use)' .. '\\cr' end
+        if listed(st.protect, it.id) then can, why = false, 'protected'; tags[#tags + 1] = cs(TEAL) .. '[protected]' .. '\\cr' end
+        if listed(st.junk, it.id) then tags[#tags + 1] = cs(ORANGE) .. '[junk]' .. '\\cr' end
+        local rex = rex_label(it.id)
+        if rex then tags[#tags + 1] = cs(RED) .. rex .. '\\cr' end
+        local body = (can and txt or (cs(GREY) .. txt .. '\\cr')) .. (#tags > 0 and (' ' .. table.concat(tags, ' ')) or '')
+        return body, can, why
+    end
+    local function is_marked(it) return w.marked and w.marked.slot == it.slot and w.marked.id == it.id end
+    local LIST_LABEL = {junk = 'Junk list', protect = 'Protected'}
+    local function plain(str) return (str:gsub('\\cs%b()', ''):gsub('\\cr', '')) end
+    local function row_text(r)                          -- a marked row shows by its red bar (and the status line)
+        if r.it.add then
+            if w.input then return cs(GOLD) .. '> ' .. w.input .. '_' .. '\\cr' .. cs(GREY) .. '   Enter: add   Esc: cancel' .. '\\cr' end
+            return cs(TEAL) .. '+ Add item...' .. '\\cr'
+        end
+        if r.it.listrow then return item_name(r.it.id) end
+        return (row_info(r.it))
+    end
+    -- the rows of the junk or protect list (first row: "+ Add item...")
+    local function list_rows(which)
+        local rows = {{slot = 0, id = 0, count = 1, status = 0, add = true}}
+        for i, id in ipairs(st[which] or {}) do rows[#rows + 1] = {slot = i, id = id, count = 1, status = 0, listrow = true} end
+        return rows
+    end
+    -- an item by name (or id): exact name first, else the only name containing the text
+    local function find_item(t)
+        local id = tonumber(t)
+        if id then return id, {} end
+        if not res_items then item(1) end
+        local low, hits = t:lower(), {}
+        for rid, r in pairs(res_items) do
+            local en, enl = r.en and r.en:lower(), r.enl and r.enl:lower()
+            if en == low or enl == low then return rid, {} end
+            if (en and en:find(low, 1, true)) or (enl and enl:find(low, 1, true)) then hits[#hits + 1] = rid end
+        end
+        if #hits == 1 then return hits[1], hits end
+        return nil, hits
+    end
+
+    local function junk_here()
+        local n = 0
+        for _, it in ipairs(w.items or {}) do if listed(st.junk, it.id) and not listed(st.protect, it.id) and it.status == 0 then n = n + 1 end end
+        return n
+    end
+
+    local function sizes()
+        local ms = st.size * st.peerwin.scale
+        local k = ms / 22
+        local z = {ms = ms, k = k}
+        z.mh = math.max(16, math.floor(ms * 0.98 + 0.5))      -- one row (also the icon size)
+        z.fs = math.max(7, math.floor(ms * 0.47 + 0.5))
+        z.p = math.floor(6 * k + 0.5) + 2
+        z.bw = st.border.on and math.max(1, math.floor(st.border.width * k + 0.5)) or 1
+        z.cb = math.max(1, math.floor(k + 0.5))               -- each list's border
+        return z
+    end
+    -- put text at its place: by its measured height when known, else by an estimate (no jump at the corner)
+    local function place_text(t, x, y, h, fs, center_w)
+        local th = text_h[fs] or math.floor(fs * 1.55 + 0.5)
+        if center_w then
+            local tw = t:extents()
+            x = x + math.floor((center_w - ((tw and tw > 0) and tw or fs)) / 2)
+        end
+        t:pos(x, y + math.floor((h - th) / 2))
+    end
+
+    -- Windower draws a new text object from the frame after it is made, so a rebuilt window would blink
+    -- for a frame. When the window is rebuilt, the old one stays up two more frames, then goes.
+    local retired = {}
+    local function destroy_U(now)
+        if U then
+            if now then for _, o in ipairs(U.all) do o:destroy() end
+            else retired[#retired + 1] = {all = U.all, frames = 120} end
+        end
+        U, els = nil, {}
+        if bagwin then bagwin = nil; redraw() end       -- the panel's text under it comes back
+    end
+    local function retire_tick()
+        for i = #retired, 1, -1 do
+            local r = retired[i]
+            r.frames = r.frames - 1
+            -- gone once the window replacing it is on screen (its text measured, one frame later), or after ~2 s
+            if U and U.ready and not r.ready_seen then r.ready_seen = true; r.frames = math.min(r.frames, 1) end
+            if r.frames <= 0 or not U then
+                for _, o in ipairs(r.all) do o:destroy() end
+                table.remove(retired, i)
+            end
+        end
+        if U and U.veiled then                          -- never kept hidden for more than ~2 s
+            U.veil_frames = (U.veil_frames or 0) - 1
+            if U.veil_frames <= 0 then pv.veil_lift() end
+        end
+    end
+    -- A new window is kept out of sight, far off the right of the screen, until its text is measured
+    -- and its columns fit; then it is moved into place in one step and the old window goes. Moving is
+    -- cheap for Windower, while changing every piece's transparency took it several frames to catch up.
+    local VEIL_DX = 30000
+    local function veil_push()                          -- anything just placed on screen goes back out of sight
+        if not (U and U.veiled) then return end
+        for _, o in ipairs(U.all) do
+            local x, y = o:pos()
+            if x and x < VEIL_DX / 2 then o:pos(x + VEIL_DX, y) end
+        end
+    end
+    function pv.veil_lift()
+        if not (U and U.veiled) then return end
+        U.veiled = false
+        for _, o in ipairs(U.all) do
+            local x, y = o:pos()
+            if x and x >= VEIL_DX / 2 then o:pos(x - VEIL_DX, y) end
+        end
+        for _, r in ipairs(retired) do r.frames = math.min(r.frames, 1) end   -- the old one goes next frame
+    end
+    local function destroy_P()
+        if P then for _, o in ipairs(P.all) do o:destroy() end end
+        P = nil
+    end
+
+    -- where everything goes: called after building, when columns are measured, while dragging, on resize
+    local function layout()
+        if not U then return end
+        local z = sizes()
+        local mh, fs, p, bw, cb, k = z.mh, z.fs, z.p, z.bw, z.cb, z.k
+        local b = st.border
+        local bcol = {b.red, b.green, b.blue}
+        local bgc = {st.bg.red, st.bg.green, st.bg.blue}
+        local areac = {math.min(255, st.bg.red + 10), math.min(255, st.bg.green + 12), math.min(255, st.bg.blue + 16)}
+        local icw = mh                                         -- icon strip width
+        local tpad = math.floor(5 * k + 0.5)
+        local ncols = #U.cols
+        local nrows = ROWS                                     -- always full height: the window keeps its size
+        -- each list as wide as its longest line: worked out from the width of one character once that is
+        -- known (fixed-width text), so a new list is the right size from its first frame
+        local est = {}
+        if text_cw[fs] and text_cw[fs] >= fs * 0.45 then
+            for _, r in ipairs(U.rows) do
+                local n = #plain(row_text(r))
+                est[r.col] = math.max(est[r.col] or 0, math.ceil(n * text_cw[fs]) + 2)
+            end
+        end
+        -- every list the same width, room for a long line ("Chrono Bullet x97 (equipped) Ex"), so the
+        -- window keeps one size from bag to bag and only its text changes when you switch (Windower is
+        -- slow to redraw resized backgrounds). Only a longer line than that widens it, and it stays wide.
+        local text_w = math.ceil(LINE_CHARS * (text_cw[fs] or fs * 0.6))
+        for c = 1, ncols do text_w = math.max(text_w, cw_seen[c] or 0, est[c] or 0) end
+        U.text_w = math.max(U.text_w or 0, text_w)
+        local colw, grid_w = {}, 0
+        for c = 1, ncols do
+            colw[c] = cb * 2 + icw + tpad * 2 + U.text_w
+            grid_w = grid_w + colw[c]
+        end
+        local cgap = p * 2
+        grid_w = grid_w + cgap * (ncols - 1)
+        local grid_h = nrows * mh + cb * 2
+        local th = mh + math.floor(p / 2)                      -- title bar
+        local tabs_h = mh
+        local foot_h = mh * 4
+        local hfs = math.max(6, fs - 1)
+        local hw = help_w[hfs] or (text_cw[hfs] and math.ceil(#plain(U.help:text()) * text_cw[hfs])) or 0
+        local ntabs = 0
+        for _, tb in ipairs(U.tabs) do if not tb.off then ntabs = ntabs + (tb.wide and 1.7 or 1) end end
+        local width = math.max(bw * 2 + p * 2 + grid_w, math.floor(z.ms * 26), bw * 2 + p * 4 + hw,
+            bw * 2 + p * 2 + math.floor(z.ms * 4.6) * ntabs + math.floor(z.ms * 2))
+        local height = bw * 2 + th + p + tabs_h + p + grid_h + p + foot_h + p
+
+        local ws = windower.get_windower_settings()
+        local x, y
+        if st.peerwin.x >= 0 then x, y = st.peerwin.x, st.peerwin.y
+        else
+            -- beside the panel: the side is chosen once when the window opens (where there's more room),
+            -- and the window grows away from the panel, so it doesn't jump sides while its size settles
+            local gx, gy, gw = geo.x or 100, geo.y or 100, geo.w or 200
+            if not w.side then
+                w.side = (gx - 6 >= ws.ui_x_res - (gx + gw + 6)) and 'left' or 'right'
+            end
+            if w.side == 'left' then x = gx - 6 - width else x = gx + gw + 6 end
+            y = gy
+        end
+        x = math.max(0, math.min(x, ws.ui_x_res - width))
+        y = math.max(0, math.min(y, ws.ui_y_res - height))
+        geo_w = {x = x, y = y, w = width, h = height}
+        if not bagwin or bagwin.x ~= x or bagwin.y ~= y or bagwin.w ~= width or bagwin.h ~= height then
+            bagwin = {x = x, y = y, w = width, h = height}
+            redraw()                                    -- hides the panel's text under the window
+        end
+        els = {}
+
+        -- the window's border and background. The background is pieces around the lists, not one sheet,
+        -- so the icon strips (pictures) aren't covered.
+        local ix, iy, iw, ih = x + bw, y + bw, width - bw * 2, height - bw * 2
+        slab_put(U.edge[1], x, y, width, bw, bcol, 255)
+        slab_put(U.edge[2], x, y + height - bw, width, bw, bcol, 255)
+        slab_put(U.edge[3], x, y + bw, bw, height - bw * 2, bcol, 255)
+        slab_put(U.edge[4], x + width - bw, y + bw, bw, height - bw * 2, bcol, 255)
+        local gx0, gy0 = ix + p, iy + th + p + tabs_h + p
+        slab_put(U.top, ix, iy, iw, gy0 - iy, bgc, 245)
+        slab_put(U.bar, ix, iy, iw, th, {math.floor(b.red * 0.35), math.floor(b.green * 0.35), math.floor(b.blue * 0.35)}, 255)
+        slab_put(U.bottom, ix, gy0 + grid_h, iw, iy + ih - (gy0 + grid_h), bgc, 245)
+        slab_put(U.left, ix, gy0, p, grid_h, bgc, 245)
+        slab_put(U.right, gx0 + grid_w, gy0, ix + iw - (gx0 + grid_w), grid_h, bgc, 245)
+
+        -- each list: a bordered box, an icon strip on the left, the names on the right
+        local cx = gx0
+        for c, col in ipairs(U.cols) do
+            local cw = colw[c]
+            slab_put(col.edge[1], cx, gy0, cw, cb, bcol, 230)
+            slab_put(col.edge[2], cx, gy0 + grid_h - cb, cw, cb, bcol, 230)
+            slab_put(col.edge[3], cx, gy0 + cb, cb, grid_h - cb * 2, bcol, 230)
+            slab_put(col.edge[4], cx + cw - cb, gy0 + cb, cb, grid_h - cb * 2, bcol, 230)
+            slab_put(col.area, cx + cb + icw, gy0 + cb, cw - cb * 2 - icw, grid_h - cb * 2, areac, 250)
+            col.strip:pos(cx + cb, gy0 + cb); col.strip:size(icw, grid_h - cb * 2)
+            if U.fresh then col.strip:hide() else col.strip:show() end
+            if c < ncols then slab_put(col.gap, cx + cw, gy0, cgap, grid_h, bgc, 245) else col.gap:hide() end
+            col.x, col.w, col.tx = cx, cw, cx + cb + icw + tpad
+            col.right = cx + cw - cb - tpad                    -- where a line's text may end
+            cx = cx + cw + cgap
+        end
+        for _, r in ipairs(U.rows) do
+            local col = U.cols[r.col]
+            r.x, r.y, r.w, r.h = col.x + cb, gy0 + cb + (r.row - 1) * mh, col.w - cb * 2, mh
+            r.t:font(st.font); r.t:size(fs)
+            place_text(r.t, col.tx, r.y, mh, fs)
+            r.t:show()
+            r.icon:pos(r.x + 1, r.y + 1); r.icon:size(icw - 2, mh - 2)
+            if r.has_icon and not U.fresh then r.icon:show() else r.icon:hide() end
+            els[#els + 1] = {kind = 'item', x = r.x, y = r.y, w = r.w, h = r.h, r = r}
+        end
+
+        -- title, X, tabs
+        U.title:font(st.font); U.title:size(fs); place_text(U.title, ix + p, iy, th, fs); U.title:show()
+        -- Sort, just after the title (moved to the title's measured end once that is known)
+        local tw0 = U.title:extents()
+        local sx = ix + p + ((tw0 and tw0 > 0) and tw0 or math.ceil(#plain(U.title:text()) * (text_cw[fs] or fs * 0.75))) + p * 2
+        U.sort:font(st.font); U.sort:size(fs); place_text(U.sort, sx, iy, th, fs)
+        if w.view == 'bag' and w.items then
+            U.sort:show()
+            U.sort_el = {kind = 'sort', x = sx - 4, y = iy, w = math.ceil(4 * (text_cw[fs] or fs * 0.75)) + 8, h = th}
+            els[#els + 1] = U.sort_el
+        else
+            U.sort:hide(); U.sort_el = nil
+        end
+        U.title_x, U.title_y, U.title_h = ix + p, iy, th
+        U.x:font(st.font); U.x:size(fs); place_text(U.x, x + width - bw - th, iy, th, fs, th); U.x:show()
+        els[#els + 1] = {kind = 'x', x = x + width - bw - th, y = iy, w = th, h = th}
+        local tx = ix + p
+        local ty = iy + th + math.floor(p / 2)
+        for _, tb in ipairs(U.tabs) do
+            local tw = math.floor(z.ms * (tb.wide and 7.6 or 4.6))
+            tb.t:font(st.font); tb.t:size(fs); place_text(tb.t, tx, ty, tabs_h, fs)
+            if tb.off then
+                if tb.t:text() ~= '' then tb.t:text('') end      -- kept (empty), so it shows at once next time
+            else
+                tb.t:show()
+                els[#els + 1] = {kind = 'tab', x = tx, y = ty, w = tw, h = tabs_h, bag = tb.bag}
+                tx = tx + tw
+            end
+        end
+        U.note:font(st.font); U.note:size(fs); place_text(U.note, gx0 + p, gy0 + cb, mh, fs)
+        if U.note_on then U.note:show() else U.note:hide() end
+
+        -- actions, status, help
+        local fy = y + height - bw - p - foot_h
+        U.junk:font(st.font); U.junk:size(fs); place_text(U.junk, ix + p, fy, mh, fs); U.junk:show()
+        local jw = math.floor(z.ms * 15)
+        els[#els + 1] = {kind = 'junk', x = ix + p, y = fy, w = jw, h = mh}
+        U.refresh:font(st.font); U.refresh:size(fs); place_text(U.refresh, ix, fy, mh, fs, iw); U.refresh:show()    -- centred
+        U.refresh_el = {kind = 'refresh', x = ix + math.floor((iw - z.ms * 4) / 2), y = fy, w = math.floor(z.ms * 4), h = mh}
+        els[#els + 1] = U.refresh_el
+        -- the junk and protect lists, below Refresh
+        local lw = math.floor(z.ms * 7)
+        local lx = ix + math.floor((iw - lw * 2 - p * 2) / 2)
+        U.ljunk:font(st.font); U.ljunk:size(fs); place_text(U.ljunk, lx, fy + mh, mh, fs, lw); U.ljunk:show()
+        U.lprot:font(st.font); U.lprot:size(fs); place_text(U.lprot, lx + lw + p * 2, fy + mh, mh, fs, lw); U.lprot:show()
+        els[#els + 1] = {kind = 'ljunk', x = lx, y = fy + mh, w = lw, h = mh}
+        els[#els + 1] = {kind = 'lprot', x = lx + lw + p * 2, y = fy + mh, w = lw, h = mh}
+        U.lgeo = {x = lx, w = lw, gap = p * 2}
+        U.status:font(st.font); U.status:size(fs); place_text(U.status, ix + p, fy + mh * 2, mh, fs)
+        U.help:font(st.font); U.help:size(hfs); place_text(U.help, ix, fy + mh * 3, mh, hfs, iw); U.help:show()   -- centred
+        U.inner = {x = ix, w = iw}
+        U.fy = fy
+        pv.decorate()
+        veil_push()
+        pv.align_frames = 6
+    end
+
+    local function mh_icon() return sizes().mh end     -- the icon strip's width (the hover/mark bar starts after it)
+
+    -- the small things that change as you hover and click: no new objects, nothing rebuilt
+    function pv.decorate()
+        if wdrag then return end                        -- redone by the layout when the window is let go
+        if not U then return end
+        U.x:text(cs(w.hover_x and RED or GREY) .. 'X' .. '\\cr')
+        local hr, mr = nil, nil
+        for _, r in ipairs(U.rows) do
+            if w.hover == r.it.slot then hr = r end
+            if is_marked(r.it) then mr = r end
+            local t = row_text(r)
+            if t ~= r.last then r.t:text(t); r.last = t end
+        end
+        if mr then slab_put(U.mark, mr.x + mh_icon(mr), mr.y, mr.w - mh_icon(mr), mr.h, RED, 95) else U.mark:hide() end
+        -- "x2 to drop" at the right end of the marked line
+        if mr and U.hint then
+            local z = sizes()
+            local col = U.cols[mr.col]
+            local hw = U.hint:extents()
+            if not hw or hw == 0 then hw = math.ceil(10 * (text_cw[z.fs] or z.fs * 0.75)) end
+            local nw = mr.t:extents()
+            if not nw or nw == 0 then nw = math.ceil(#plain(mr.t:text()) * (text_cw[z.fs] or z.fs * 0.75)) end
+            local gap = z.p * 2
+            local hx = col.right - hw
+            if col.tx + nw + gap > hx then
+                -- a long name: the window never changes size for a mark. The hint sits on its own patch of the
+                -- bar's red at the end of the line, over the last letters of the name while it is marked.
+                local a = 95 / 255
+                local ac = {math.min(255, st.bg.red + 10), math.min(255, st.bg.green + 12), math.min(255, st.bg.blue + 16)}
+                local blend = {math.floor(ac[1] * (1 - a) + RED[1] * a), math.floor(ac[2] * (1 - a) + RED[2] * a), math.floor(ac[3] * (1 - a) + RED[3] * a)}
+                slab_put(U.hint_bg, hx - z.p, mr.y, mr.x + mr.w - (hx - z.p), mr.h, blend, 255)
+            else
+                U.hint_bg:hide()
+            end
+            U.hint:font(st.font); U.hint:size(z.fs)
+            place_text(U.hint, hx, mr.y, mr.h, z.fs); U.hint:show()
+            U.hint_row = mr
+        elseif U.hint then
+            U.hint:hide(); U.hint_bg:hide(); U.hint_row = nil
+        end
+        if hr and hr ~= mr then slab_put(U.hover, hr.x + mh_icon(hr), hr.y, hr.w - mh_icon(hr), hr.h, {255, 255, 255}, 35) else U.hover:hide() end
+        local jn = junk_here()
+        local nb = #bags_for(w.target)                  -- 4, or up to 8 in a Mog House / Mhaura / Rabao
+        U.junk:text(w.junk_mark and (cs(RED) .. ('Double-click again to toss junk from all %d bags'):format(nb) .. '\\cr')
+            or (cs(#st.junk > 0 and TEAL or GREY) .. ('Toss junk (%d here, all %d bags)'):format(jn, nb) .. '\\cr'))
+        U.ljunk:text(cs(w.view == 'junk' and GOLD or TEAL) .. ('Junk list (%d)'):format(#st.junk) .. '\\cr')
+        U.lprot:text(cs(w.view == 'protect' and GOLD or TEAL) .. ('Protected (%d)'):format(#st.protect) .. '\\cr')
+        if w.status then
+            U.status:text(cs(w.status_ok and GREEN or RED) .. w.status .. '\\cr'); U.status:show()
+        else
+            U.status:hide()
+        end
+        if not w.items then
+            local late = os.clock() - (w.asked or 0) > 3
+            U.note:text(cs(GREY) .. (late and ('No answer from ' .. shown_name(w.target) .. '. Is InvSpacePlus loaded there?')
+                or ('Asking ' .. shown_name(w.target) .. '...')) .. '\\cr')
+        end
+        veil_push()
+    end
+
+    -- The window's pieces are made once when it opens (room for a full 80-slot bag) and then kept:
+    -- switching bag or character only changes their text and places. Windower is slow to draw text
+    -- objects it hasn't drawn before, so a window rebuilt from new pieces showed half-drawn for a few
+    -- frames; pieces it is already drawing just change in place. Made in this order: backgrounds,
+    -- then bars, then text, so each sits on the one before.
+    local function build(cap)
+        U = {all = {}, rows = {}, tabs = {}, cols = {}, pool_rows = {}, pool_cols = {}, cap = cap, align_left = 300}
+        local function k(o) U.all[#U.all + 1] = o; return o end
+        if not slab_m then U.probe = probe_make(k) end  -- measure slab text once (shared with the menu)
+        U.edge = {k(slab()), k(slab()), k(slab()), k(slab())}
+        U.top, U.bottom, U.left, U.right = k(slab()), k(slab()), k(slab()), k(slab())
+        U.bar = k(slab())
+        for c = 1, math.ceil(cap / ROWS) do
+            U.pool_cols[c] = {edge = {k(slab()), k(slab()), k(slab()), k(slab())}, area = k(slab()), gap = k(slab()),
+                strip = k(rect(math.floor(st.bg.red * 0.6), math.floor(st.bg.green * 0.6), math.floor(st.bg.blue * 0.6), 245))}
+        end
+        U.mark = k(slab())
+        U.hover = k(slab())
+        U.title = k(label())
+        U.x = k(label())
+        U.sort = k(label())
+        U.sort:text(cs({110, 175, 255}) .. 'Sort' .. '\\cr')
+        for _, bk in ipairs(BAG_ORDER) do U.tabs[#U.tabs + 1] = {bag = bk, t = k(label())} end
+        for _, bk in ipairs(MH_ORDER) do U.tabs[#U.tabs + 1] = {bag = bk, t = k(label())} end
+        U.tabs[#U.tabs + 1] = {bag = 'wardrobes', wide = true, t = k(label())}   -- one tab, a list of wardrobes when clicked
+        for _, tb in ipairs(U.tabs) do tb.t:show() end   -- drawn (empty or not) from the start
+        U.note = k(label())
+        for i = 1, cap do
+            local t = k(label()); t:show()              -- shown (empty) from the start, so Windower is already drawing it
+            U.pool_rows[i] = {icon = k(picture()), t = t}
+        end
+        U.fresh = true      -- just opened: pictures wait until the text is drawn (text takes Windower longer)
+        U.hint_bg = k(slab())                           -- made after the lines: covers a long name's end under the hint
+        U.hint = k(label())                             -- "x2 to drop", made after the lines so it sits on the red bar
+        U.hint:text(cs({255, 215, 215}) .. 'x2 to drop' .. '\\cr')
+        U.junk, U.refresh, U.status, U.help = k(label()), k(label()), k(label()), k(label())
+        U.ljunk, U.lprot = k(label()), k(label())
+        U.refresh:text(cs(TEAL) .. 'Refresh' .. '\\cr')
+    end
+
+    -- show the list it has now in the window's pieces (made first if the window isn't open yet)
+    function pv.render()
+        if not w.open then destroy_U(true); return end
+        local listing = w.view == 'junk' or w.view == 'protect'
+        local items = listing and list_rows(w.view) or (w.items or {})
+        if not U or (U.cap or 0) < #items then            -- opening (or a junk list longer than a bag)
+            destroy_U(true)
+            build(math.max(80, #items))
+        end
+        U.anon = st.anon == true
+        cw_seen = {}                                    -- a new list: measured again (the estimate sizes it meanwhile)
+        U.cols = U.pool_cols                            -- all lists shown, empty or not: the window keeps its size
+        if listing then
+            U.title:text(cs(GOLD) .. LIST_LABEL[w.view] .. '\\cr' .. cs(GREY) .. ('  %d item%s'):format(#st[w.view], #st[w.view] == 1 and '' or 's') .. '\\cr')
+        else
+            U.title:text(cs(GOLD) .. shown_name(w.target) .. '\\cr' .. cs(GREY) .. '  ' .. BAG_LABEL[w.bag]
+                .. (w.max and ('  %d/%d'):format(w.count or 0, w.max) or '') .. '\\cr')
+        end
+        for _, tb in ipairs(U.tabs) do
+            tb.off = MH_BAG[tb.bag] and not (mh_of[w.target] or {})[tb.bag]   -- Mog House bags: only where usable
+            local lab = BAG_LABEL[tb.bag]
+            local on = tb.bag == w.bag and not listing
+            if tb.bag == 'wardrobes' then                -- only with the setting on and wardrobes known
+                local n = #(wd_of[w.target] or {})
+                tb.off = not st.wardrobes or n == 0
+                lab, on = ('Wardrobes (%d)'):format(n), WARD_BAG[w.bag] and not listing
+            end
+            local want = tb.off and '' or (cs(on and GOLD or TEAL) .. (on and ('[' .. lab .. ']') or lab) .. '\\cr')
+            if tb.t:text() ~= want then tb.t:text(want) end
+        end
+        U.note_on = not listing and (not w.items or #items == 0)
+        if w.items and #items == 0 then U.note:text(cs(GREY) .. 'Empty.' .. '\\cr') end
+        U.rows = {}
+        for i, r in ipairs(U.pool_rows) do
+            local it = items[i]
+            r.last, r.has_icon = nil, false
+            if it then
+                r.it, r.col, r.row = it, math.floor((i - 1) / ROWS) + 1, (i - 1) % ROWS + 1
+                local ip = not it.add and icon_path(it.id)
+                if ip then r.icon:path(ip); r.has_icon = true
+                elseif not it.add and not icon_queued[it.id] then icon_queued[it.id] = true; icon_queue[#icon_queue + 1] = it.id end
+                U.rows[i] = r
+            else
+                r.it = nil
+                if r.t:text() ~= '' then r.t:text('') end   -- an unused line: kept, just empty
+                r.icon:hide()
+            end
+        end
+        U.help:text(cs(GREY) .. (listing
+            and 'Double-click an item to take it off the list.  "+ Add item...": click it, type a name, press Enter.  A bag tab goes back.'
+            or 'Double-click: mark, again: drop.  Right-click an item: junk / protect.  Dropped items wait in the Recycle Bin until you zone.') .. '\\cr')
+        U.age, U.ready, U.align_left = 0, nil, 300
+        layout()
+        if pop then pv.pop_build() end                  -- a pop-up stays over the window
+    end
+
+    -- the small right-click list (bag chooser, or junk / protect for an item)
+    function pv.pop_build()
+        destroy_P()
+        if not pop then return end
+        local z = sizes()
+        local mh, fs, p = z.mh, z.fs, z.p
+        local ws = windower.get_windower_settings()
+        local b = st.border
+        P = {all = {}, els = {}}
+        local function k(o) P.all[#P.all + 1] = o; return o end
+        if not slab_m and not (U and U.probe) then P.probe = probe_make(k) end
+        local pw = math.floor(z.ms * 9)
+        local sh = math.max(4, math.floor(mh / 2))       -- a separator line's row
+        local ph = p
+        for _, en in ipairs(pop.entries) do ph = ph + (en.sep and sh or mh) end
+        local px = math.max(0, math.min(pop.x, ws.ui_x_res - pw))
+        local py = math.max(0, math.min(pop.y, ws.ui_y_res - ph))
+        pop.geo = {x = px, y = py, w = pw, h = ph}
+        slab_put(k(slab()), px, py, pw, ph, {b.red, b.green, b.blue}, 255)
+        slab_put(k(slab()), px + 1, py + 1, pw - 2, ph - 2, {st.bg.red, st.bg.green, st.bg.blue}, 250)
+        P.hl = k(slab())
+        local ey = py + math.floor(p / 2)
+        for _, en in ipairs(pop.entries) do
+            if en.sep then                              -- a border-coloured line between groups
+                slab_put(k(slab()), px + p, ey + math.floor(sh / 2) - 1, pw - p * 2, math.max(1, z.bw or 1), {b.red, b.green, b.blue}, 255)
+                ey = ey + sh
+            else
+                local t = k(label())
+                t:text((en.head and cs(GOLD) or '') .. en.text .. (en.head and '\\cr' or '')); t:font(st.font); t:size(fs)
+                place_text(t, px + p, ey, mh, fs); t:show()
+                P.els[#P.els + 1] = {kind = 'pop', x = px + 1, y = ey, w = pw - 2, h = mh, t = t, i = #P.els + 1, en = en, tx = px + p}
+                ey = ey + mh
+            end
+        end
+        pv.align_frames = 6
+    end
+    local function pop_hover(i)
+        if not P or pop.hover == i then return end
+        pop.hover = i
+        local e = i and P.els[i]
+        if e then slab_put(P.hl, e.x, e.y, e.w, e.h, {255, 255, 255}, 40) else P.hl:hide() end
+    end
+    local function pop_close() pop = nil; destroy_P() end
+
+    -- text sits by its measured size; the lists grow to their longest line
+    function pv.align()
+        -- while the window is being dragged its stored places are out of date: measuring and placing
+        -- would pull text back to where the window was, so it waits until the window is let go
+        if wdrag then pv.align_frames = math.max(pv.align_frames or 0, 1); return end
+        if probe_read((U and U.probe) or (P and P.probe)) then
+            if U then layout() end
+            if pop then pv.pop_build() end
+            return
+        end
+        local z = sizes()
+        local function fix(t, x, y, h, fs)
+            local tw, th = t:extents()
+            -- a believable height only (one taken mid-setup can be far off)
+            if th and th >= fs * 0.8 and th <= fs * 3 then text_h[fs] = th; t:pos(x, y + math.floor((h - th) / 2)) end
+            return tw
+        end
+        if U then
+            local need, changed, waiting = {}, false, false
+            for _, r in ipairs(U.rows) do
+                local tw = fix(r.t, U.cols[r.col].tx, r.y, r.h, z.fs)
+                local n = #plain(r.t:text())
+                -- a reading is only taken when it is believable for this font size: while Windower is still
+                -- setting up a lot of new text it can report sizes far too small, not just zero
+                if tw and tw > 0 and (n < 4 or tw / n >= z.fs * 0.45) then
+                    need[r.col] = math.max(need[r.col] or 0, tw)
+                    local cw = n >= 8 and tw / n
+                    if cw and cw <= z.fs * 1.4 then text_cw[z.fs] = cw end
+                else
+                    waiting = true                      -- Windower hasn't drawn this text properly yet
+                end
+            end
+            -- and for a while after each build it keeps measuring anyway, so a late correction still counts
+            U.age = (U.age or 0) + 1
+            if U.age < 90 then pv.align_frames = math.max(pv.align_frames or 0, 2) end
+            -- a big window can take Windower several frames to set up: keep measuring until every line
+            -- has been measured, so the lists always end up as wide as their text
+            if waiting and (U.align_left or 0) > 0 then
+                U.align_left = U.align_left - 1
+                pv.align_frames = math.max(pv.align_frames or 0, 2)
+            end
+            if U.hint_row and U.hint:visible() then pv.decorate() end    -- place "x2 to drop" by its real width   -- Windower is drawing this window's text
+            local ttw = U.title:extents()
+            local stw, sth = U.sort:extents()
+            local tn = #plain(U.title:text())
+            if ttw and ttw > 0 and stw and stw > 0 and U.sort_el and ttw / math.max(tn, 1) >= z.fs * 0.45
+                and sth and sth <= z.fs * 3 then
+                local sx = U.title_x + ttw + z.p * 2
+                U.sort:pos(sx, U.title_y + math.floor((U.title_h - sth) / 2))
+                U.sort_el.x, U.sort_el.w = sx - 4, stw + 8
+            end
+            local tw = U.x:extents()
+            if tw and tw > 0 then
+                local xe
+                for _, e in ipairs(els) do if e.kind == 'x' then xe = e end end
+                if xe then local _, th = U.x:extents(); U.x:pos(xe.x + math.floor((xe.w - tw) / 2), xe.y + math.floor((xe.h - th) / 2)) end
+            end
+            if U.inner and U.fy then                       -- Refresh and the help line, centred by their real width
+                local rw, rh = U.refresh:extents()
+                if rw and rw > 0 then
+                    local rx = U.inner.x + math.floor((U.inner.w - rw) / 2)
+                    U.refresh:pos(rx, U.fy + math.floor((z.mh - rh) / 2))
+                    U.refresh_el.x, U.refresh_el.w = rx - 4, rw + 8
+                end
+                local hfs = math.max(6, z.fs - 1)
+                local hw, hh = U.help:extents()
+                if hw and hw > 0 then
+                    U.help:pos(U.inner.x + math.floor((U.inner.w - hw) / 2), U.fy + z.mh * 3 + math.floor((z.mh - hh) / 2))
+                    if not help_w[hfs] or math.abs(help_w[hfs] - hw) > 2 then help_w[hfs] = hw; changed = true end
+                end
+                for _, pair in ipairs({{U.ljunk, 0}, {U.lprot, 1}}) do     -- the two list buttons, centred in their places
+                    local bw2, bh2 = pair[1]:extents()
+                    if bw2 and bw2 > 0 and U.lgeo then
+                        local bx = U.lgeo.x + pair[2] * (U.lgeo.w + U.lgeo.gap)
+                        pair[1]:pos(bx + math.floor((U.lgeo.w - bw2) / 2), U.fy + z.mh + math.floor((z.mh - bh2) / 2))
+                    end
+                end
+            end
+            for c, n in pairs(need) do
+                if not cw_seen[c] or math.abs(cw_seen[c] - n) > 2 then cw_seen[c] = n; changed = true end
+            end
+            -- the new window only replaces the old one once its columns fit its own text: when the
+            -- widths had to change this frame, it waits for the re-laid-out text to settle first
+            local tw_t = U.title:extents()
+            if changed then layout(); pv.align_frames = math.max(pv.align_frames or 0, 2)
+            elseif not waiting and tw_t and tw_t > 0 then
+                U.ready = true
+                if U.fresh then U.fresh = false; layout() end   -- text drawn: now the pictures
+            end
+            veil_push()
+        end
+        if P then for _, e in ipairs(P.els) do fix(e.t, e.tx, e.y, e.h, z.fs) end end
+    end
+
+    function pv.tick()
+        if U and U.veiled then pv.align_frames = math.max(pv.align_frames or 0, 1) end   -- measure until it can be shown
+        retire_tick()
+        if U and U.fresh then                           -- never holds the pictures back for more than ~1.5 s
+            U.fresh_n = (U.fresh_n or 0) + 1
+            if U.fresh_n > 90 then U.fresh = false; layout() end
+        end
+        track_all()                                     -- this character's own bags, in the menu's order
+        if (pv.align_frames or 0) > 0 then pv.align_frames = pv.align_frames - 1; pv.align() end
+        -- some icons each frame, so opening a full bag doesn't stall the game
+        for _ = 1, 12 do
+            local id = table.remove(icon_queue, 1)
+            if not id then break end
+            local p = extract(id)
+            if p and U then
+                for _, r in ipairs(U.rows) do
+                    if r.it.id == id then r.icon:path(p); r.has_icon = true; if r.x and not U.fresh then r.icon:show() end end
+                end
+            end
+        end
+        if w.open then
+            local now = os.clock()
+            if U and U.anon ~= (st.anon == true) then pv.render() end      -- names hidden or shown from the menu
+            if w.marked and now - w.marked.t > MARK_TIME then w.marked = nil; pv.decorate() end
+            if w.junk_mark and now - w.junk_mark > MARK_TIME then w.junk_mark = nil; pv.decorate() end
+            if w.cw_probe then                          -- the font measuring line (first opening)
+                local tw = w.cw_probe:extents()
+                local cw = tw and tw / 32
+                if (cw and cw >= w.cw_fs * 0.45 and cw <= w.cw_fs * 1.4) or now > w.cw_until then
+                    if cw and cw >= w.cw_fs * 0.45 and cw <= w.cw_fs * 1.4 then text_cw[w.cw_fs] = cw end
+                    w.cw_probe:destroy(); w.cw_probe = nil
+                    if w.items and not U then pv.render() end      -- the list was waiting for it
+                end
+            end
+            if not U and w.first_wait and now >= w.first_wait and not w.cw_probe then w.first_wait = nil; pv.render() end   -- no answer yet: show "Asking..."
+            if not w.items and not w.late_drawn and now - (w.asked or 0) > 3 then w.late_drawn = true; pv.render() end
+        end
+    end
+
+    local function request(name, bagkey)
+        reqn = reqn + 1
+        w.open, w.target, w.bag, w.req = true, name, bagkey, tostring(reqn)
+        w.items, w.got, w.parts, w.asked, w.max, w.count = nil, {}, nil, os.clock(), nil, nil
+        w.marked, w.junk_mark, w.hover = nil, nil, nil
+        if demo then
+            w.items, w.count, w.max = {}, #DEMO_ITEMS, 80
+            for _, d in ipairs(DEMO_ITEMS) do w.items[#w.items + 1] = {slot = d[1], id = d[2], count = d[3], status = d[4]} end
+        else
+            send(name, ('isp q %s %s %s %s'):format(me, name, bagkey, w.req))
+        end
+        -- while asking, the old list stays until the answer comes. A fresh opening shows nothing for up to
+        -- 0.4 s, so it normally appears straight away with the list, not as a small "Asking..." box first.
+        if not w.cw_probe and (w.items or (not U and not (w.first_wait and os.clock() < w.first_wait))) then pv.render() end
+    end
+
+    function pv.close()
+        w.open = false
+        if w.cw_probe then w.cw_probe:destroy(); w.cw_probe = nil end
+        pop_close()
+        destroy_U(true)
+        for _, r in ipairs(retired) do for _, o in ipairs(r.all) do o:destroy() end end
+        retired = {}
+        geo_w, wdrag = nil, nil
+    end
+    function pv.is_open() return w.open or pop ~= nil end
+
+    function pv.open(name, bagkey)
+        pop_close()
+        if not w.open then
+            w.side = nil; w.first_wait = os.clock() + 0.4                    -- a fresh opening
+            -- the first opening also measures the list font (an invisible line of 32 letters) before the
+            -- window is shown, so it opens at its real width instead of growing once the text is drawn
+            local fs = sizes().fs
+            if not text_cw[fs] and not w.cw_probe then
+                local t = label()
+                t:font(st.font); t:size(fs); t:alpha(0); t:stroke_alpha(0)
+                t:text(string.rep('M', 32)); t:pos(0, 0); t:show()
+                w.cw_probe, w.cw_fs, w.cw_until = t, fs, os.clock() + 1.5
+            end
+        end
+        w.view, w.input = 'bag', nil
+        w.late_drawn = false
+        if name ~= w.target then cw_seen = {} end
+        w.status = nil
+        request(name, bagkey or 'inventory')
+    end
+
+    -- the Wardrobes tab: pick one of that character's unlocked wardrobes
+    function pv.ward_pick(x, y)
+        local name = w.target
+        pop = {x = x, y = y, entries = {{text = 'Wardrobes', head = true}}}
+        for _, wd in ipairs(wd_of[name] or {}) do
+            local bk = wd[1]
+            pop.entries[#pop.entries + 1] = {text = ('%s%s  %d/%d'):format(bk == w.bag and '> ' or '', BAG_LABEL[bk], wd[2], wd[3]),
+                act = function() pv.open(name, bk) end}
+        end
+        pv.pop_build()
+    end
+
+    -- right-click a strip box: pick which bag to look at
+    function pv.chooser(name, x, y)
+        pop = {x = x, y = y, entries = {{text = shown_name(name), head = true}}}
+        for _, bk in ipairs(bags_for(name)) do
+            pop.entries[#pop.entries + 1] = {text = BAG_LABEL[bk], act = function() pv.open(name, bk) end}
+        end
+        pv.pop_build()
+    end
+
+    local function ask_move(it, bk, n)
+        w.marked = nil
+        n = math.max(1, math.min(n or it.count, it.count))
+        if demo then set_status(true, 'Demo: nothing is moved.'); return pv.decorate() end
+        set_status(true, ('Asking %s to move %s x%d to the %s...'):format(shown_name(w.target), item_name(it.id), n, BAG_LABEL[bk]:lower()))
+        send(w.target, ('isp m %s %s %s %d %d %d %s %d'):format(me, w.target, w.bag, it.slot, it.id, it.count, bk, n))
+        pv.decorate()
+    end
+
+    -- the amount line under "Move to:" (a stack of more than one): click it and type a number
+    local function amt_text()
+        local a = pop and pop.amt
+        if not a then return '' end
+        if a.typing then return '  Amount: ' .. cs(TEAL) .. a.buf .. '_' .. '\\cr' end
+        return '  Amount: ' .. cs(TEAL) .. (a.n and (a.n .. '/' .. a.max) or ('all ' .. a.max)) .. '\\cr'      -- teal: click to type
+    end
+    local function amt_refresh()
+        if not (pop and P) then return end
+        for _, e in ipairs(P.els) do if e.en.amt then e.en.text = amt_text(); e.t:text(e.en.text) end end
+    end
+    local function amt_take()                               -- what was typed so far counts too
+        local a = pop and pop.amt
+        if not a then return nil end
+        if a.typing then
+            local v = tonumber(a.buf)
+            a.typing = false
+            a.n = v and math.max(1, math.min(v, a.max)) or a.n
+            if a.n == a.max then a.n = nil end
+        end
+        return a.n
+    end
+
+    local function item_pop(it, x, y)
+        local name = item_name(it.id)
+        local j, p2 = listed(st.junk, it.id), listed(st.protect, it.id)
+        pop = {x = x, y = y, entries = {
+            {text = name, head = true},
+            {text = j and 'Remove from junk' or 'Add to junk', act = function()
+                if j then table.remove(st.junk, j) else st.junk[#st.junk + 1] = it.id end
+                save(); msg(name .. (j and ' taken off' or ' added to') .. ' the junk list.')
+            end},
+            {text = p2 and 'Unprotect' or 'Protect (never drop)', act = function()
+                if p2 then table.remove(st.protect, p2) else st.protect[#st.protect + 1] = it.id end
+                save(); msg(name .. (p2 and ' is no longer protected.' or ' is protected: it won\'t be dropped from here.'))
+            end},
+        }}
+        if w.view ~= 'junk' and w.view ~= 'protect' and BAG_ID[w.bag] then   -- move it to another of that character's bags
+            local e = pop.entries
+            e[#e + 1] = {sep = true}
+            e[#e + 1] = {text = 'Move to:', head = true}
+            if (it.count or 1) > 1 then
+                pop.amt = {max = it.count, n = nil, typing = false, buf = ''}
+                e[#e + 1] = {amt = true, keep = true, text = amt_text(), act = function()
+                    pop.amt.typing, pop.amt.buf = true, ''
+                    amt_refresh()
+                end}
+            end
+            for _, bk in ipairs(bags_for(w.target)) do
+                if bk ~= w.bag then
+                    e[#e + 1] = {text = '  ' .. BAG_LABEL[bk], act = function(n) ask_move(it, bk, n) end}
+                end
+            end
+        end
+        pv.pop_build()
+    end
+
+    local function el_at(px, py, list, kinds)
+        for i = #list, 1, -1 do
+            local e = list[i]
+            if (not kinds or kinds[e.kind]) and px >= e.x and px < e.x + e.w and py >= e.y and py < e.y + e.h then return e end
+        end
+        return nil
+    end
+    local function inside(g, px, py) return g and px >= g.x and px < g.x + g.w and py >= g.y and py < g.y + g.h end
+
+    local function double(key)
+        local now = os.clock()
+        local is = last_up.key == key and now - last_up.t <= DOUBLE
+        last_up.key, last_up.t = key, is and 0 or now
+        return is
+    end
+
+    local function ask_drop(it)
+        w.marked = nil
+        if demo then set_status(true, 'Demo: nothing is dropped.'); return pv.decorate() end
+        set_status(true, ('Asking %s to drop %s...'):format(shown_name(w.target), item_name(it.id)))
+        send(w.target, ('isp d %s %s %s %d %d %d'):format(me, w.target, w.bag, it.slot, it.id, it.count))
+        pv.decorate()
+    end
+
+    local function click_item(r)
+        local it = r.it
+        if not double('item' .. it.slot .. ':' .. it.id) then return end
+        local _, can, why = row_info(it)
+        if not can then
+            set_status(false, item_name(it.id) .. ' can\'t be dropped: ' .. why .. '.')
+        elseif is_marked(it) then
+            return ask_drop(it)
+        else
+            w.marked = {slot = it.slot, id = it.id, t = os.clock()}
+            local rex = rex_label(it.id)
+            set_status(not rex, rex and (item_name(it.id) .. ' is ' .. rex .. ': double-click again only if you\'re sure (the Recycle Bin keeps it until you zone).')
+                or ('Double-click ' .. item_name(it.id) .. ' again to drop it.'))
+        end
+        pv.decorate()
+    end
+
+    local function show_list(which)
+        w.input = nil
+        if w.view == which then w.view = 'bag' else w.view = which end
+        w.marked, w.junk_mark, w.hover = nil, nil, nil
+        pv.render()
+    end
+    local function add_typed()
+        local text = (w.input or ''):gsub('^%s+', ''):gsub('%s+$', '')
+        if text == '' then w.input = nil; return pv.render() end
+        local id, hits = find_item(text)
+        if not id then
+            if #hits == 0 then set_status(false, 'No item called "' .. text .. '".')
+            else
+                local names = {}
+                for i = 1, math.min(4, #hits) do names[i] = item_name(hits[i]) end
+                set_status(false, ('%d items match "%s" (%s%s). Type more of the name.'):format(#hits, text, table.concat(names, ', '), #hits > 4 and ', ...' or ''))
+            end
+            return pv.decorate()
+        end
+        local list = st[w.view]
+        if listed(list, id) then set_status(false, item_name(id) .. ' is already on the list.')
+        else
+            list[#list + 1] = id
+            save()
+            set_status(true, item_name(id) .. ' added to the ' .. (w.view == 'junk' and 'junk' or 'protect') .. ' list.')
+        end
+        w.input = nil
+        pv.render()
+    end
+    local function click_list_row(r)
+        if r.it.add then
+            if not w.input then w.input = '' end      -- start typing
+            return pv.decorate()
+        end
+        if not double('list' .. r.it.id) then return end
+        local list = st[w.view]
+        local at = listed(list, r.it.id)
+        if at then
+            table.remove(list, at)
+            save()
+            set_status(true, item_name(r.it.id) .. ' taken off the ' .. (w.view == 'junk' and 'junk' or 'protect') .. ' list.')
+            pv.render()
+        end
+    end
+
+    local function click_junk()
+        if not double('junk') then return end
+        if #st.junk == 0 then set_status(false, 'The junk list is empty. Right-click an item to add it.'); return pv.decorate() end
+        if not w.junk_mark then
+            w.junk_mark = os.clock()
+            local names = {}
+            for _, bk in ipairs(bags_for(w.target)) do names[#names + 1] = BAG_LABEL[bk]:lower() end
+            local list = #names > 1 and (table.concat(names, ', ', 1, #names - 1) .. ' and ' .. names[#names]) or names[1]
+            set_status(true, 'Double-click again to toss every junk item from ' .. shown_name(w.target) .. '\'s ' .. list .. '.')
+            return pv.decorate()
+        end
+        w.junk_mark = nil
+        if demo then set_status(true, 'Demo: nothing is dropped.'); return pv.decorate() end
+        local ids = {}
+        for _, id in ipairs(st.junk) do if not listed(st.protect, id) then ids[#ids + 1] = tostring(id) end end
+        set_status(true, 'Asking ' .. shown_name(w.target) .. ' to toss junk...')
+        send(w.target, ('isp j %s %s %s%s'):format(me, w.target, table.concat(ids, ','), st.wardrobes and ' w' or ''))
+        pv.decorate()
+    end
+
+    -- the mouse: returns true when the window or a pop-up used it
+    function pv.mouse(t, x, y, delta, ctrl)
+        if not w.open and not pop then return false end
+        if wdrag then
+            if t == 0 then
+                -- moving: every piece is shifted by the distance moved; nothing is rebuilt or measured
+                -- (a full layout follows when the window is let go)
+                local ws = windower.get_windower_settings()
+                local nx = math.max(0, math.min(x - wdrag.dx, ws.ui_x_res - geo_w.w))
+                local ny = math.max(0, math.min(y - wdrag.dy, ws.ui_y_res - geo_w.h))
+                local ddx, ddy = nx - geo_w.x, ny - geo_w.y
+                if (ddx ~= 0 or ddy ~= 0) and U then
+                    for _, o in ipairs(U.all) do
+                        local ox, oy = o:pos()
+                        if ox then o:pos(ox + ddx, oy + ddy) end
+                    end
+                    geo_w.x, geo_w.y = nx, ny
+                    st.peerwin.x, st.peerwin.y = nx, ny
+                end
+                return true
+            elseif t == 2 then
+                wdrag = nil; pv.align_frames = math.max(pv.align_frames or 0, 2)
+                if geo_w then st.peerwin.x, st.peerwin.y = geo_w.x, geo_w.y end
+                save(); layout()
+                return true
+            end
+        end
+        -- the right-click list first
+        if pop and P then
+            if inside(pop.geo, x, y) then
+                local e = el_at(x, y, P.els)
+                if t == 0 then
+                    pop_hover(e and not e.en.head and e.i or nil)
+                elseif t == 2 and e and e.en.act then
+                    if e.en.keep then e.en.act(); return true end   -- the amount line: the list stays open
+                    local act = e.en.act
+                    local n = amt_take()
+                    pop_close(); act(n)
+                    if U then pv.render() end           -- the lists' tags may have changed
+                end
+                return true
+            elseif t == 1 or t == 4 then
+                pop_close()
+                if not inside(geo_w, x, y) then return false end
+            end
+        end
+        if not w.open or not U or not inside(geo_w, x, y) then return false end
+        if t == 0 then
+            local e = el_at(x, y, els, {item = true})
+            local hv = e and e.r.it.slot or nil
+            local hx = el_at(x, y, els, {x = true}) ~= nil
+            if hv ~= w.hover or hx ~= w.hover_x then w.hover, w.hover_x = hv, hx; pv.decorate() end
+        elseif t == 1 then
+            if w.input and not el_at(x, y, els, {item = true}) then w.input = nil; pv.decorate() end
+            if not el_at(x, y, els, {item = true, tab = true, x = true, junk = true, refresh = true, ljunk = true, lprot = true, sort = true}) then
+                wdrag = {dx = x - geo_w.x, dy = y - geo_w.y}           -- not on anything: move the window
+            end
+        elseif t == 2 then
+            local e = el_at(x, y, els, {item = true, tab = true, x = true, junk = true, refresh = true, ljunk = true, lprot = true, sort = true})
+            if e then
+                if e.kind == 'x' then pv.close()
+                elseif e.kind == 'tab' and e.bag == 'wardrobes' then pv.ward_pick(x, y)   -- pick which wardrobe
+                elseif e.kind == 'tab' then if e.bag ~= w.bag or w.view ~= 'bag' then pv.open(w.target, e.bag) end
+                elseif e.kind == 'sort' then
+                    if demo then set_status(true, 'Demo: nothing is sorted.'); pv.decorate()
+                    else
+                        set_status(true, ('Asking %s to sort the %s...'):format(shown_name(w.target), BAG_LABEL[w.bag]:lower()))
+                        send(w.target, ('isp s %s %s %s'):format(me, w.target, w.bag))
+                        pv.decorate()
+                    end
+                elseif e.kind == 'ljunk' then show_list('junk')
+                elseif e.kind == 'lprot' then show_list('protect')
+                elseif e.kind == 'item' and w.view ~= 'bag' then click_list_row(e.r)
+                elseif e.kind == 'refresh' then local s1, s2 = w.status, w.status_ok; pv.open(w.target, w.bag); w.status, w.status_ok = s1, s2
+                elseif e.kind == 'junk' then click_junk()
+                elseif e.kind == 'item' then click_item(e.r) end
+            end
+        elseif t == 4 then
+            local e = el_at(x, y, els, {item = true})
+            if e and w.view == 'bag' then item_pop(e.r.it, x, y) end
+        elseif t == 10 and ctrl then
+            local n = math.max(0.6, math.min(1.8, st.peerwin.scale + (delta > 0 and 0.05 or -0.05)))
+            if n ~= st.peerwin.scale then st.peerwin.scale = n; cw_seen = {}; text_h = {}; save(); layout() end
+        end
+        return true                                     -- nothing under the window gets the mouse
+    end
+
+    -- typing an item name: letters, digits, space and the punctuation item names use
+    local KEYS = {[57] = ' ', [12] = '-', [13] = '=', [39] = ';', [40] = "'", [51] = ',', [52] = '.', [53] = '/'}
+    local SHIFTED = {['='] = '+', ["'"] = '"', ['9'] = '(', ['0'] = ')', [';'] = ':', ['1'] = '!', ['/'] = '?'}
+    do
+        local rowsk = {{2, '1234567890'}, {16, 'qwertyuiop'}, {30, 'asdfghjkl'}, {44, 'zxcvbnm'}}
+        for _, rk in ipairs(rowsk) do
+            for i = 1, #rk[2] do KEYS[rk[1] + i - 1] = rk[2]:sub(i, i) end
+        end
+    end
+    local function type_key(dik, down)
+        if dik == 42 or dik == 54 then shift_down = down; return true end
+        if not down then return true end
+        if dik == 1 then w.input = nil
+        elseif dik == 28 or dik == 156 then return add_typed()
+        elseif dik == 14 then w.input = w.input:sub(1, -2)
+        else
+            local ch = KEYS[dik]
+            if ch then
+                if shift_down then ch = SHIFTED[ch] or ch:upper() end
+                if #w.input < 40 then w.input = w.input .. ch end
+            end
+        end
+        pv.decorate()
+        return true                                     -- the game doesn't see keys while you type here
+    end
+
+    local NUMPAD = {[71] = '7', [72] = '8', [73] = '9', [75] = '4', [76] = '5', [77] = '6', [79] = '1', [80] = '2', [81] = '3', [82] = '0'}
+    local function amt_key(dik, down)
+        if not down then return true end
+        local a = pop.amt
+        if dik == 1 then a.typing = false                       -- Esc: stop typing, keep the last amount
+        elseif dik == 28 or dik == 156 then amt_take()
+        elseif dik == 14 then a.buf = a.buf:sub(1, -2)
+        else
+            local ch = NUMPAD[dik] or KEYS[dik]
+            if ch and ch:match('%d') and #a.buf < 4 then a.buf = a.buf .. ch end
+        end
+        amt_refresh()
+        return true                                     -- the game doesn't see keys while you type here
+    end
+
+    function pv.key(dik, down)
+        if pop and pop.amt and pop.amt.typing then return amt_key(dik, down) end
+        if w.open and w.input then return type_key(dik, down) end
+        if dik ~= 1 or not pv.is_open() then return false end
+        if down then
+            if pop then pop_close() else pv.close() end
+        end
+        return true
+    end
+
+    -- messages between game windows. Each is addressed to one character: only that window acts on it.
+    function pv.ipc(m)
+        if not st or not me then return false end
+        local to, from, bk, req = m:match('^isp q (%S+) (%S+) (%w+) (%S+)$')       -- viewer asks owner for a bag
+        if to then
+            if from == me and BAG_ID[bk] then
+                local here = {}
+                for _, b in ipairs(MH_ORDER) do if mh_here()[b] then here[#here + 1] = b end end
+                send(to, ('isp mh %s %s %s'):format(to, me, #here > 0 and table.concat(here, ',') or '-'))   -- its Mog House tabs
+                local wl = {}
+                for _, wd in ipairs(my_wardrobes()) do wl[#wl + 1] = ('%s:%d:%d'):format(wd[1], wd[2], wd[3]) end
+                send(to, ('isp wd %s %s %s'):format(to, me, #wl > 0 and table.concat(wl, ',') or '-'))     -- and its wardrobes
+                send_list(to, bk, req)
+            end
+            return true
+        end
+        local rto, rfrom, rbk, rreq, part, parts, cnt, mx, data = m:match('^isp l (%S+) (%S+) (%w+) (%S+) (%d+) (%d+) (%d+) (%d+) (%S+)$')
+        if rto then                                                              -- owner's answer, in parts
+            if rto == me and w.open and rfrom == w.target and rbk == w.bag and rreq == w.req then
+                w.got[tonumber(part)] = data
+                w.parts, w.count, w.max = tonumber(parts), tonumber(cnt), tonumber(mx)
+                local all = true
+                for i = 1, w.parts do if not w.got[i] then all = false end end
+                if all then
+                    local items = {}
+                    for i = 1, w.parts do
+                        for e in w.got[i]:gmatch('[^;]+') do
+                            local sl, id, c, stt = e:match('^(%d+),(%d+),(%d+),(%d+)$')
+                            if sl then items[#items + 1] = {slot = tonumber(sl), id = tonumber(id), count = tonumber(c), status = tonumber(stt)} end
+                        end
+                    end
+                    -- kept in the order the owner sent: the order its game menu shows
+                    w.items = items
+                    if not w.cw_probe then pv.render() end      -- (else shown once the font is measured)
+                end
+            end
+            return true
+        end
+        local wto, wfrom, wv = m:match('^isp wd (%S+) (%S+) (%S+)$')
+        if wto then                                                              -- owner lists its unlocked wardrobes
+            if wto == me then
+                local t = {}
+                for bk, c, mx in wv:gmatch('(%w+):(%d+):(%d+)') do
+                    if WARD_BAG[bk] then t[#t + 1] = {bk, tonumber(c), tonumber(mx)} end
+                end
+                wd_of[wfrom] = t
+            end
+            return true
+        end
+        local hto, hfrom, hv = m:match('^isp mh (%S+) (%S+) (%S+)$')
+        if hto then                                                              -- owner says which Mog House bags it can use
+            if hto == me then
+                local ok = {}
+                for b in hv:gmatch('%w+') do if MH_BAG[b] then ok[b] = true end end
+                mh_of[hfrom] = ok
+            end
+            return true
+        end
+        local dto, dfrom, dbk, slot, id, c = m:match('^isp d (%S+) (%S+) (%w+) (%d+) (%d+) (%d+)$')
+        if dto then                                                              -- viewer asks owner to drop
+            if dfrom == me and BAG_ID[dbk] then handle_drop(dto, dbk, tonumber(slot), tonumber(id), tonumber(c)) end
+            return true
+        end
+        local mto, mfrom, mbk, mslot, mid, mc, mtg, mn = m:match('^isp m (%S+) (%S+) (%w+) (%d+) (%d+) (%d+) (%w+) ?(%d*)$')
+        if mto then                                                              -- viewer asks owner to move (some of) a stack
+            if mfrom == me and BAG_ID[mbk] and BAG_ID[mtg] and mbk ~= mtg then
+                handle_move(mto, mbk, tonumber(mslot), tonumber(mid), tonumber(mc), mtg, tonumber(mn))
+            end
+            return true
+        end
+        local sto, sfrom, sbk = m:match('^isp s (%S+) (%S+) (%w+)$')
+        if sto then                                                              -- viewer asks owner to sort a bag
+            if sfrom == me and BAG_ID[sbk] then handle_sort(sto, sbk) end
+            return true
+        end
+        local jto, jfrom, ids, jw = m:match('^isp j (%S+) (%S+) ([%d,]+) ?(w?)$')
+        if jto then                                                              -- viewer asks owner to toss junk
+            if jfrom == me then
+                local list = {}
+                for n in ids:gmatch('%d+') do list[#list + 1] = tonumber(n) end
+                toss_junk(jto, list, jw == 'w')
+            end
+            return true
+        end
+        local ato, afrom, ok, text = m:match('^isp r (%S+) (%S+) (%a+) (.*)$')
+        if ato then                                                              -- owner's result
+            if ato == me then
+                windower.add_to_chat(ok == 'ok' and 207 or 167, ('[InvSpacePlus] %s: %s'):format(shown_name(afrom), text))
+                if w.open and afrom == w.target then
+                    set_status(ok == 'ok', text)
+                    local tgt, bag = w.target, w.bag
+                    coroutine.schedule(function() if w.open and w.target == tgt and w.bag == bag then
+                        local keep_status, keep_ok = w.status, w.status_ok
+                        request(tgt, bag); w.status, w.status_ok = keep_status, keep_ok; pv.decorate()
+                    end end, 0.8)
+                    pv.decorate()
+                end
+            end
+            return true
+        end
+        return false
+    end
+
+    -- //isp junk|protect add|remove|list <item name or id>
+    function pv.list_command(which, sub, text)
+        local list = st[which]
+        local function find(t)
+            local id = tonumber(t)
+            if id then return id end
+            if not res_items then item(1) end
+            local low, hits = t:lower(), {}
+            for rid, r in pairs(res_items) do
+                if r.en and r.en:lower() == low then return rid end
+                if r.en and r.en:lower():find(low, 1, true) then hits[#hits + 1] = rid end
+            end
+            if #hits == 1 then return hits[1] end
+            return nil, #hits
+        end
+        if sub == 'list' or sub == '' then
+            if #list == 0 then msg(('The %s list is empty.'):format(which)); return end
+            local names = {}
+            for _, id in ipairs(list) do names[#names + 1] = item_name(id) end
+            msg(('%s: %s'):format(which == 'junk' and 'Junk' or 'Protected', table.concat(names, ', ')))
+            return
+        end
+        if sub ~= 'add' and sub ~= 'remove' and sub ~= 'rm' then
+            msg(('//isp %s add <item> | remove <item> | list'):format(which)); return
+        end
+        local id, n = find(text)
+        if not id then msg(n and n > 1 and ('%d items match "%s": type more of the name.'):format(n, text) or ('No item called "' .. text .. '".')); return end
+        local at = listed(list, id)
+        if sub == 'add' then
+            if at then msg(item_name(id) .. ' is already on the list.') return end
+            list[#list + 1] = id
+            msg(item_name(id) .. ' added to the ' .. which .. ' list.')
+        else
+            if not at then msg(item_name(id) .. ' isn\'t on the list.') return end
+            table.remove(list, at)
+            msg(item_name(id) .. ' taken off the ' .. which .. ' list.')
+        end
+        save()
+        if w.open then pv.render() end
+    end
+
+    function pv.peer_name_at(px, py)
+        if not ui or not ui.peers or not geo.sx then return nil end
+        for _, e in ipairs(ui.peers) do
+            if e.x and px >= e.x and px < e.x + e.w and py >= e.y and py < e.y + e.h then return e.name end
+        end
+        return nil
+    end
+end)()
+
+windower.register_event('mouse', function(t, x, y, delta, blocked)
+    if st and pv.mouse(t, x, y, delta, ctrl_down) then return true end     -- another character's bag window
+    if not st or not ui then return end
+    if menu.open then
+        local function on_x(px, py)
+            local g = menu.xgeo
+            return g and px >= g.x and px < g.x + g.w and py >= g.y and py < g.y + g.h
+        end
+        if menu.mdrag then                               -- moving the menu
+            if t == 0 then
+                st.menu.x, st.menu.y = math.max(0, x - menu.mdrag.dx), math.max(0, y - menu.mdrag.dy)   -- -1 would mean 'beside the panel'
+                local now = os.clock()
+                if now - (menu.mdrag.t or 0) >= 0.02 then menu.mdrag.t = now; menu_layout() end
+                return true
+            elseif t == 2 then
+                menu.mdrag = nil
+                st.menu.x, st.menu.y = menu.geo.x, menu.geo.y        -- where it ended up, kept on screen
+                save(); menu_layout()
+                return true
+            end
+        end
+        if t == 2 and menu.press then                   -- left up: a click on the line it went down on
+            local e, was = menu_item_at(x, y), menu.press
+            menu.press = nil
+            if was == 'x' and on_x(x, y) then menu_close()
+            elseif e and e == was then menu_activate(e) end
+            return true
+        end
+        if in_menu(x, y) then
+            if t == 0 then
+                local e = on_x(x, y) and 'x' or menu_item_at(x, y)
+                if e ~= menu.hover then menu.hover = e; menu_layout() end
+                return
+            elseif t == 1 then
+                if on_x(x, y) then menu.press = 'x'
+                else
+                    local e = menu_item_at(x, y)
+                    if e then menu.press = e
+                    else menu.mdrag = {dx = x - menu.geo.x, dy = y - menu.geo.y} end      -- not on a line: drag the menu
+                end
+            elseif t == 4 then menu_close()
+            elseif t == 10 and ctrl_down then             -- Ctrl + wheel: the menu bigger or smaller
+                local n = math.max(0.6, math.min(1.8, st.menu.scale + (delta > 0 and 0.05 or -0.05)))
+                if n ~= st.menu.scale then st.menu.scale = n; menu.cw = nil; save(); menu_layout() end
+            end
+            return true                                  -- nothing under the menu gets its clicks or wheel
+        end
+        if t == 0 and menu.hover then menu.hover = nil; menu_layout() end
+        if t == 1 and not on_panel(x, y) then menu_close() end      -- clicked elsewhere: close, and let the click through
+    end
+    -- right button (4 down, 5 up): the menu. Kept from the game, so it doesn't turn the camera.
+    if t == 4 and on_panel(x, y) then
+        local peer = pv.peer_name_at(x, y)
+        if peer then pv.chooser(peer, x, y); return true end           -- a strip box: which of their bags to see
+        if menu.open then menu_close() else menu_open() end
+        return true
+    end
+    if (t == 5 or t == 6) and on_panel(x, y) then return true end
+    if t == 2 and press then                        -- left up: finish a drag
+        local was_drag, at = drag, press
+        press, drag = nil, nil
+        if was_drag then save()
+        else
+            local peer = pv.peer_name_at(at.x, at.y)                    -- clicked a strip box: their inventory
+            if peer then pv.open(peer, 'inventory')
+            else                                                        -- double-clicked one of your own bags: yours
+                local i = row_at(at.x, at.y)
+                local key = i and rows[i] and rows[i].key
+                local OWN_BAG = {inventory = 'inventory', satchel = 'satchel', sack = 'sack', case = 'case', total = 'inventory'}
+                local now = os.clock()
+                if key and OWN_BAG[key] and panel_click.key == key and now - panel_click.t <= 0.45 then
+                    panel_click.key = nil
+                    pv.open(me, OWN_BAG[key])
+                else
+                    panel_click.key, panel_click.t = key, now
+                end
+            end
+        end
+        return true
+    end
+    if blocked then return end
+    if t == 0 then                                  -- move
+        if press then
+            if not drag and (math.abs(x - press.x) > 3 or math.abs(y - press.y) > 3) then
+                drag = {dx = press.x - st.x, dy = press.y - st.y}
+            end
+            if drag then st.x, st.y = x - drag.dx, y - drag.dy; dirty = true; return true end
+        end
+    elseif t == 1 then                              -- left down
+        if not st.locked and on_panel(x, y) then press = {x = x, y = y}; return true end
+    elseif t == 10 then                             -- wheel
+        if ctrl_down and on_panel(x, y) then
+            local n = math.max(14, math.min(60, st.size + (delta > 0 and 1 or -1)))
+            if n ~= st.size then st.size = n; fit_w = nil; save(); redraw() end
+            return true
+        end
+    end
+end)
+
+-- Ctrl held? (left 29 / right 157) - each game window only hears its own keyboard
+windower.register_event('keyboard', function(dik, down)
+    if dik == 29 or dik == 157 then ctrl_down = down end
+    if st and pv.key(dik, down) then return true end                -- Esc closes the bag window first
+    if dik == 1 and menu.open then                  -- Esc closes the menu
+        if down then menu_close() end
+        return true
+    end
+end)
+
+windower.register_event('prerender', function()
+    if not st then return end
+    pv.tick()
+    local now = os.clock()
+    if now - last_poll >= 0.5 then last_poll = now; refresh() end
+    if not ui then return end
+    if dirty and now - last_draw >= 0.02 then dirty = false; last_draw = now; redraw() end
+    if align_frames > 0 then align_frames = align_frames - 1; align() end
+    if menu.open then
+        if geo.x and menu.gkey ~= ('%d,%d,%d,%d'):format(geo.x, geo.y, geo.w, geo.h) then menu_layout() end   -- the panel moved or changed size
+        if (menu.align_frames or 0) > 0 then menu.align_frames = menu.align_frames - 1; menu_align() end
+    end
+
+    if gil_t and now - gil_t > 4 then             -- the +/- gil note has had its time
+        gil_t, gil_delta = nil, 0
+        snapshot = ''
+    end
+
+    if st.pulse and st.boxes.style ~= 'off' and shown() then    -- a full bag's border pulses
+        local a = math.floor(110 + 145 * math.abs(math.sin(now * 3)))
+        for _, r in ipairs(ui.rows) do
+            if r.full then for e = 1, 4 do r.edge[e]:alpha(a) end end
+        end
+    end
+end)
+
+----------------------------------------------------------------------------- start / stop
+-- The stock InvSpace draws its own text over the same spot, so it is unloaded as this addon starts,
+-- and again a few seconds later in case Windower's autoload comes after us.
+local function retire_stock() windower.send_command('lua u invspace') end
+
+local function start(name)
+    local p = windower.ffxi.get_player()
+    me = name or (p and p.name)
+    if not me then return end
+    if not windower.dir_exists(DATA) then windower.create_dir(DATA) end
+    load_settings()
+    adopt_pending()
+    retire_stock()
+    coroutine.schedule(retire_stock, 5)
+    zoning, cutscene, demo = false, (p and p.status == 4 and st.hide_on_cutscene) or false, false
+    last_gil, gil_delta, gil_t = nil, 0, nil
+    signature, snapshot, fit_w = '', '', nil
+    alert_state, cur_values = {}, {}
+    for _, id in ipairs({0x113, 0x118}) do           -- currency numbers the game already sent this session
+        local last = windower.packets.last_incoming(id)
+        if last then take_currency_packet(id, last) end
+    end
+    coroutine.schedule(function() request_currencies(true) end, 3)
+    peers, peer_list, last_sent = {}, {}, nil
+    windower.send_ipc_message('isp who')
+    refresh()
+end
+
+local function stop()
+    pv.close()
+    if me then windower.send_ipc_message('isp bye ' .. me) end
+    press, drag = nil, nil
+    menu.open = false
+    menu_destroy()
+    save()
+    destroy()
+    st, me = nil, nil
+end
+
+windower.register_event('load', function()
+    if windower.ffxi.get_info().logged_in then start() end
+end)
+windower.register_event('login', function(name)
+    coroutine.schedule(function() start(name) end, 2)
+end)
+windower.register_event('logout', stop)
+windower.register_event('unload', stop)
+
+windower.register_event('incoming chunk', function(id, data)
+    if not st then return end
+    if id == 0x113 or id == 0x118 then              -- currency menu data
+        take_currency_packet(id, data)
+        snapshot = ''
+    elseif id == 0x00A then                         -- finished zoning
+        zoning = false
+        last_gil = nil                              -- don't count the first gil read after a zone as a change
+        alert_state = {}                            -- nor the first bag read
+        coroutine.schedule(request_currencies, 4)
+        redraw()
+    elseif id == 0x00B then                         -- zoning
+        menu_close()
+        zoning = true
+        if st.hide_on_zone then press, drag = nil, nil end
+        redraw()
+    end
+end)
+
+windower.register_event('ipc message', function(m)
+    if not st then return end
+    if pv.ipc(m) then return end                                -- bag window requests and answers
+    local name, c, mx = m:match('^isp inv (%S+) (%d+) (%d+)$')
+    if name then
+        if name ~= me then peers[name] = {count = tonumber(c), max = tonumber(mx), t = os.clock()} end
+        return
+    end
+    if m == 'isp who' then last_sent = nil; return end
+    local oa = m:match('^isp others (%a+)$')                    -- the strip turned on or off for all characters
+    if oa == 'on' or oa == 'off' then
+        st.others = oa == 'on'
+        save(); signature = ''; refresh()
+        if menu.open then menu_build() end
+        return
+    end         -- someone just loaded: say our count now
+    local gone = m:match('^isp bye (%S+)$')
+    if gone then peers[gone] = nil; return end
+    local from, stamp = m:match('^isp sync (%S+) (%d+)$')
+    if from and adopt(from, tonumber(stamp)) then fit_w = nil; signature = ''; refresh() end
+end)
+
+windower.register_event('status change', function(new)
+    if not st then return end
+    cutscene = new == 4 and st.hide_on_cutscene
+    if cutscene then press, drag = nil, nil; menu_close() end
+    redraw()
+end)
+
+----------------------------------------------------------------------------- commands
+local function alpha_arg(v)
+    v = tonumber(v)
+    if not v then return nil end
+    if v > 0 and v <= 1 then return math.floor(255 * v) end
+    return math.max(0, math.min(255, math.floor(v)))
+end
+local function colour_args(t, a)
+    local r, g, b = tonumber(a[1]), tonumber(a[2]), tonumber(a[3])
+    if not (r and g and b) then return false end
+    t.red, t.green, t.blue = math.max(0, math.min(255, r)), math.max(0, math.min(255, g)), math.max(0, math.min(255, b))
+    if a[4] then t.alpha = alpha_arg(a[4]) or t.alpha end
+    return true
+end
+local function onoff(v) return v and 'on' or 'off' end
+local function toggle(v, arg)
+    if arg == 'on' then return true elseif arg == 'off' then return false end
+    return not v
+end
+
+-- 'inv', 'wardrobe 3', 'wardrobe3', 'w3', 'safe2', 'mog safe 2' ...
+local function find_bag(words)
+    local s = table.concat(words, ''):lower():gsub('[%s_]', ''):gsub('^mog', '')
+    if s == 'inv' then s = 'inventory' end
+    s = s:gsub('^w(%d)$', 'wardrobe%1'):gsub('^wardrobe1$', 'wardrobe')
+    if BAG_BY_KEY[s] then return s end
+    for _, b in ipairs(BAGS) do if b.key:sub(1, #s) == s and #s >= 3 then return b.key end end
+    return nil
+end
+
+local function help()
+    msg('Drag the panel to move it. Ctrl + mouse wheel over it to resize.')
+    msg('Right-click the panel (or //isp menu) for a menu: tick bags, boxes, alerts and currencies on or off.')
+    msg('//isp bag <name|all|wardrobes> [on|off]   //isp bags   //isp combine   //isp total')
+    msg('//isp currency add <name> | remove <name> | find <text> | list | refresh')
+    msg('//isp alert <off|chat|sound|both> | alert bags <inventory|carried|all> | alert at <full|warn> | alert test')
+    msg('//isp autohide (only show while a bag is nearly full)')
+    msg("//isp others [on|off|free|used] | others all [on|off]  (your other characters' inventory, above the panel)")
+    msg('Click a strip box for that character\'s inventory, right-click it to pick satchel/sack/case.  //isp view <name|me> [bag]')
+    msg('//isp junk add|remove|list <item>   //isp protect add|remove|list <item>   //isp anon (made-up names, for videos)')
+    msg('//isp theme <name> | theme next | theme prev  (//isp theme lists all ' .. #theme_names .. ')   //isp icons')
+    msg('//isp border [on|off] | border <r> <g> <b> [a] | border width <1-8>')
+    msg('//isp boxes <off|on|status> | boxes width <1-4>   //isp bar <full|thin|off> | bar alpha <0-255>')
+    msg('//isp bg <r> <g> <b> [a]   //isp cells [on|off] | cells <r> <g> <b> [a]')
+    msg('//isp numbers <both|used|free>   //isp warn <0-40>   //isp font <name>')
+    msg('//isp size <14-60> | pad <0-16> | gap <0-16> | pos <x> <y>')
+    msg('//isp gil | gildelta | pulse | lock | hidelocked | hideonzone | hideoncutscene')
+    msg('//isp show | hide | demo | reset | sync (copy these settings and this position to your other characters)')
+end
+
+local function currency_command(a)
+    local sub = (a[1] or ''):lower()
+    local rest = {}
+    for i = 2, #a do rest[#rest + 1] = a[i] end
+    local text = table.concat(rest, ' ')
+    if sub == 'add' or sub == 'remove' or sub == 'rm' then
+        if sub ~= 'add' then
+            for i, l in ipairs(st.currencies) do
+                if norm(l):find(norm(text), 1, true) or norm(cur_short(l)) == norm(text) then
+                    table.remove(st.currencies, i)
+                    st.collapsed['cur:' .. l] = nil
+                    msg('Removed ' .. l .. '.')
+                    return true
+                end
+            end
+            msg('Not showing a currency called "' .. text .. '".'); return false
+        end
+        local hits = cur_find(text)
+        if #hits == 0 then msg('No currency called "' .. text .. '". //isp currency find <text> to look one up.'); return false end
+        if #hits > 1 then
+            local show = {}
+            for i = 1, math.min(8, #hits) do show[i] = hits[i] end
+            msg('Which one? ' .. table.concat(show, ', ') .. (#hits > 8 and ', ...' or '')); return false
+        end
+        for _, l in ipairs(st.currencies) do if l == hits[1] then msg(l .. ' is already shown.'); return false end end
+        st.currencies[#st.currencies + 1] = hits[1]
+        msg('Added ' .. hits[1] .. '.')
+        request_currencies(true)
+        return true
+    elseif sub == 'find' or sub == 'search' then
+        local hits = cur_find(text)
+        if #hits == 0 then msg('Nothing matches "' .. text .. '".') else msg(table.concat(hits, ', ')) end
+        return false
+    elseif sub == 'list' then
+        if #st.currencies == 0 then msg('No currencies shown. //isp currency add sparks, for example.'); return false end
+        for _, l in ipairs(st.currencies) do
+            msg(l .. ': ' .. (cur_values[l] and comma(cur_values[l]) or 'not read yet'))
+        end
+        return false
+    elseif sub == 'refresh' then
+        request_currencies(true); msg('Asked the game for your currency totals.')
+        return false
+    end
+    msg('//isp currency add <name> | remove <name> | find <text> | list | refresh')
+    return false
+end
+
+windower.register_event('addon command', function(cmd, ...)
+    if not st then msg('Log in to a character first.'); return end
+    cmd = (cmd or ''):lower()
+    local a = {...}
+    local v = (a[1] or ''):lower()
+    local rebuild = false
+
+    if cmd == '' or cmd == 'help' then help(); return
+
+    elseif cmd == 'menu' then
+        if menu.open then menu_close() else menu_open() end
+        return
+
+    elseif cmd == 'bag' then
+        if v == '' then msg('//isp bag <name|all|wardrobes> [on|off]'); return end
+        local last = (a[#a] or ''):lower()
+        local set = (last == 'on' or last == 'off') and last or nil
+        local words = {}
+        for i = 1, #a - (set and 1 or 0) do words[#words + 1] = a[i] end
+        local which = table.concat(words, ''):lower()
+        if which == 'all' or which == 'wardrobes' then
+            local on = set ~= 'off'
+            for _, b in ipairs(BAGS) do
+                if which == 'all' or is_wardrobe(b.key) then st.bags[b.key] = on end
+            end
+            msg((which == 'all' and 'All bags ' or 'All wardrobes ') .. onoff(on))
+        else
+            local key = find_bag(words)
+            if not key then msg('No bag called "' .. table.concat(words, ' ') .. '". //isp bags lists them.'); return end
+            st.bags[key] = toggle(st.bags[key], set)
+            msg(BAG_BY_KEY[key].label .. ' ' .. onoff(st.bags[key]))
+        end
+        rebuild = true
+
+    elseif cmd == 'bags' then
+        local on, off = {}, {}
+        for _, b in ipairs(BAGS) do
+            if st.bags[b.key] then on[#on + 1] = b.label else off[#off + 1] = b.label end
+        end
+        msg('Shown: ' .. (#on > 0 and table.concat(on, ', ') or 'none'))
+        msg('Hidden: ' .. (#off > 0 and table.concat(off, ', ') or 'none'))
+        return
+
+    elseif cmd == 'combine' then
+        st.combine_wardrobes = toggle(st.combine_wardrobes, v)
+        msg('Wardrobes in one box: ' .. onoff(st.combine_wardrobes)); rebuild = true
+
+    elseif cmd == 'total' or cmd == 'carried' then
+        st.total = toggle(st.total, v)
+        msg('"Carried" box (all the bags you carry, added up): ' .. onoff(st.total)); rebuild = true
+
+    elseif cmd == 'currency' or cmd == 'cur' or cmd == 'currencies' then
+        if not currency_command(a) then return end
+        rebuild = true
+
+    elseif cmd == 'alert' then
+        local w = (a[2] or ''):lower()
+        alert_state = {}                            -- a new setting starts from what the bags hold now
+        if v == 'off' or v == 'chat' or v == 'sound' or v == 'both' then st.alert.mode = v
+        elseif v == 'bags' and (w == 'inventory' or w == 'inv' or w == 'carried' or w == 'all') then
+            st.alert.bags = w == 'inv' and 'inventory' or w
+        elseif v == 'at' and (w == 'full' or w == 'warn') then st.alert.at = w
+        elseif v == 'test' then
+            if st.alert.mode ~= 'sound' then windower.add_to_chat(167, '[InvSpacePlus] Inventory is full (80/80). (test)') end
+            if st.alert.mode ~= 'chat' and windower.file_exists(SOUND) then windower.play_sound(SOUND) end
+            return
+        elseif v ~= '' then
+            msg('//isp alert <off|chat|sound|both> | alert bags <inventory|carried|all> | alert at <full|warn> | alert test'); return
+        end
+        msg(('Alert: %s, for %s, when %s'):format(st.alert.mode,
+            st.alert.bags == 'inventory' and 'inventory' or (st.alert.bags .. ' bags'),
+            st.alert.at == 'full' and 'full' or ('down to ' .. st.warn .. ' free')))
+
+    elseif cmd == 'view' then
+        local who = a[1] or ''
+        if who == '' then msg('//isp view <character|me> [inventory|satchel|sack|case]'); return end
+        if who:lower() == 'me' then who = me else who = who:sub(1, 1):upper() .. who:sub(2):lower() end
+        local bk = (a[2] or 'inventory'):lower()
+        if bk ~= 'inventory' and bk ~= 'satchel' and bk ~= 'sack' and bk ~= 'case' then bk = 'inventory' end
+        pv.open(who, bk)
+        return
+
+    elseif cmd == 'anon' then
+        st.anon = toggle(st.anon, v)
+        msg('Made-up character names: ' .. onoff(st.anon) .. (st.anon and ' (your real items still show; //isp demo makes up those too)' or ''))
+        rebuild = true
+        if pv.is_open() then pv.render() end
+
+    elseif cmd == 'wardrobes' or cmd == 'wardrobe' then
+        st.wardrobes = toggle(st.wardrobes, v)
+        msg('Wardrobes tab in the bag window: ' .. onoff(st.wardrobes) .. (st.wardrobes and ' (also used by Move to: and Toss junk)' or ''))
+        if pv.is_open() then pv.render() end
+
+    elseif cmd == 'junk' or cmd == 'protect' then
+        local rest = {}
+        for i = 2, #a do rest[#rest + 1] = a[i] end
+        pv.list_command(cmd, v, table.concat(rest, ' '))
+        return
+
+    elseif cmd == 'others' then
+        if v == 'all' then
+            local w = (a[2] or 'on'):lower()
+            st.others = w ~= 'off'
+            others_all(st.others)
+        elseif v == 'free' or v == 'used' then st.others_show = v; st.others = true
+        else st.others = toggle(st.others, v) end
+        msg("Other characters' inventory " .. onoff(st.others) .. ' (showing ' .. (st.others_show == 'used' and 'used/max' or 'free slots') .. ')')
+        rebuild = true
+
+    elseif cmd == 'autohide' then
+        st.autohide = toggle(st.autohide, v)
+        msg('Auto-hide ' .. onoff(st.autohide) .. (st.autohide and (' - shows while a bag has ' .. st.warn .. ' free slots or fewer.') or ''))
+
+    elseif cmd == 'icons' then
+        st.icons = toggle(st.icons, v); fit_w = nil
+        msg('Icons ' .. onoff(st.icons))
+
+    elseif cmd == 'theme' then
+        if v == 'next' or v == 'prev' then v = step_theme(st.theme, v == 'next' and 1 or -1) end
+        if not apply_theme(v) then msg('Themes: ' .. table.concat(theme_names, ', ') .. '   (now: ' .. st.theme .. ')'); return end
+        msg('Theme: ' .. v)
+
+    elseif cmd == 'border' then
+        if v == 'on' or v == 'off' then st.border.on = v == 'on'
+        elseif v == 'width' and tonumber(a[2]) then
+            st.border.width = math.max(1, math.min(8, math.floor(tonumber(a[2])))); st.border.on = true
+        elseif colour_args(st.border, a) then st.border.on = true
+        elseif v == '' then st.border.on = not st.border.on
+        else msg('//isp border [on|off] | border <r> <g> <b> [a] | border width <1-8>'); return end
+        msg('Border ' .. onoff(st.border.on))
+
+    elseif cmd == 'boxes' or cmd == 'box' then
+        if v == 'off' or v == 'on' or v == 'status' then st.boxes.style = v
+        elseif v == 'width' and tonumber(a[2]) then st.boxes.width = math.max(1, math.min(4, math.floor(tonumber(a[2]))))
+        elseif v == 'alpha' and alpha_arg(a[2]) then st.boxes.alpha = alpha_arg(a[2])
+        else msg('//isp boxes <off|on|status> | boxes width <1-4> | boxes alpha <0-255>'); return end
+        msg('Box borders: ' .. st.boxes.style)
+
+    elseif cmd == 'bar' then
+        if v == 'full' or v == 'thin' or v == 'off' then st.bar = v
+        elseif v == 'alpha' and alpha_arg(a[2]) then st.bar_alpha = alpha_arg(a[2])
+        else msg('//isp bar <full|thin|off> | bar alpha <0-255>'); return end
+        msg('Fill bar: ' .. st.bar)
+
+    elseif cmd == 'bg' then
+        if colour_args(st.bg, a) then
+        elseif alpha_arg(v) then st.bg.alpha = alpha_arg(v)
+        else msg('//isp bg <r> <g> <b> [a] | bg <a>'); return end
+
+    elseif cmd == 'cells' then
+        if v == 'on' or v == 'off' or v == '' then st.cells.on = toggle(st.cells.on, v)
+        elseif not colour_args(st.cells, a) then msg('//isp cells [on|off] | cells <r> <g> <b> [a]'); return
+        else st.cells.on = true end
+        msg('Box backgrounds ' .. onoff(st.cells.on))
+
+    elseif cmd == 'numbers' then
+        if v ~= 'both' and v ~= 'used' and v ~= 'free' then msg('//isp numbers <both|used|free>'); return end
+        st.numbers = v; fit_w = nil
+
+    elseif cmd == 'warn' then
+        local n = tonumber(v)
+        if not n then msg('Orange at ' .. st.warn .. ' free slots or fewer.'); return end
+        st.warn = math.max(0, math.min(40, math.floor(n)))
+        msg('Orange at ' .. st.warn .. ' free slots or fewer.')
+
+    elseif cmd == 'font' then
+        if v == '' then msg('Font: ' .. st.font); return end
+        st.font = table.concat(a, ' '); fit_w = nil; rebuild = true
+
+    elseif cmd == 'size' or cmd == 'scale' then
+        local n = tonumber(v)
+        if not n then msg(('Size: %d px a box'):format(st.size)); return end
+        if cmd == 'scale' then n = n * 22 end
+        st.size = math.max(14, math.min(60, math.floor(n + 0.5))); fit_w = nil
+
+    elseif cmd == 'pad' or cmd == 'gap' then
+        local n = tonumber(v)
+        if not n then msg(cmd .. ': ' .. st[cmd]); return end
+        st[cmd] = math.max(0, math.min(16, math.floor(n)))
+
+    elseif cmd == 'pos' or cmd == 'position' then
+        local x, y = tonumber(a[1]), tonumber(a[2])
+        if not (x and y) then msg(('Position: %d %d'):format(st.x, st.y)); return end
+        st.x, st.y = x, y
+
+    elseif cmd == 'gil' then st.gil = toggle(st.gil, v); msg('Gil ' .. onoff(st.gil)); rebuild = true
+    elseif cmd == 'gildelta' then st.gil_delta = toggle(st.gil_delta, v); msg('Gil +/- notes ' .. onoff(st.gil_delta))
+    elseif cmd == 'pulse' then st.pulse = toggle(st.pulse, v); msg('Pulse on full bags ' .. onoff(st.pulse))
+    elseif cmd == 'lock' or cmd == 'locked' then st.locked = toggle(st.locked, v); msg('Locked ' .. onoff(st.locked))
+    elseif cmd == 'hidelocked' then st.hide_locked = toggle(st.hide_locked, v); msg('Hide bags you have not unlocked ' .. onoff(st.hide_locked)); rebuild = true
+    elseif cmd == 'hideonzone' then st.hide_on_zone = toggle(st.hide_on_zone, v); msg('Hide while zoning ' .. onoff(st.hide_on_zone))
+    elseif cmd == 'hideoncutscene' then st.hide_on_cutscene = toggle(st.hide_on_cutscene, v); msg('Hide in cutscenes ' .. onoff(st.hide_on_cutscene))
+
+    elseif cmd == 'show' then st.visible = true
+    elseif cmd == 'hide' then st.visible = false
+
+    elseif cmd == 'demo' then
+        demo = not demo
+        msg(demo and 'Demo on: made-up numbers. //isp demo again to go back.' or 'Demo off.')
+        alert_state = {}
+        rebuild = true
+
+    elseif cmd == 'reset' then
+        local x, y = st.x, st.y
+        st = copy(defaults); st.x, st.y = x, y
+        fit_w = nil; rebuild = true
+        msg('Settings reset (the panel stays where it is).')
+
+    elseif cmd == 'sync' then
+        sync_now()
+
+    else
+        help(); return
+    end
+
+    apply_change(rebuild)
+    if menu.open then menu_build() end
+end)

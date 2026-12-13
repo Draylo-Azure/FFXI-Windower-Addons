@@ -1,0 +1,78 @@
+# InvSpacePlus
+
+A reworked **InvSpace** (original by Kenshi). It shows how full your bags are, plus your gil and any currencies you pick, in a bordered panel you can move and resize. It can also open any of your logged-in characters' bags in a window, where you can drop, move, sort and toss junk from them.
+
+![Switching between characters and bags](../../previews/invspaceplus_switch.gif)
+
+![Right-click an item: junk, protect, or move some of it to another bag](../../previews/invspaceplus_move.gif)
+
+![All 31 themes](../../previews/invspaceplus_themes.png)
+
+## What's new over InvSpace
+- A panel with a border, and each bag, gil and currency in its own bordered box with an icon
+- A fill bar in each box shows how full the bag is (`full`, `thin` or `off`)
+- Box borders can take the bag's colour: green (room), orange (nearly full), red (full)
+- A full bag's border pulses
+- **Right-click the panel** (or `//isp menu`) for a menu: tick bags, boxes, alert options and currencies on or off, or copy the settings to your other characters. Drag the menu by its title bar or any empty spot to move it (it remembers where you leave it), and Ctrl + mouse wheel over it to resize it. Close it with its X, by right-clicking again, by clicking elsewhere or with Esc
+- A **"Carried"** box adds up the free slots in every bag you carry (inventory, satchel, sack, case, wardrobes)
+- **Alert** when a bag fills up: a red chat line and/or a chime. Inventory only by default
+- **Auto-hide**: the panel only shows while a bag is nearly full
+- **Currency boxes** next to gil (sparks, accolades, bayld, any currency in the game's menus). Sparks and accolades turn orange near the 99,999 cap and red at it
+- **Other characters' inventory**: a strip of small boxes above the panel, one per character you have logged in (`Al 12` = a character whose name starts with Al, 12 free), coloured green, orange or red like the bags. Turn it on for one character (`//isp others` or the right-click menu), or for all of them at once (`//isp others all on|off`, or the menu's "...for all characters" lines). Each character's strip shows everyone except itself. Each game window tells the others its own inventory count through Windower's IPC messages (local to your PC, no shared file); a character drops off the strip when it logs out or isn't heard from for a minute. Demo mode shows made-up names
+- Gil changes show for a few seconds as +/- in the gil box
+- All 8 wardrobes, optionally combined into one "Wardrobes" box
+- Bags you haven't unlocked are left out
+- Drag the panel any time; **Ctrl + mouse wheel** over it resizes it
+- 31 colour themes (`//isp theme <name>`, `theme next`, `theme prev`), shared with AutoWS and EquipViewerPlus
+- Settings are saved per character (`data/<name>.lua`), so several game windows never share a file
+- `//isp demo` fills the panel with made-up numbers for testing and screenshots
+
+On first load, each character copies its position and bag choices from the stock InvSpace. InvSpacePlus then unloads the stock InvSpace so the two don't draw on top of each other.
+
+## Another character's bags
+Click a box in the other-characters strip (e.g. `Ty`) to open that character's **inventory**. Right-click the box to pick **Inventory, Satchel, Sack or Case** (or use the tabs at the top of the window). Wardrobes are off by default: turn on **Wardrobes tab in the bag window** in the right-click menu (or `//isp wardrobes on`) for a **Wardrobes (N)** tab, N being how many that character has unlocked. Click it to pick one (each shows its count). Wardrobes then work like the other bags: view, drop, Move to: and Toss junk. While that character is in a Mog House, its **Safe, Safe 2, Storage and Locker** appear too (tabs, right-click list and Move to:); within 6 yalms of a **Nomad Moogle** (Selbina, Mhaura, Rabao, Kazham, Norg, Tavnazian Safehold, Nashmau) the Safe, Safe 2 and Locker appear, not the Storage, just as the game's own menu allows. Anywhere else they're hidden, and a request for them is refused, so nothing is ever sent that the game wouldn't let you do by hand. The window can be dragged, resized with Ctrl + wheel, and closed with its X or Esc.
+
+- Each column of items is a bordered list with the item's icon beside its name. Icons are read from the game's files the first time an item is shown (with Rubenator's `icon_extractor`, as in EquipViewerPlus) and kept in `icons/items/`.
+- The blue **Sort** beside the bag's count sorts that bag with the game's own Sort (the request its menu sends), sent by that character's own window; the list refreshes after.
+- **Double-click** an item to mark it, **double-click it again** to drop it. Items in the satchel, sack or case are moved to the inventory first, then dropped (the inventory needs a free slot).
+- Equipped items, and items on your **protect** list, can't be dropped. Rare/Ex items are marked in red and get a warning before the second double-click.
+- **Right-click** an item to add it to (or take it off) the **junk** or **protect** list.
+- Under a line in the same right-click list, **Move to:** sends the item to another of that character's bags (Inventory, Satchel, Sack or Case). A move between the satchel, sack and case passes through the inventory, so it needs a free inventory slot. Equipped items can't be moved. For a stack of more than one, the teal **Amount** line moves the whole stack unless you click it and type a number (Enter, or just click a bag; Esc stops typing).
+- **Junk list** and **Protected** (below Refresh) show those lists in the window. Double-click an entry to take it off; click **+ Add item...**, type the item's name (Enter adds it, Esc cancels). While you type there, the game doesn't see the keys. A bag tab goes back to the bag.
+- **Toss junk** (double-click, then double-click again) drops every junk item from that character's inventory, satchel, sack and case, one at a time; also from its safe, safe 2, locker and storage where those can be used (Mog House; next to a Nomad Moogle without the storage).
+- Dropped items go to the game's Recycle Bin, where they can be taken back until you zone or log out.
+- Only the owner's game window ever touches its items: the window you click in asks, and the owner checks the item is still in that slot, not equipped and not protected, then drops it with the same requests the game's menus send. In demo mode nothing is dropped.
+- `//isp anon` (or "Hide names (for videos)" in the right-click menu) swaps every character name shown, in the strip, the window, pop-ups and chat, for a made-up one, so you can record or screenshot your real bags. `//isp demo` makes up the items too.
+- **Double-click your own Inventory, Satchel, Sack or Case box** on the panel to open the same window for your own bags (the Carried box opens your inventory).
+- `//isp view <name|me> [bag]` opens the window by command, including for the character you're on.
+
+## Icons and sound
+The icons are in `icons/` (32×32 PNG). Replace any of them with your own picture under the same name. A currency uses `icons/<name>.png` if that file exists (e.g. `sparks.png`, `accolades.png`, `bayld.png`); otherwise it uses `currency.png`. The alert chime is `sounds/full.wav`.
+
+## Currencies
+The game only sends currency totals when you open its Currencies menu. InvSpacePlus asks for them the same way (the request the menu itself sends) when you log in, after each zone, and when you add a currency or type `//isp currency refresh`. It only asks for a menu's data when you show a currency from that menu. Opening the Currencies menu in game also updates the boxes.
+
+## Commands (`//isp` or `//invspaceplus`)
+| Command | What it does |
+|---|---|
+| `menu` | Open or close the right-click menu |
+| `bag <name\|all\|wardrobes> [on\|off]` | Show or hide a bag (`inv`, `satchel`, `w3`, `wardrobe 5`, `safe2`, `locker`...) |
+| `bags` | List shown and hidden bags |
+| `combine` | Show all wardrobes in one box |
+| `total` | The "Carried" box |
+| `currency add <name>` / `remove <name>` / `find <text>` / `list` / `refresh` | Currency boxes |
+| `alert <off\|chat\|sound\|both>` / `alert bags <inventory\|carried\|all>` / `alert at <full\|warn>` / `alert test` | Full-bag alert |
+| `view <name\|me> [inventory\|satchel\|sack\|case]` | Open a character's bag window |
+| `junk add\|remove\|list <item>` / `protect add\|remove\|list <item>` | The junk and protect lists (item name or ID) |
+| `others [on\|off\|free\|used]` / `others all [on\|off]` | Your other characters' inventory above the panel, as free slots or used/max |
+| `autohide` | Only show the panel while a bag has `warn` free slots or fewer |
+| `theme <name>` / `icons` | Colour theme; icons on or off |
+| `border [on\|off]` / `border <r> <g> <b> [a]` / `border width <1-8>` | Panel border |
+| `boxes <off\|on\|status>` / `boxes width <1-4>` / `boxes alpha <0-255>` | Borders around each box |
+| `bar <full\|thin\|off>` / `bar alpha <0-255>` | Fill bar |
+| `bg <r> <g> <b> [a]` / `cells [on\|off]` / `cells <r> <g> <b> [a]` | Panel and box backgrounds |
+| `numbers <both\|used\|free>` | `45/80 → 35`, `45/80` or `35 free` |
+| `warn <0-40>` | Orange at this many free slots or fewer (default 10) |
+| `font <name>` / `size <14-60>` / `pad` / `gap` / `pos <x> <y>` | Look and placement |
+| `gil` / `gildelta` / `pulse` / `lock` / `hidelocked` / `hideonzone` / `hideoncutscene` | Toggles |
+| `show` / `hide` / `demo` / `reset` / `sync` | `sync` copies all of this character's settings, position included, to your other characters. A character that isn't logged in picks it up when it next loads. AddonManager's `//adm sync invspaceplus` runs the same thing |
