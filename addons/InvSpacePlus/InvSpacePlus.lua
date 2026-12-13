@@ -47,7 +47,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.19.0'
+_addon.version = '1.19.1'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -635,6 +635,7 @@ local function cs(c) return ('\\cs(%d,%d,%d)'):format(c[1], c[2], c[3]) end
 -- where the bag window is while it's open. The bag window is made once and kept, so the panel's text
 -- (redrawn as numbers change) can end up drawn on top of it; any panel text under it is hidden instead.
 local bagwin = nil
+local hooks = {}        -- filled in later by the bag window's code (the menu is defined before it)
 local function under_bagwin(x, y, w, h)
     local b = bagwin
     return b ~= nil and x < b.x + b.w and x + w > b.x and y < b.y + b.h and y + h > b.y
@@ -939,7 +940,8 @@ local function menu_entries()
     opt(2, 'Other characters\' inventory (above)', 'others')
     opt(2, 'Hide names (for videos)', 'anon')
     opt(2, 'Wardrobes tab in the bag window', 'wardrobes')
-    opt(2, 'Auto-toss junk when it arrives', 'autotoss')
+    add(2, {kind = 'check', text = 'Auto-toss junk when it arrives', on = function() return st.autotoss == true end,
+        act = function() st.autotoss = not st.autotoss; if st.autotoss and hooks.treasury_check then hooks.treasury_check() end end})
     opt(2, '  ...from every carried bag, not just the inventory', 'autotoss_all')
     add(2, {kind = 'act', text = '  ...turn it on for all characters', all_others = true, on = true})
     add(2, {kind = 'act', text = '  ...turn it off for all characters', all_others = true, on = false})
@@ -1767,6 +1769,30 @@ local pv = {};
         if id == 0x00A or id == 0x00B then at_hold(8) end    -- zoning: the bags reload
     end)
     windower.register_event('login', function() at_hold(10) end)
+
+    -- Treasury (another addon) has its own auto-drop. With both on, the two would try to drop the same
+    -- items, so turning auto-toss on turns Treasury's off for this character, and says so. It reads
+    -- Treasury's settings file to see whether its auto-drop is on (this character's section, else global).
+    function pv.treasury_check()
+        if not st.autotoss or not me then return end
+        local f = windower.windower_path and io.open(windower.windower_path .. 'addons/Treasury/data/settings.xml', 'r')
+        if not f then return end
+        local xml = f:read('*a'); f:close()
+        local function autodrop_in(section)
+            local body = xml:match('<' .. section .. '>(.-)</' .. section .. '>')
+            local v = body and body:match('<AutoDrop>%s*(%a+)%s*</AutoDrop>')
+            return v and v:lower()
+        end
+        local on = autodrop_in(me:lower()) or autodrop_in('global')
+        if on ~= 'true' then return end
+        windower.send_command('treasury autodrop off')
+        windower.add_to_chat(207, '[InvSpacePlus] Treasury\'s auto-drop was on, so it has been turned off for this character:'
+            .. ' with both on, the two addons would drop the same items. InvSpacePlus\'s auto-toss handles junk now'
+            .. ' (//tr autodrop on switches back).')
+    end
+    hooks.treasury_check = pv.treasury_check
+    windower.register_event('login', function() coroutine.schedule(function() pv.treasury_check() end, 12) end)
+    windower.register_event('load', function() coroutine.schedule(function() pv.treasury_check() end, 6) end)
 
     local function toss_junk(to, ids, with_wardrobes)
         if busy then return reply(to, false, 'Still busy with the last request.') end
@@ -3540,6 +3566,7 @@ windower.register_event('addon command', function(cmd, ...)
         elseif v == 'inventory' or v == 'inv' then st.autotoss, st.autotoss_all = true, false
         else st.autotoss = toggle(st.autotoss, v) end
         save()
+        if st.autotoss then pv.treasury_check() end
         msg('Auto-toss junk: ' .. onoff(st.autotoss) .. (st.autotoss and (st.autotoss_all and ' (every carried bag)' or ' (inventory only)') or '')
             .. (st.autotoss and '. Only junk that arrives from now on; protected and Rare/Ex items are never tossed.' or ''))
         return
