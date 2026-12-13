@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.25.0'
+_addon.version = '1.26.0'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -218,6 +218,8 @@ local defaults = {
     cur_boxes = {},             -- currency name -> {x, y, size}: shown in its own box, away from the panel
     curwin = {x = -1, y = -1},  -- where the all-currencies window was left (-1 = beside the panel)
     cur_hide_zero = true,       -- the all-currencies window leaves out the ones at 0
+    share_cur = false,          -- the same currencies (under Gil and own boxes, where and how big) on all your characters
+    cur_stamp = 0,              -- when this character's currency choices last changed (the newest copy wins)
     locked = false,
     visible = true,
     hide_on_zone = true,
@@ -1195,6 +1197,56 @@ end
 ----------------------------------------------------------------------------- right-click menu
 -- Opens beside the panel. Three columns: bags; boxes, alert and more; currencies.
 -- Tick a line to turn it on or off. Right-click the panel again, click elsewhere or press Esc to close it.
+-- Same currencies on all characters: with it ticked, a change to which currencies show (under Gil or in
+-- their own boxes, and where those boxes sit and how big they are) on any character is sent to the others
+-- (Windower's messages between your game windows; no shared file). Each window saves the copy in its own
+-- settings; the newest copy wins.
+local cur_share = {sig = nil}
+local function cur_sig()
+    local b = {}
+    for l, bx in pairs(st.cur_boxes) do b[#b + 1] = ('%s@%d,%d,%d'):format(l, bx.x, bx.y, bx.size or st.size) end
+    table.sort(b)
+    return table.concat(st.currencies, ';') .. '#' .. table.concat(b, ';')
+end
+local function cur_send(stamp)
+    if not stamp then st.cur_stamp = os.time(); save(); stamp = st.cur_stamp end
+    local sig = cur_sig()
+    cur_share.sig = sig
+    windower.send_ipc_message(('isp cs %s %d %s'):format(me, stamp, sig))
+end
+local function cur_share_set(on)
+    st.share_cur = on and true or false
+    save()
+    windower.send_ipc_message(('isp curshare %s %s'):format(on and 'on' or 'off', me))
+    if on then
+        cur_send()                                  -- the others take this character's choices
+        msg('Currencies are now the same on all your characters: they use this character\'s, and a change on any of them reaches all.')
+    else
+        msg('Currencies are no longer shared. Each character keeps what it shows now.')
+    end
+end
+local function cur_adopt(stamp, data)
+    local u, b = data:match('^(.-)#(.*)$')
+    if not u then return end
+    local list, boxes = {}, {}
+    for l in u:gmatch('[^;]+') do list[#list + 1] = l end
+    for l, x, y, sz in b:gmatch('([^;@]+)@(%-?%d+),(%-?%d+),(%d+)') do
+        boxes[l] = {x = tonumber(x), y = tonumber(y), size = tonumber(sz)}
+    end
+    st.currencies, st.cur_boxes, st.cur_stamp = list, boxes, stamp
+    for l in pairs(boxes) do own_w['own:' .. l] = nil end
+    cur_share.sig = cur_sig()
+    save()
+    request_currencies(true)
+    return true
+end
+local function cur_share_tick()                    -- a change made here goes to the others
+    if not st.share_cur then cur_share.sig = nil; return end
+    local sig = cur_sig()
+    if cur_share.sig == nil then cur_share.sig = sig
+    elseif sig ~= cur_share.sig then cur_send() end
+end
+
 local POPULAR = {'Sparks of Eminence', 'Unity Accolades', 'Bayld', 'Allied Notes', 'Imperial Standing', 'Resistance Credits',
     'Coalition Imprimaturs', 'Kinetic Units', 'Cruor', 'Mweya Plasm Corpuscles', 'Mystical Canteens'}
 
@@ -1339,6 +1391,8 @@ local function cur_entries()
     add(1, {kind = 'act', text = 'Ask the game again', light = true, act = function() request_currencies(true, true) end})
     add(2, {kind = 'act', text = 'Settings menu', light = true, act = function() menu.mode, menu.cw, menu.typing = nil, nil, false end})
     add(3, {kind = 'act', text = 'Close', close = true})
+    add(1, {kind = 'check', text = 'Same on all my characters (and where the boxes are)', keep_panel = true,
+        on = function() return st.share_cur == true end, act = function() cur_share_set(not st.share_cur) end})
     return cols
 end
 
@@ -1610,7 +1664,7 @@ local function menu_align()
     for c = 1, #menu.cols do
         if not menu.cw[c] or math.abs(menu.cw[c] - need[c]) > 2 then menu.cw[c] = need[c]; changed = true end
     end
-    if changed then menu_layout() end
+    if changed then menu_layout(); return end      -- (shown only once the widths have settled)
     if not menu.revealed then menu_reveal() end
 end
 
@@ -4134,7 +4188,7 @@ windower.register_event('prerender', function()
     if not st then return end
     pv.tick()
     local now = os.clock()
-    if now - last_poll >= 0.5 then last_poll = now; refresh() end
+    if now - last_poll >= 0.5 then last_poll = now; refresh(); if not (odrag or opress) then cur_share_tick() end end
     if not ui then return end
     if dirty and now - last_draw >= 0.02 then dirty = false; last_draw = now; redraw() end
     if align_frames > 0 then align_frames = align_frames - 1; align() end
@@ -4180,6 +4234,7 @@ local function start(name)
         if last then take_currency_packet(id, last) end
     end
     coroutine.schedule(function() request_currencies(true) end, 3)
+    coroutine.schedule(function() if st and st.share_cur and me then windower.send_ipc_message('isp csreq ' .. me) end end, 5)
     peers, peer_list, last_sent = {}, {}, nil
     windower.send_ipc_message('isp who')
     refresh()
@@ -4248,6 +4303,25 @@ windower.register_event('ipc message', function(m)
     if gone then peers[gone] = nil; return end
     local from, stamp = m:match('^isp sync (%S+) (%d+)$')
     if from and adopt(from, tonumber(stamp)) then fit_w = nil; signature = ''; refresh() end
+    local con, cfrom = m:match('^isp curshare (%a+) (%S+)$')        -- currency sharing turned on or off everywhere
+    if con then
+        if cfrom ~= me then st.share_cur = con == 'on'; cur_share.sig = nil; save(); if menu.open then menu_build() end end
+        return
+    end
+    local csfrom, cstamp, cdata = m:match('^isp cs (%S+) (%d+) (.*)$')
+    if csfrom then
+        cstamp = tonumber(cstamp)
+        if csfrom ~= me and st.share_cur and cstamp >= (st.cur_stamp or 0) and cur_adopt(cstamp, cdata) then
+            refresh(); redraw()
+            if menu.open then menu_build() end
+        end
+        return
+    end
+    local csreq = m:match('^isp csreq (%S+)$')                      -- a character just loaded: send ours if shared
+    if csreq then
+        if csreq ~= me and st.share_cur and (st.cur_stamp or 0) > 0 then cur_send(st.cur_stamp) end
+        return
+    end
 end)
 
 windower.register_event('status change', function(new)
