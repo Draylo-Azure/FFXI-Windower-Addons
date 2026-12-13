@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.27.0'
+_addon.version = '1.28.0'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -2944,7 +2944,23 @@ local pv = {};
             slab_put(col.edge[2], cx, gy0 + grid_h - cb, cw, cb, bcol, 230)
             slab_put(col.edge[3], cx, gy0 + cb, cb, grid_h - cb * 2, bcol, 230)
             slab_put(col.edge[4], cx + cw - cb, gy0 + cb, cb, grid_h - cb * 2, bcol, 230)
-            slab_put(col.area, cx + cb + icw, gy0 + cb, cw - cb * 2 - icw, grid_h - cb * 2, areac, 250)
+            local ax, ay, aw, ah = cx + cb + icw, gy0 + cb, cw - cb * 2 - icw, grid_h - cb * 2
+            local pf = w.poof
+            if pf and pf.col == c and U.poof_back then        -- a gap around the dropped line, for the poof
+                local hy0 = math.max(ay, ay + (pf.row - 1) * mh - math.floor(mh * 0.7))
+                local hy1 = math.min(ay + ah, ay + pf.row * mh + math.floor(mh * 0.7))
+                slab_put(col.area, ax, ay, aw, hy0 - ay, areac, 250)
+                slab_put(col.area2, ax, hy1, aw, ay + ah - hy1, areac, 250)
+                U.poof_back:color(areac[1], areac[2], areac[3]); U.poof_back:alpha(250)
+                U.poof_back:pos(ax, hy0); U.poof_back:size(aw, hy1 - hy0); U.poof_back:show()
+                local ps = math.floor(mh * 2.4)
+                pf.x = cx + cb + icw + tpad + math.floor(mh * 0.9) - math.floor(ps / 2)
+                pf.y = ay + (pf.row - 1) * mh + math.floor(mh / 2) - math.floor(ps / 2)
+                pf.s = ps
+            else
+                slab_put(col.area, ax, ay, aw, ah, areac, 250)
+                col.area2:hide()
+            end
             col.strip:pos(cx + cb, gy0 + cb); col.strip:size(icw, grid_h - cb * 2)
             if U.fresh then col.strip:hide() else col.strip:show() end
             if c < ncols then slab_put(col.gap, cx + cw, gy0, cgap, grid_h, bgc, 245) else col.gap:hide() end
@@ -2952,6 +2968,7 @@ local pv = {};
             col.right = cx + cw - cb - tpad                    -- where a line's text may end
             cx = cx + cw + cgap
         end
+        if not w.poof and U.poof_back then U.poof_back:hide() end
         for _, r in ipairs(U.rows) do
             local col = U.cols[r.col]
             r.x, r.y, r.w, r.h = col.x + cb, gy0 + cb + (r.row - 1) * mh, col.w - cb * 2, mh
@@ -3113,6 +3130,7 @@ local pv = {};
     -- objects it hasn't drawn before, so a window rebuilt from new pieces showed half-drawn for a few
     -- frames; pieces it is already drawing just change in place. Made in this order: backgrounds,
     -- then bars, then text, so each sits on the one before.
+    local POOF_FRAMES, POOF_STEP = 10, 0.05       -- frames of the drop animation, seconds each
     local function build(cap)
         U = {all = {}, rows = {}, tabs = {}, cols = {}, pool_rows = {}, pool_cols = {}, cap = cap, align_left = 300}
         local function k(o) U.all[#U.all + 1] = o; return o end
@@ -3121,7 +3139,7 @@ local pv = {};
         U.top, U.bottom, U.left, U.right = k(slab()), k(slab()), k(slab()), k(slab())
         U.bar = k(slab())
         for c = 1, math.ceil(cap / ROWS) do
-            U.pool_cols[c] = {edge = {k(slab()), k(slab()), k(slab()), k(slab())}, area = k(slab()), gap = k(slab()),
+            U.pool_cols[c] = {edge = {k(slab()), k(slab()), k(slab()), k(slab())}, area = k(slab()), area2 = k(slab()), gap = k(slab()),
                 strip = k(rect(math.floor(st.bg.red * 0.6), math.floor(st.bg.green * 0.6), math.floor(st.bg.blue * 0.6), 245))}
         end
         U.mark = k(slab())
@@ -3148,6 +3166,15 @@ local pv = {};
         U.undo = k(label())                             -- "(Undo)" after the status line, when something was taken off a list
         U.undo:text(cs(TEAL) .. '(Undo)' .. '\\cr')
         U.ljunk, U.lprot, U.lfind = k(label()), k(label()), k(label())
+        -- the poof when an item is dropped: pictures, made last so they sit over the icons. Pictures are
+        -- drawn under all text, so the list's background opens up around that line while it plays.
+        U.poof_back = k(rect(0, 0, 0, 250))
+        U.poof = {}
+        for i = 1, POOF_FRAMES do
+            local o = k(picture())
+            o:path(ICONS .. 'poof/poof_' .. i .. '.png')
+            U.poof[i] = o
+        end
         U.refresh:text(cs(TEAL) .. 'Refresh' .. '\\cr')
     end
 
@@ -3359,6 +3386,19 @@ local pv = {};
     end
 
     function pv.tick()
+        if w.poof and U and U.poof then                 -- the drop animation
+            local pf = w.poof
+            local f = math.floor((os.clock() - pf.t0) / POOF_STEP) + 1
+            if f > POOF_FRAMES or not w.open then
+                w.poof = nil
+                for _, o in ipairs(U.poof) do o:hide() end
+                if w.open then layout() end
+            elseif pf.x then
+                for i, o in ipairs(U.poof) do
+                    if i == f then o:pos(pf.x, pf.y); o:size(pf.s, pf.s); o:show() else o:hide() end
+                end
+            end
+        end
         if U and U.veiled then pv.align_frames = math.max(pv.align_frames or 0, 1) end   -- measure until it can be shown
         retire_tick()
         if U and U.fresh then                           -- never holds the pictures back for more than ~1.5 s
@@ -3582,8 +3622,20 @@ local pv = {};
         return is
     end
 
+    local function poof_start(it)
+        if not U or not U.poof then return end
+        for _, r in ipairs(U.rows) do
+            if r.it and r.it.slot == it.slot and r.it.id == it.id then
+                w.poof = {col = r.col, row = r.row, t0 = os.clock()}
+                r.t:text(''); r.icon:hide()                  -- gone in a puff (the list catches up a moment later)
+                layout()
+                return
+            end
+        end
+    end
     local function ask_drop(it)
         w.marked = nil
+        poof_start(it)
         if demo then set_status(true, 'Demo: nothing is dropped.'); return pv.decorate() end
         set_status(true, ('Asking %s to drop %s...'):format(shown_name(w.target), item_name(it.id)))
         send(w.target, ('isp d %s %s %s %d %d %d'):format(me, w.target, w.bag, it.slot, it.id, it.count))
