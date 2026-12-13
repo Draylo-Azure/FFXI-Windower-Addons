@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.32.1'
+_addon.version = '1.32.2'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -2220,10 +2220,10 @@ local pv = {};
         if mh_only(to, bagkey) then return end
         if busy then return reply(to, false, 'Still busy with the last request.') end
         local now = os.clock()
-        if now - last_sort < 2 then return reply(to, false, 'Stacked a moment ago.') end
+        if now - last_sort < 2 then return reply(to, false, 'Sorted a moment ago.') end
         last_sort = now
         packets.inject(packets.new('outgoing', 0x03A, {['Bag'] = BAG_ID[bagkey]}))
-        reply(to, true, ('Stacked the %s (split stacks combined).'):format(BAG_LABEL[bagkey]:lower()))
+        reply(to, true, ('Sorted the %s (split stacks combined).'):format(BAG_LABEL[bagkey]:lower()))
     end
 
     local function handle_drop(to, bagkey, slot, id, count)
@@ -3210,7 +3210,7 @@ local pv = {};
         U.title = k(label())
         U.x = k(label())
         U.sort = k(label())
-        U.sort:text(cs({110, 175, 255}) .. 'Stack' .. '\\cr')
+        U.sort:text(cs({110, 175, 255}) .. (st.game_order and 'Sort' or 'Stack') .. '\\cr')   -- (the window shows the game's Auto sort order)
         for _, bk in ipairs(BAG_ORDER) do U.tabs[#U.tabs + 1] = {bag = bk, t = k(label())} end
         for _, bk in ipairs(MH_ORDER) do U.tabs[#U.tabs + 1] = {bag = bk, t = k(label())} end
         U.tabs[#U.tabs + 1] = {bag = 'wardrobes', wide = true, t = k(label())}   -- one tab, a list of wardrobes when clicked
