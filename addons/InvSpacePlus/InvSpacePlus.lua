@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.26.0'
+_addon.version = '1.27.0'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -1866,6 +1866,7 @@ local pv = {};
     end
     BAG_ID.recycle, BAG_LABEL.recycle = 17, 'Recycle Bin'    -- what you dropped, until you zone (items can only come out)
     local mh_of = {}                -- which Mog House bags each character can use now (each tells the window asking it)
+    local bc_of = {}             -- character -> bag -> {count, max}, sent with each list
     -- towns with a Nomad Moogle, which opens the safe, safe 2 and locker (never the storage) to someone
     -- standing next to it, as the game's own menu does: Selbina, Mhaura, Rabao, Kazham, Norg,
     -- Tavnazian Safehold, Nashmau
@@ -2018,6 +2019,23 @@ local pv = {};
             send(to, ('isp l %s %s %s %s %d %d %d %d %s'):format(to, me, bagkey, reqid, p, parts,
                 info.count or #list, info.max or items.max or 0, #chunk > 0 and table.concat(chunk, ';') or '-'))
         end
+        -- and how full each of its bags is, for the tabs and Move to:
+        local bi, t = windower.ffxi.get_bag_info() or {}, {}
+        for bk in pairs(BAG_ID) do
+            local c, mx = nil, nil
+            local inf = bi[bk]
+            if demo or not (inf and inf.max) then
+                local _, its = current(bk)
+                if type(its) == 'table' then
+                    c, mx = 0, its.max or 0
+                    for slot = 1, mx do local it = its[slot]; if type(it) == 'table' and (it.id or 0) > 0 then c = c + 1 end end
+                end
+            else
+                c, mx = inf.count or 0, inf.max
+            end
+            if c and mx and mx > 0 then t[#t + 1] = ('%s:%d:%d'):format(bk, c, mx) end
+        end
+        send(to, ('isp bc %s %s %s'):format(to, me, #t > 0 and table.concat(t, ',') or '-'))
     end
 
     -- While another window (or this one) shows one of this character's bags, the bag is checked once a
@@ -2563,6 +2581,18 @@ local pv = {};
     local w = {open = false}        -- target, bag, req, items, max, count, marked, junk_mark, status
     function pv.render_if_open() if w.open then pv.render() end end
     local pop = nil                 -- a small right-click list: {x, y, entries = {{text, act}}}
+    -- how full one of the shown character's bags is: {count, max}, or nil if not known yet
+    local function bag_fill(name, bk)
+        if w.target == name and w.bag == bk and w.max and w.max > 0 then return {w.count or 0, w.max} end
+        local t = bc_of[name] and bc_of[name][bk]
+        if t then return t end
+        for _, wd in ipairs(wd_of[name] or {}) do if wd[1] == bk then return {wd[2], wd[3]} end end
+        return nil
+    end
+    local function fill_col(f)
+        if f[1] >= f[2] then return RED elseif f[1] >= f[2] * 0.9 then return ORANGE end
+        return GREY
+    end
     local P = nil                   -- the pop-up's objects
     local U = nil                   -- the window's objects
     local reqn = 0
@@ -2853,8 +2883,21 @@ local pv = {};
         local hw = help_w[hfs] or (text_cw[hfs] and math.ceil(#plain(U.help:text()) * text_cw[hfs])) or 0
         local ntabs = 0
         for _, tb in ipairs(U.tabs) do if not tb.off then ntabs = ntabs + (tb.wide and 1.7 or 1) end end
-        local width = math.max(bw * 2 + p * 2 + grid_w, math.floor(z.ms * 26), bw * 2 + p * 4 + hw,
-            bw * 2 + p * 2 + math.floor(z.ms * 4.6) * ntabs + math.floor(z.ms * 2))
+        local width = math.max(bw * 2 + p * 2 + grid_w, math.floor(z.ms * 26), bw * 2 + p * 4 + hw)
+        -- the tabs, each as wide as its name and count plus a gap; onto a second line if they don't fit
+        local tcw = text_cw[fs] or fs * 0.62
+        local tavail = width - bw * 2 - p * 2
+        local trow_x, trows = 0, 1
+        U.tab_ws = {}
+        for i, tb in ipairs(U.tabs) do
+            if not tb.off then
+                local tw = math.ceil((#plain(tb.t:text()) + 4) * tcw)
+                if trow_x > 0 and trow_x + tw > tavail then trows, trow_x = trows + 1, 0 end
+                U.tab_ws[i] = tw
+                trow_x = trow_x + tw
+            end
+        end
+        tabs_h = mh * trows
         local height = bw * 2 + th + p + tabs_h + p + grid_h + p + foot_h + p
 
         local ws = windower.get_windower_settings()
@@ -2938,14 +2981,15 @@ local pv = {};
         els[#els + 1] = {kind = 'x', x = x + width - bw - th, y = iy, w = th, h = th}
         local tx = ix + p
         local ty = iy + th + math.floor(p / 2)
-        for _, tb in ipairs(U.tabs) do
-            local tw = math.floor(z.ms * (tb.wide and 7.6 or 4.6))
-            tb.t:font(st.font); tb.t:size(fs); place_text(tb.t, tx, ty, tabs_h, fs)
+        for i, tb in ipairs(U.tabs) do
+            local tw = U.tab_ws[i] or math.floor(z.ms * 4.6)
+            if not tb.off and tx > ix + p and tx + tw > ix + p + (width - bw * 2 - p * 2) then tx, ty = ix + p, ty + mh end
+            tb.t:font(st.font); tb.t:size(fs); place_text(tb.t, tx, ty, mh, fs)
             if tb.off then
                 if tb.t:text() ~= '' then tb.t:text('') end      -- kept (empty), so it shows at once next time
             else
                 tb.t:show()
-                els[#els + 1] = {kind = 'tab', x = tx, y = ty, w = tw, h = tabs_h, bag = tb.bag}
+                els[#els + 1] = {kind = 'tab', x = tx, y = ty, w = tw, h = mh, bag = tb.bag}
                 tx = tx + tw
             end
         end
@@ -3139,7 +3183,9 @@ local pv = {};
                 tb.off = not st.wardrobes or n == 0
                 lab, on = ('Wardrobes (%d)'):format(n), WARD_BAG[w.bag] and not listing
             end
-            local want = tb.off and '' or (cs(on and GOLD or TEAL) .. (on and ('[' .. lab .. ']') or lab) .. '\\cr')
+            local f = tb.bag ~= 'wardrobes' and bag_fill(w.target, tb.bag)
+            local cnt = f and (' ' .. cs(fill_col(f)) .. ('%d/%d'):format(f[1], f[2]) .. '\\cr') or ''
+            local want = tb.off and '' or (cs(on and GOLD or TEAL) .. (on and ('[' .. lab .. ']') or lab) .. '\\cr' .. cnt)
             if tb.t:text() ~= want then tb.t:text(want) end
         end
         U.note_on = not listing and (not w.items or #items == 0)
@@ -3509,7 +3555,9 @@ local pv = {};
             end
             for _, bk in ipairs(bags_for(w.target)) do
                 if bk ~= w.bag then
-                    e[#e + 1] = {text = '  ' .. BAG_LABEL[bk], act = function(n) ask_move(it, bk, n) end}
+                    local f = bag_fill(w.target, bk)
+                    local room = f and (f[1] >= f[2] and ('  %d/%d  full'):format(f[1], f[2]) or ('  %d/%d  (%d free)'):format(f[1], f[2], f[2] - f[1])) or ''
+                    e[#e + 1] = {text = '  ' .. BAG_LABEL[bk] .. room, act = function(n) ask_move(it, bk, n) end}
                 end
             end
             e[#e + 1] = {sep = true}                    -- every character moves its copies into this kind of bag
@@ -3882,6 +3930,16 @@ local pv = {};
         local gto, gid, gbag, gw = m:match('^isp g %* (%S+) (%d+) (%w+) ([w%-])$')
         if gto then                                                              -- every window gathers its own copies
             if BAG_ID[gbag] then handle_gather(gto, tonumber(gid), gbag, gw == 'w') end
+            return true
+        end
+        local cto, cfrom, cv = m:match('^isp bc (%S+) (%S+) (%S+)$')
+        if cto then                                                              -- how full the owner's bags are
+            if cto == me then
+                local t = {}
+                for bk, c, mx in cv:gmatch('(%w+):(%d+):(%d+)') do t[bk] = {tonumber(c), tonumber(mx)} end
+                bc_of[cfrom] = t
+                if w.open and w.target == cfrom and not pop then pv.render() end
+            end
             return true
         end
         local wto, wfrom, wv = m:match('^isp wd (%S+) (%S+) (%S+)$')
