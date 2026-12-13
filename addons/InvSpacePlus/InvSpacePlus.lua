@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.28.3'
+_addon.version = '1.29.0'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -203,6 +203,7 @@ local defaults = {
     others_show = 'free',       -- free | used
     anon = false,               -- show made-up names for characters (for videos and screenshots)
     wardrobes = false,          -- the bag window also shows a "Wardrobes" tab (view, move, drop, toss junk)
+    move_fx = 'whoosh',         -- the effect when an item is moved from the bag window: whoosh, warp, fly or off
     autotoss = false,           -- junk that arrives is dropped by itself (never protected or Rare/Ex items)
     autotoss_all = false,       -- ...from every carried bag (satchel, sack, case, wardrobes too), not just the inventory
     share_lists = false,        -- the junk and protect lists are the same on all your characters
@@ -291,6 +292,7 @@ local function sanitize()
     st.menu.scale = math.max(0.6, math.min(1.8, tonumber(st.menu.scale) or 1))
     st.peerwin.scale = math.max(0.6, math.min(1.8, tonumber(st.peerwin.scale) or 1))
     st.size = math.max(14, math.min(60, st.size))
+    if st.move_fx ~= 'whoosh' and st.move_fx ~= 'warp' and st.move_fx ~= 'fly' and st.move_fx ~= 'off' then st.move_fx = 'whoosh' end
     for _, b in pairs(st.cur_boxes) do b.size = math.max(14, math.min(60, tonumber(b.size) or st.size)) end
 end
 
@@ -1279,6 +1281,12 @@ local function menu_entries()
     opt(2, 'Other characters\' inventory (above)', 'others')
     opt(2, 'Hide names (for videos)', 'anon')
     opt(2, 'Wardrobes tab in the bag window', 'wardrobes')
+    do
+        local FX_NAME = {whoosh = 'Whoosh', warp = 'Warp swirl', fly = 'Fly to the tab', off = 'Off'}
+        local FX_NEXT = {whoosh = 'warp', warp = 'fly', fly = 'off', off = 'whoosh'}
+        add(2, {kind = 'act', text = 'Move effect: ' .. FX_NAME[st.move_fx or 'whoosh'] .. '  (click to change)', keep_panel = true, restructure = true,
+            act = function() st.move_fx = FX_NEXT[st.move_fx or 'whoosh'] or 'whoosh'; save() end})
+    end
     add(2, {kind = 'check', text = 'Auto-toss junk when it arrives', on = function() return st.autotoss == true end,
         act = function() st.autotoss = not st.autotoss; if st.autotoss and hooks.treasury_check then hooks.treasury_check() end end})
     opt(2, '  ...from every carried bag, not just the inventory', 'autotoss_all')
@@ -3185,6 +3193,20 @@ local pv = {};
             o:path(ICONS .. 'poof/poof_' .. i .. '.png')
             U.poof[i] = o
         end
+        U.warp = {}
+        for i = 1, POOF_FRAMES do
+            local o = k(picture())
+            o:path(ICONS .. 'warp/warp_' .. i .. '.png')
+            U.warp[i] = o
+        end
+        -- the move effects' text pieces (text, so they show over the window's background anywhere):
+        -- shown (empty) from the start, so Windower is already drawing them when an effect starts
+        U.fx_streak = {}
+        for i = 1, 5 do U.fx_streak[i] = k(slab()) end
+        U.fx_name = k(label()); U.fx_name:show()
+        U.fx_tag = k(label()); U.fx_tag:show()
+        U.fx_tag:bg_visible(true); U.fx_tag:bg_alpha(0); U.fx_tag:pad(3)
+        U.fx_plus = k(label()); U.fx_plus:show()
         U.refresh:text(cs(TEAL) .. 'Refresh' .. '\\cr')
     end
 
@@ -3227,7 +3249,8 @@ local pv = {};
             end
             local f = tb.bag ~= 'wardrobes' and bag_fill(w.target, tb.bag)
             local cnt = f and (' ' .. cs(fill_col(f)) .. ('%d/%d'):format(f[1], f[2]) .. '\\cr') or ''
-            local want = tb.off and '' or (cs(on and GOLD or TEAL) .. (on and ('[' .. lab .. ']') or lab) .. '\\cr' .. cnt)
+            local lit = w.fx and w.fx.flash and (w.fx.bag == tb.bag or (tb.bag == 'wardrobes' and WARD_BAG[w.fx.bag]))
+            local want = tb.off and '' or (cs((on or lit) and GOLD or TEAL) .. (on and ('[' .. lab .. ']') or lab) .. '\\cr' .. cnt)
             if tb.t:text() ~= want then tb.t:text(want) end
         end
         U.note_on = not listing and (not w.items or #items == 0)
@@ -3412,15 +3435,16 @@ local pv = {};
         if w.poof and U and U.poof then                 -- the drop animation
             local pf = w.poof
             local f = math.floor((os.clock() - pf.t0) / POOF_STEP) + 1
+            local frames = pf.frames or U.poof
             if f > POOF_FRAMES or not w.open then
                 -- the list's background closes the gap again, but Windower takes a frame or two to redraw it,
                 -- so the pieces that filled the gap stay a moment longer (same colour, underneath): no flash
                 w.poof = nil
-                for _, o in ipairs(U.poof) do o:hide() end
+                for _, o in ipairs(frames) do o:hide() end
                 w.poof_tail = w.open and {col = pf.col, ends = os.clock() + 0.5} or nil
                 if w.open then pv.render() end           -- (closes the list up over the dropped item)
             elseif pf.x then
-                for i, o in ipairs(U.poof) do
+                for i, o in ipairs(frames) do
                     if i == f then o:pos(pf.x, pf.y); o:size(pf.s, pf.s); o:show() else o:hide() end
                 end
             end
@@ -3431,6 +3455,7 @@ local pv = {};
             if U.poof_back then U.poof_back:hide() end
             if U.cols[c] and U.cols[c].area2 then U.cols[c].area2:hide() end
         end
+        if w.fx and U then pv.fx_tick() end              -- a move effect
         if U and U.veiled then pv.align_frames = math.max(pv.align_frames or 0, 1) end   -- measure until it can be shown
         retire_tick()
         if U and U.fresh then                           -- never holds the pictures back for more than ~1.5 s
@@ -3541,9 +3566,110 @@ local pv = {};
         pv.pop_build()
     end
 
+    -- Move effects, when an item is moved from this window: "whoosh" (its name speeds off with a streak),
+    -- "warp" (a swirl takes it), "fly" (a name tag arcs up into the bag's tab). With each, the bag's tab
+    -- flashes gold and "+N" floats up next to it; a whole stack then leaves the list straight away.
+    local FX_LEN = 0.6
+    local function fx_clear()
+        if not U or not U.fx_name then return end
+        U.fx_name:text(''); U.fx_tag:text(''); U.fx_tag:bg_alpha(0); U.fx_plus:text('')
+        for _, o in ipairs(U.fx_streak) do o:hide() end
+    end
+    local function fx_start(it, bk, n)
+        if not U or not U.fx_name or (st.move_fx or 'whoosh') == 'off' then return end
+        for _, r in ipairs(U.rows) do
+            if r.it and r.it.slot == it.slot and r.it.id == it.id and r.x then
+                local tab
+                for _, e in ipairs(els) do
+                    if e.kind == 'tab' and (e.bag == bk or (e.bag == 'wardrobes' and WARD_BAG[bk])) then tab = e end
+                end
+                local full = n >= (it.count or 1)
+                fx_clear()
+                w.fx = {kind = st.move_fx, t0 = os.clock(), x0 = U.cols[r.col].tx, y0 = r.y, h = r.h, col = r.col, row = r.row,
+                    name = (item_name(it.id) or '?') .. (n > 1 and (' x' .. n) or ''), n = n, bag = bk, tab = tab, full = full}
+                if full then
+                    w.gone = {target = w.target, bag = w.bag, slot = it.slot, id = it.id, ends = os.clock() + 4}
+                    r.t:text(''); r.last = ''; r.icon:hide()
+                end
+                if st.move_fx == 'warp' then                -- the swirl: pictures, in a gap like the poof's
+                    if w.poof_tail and U.cols[w.poof_tail.col] then U.cols[w.poof_tail.col].area2:hide() end
+                    w.poof_tail = nil
+                    w.poof = {col = r.col, row = r.row, t0 = os.clock(), frames = U.warp}
+                    layout()
+                end
+                return
+            end
+        end
+    end
+    function pv.fx_tick()
+        local fx = w.fx
+        local p = (os.clock() - fx.t0) / FX_LEN
+        if p >= 1.8 or not w.open then
+            w.fx = nil
+            fx_clear()
+            if w.open then pv.decorate(); if fx.full and not w.poof then pv.render() end end
+            return
+        end
+        local z = sizes()
+        local mh, fs = z.mh, z.fs
+        -- the effect itself
+        if p <= 1 then
+            if fx.kind == 'whoosh' then
+                local e = p * p
+                local dx = math.floor(e * mh * 11)
+                local a = math.floor(255 * (1 - p))
+                U.fx_name:font(st.font); U.fx_name:size(fs)
+                U.fx_name:text(cs({235, 235, 235}) .. fx.name .. '\\cr'); U.fx_name:alpha(a); U.fx_name:stroke_alpha(math.floor(a * 0.8))
+                place_text(U.fx_name, fx.x0 + dx, fx.y0, fx.h, fs)
+                local sw = math.floor(mh * 0.7)
+                for k2, o in ipairs(U.fx_streak) do
+                    local sx = fx.x0 + dx - k2 * (sw + 2)
+                    if sx > fx.x0 - mh then
+                        slab_put(o, sx, fx.y0 + math.floor(fx.h * 0.38), sw, math.max(2, math.floor(fx.h * 0.24)), TEAL, math.floor(170 * (1 - p) * (1 - k2 / 6)))
+                    else
+                        o:hide()
+                    end
+                end
+            elseif fx.kind == 'warp' then
+                local keep = math.max(0, math.ceil(#fx.name * (1 - p * 1.3)))
+                local a = math.floor(255 * math.max(0, 1 - p * 1.2))
+                U.fx_name:font(st.font); U.fx_name:size(fs)
+                U.fx_name:text(keep > 0 and (cs({200, 220, 255}) .. fx.name:sub(1, keep) .. '\\cr') or '')
+                U.fx_name:alpha(a); U.fx_name:stroke_alpha(math.floor(a * 0.8))
+                place_text(U.fx_name, fx.x0, fx.y0, fx.h, fs)
+            elseif fx.kind == 'fly' and fx.tab then
+                local e = 1 - (1 - p) * (1 - p)
+                local tx, ty = fx.tab.x + math.floor(fx.tab.w * 0.25), fx.tab.y
+                local x = fx.x0 + (tx - fx.x0) * e
+                local y = fx.y0 + (ty - fx.y0) * e - mh * 3 * math.sin(p * math.pi)
+                local a = p > 0.85 and math.floor(255 * (1 - (p - 0.85) / 0.15)) or 255
+                U.fx_tag:font(st.font); U.fx_tag:size(math.max(6, math.floor(fs * (1 - 0.35 * p))))
+                U.fx_tag:text(cs({235, 235, 235}) .. fx.name .. '\\cr')
+                U.fx_tag:bg_color(40, 110, 150); U.fx_tag:bg_alpha(math.floor(a * 0.9))
+                U.fx_tag:alpha(a); U.fx_tag:stroke_alpha(math.floor(a * 0.6))
+                U.fx_tag:pos(math.floor(x), math.floor(y))
+            end
+        elseif not fx.ended then
+            fx.ended = true
+            U.fx_name:text(''); U.fx_tag:text(''); U.fx_tag:bg_alpha(0)
+            for _, o in ipairs(U.fx_streak) do o:hide() end
+        end
+        -- the bag's tab flashes, and "+N" floats up beside it
+        local flash = p >= 0.45 and p <= 1.2
+        if flash ~= fx.flash then fx.flash = flash; pv.decorate() end
+        if fx.tab and p >= 0.55 then
+            local q = (p - 0.55) / 1.25
+            local a = math.floor(255 * math.max(0, 1 - q))
+            U.fx_plus:font(st.font); U.fx_plus:size(fs + 2)
+            U.fx_plus:text(cs(GOLD) .. '+' .. fx.n .. '\\cr'); U.fx_plus:alpha(a); U.fx_plus:stroke_alpha(math.floor(a * 0.8))
+            U.fx_plus:pos(fx.tab.x + fx.tab.w - math.floor(mh * 0.6), fx.tab.y - math.floor(q * mh * 0.9))
+        end
+    end
+
     local function ask_move(it, bk, n)
         w.marked = nil
         n = math.max(1, math.min(n or it.count, it.count))
+        fx_start(it, bk, n)
         if demo then set_status(true, 'Demo: nothing is moved.'); return pv.decorate() end
         set_status(true, ('Asking %s to move %s x%d to the %s...'):format(shown_name(w.target), item_name(it.id), n, BAG_LABEL[bk]:lower()))
         send(w.target, ('isp m %s %s %s %d %d %d %s %d'):format(me, w.target, w.bag, it.slot, it.id, it.count, bk, n))
@@ -4696,6 +4822,11 @@ windower.register_event('addon command', function(cmd, ...)
         msg('Auto-toss junk: ' .. onoff(st.autotoss) .. (st.autotoss and (st.autotoss_all and ' (every carried bag)' or ' (inventory only)') or '')
             .. (st.autotoss and '. Only junk that arrives from now on; protected and Rare/Ex items are never tossed.' or ''))
         return
+
+    elseif cmd == 'movefx' or cmd == 'moveeffect' then
+        local NEXT = {whoosh = 'warp', warp = 'fly', fly = 'off', off = 'whoosh'}
+        if v == 'whoosh' or v == 'warp' or v == 'fly' or v == 'off' then st.move_fx = v else st.move_fx = NEXT[st.move_fx or 'whoosh'] end
+        msg('Move effect: ' .. st.move_fx .. '  (whoosh | warp | fly | off)')
 
     elseif cmd == 'wardrobes' or cmd == 'wardrobe' then
         st.wardrobes = toggle(st.wardrobes, v)
