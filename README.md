@@ -58,10 +58,10 @@ The wyvern pictures are included and work straight away. To use your own, replac
 
 A compact bar for Temenos and Apollyon: one square per floor data card (gold once every character has it; point at one to see who's missing it), and each character's card count and live data bar from the game's own bar. Double-click it for the full grid with the card icons.
 
-- When a ??? loads near you, a card shows the distance and direction and pulses gold, faster as you get closer. It lists who still needs this week's Temenos / Apollyon Code, and turns grey once everyone has it
+- When a ??? loads near you, a card shows the distance and direction and pulses gold, faster as you get closer. It lists who still needs this week's Temenos / Apollyon Code; once everyone has it you just get a chat line instead
 - Auto-targets the ??? when you're close and not fighting; `//ls go` runs you to it
 - Animated Aern, Ultima, Spheroid and Omega in the corners, rendered from the game's models; 31 themes; drag anytime, Ctrl + mouse wheel to resize
-- Load it on every character: each window reports its own cards, Code and data bar to the others. Settings are saved per character
+- Load it on every character: each window reports its own cards, Code and data bar to the others. `//ls main` shows it on one character only. Settings are saved per character
 
 ![The ??? card](previews/limbusscout_qqq.gif)
 

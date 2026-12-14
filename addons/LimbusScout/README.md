@@ -2,7 +2,7 @@
 
 A helper for the new Limbus (Temenos and Apollyon): which floor data cards each of your characters has, how far along each one is on the current floor's data bar, and where the ??? is, with who still needs this week's Code from it.
 
-Load it on every character you bring in. Each window reports its own cards, Code and data bar to the others.
+Load it on every character you bring in. Each window reports its own cards, Code and data bar to the others. If you only want to see it on one character, type `//ls main` there: the other windows hide the bar, the card and the alerts, and keep reporting in the background.
 
 ## The data card bar
 
@@ -21,7 +21,7 @@ Card counts: Temenos North, West and East F1-4, Central F1-3; Apollyon NW 1-5, S
 When a ??? loads near you, a card shows the distance and direction. Its border and glow pulse gold, faster the closer you get.
 
 - The bottom line lists who still needs this week's Temenos / Apollyon Code. A character is marked when the Code lands in their bags, and stays marked after using it on the chest, until the weekly reset (conquest tally, Sunday 00:00 JST).
-- Once everyone has it, the card turns grey and says you can skip it.
+- Once everyone has it, the card doesn't show at all: you just get one chat line saying the ??? is nearby and everyone already has this week's Code.
 - Within 20 yalms and not fighting, it puts your cursor on the ??? once (not for a character who already has this week's Code).
 - `//ls go` runs you to it in a straight line and stops when you arrive or get stuck.
 
@@ -39,6 +39,7 @@ It only sees a ??? once the game has loaded it near you. It doesn't scan the zon
 | `//ls range <yalms>` | auto-target distance (default 20) |
 | `//ls box` | show/hide the ??? card |
 | `//ls test` | show the ??? card for 10 seconds, to place it |
+| `//ls main` | only this character shows the bar, card and alerts; `//ls main <name>` picks another, `//ls main all` shows them everywhere |
 | `//ls code` | who has this week's Code; `//ls code reset` clears this character's mark |
 | `//ls bar` | show/hide the data bar |
 | `//ls bar size <n>` / `bar reset` | bar size / put it back in the middle |

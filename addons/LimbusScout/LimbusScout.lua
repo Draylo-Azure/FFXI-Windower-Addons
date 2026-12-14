@@ -50,17 +50,19 @@ LimbusScout on every character for their rows to show.
   //ls record       records what the game sends while you fight, to
                    data/record_<name>.txt (for working out new game messages)
   //ls demo         made-up characters and cards (for testing and screenshots)
+  //ls main         only this character shows the bar, the ??? card and alerts
+                   (the others keep reporting); //ls main <name>, //ls main all
   //ls code         who has this week's Temenos / Apollyon Code (from the ???);
                    //ls code reset clears this character's mark
   The ??? card pulses gold, faster as you get closer, and lists who still needs
   this week's Code (reset: conquest tally, Sunday 00:00 JST). Once everyone has it,
-  it turns grey and stops pulsing, and stops auto-targeting.
+  there's just a chat line and no card, and it stops auto-targeting.
   Drag the bar or the ??? box anywhere with the mouse.
 ]]
 
 _addon.name     = 'LimbusScout'
 _addon.author   = 'Draylo'
-_addon.version  = '1.7'
+_addon.version  = '1.8'
 _addon.commands = {'limbusscout', 'ls'}
 
 local config  = require('config')
@@ -74,6 +76,7 @@ local defaults = {
     target_range = 20,
     stop_at = 3,
     show_box = true,
+    main = '',              -- //ls main: only this character shows the bar, card and alerts ('' = all)
     debug = false,
     box = {pos = {x = 400, y = 250}, scale = 1},
     -- when this character last got a Temenos / Apollyon Code (os.time); one a week
@@ -87,7 +90,8 @@ local defaults = {
 -- windows never write over each other. The first time, the old shared
 -- data/settings.xml is copied in.
 local settings
-local QB = {}             -- the ??? card (drawn further down)
+local QB = {shown_here = function() return true end, all_have = function() return false end,
+            code_line = function() return nil end}   -- the ??? card (filled in further down)
 local function load_settings()
     local p = windower.ffxi.get_player()
     if not (windower.ffxi.get_info().logged_in and p and p.name) then return config.load(defaults) end
@@ -236,7 +240,7 @@ windower.register_event('prerender', function()
     if not me then QB.hide() return end
 
     if now < test_until then
-        QB.show({dist = 6 + (test_until - now) * 2.5, dir = 'ahead-right (NE)'})   -- walks closer
+        QB.show({dist = 6 + (test_until - now) * 2.5, dir = 'ahead-right (NE)', test = true})   -- walks closer
         return
     end
 
@@ -280,11 +284,17 @@ windower.register_event('prerender', function()
     end
 
     local tag = hidden and ' (not targetable yet)' or ''
-    if not announced[q.id] then
+    local showing = QB.shown_here()
+    local all_have = QB.all_have()
+    if showing and not announced[q.id] then
         announced[q.id] = true
         windower.send_ipc_message('ls|seen|' .. q.id)
-        windower.add_to_chat(167, ('[LimbusScout] ??? nearby%s! %.1fy %s (%s). %s')
-            :format(tag, d, side_of(me, q), compass_of(me, q), QB.code_line and QB.code_line() or '//ls go to run to it.'))
+        if all_have then
+            windower.add_to_chat(207, ('[LimbusScout] ??? nearby (%.1fy %s) - %s'):format(d, compass_of(me, q), QB.code_line()))
+        else
+            windower.add_to_chat(167, ('[LimbusScout] ??? nearby%s! %.1fy %s (%s). %s')
+                :format(tag, d, side_of(me, q), compass_of(me, q), QB.code_line() or '//ls go to run to it.'))
+        end
     end
 
     local player = windower.ffxi.get_player()
@@ -295,7 +305,8 @@ windower.register_event('prerender', function()
         set_target(q)
     end
 
-    if settings.show_box then QB.show({dist = d, dir = ('%s (%s)'):format(side_of(me, q), compass_of(me, q)), hidden = hidden})
+    if settings.show_box and showing and not all_have then
+        QB.show({dist = d, dir = ('%s (%s)'):format(side_of(me, q), compass_of(me, q)), hidden = hidden})
     else QB.hide() end
 end)
 
@@ -936,7 +947,7 @@ bar_tick = function(now)
         elseif now - B.sent_t > 10 then send_mine() end
     end
     local set_name, chars = current()
-    if not settings.bar.show or not set_name or in_cs or not p then hide_bar(); return end
+    if not settings.bar.show or not set_name or in_cs or not p or not (B.demo or QB.shown_here()) then hide_bar(); return end
     local sig = set_name .. '|' .. settings.bar.size
     for _, g in ipairs(DATA_SETS[set_name]) do sig = sig .. ',' .. floors(g[2]) end
     for _, c in ipairs(chars) do sig = sig .. '|' .. c.name end
@@ -1166,6 +1177,16 @@ local function needs(set_name)
     return list, #chars
 end
 
+QB.shown_here = function()
+    local m = tostring(settings.main or '')
+    return m == '' or (my_name() or ''):lower() == m:lower()
+end
+QB.all_have = function()
+    local set_name = ZONE_SET[my_zone()]
+    if not set_name then return false end
+    local list = needs(set_name)
+    return list ~= nil and #list == 0
+end
 QB.i_have_code = function()
     local set_name = ZONE_SET[my_zone()]
     return set_name and my_codes()[set_name] or false
@@ -1286,6 +1307,7 @@ QB.tick = function(now)
     if not settings then return end
     if now - Q.scan_t > 15 and windower.ffxi.get_player() then Q.scan_t = now; scan_codes() end
     if not Q.state then return end
+    if not Q.state.test and not QB.shown_here() then QB.hide(); return end
     q_draw(now)
 end
 
@@ -1335,6 +1357,8 @@ windower.register_event('ipc message', function(msg)
     end
     local pn, pv = msg:match('^ls|prog|(%a+)|(%d+)$')
     if pn then B.prog[pn] = {pct = tonumber(pv), t = os.clock()}; B.dirty = true; return end
+    local mn = msg:match('^ls|main|(%a*)$')
+    if mn then settings.main = mn; settings:save(); B.dirty = true; return end
     local cn, ct, ca = msg:match('^ls|code|(%a+)|(%d)|(%d)$')
     if cn then Q.codes[cn] = {Temenos = ct == '1', Apollyon = ca == '1', t = os.clock()}; return end
     if msg == 'ls|who' then send_mine(); send_codes(); return end
@@ -1439,6 +1463,15 @@ windower.register_event('addon command', function(cmd, arg, arg2)
             for _, k in ipairs({'north', 'west', 'east', 'central', 'nw', 'sw', 'ne', 'se'}) do t[#t + 1] = k .. ' ' .. floors(k) end
             chat('Cards per part: ' .. table.concat(t, ', ') .. '.  //ls floors <part> <n>')
         end
+    elseif cmd == 'main' then
+        local a = (arg or ''):lower()
+        if a == 'all' or a == 'off' then settings.main = ''
+        elseif a ~= '' then settings.main = arg:sub(1, 1):upper() .. arg:sub(2):lower()
+        else settings.main = my_name() or '' end
+        settings:save(); B.dirty = true
+        windower.send_ipc_message('ls|main|' .. settings.main)
+        if settings.main == '' then chat('Every window shows the bar, the ??? card and alerts again.')
+        else chat(('Only %s shows the bar, the ??? card and alerts; the other windows keep reporting in the background. //ls main all to undo.'):format(settings.main)) end
     elseif cmd == 'code' or cmd == 'codes' then
         if (arg or ''):lower() == 'reset' then
             settings.code = {temenos = 0, apollyon = 0}; settings:save(); send_codes()
