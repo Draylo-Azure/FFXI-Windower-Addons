@@ -90,7 +90,7 @@ LimbusScout on every character for their rows to show.
 
 _addon.name     = 'LimbusScout'
 _addon.author   = 'Draylo'
-_addon.version  = '1.18'
+_addon.version  = '1.19'
 _addon.commands = {'limbusscout', 'ls'}
 
 local config  = require('config')
@@ -647,6 +647,9 @@ local function build(set_name, chars)
     C.mat_n = keepc(label(math.max(6, fs - 1)))
     C.selbg = keepc(rect(255, 210, 90, 40))                   -- the part you're in: a faint fill and a gold frame
     C.sel = {keepc(rect(255, 210, 90)), keepc(rect(255, 210, 90)), keepc(rect(255, 210, 90)), keepc(rect(255, 210, 90))}
+    C.fl_ul = keepc(rect(235, 60, 60, 255))                   -- the floor you're on: a red line under its square
+    C.fl_n = keepc(texts.new('', {pos = {x = 0, y = 0}, text = {font = 'Arial', size = math.max(6, fs - 1), stroke = {width = 0}},
+        bg = {alpha = 235, red = 30, green = 12, blue = 12, visible = true}, flags = {draggable = false, bold = true}, padding = 0}))   -- and its number above it
     for gi = 1, #DATA_SETS[set_name] do C.letters[gi] = keepc(label(math.max(6, fs - 1))) end
     for ci = 1, #ui.cols do C.pips[ci] = keepc(rect(50, 54, 66, 255)) end
     for ri = 1, #chars do
@@ -695,6 +698,17 @@ local function current_part(set_name)
     end
     for gi, g in ipairs(DATA_SETS[set_name] or {}) do if g[2] == key then return gi end end
     return nil
+end
+
+-- the floor you're on (1, 2, ...) in the part you're in, or nil
+local function current_floor(set_name)
+    if B.demo then return 2 end
+    local fl = tonumber((B.floor_name or ''):lower():match('f(%d)'))
+    if not fl and MAP and MAP.where then
+        local k = MAP.where()
+        fl = k and tonumber(k:match('^T[NWEC](%d)$') or k:match('^A[NS][EW](%d)$'))
+    end
+    return fl
 end
 
 local function hide_bar()
@@ -852,6 +866,8 @@ local function draw_compact(set_name, chars)
     C.hl:hide()
     local cur = current_part(set_name)
     C.selbg:hide(); for _, e in ipairs(C.sel) do e:hide() end
+    C.fl_ul:hide(); C.fl_n:hide()
+    local cur_fl = cur and current_floor(set_name)
     for gi, g in ipairs(DATA_SETS[set_name]) do
         local le = C.letters[gi]
         local gx0 = px
@@ -869,6 +885,13 @@ local function draw_compact(set_name, chars)
             else pip:color(empty[1], empty[2], empty[3]) end
             if hov == #hit + 1 then place(C.hl, px - 1, py - 1, ps + 2, ps + 2) end
             place(pip, px, py, ps, ps)
+            if gi == cur and k == cur_fl then
+                place(C.fl_ul, px - 1, py + ps + 1, ps + 2, 2)
+                -- the number sits on the top of the gold frame, on its own dark patch
+                local nfs2 = math.max(6, nfs - 1)
+                C.fl_n:size(nfs2); C.fl_n:text(tostring(k)); C.fl_n:color(255, 110, 100)
+                place(C.fl_n, px + ps / 2 - nfs2 * 0.4, math.max(y + 1, py - 3 - nfs2 * 0.8))
+            end
             hit[#hit + 1] = {x = px - 1, y = py - 2, w = ps + pg + 1, h = ps + 4, ci = ci, part = g[1], n = k, idx = #hit + 1}
             px = px + ps + pg
         end
