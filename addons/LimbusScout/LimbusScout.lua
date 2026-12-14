@@ -50,7 +50,8 @@ LimbusScout on every character for their rows to show.
   //ls record       records what the game sends while you fight, to
                    data/record_<name>.txt (for working out new game messages)
   //ls demo         made-up characters and cards (for testing and screenshots);
-                   //ls demo full = everyone has every card (the bar pulses, the chest opens)
+                   //ls demo full = everyone has every card (the bar pulses, the chest opens);
+                   //ls demo code = you hold a Code (the chest shows with no cards)
   //ls main         only this character shows the bar, the ??? card and alerts
                    (the others keep reporting); //ls main <name>, //ls main all
   Left of the zone name: how many more times you may collect data this week
@@ -65,7 +66,7 @@ LimbusScout on every character for their rows to show.
 
 _addon.name     = 'LimbusScout'
 _addon.author   = 'Draylo'
-_addon.version  = '1.11'
+_addon.version  = '1.12'
 _addon.commands = {'limbusscout', 'ls'}
 
 local config  = require('config')
@@ -97,6 +98,7 @@ local defaults = {
 local settings
 local QB = {shown_here = function() return true end, all_have = function() return false end,
             code_line = function() return nil end, left_text = function() return nil end,
+            holding_code = function() return false end,
             left_of = function() return nil end}   -- the ??? card (filled in further down)
 local function load_settings()
     local p = windower.ffxi.get_player()
@@ -653,8 +655,11 @@ local function draw_compact(set_name, chars)
     local line2_w = math.max(0, nchar * ew - math.floor(s * 0.7))
     local content_w = math.max(line1_w, line2_w)
     local btn_w = math.floor(fs * 1.6)
-    local cs = math.floor(H - 6)                                -- the chest, once every card is in
-    local W = pad + (mon and ms + pad or 0) + content_w + pad + (done and cs + pad or 0) + (mon and ms + pad or 0) + btn_w
+    -- the chest: once every card is in, or while this character holds an unused Code
+    local has_code = QB.holding_code(set_name)
+    local can_open = done or has_code
+    local cs = math.floor(H - 6)
+    local W = pad + (mon and ms + pad or 0) + content_w + pad + (can_open and cs + pad or 0) + (mon and ms + pad or 0) + btn_w
 
     local ws = windower.get_windower_settings()
     if settings.bar.x < 0 then settings.bar.x, settings.bar.y = math.floor((ws.ui_x_res - W) / 2), math.floor(ws.ui_y_res * 0.12) end
@@ -706,7 +711,8 @@ local function draw_compact(set_name, chars)
     local px = x0 + off1 + tw + pad + cw + pad * 2
     local py = y1 + math.floor((l1 - ps) / 2)
     local hit = {}
-    if left_txt then hit[1] = {x = x0 + off1 - lw0, y = y1, w = lw0, h = l1, left = true, idx = 1} end
+    if can_open then hit[#hit + 1] = {x = x0 + content_w + pad, y = y + 3, w = cs, h = cs, chest = true, idx = #hit + 1} end
+    if left_txt then hit[#hit + 1] = {x = x0 + off1 - lw0, y = y1, w = lw0, h = l1, left = true, idx = #hit + 1} end
     local ci = 0
     local hov = B.hover
     C.hl:hide()
@@ -771,7 +777,12 @@ local function draw_compact(set_name, chars)
     if hov and hit[hov] then
         local h = hit[hov]
         local txt
-        if h.left then
+        if h.chest then
+            local me = my_name() or 'You'
+            if done and has_code then txt = ('Every card is in, and %s holds the %s Code - two chests to open'):format(me, set_name)
+            elseif done then txt = 'Every card is in - open a chest'
+            else txt = ('%s holds the %s Code - it opens a chest'):format(me, set_name) end
+        elseif h.left then
             local me = my_name() or 'You'
             if left_n then txt = ('%s may collect data %d more time%s this week'):format(me, left_n, left_n == 1 and '' or 's')
             else txt = 'Times left to collect data this week: not known yet (shown after opening a chest)' end
@@ -804,13 +815,19 @@ local function draw_compact(set_name, chars)
         C.tip:color(255, 235, 190)
         local ty = h.char and (y + H + 2) or (y - math.floor(fs * 2.1))
         if ty < 0 then ty = y + H + 2 end
-        place(C.tip, h.x, ty)
+        local tx = h.x
+        if h.chest then                                         -- right-align next to the chest
+            local tw2 = C.tip:extents()
+            if not tw2 or tw2 <= 0 or C.tip:text() ~= ' ' .. txt .. ' ' then tw2 = #txt * fs * 0.62 end
+            tx = math.max(x, h.x + h.w - tw2)
+        end
+        place(C.tip, tx, ty)
     else
         C.tip:hide()
     end
 
     B.geo = {x = x, y = y, w = W, h = H, btn = {x = bx - 3, y = by - 2, w = btn_w + 4, h = fs * 1.6}, pips = hit}
-    if done then
+    if can_open then
         ui.done = {chest = {x = x0 + content_w + pad, y = y + 3, s = cs}}
     else
         ui.done = nil; ui.chest:hide(); ui.glow:hide()
@@ -906,7 +923,7 @@ local function draw(set_name, chars)
     place(ui.btn, bx, by)
     B.geo = {x = x, y = y, w = w, h = h, btn = {x = bx - 3, y = by - 2, w = btn_w + 4, h = fs * 1.6}}
     ui.chest:hide()
-    if done and #chars > 0 then ui.done = {} else ui.done = nil; ui.glow:hide() end
+    if (done and #chars > 0) or QB.holding_code(set_name) then ui.done = {} else ui.done = nil; ui.glow:hide() end
 
     if folded then
         for _, gr in ipairs(ui.groups) do gr.t:hide(); gr.line:hide() end
@@ -1213,11 +1230,18 @@ local function send_codes()
     local lt, la = QB.my_left('Temenos'), QB.my_left('Apollyon')
     windower.send_ipc_message(('ls|left|%s|%d|%d'):format(me, lt or -1, la or -1))
 end
+Q.hold = {}                 -- this character holds an unused Code right now (zone -> true)
 local function scan_codes()
     for zone, item in pairs(CODE_ITEM) do
-        if holding(item) then mark_got(CODE_KEY[zone]) end
+        local h = holding(item)
+        if h then mark_got(CODE_KEY[zone]) end
+        if (Q.hold[zone] or false) ~= h then Q.hold[zone] = h; B.dirty = true end
     end
     send_codes()
+end
+QB.holding_code = function(zone)
+    if B.demo then return B.demo == 'code' end
+    return Q.hold[zone] or false
 end
 -- backup: the chat line "Obtained temporary item: Temenos code."
 windower.register_event('incoming text', function(original)
@@ -1229,7 +1253,12 @@ windower.register_event('incoming text', function(original)
 end)
 windower.register_event('add item', function(bag, index, id, count)
     for zone, item in pairs(CODE_ITEM) do
-        if id == item then mark_got(CODE_KEY[zone]); send_codes(); B.dirty = true end
+        if id == item then mark_got(CODE_KEY[zone]); Q.hold[zone] = true; send_codes(); B.dirty = true end
+    end
+end)
+windower.register_event('remove item', function(bag, index, id, count)
+    for zone, item in pairs(CODE_ITEM) do
+        if id == item then Q.scan_t = -100 end                 -- check the bags again on the next frame
     end
 end)
 
@@ -1620,7 +1649,8 @@ windower.register_event('addon command', function(cmd, arg, arg2)
         settings.bar.monsters = not settings.bar.monsters; settings:save(); B.dirty = true
         chat('Corner monsters ' .. (settings.bar.monsters and 'on' or 'off') .. '.')
     elseif cmd == 'demo' then
-        if (arg or ''):lower() == 'full' then B.demo = (B.demo ~= 'full') and 'full' or false
+        local a = (arg or ''):lower()
+        if a == 'full' or a == 'code' then B.demo = (B.demo ~= a) and a or false
         else B.demo = not B.demo end
         B.sig = ''; B.dirty = true
         if B.demo then test_until = os.clock() + 15 end
