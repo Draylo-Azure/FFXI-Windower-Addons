@@ -229,6 +229,7 @@ What you get over the game's menu: HP, MP and TP as bars and numbers, every memb
 
 - `//xp cover` put it over the game's party list in one go · `//xp solid on|off` the solid box on its own
 - `//xp theme <name>|next|prev` box colours (also on AddonManager's `//adm theme`) · `//xp buffs left|right` which side the buffs go
+- Each member's buffs sit in a see-through box sized to how many they have: `//xp buffbox <0-100>` opacity · `//xp buffbox attach on` joins them onto the party box like tabs · `//xp buffbox theme <name>|same` their own colours
 - Drag to move at any time (a quick click still targets) · CTRL while dragging for grid snap · CTRL + mouse wheel to resize
 - `//xp moogles off` job helmets instead of moogles: random Artifact, Relic or Empyrean ones each zone, from your own game files
 - `//xp anon` shows everyone as Player1, Player2... for videos · `//xp showcase` a sample party for screenshots

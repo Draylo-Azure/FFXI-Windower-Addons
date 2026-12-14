@@ -18,6 +18,7 @@ This is Tylas's XivParty 2.1.0 with these changes. The original is at https://gi
 * **Solid cover box:** `//xp solid on|off` puts the list on a solid, see-nothing-through box, so it can sit right over the game's own party list. `//xp cover` moves it into the lower right corner over the game's list in one go (solid box on, buffs on the left, list grows upward).
 * **Box themes:** `//xp theme <name>|next|prev` picks the solid box's colours from 31 themes. It is also on AddonManager's `//adm theme` list.
 * **Buffs on the left:** `//xp buffs left|right` puts the buff icons on the left of the list, growing outward, so the list can sit against the right edge of the screen.
+* **Buff boxes:** each member's buff icons sit in a see-through box that grows with how many buffs they have. `//xp buffbox on|off`, `//xp buffbox <0-100>` for its opacity, `//xp buffbox attach on|off` to join the boxes onto the solid box like tabs, `//xp buffbox theme <name>|next|prev|same` for their own colours (same = match the solid box).
 * **Party leader:** the leader's job picture gets a pulsing gold border. The leader is read from the game all the time, so it shows straight after a reload.
 * **`//xp anon`:** shows everyone as Player1, Player2... for videos and screenshots. Not saved; type it again to go back.
 * Fixed a typo that reset a custom bar color after HP went back above 75%.

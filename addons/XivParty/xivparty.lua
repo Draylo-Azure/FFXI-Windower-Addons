@@ -249,6 +249,7 @@ local function showHelp()
 	log('solid - toggles a solid background box that can cover the game\'s own party list')
 	log('cover - solid box on, buffs on the left, list snapped over the game\'s party list (lower right)')
 	log('theme <name> | next | prev - colour of the solid box (same themes as your other addons)')
+	log('buffbox - toggles a see-through box round each member\'s buff icons; buffbox <0-100> sets its opacity; buffbox attach joins it onto the solid box; buffbox theme <name>|next|prev|same gives it its own colours')
 	log('buffs left | right - buff icons left of the job picture (growing leftwards) or right (original)')
 	log('swapSingleAlliance - shows single alliance in the 2nd alliance list')
 	log('alignBottom - expands the party list from bottom to top')
@@ -422,6 +423,51 @@ windower.register_event('addon command', function(...)
 			log('Solid background theme: ' .. name .. (Settings.solid and '' or ' (shows when the solid background is on: //xp solid on)'))
 		else
 			log('Themes: ' .. table.concat(themes.order, ', '))
+		end
+	elseif command == 'buffbox' then
+		local pct = tonumber(args[2])
+		if args[2] and args[2]:lower() == 'debug' then
+			require('uiBuffIcons').debug = true
+			log('buffbox: on ' .. tostring(Settings.buffBox) .. ', attach ' .. tostring(Settings.buffBoxAttach) .. ', solid ' .. tostring(Settings.solid) .. ', opacity ' .. tostring(Settings.buffBoxOpacity))
+		elseif args[2] and args[2]:lower() == 'theme' then   -- //xp buffbox theme <name>|next|prev|same
+			local themes = require('solidthemes')
+			local name = args[3] and args[3]:lower() or ''
+			if name == 'next' or name == 'prev' then
+				local curName = (Settings.buffBoxTheme ~= '' and Settings.buffBoxTheme) or Settings.solidTheme
+				local cur = 1
+				for i, n in ipairs(themes.order) do if n == curName then cur = i end end
+				cur = (cur - 1 + (name == 'next' and 1 or -1)) % #themes.order + 1
+				name = themes.order[cur]
+			end
+			if name == 'same' then
+				Settings.buffBoxTheme = ''
+				Settings:save()
+				log('Buff box theme: same as the solid box (' .. tostring(Settings.solidTheme) .. ')')
+			elseif themes[name] and name ~= 'order' then
+				Settings.buffBoxTheme = name
+				Settings.buffBox = true
+				Settings:save()
+				log('Buff box theme: ' .. name)
+			else
+				log('Usage: //xp buffbox theme <name> | next | prev | same. Themes: ' .. table.concat(themes.order, ', '))
+			end
+		elseif args[2] and args[2]:lower() == 'attach' then   -- //xp buffbox attach [on|off]: joined onto the solid box
+			local ret = handleCommandOnOff(Settings.buffBoxAttach, args[3], 'Buff box joined onto the party box')
+			Settings.buffBoxAttach = ret
+			if ret then Settings.buffBox = true end
+			Settings:save()
+			if ret and not Settings.solid then log('It joins on while the solid box is on: //xp solid on') end
+		elseif pct then   -- //xp buffbox <0-100>: how solid the box is (also turns it on)
+			pct = math.max(0, math.min(100, math.floor(pct)))
+			Settings.buffBoxOpacity = pct
+			Settings.buffBox = true
+			Settings:save()
+			log('Box round the buff icons: ' .. pct .. '% opacity')
+		else
+			local ret = handleCommandOnOff(Settings.buffBox, args[2], 'Box round the buff icons')
+			Settings.buffBox = ret
+			Settings:save()
+			if ret then log('Opacity ' .. tostring(Settings.buffBoxOpacity or 55) .. '%, change it with //xp buffbox <0-100>') end
 		end
 	elseif command == 'buffs' then
 		local side = args[2] and args[2]:lower()

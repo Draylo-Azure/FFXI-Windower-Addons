@@ -43,7 +43,7 @@ local uiPartyList = classes.class(uiContainer)
 -- game's own party list and hide it (//xp solid on|off, //xp cover, //xp theme <name>|next|prev).
 -- Box edges in the list's own (unscaled) units: from just left of the job picture to just past the TP bar.
 local SOLID_LEFT, SOLID_RIGHT, SOLID_TOP, SOLID_BOTTOM = -16, 402, -12, 14
-uiPartyList.SOLID_RIGHT, uiPartyList.SOLID_BOTTOM = SOLID_RIGHT, SOLID_BOTTOM
+uiPartyList.SOLID_LEFT, uiPartyList.SOLID_RIGHT, uiPartyList.SOLID_BOTTOM = SOLID_LEFT, SOLID_RIGHT, SOLID_BOTTOM
 
 local isDebug = false
 

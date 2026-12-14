@@ -40,6 +40,10 @@ local defaults = {
 	moogles = true, -- job icon = an animated moogle in that job's AF1 hat (assets/jobIcons/moogle/<JOB>/), else the AF helmet
 	solid = false, -- solid background box behind the list (fully opaque, can cover the game's own party list)
 	solidTheme = 'ffwindow', -- colour theme of the solid box, see solidthemes.lua (//xp theme <name>)
+	buffBox = true, -- see-through box round each member's buff icons (//xp buffbox on|off)
+	buffBoxOpacity = 55, -- how solid that box is, 0 (clear) to 100 (solid) (//xp buffbox <0-100>)
+	buffBoxAttach = false, -- with the solid box on, the buff box joins onto it like a tab (//xp buffbox attach)
+	buffBoxTheme = '', -- the buff box's own colour theme, '' = same as the solid box (//xp buffbox theme <name>|same)
 	buffsLeft = false, -- buff icons left of the job picture, growing leftwards (for a list in the lower right corner)
 	swapSingleAlliance = false, -- when only one alliance party exists, show the members in the 2nd alliance list
 

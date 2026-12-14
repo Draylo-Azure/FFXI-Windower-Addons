@@ -36,6 +36,10 @@ local utils = require('utils')
 -- create the class, derive from uiContainer
 local uiBuffIcons = classes.class(uiContainer)
 
+-- see-through box behind the buff icons (added by Draylo, //xp buffbox): hugs however many icons are showing,
+-- in the solid box's theme colours; PAD = space round the icons; the inside's opacity is Settings.buffBoxOpacity (0-100, //xp buffbox <0-100>)
+local BOX = { PAD = 2, BASE = {12, 14, 20}, LINE = {190, 200, 220} }
+
 function uiBuffIcons:init(layout, player)
 	if self.super:init(layout) then
 		self.layout = layout
@@ -54,6 +58,16 @@ function uiBuffIcons:init(layout, player)
 
 		self.maxBuffCount = self:getMaxBuffCount()
 
+		-- the box is made before the icons, so it draws underneath them
+		self.boxFill = self:addChild(uiImage.create('', 0, 0, 0, 0))
+		self.boxFill:hide(const.visFeature)
+		self.boxEdges = {}
+		for e = 1, 4 do
+			self.boxEdges[e] = self:addChild(uiImage.create('', 0, 0, 0, 0))
+			self.boxEdges[e]:hide(const.visFeature)
+		end
+		self.iconPos = {}
+
 		for i = 1, self.maxBuffCount do
 			-- row and column start at index 1
 			local row = self:getRow(i)
@@ -71,6 +85,7 @@ function uiBuffIcons:init(layout, player)
 			local size = utils:coord(layout.size)
 			local color = utils:colorFromHex(layout.color)
 
+			self.iconPos[i] = { posX, posY }
 			self.buffImages[i] = self:addChild(uiImage.create('', size.x, size.y, posX, posY))
 			self.buffImages[i]:color(color)
 			self.buffImages[i]:hide(const.visFeature)
@@ -149,6 +164,85 @@ function uiBuffIcons:getMaxBuffCount()
 	return math.min(const.maxBuffs, count)
 end
 
+-- the see-through box: around the icons that are showing right now, recoloured when the theme changes
+function uiBuffIcons:updateBox()
+	local x0, y0, x1, y1
+	if Settings.buffBox then
+		for i = 1, self.maxBuffCount do
+			local img, p = self.buffImages[i], self.iconPos[i]
+			if img and p and img:getVisibility() then
+				x0 = x0 and math.min(x0, p[1]) or p[1]
+				y0 = y0 and math.min(y0, p[2]) or p[2]
+				x1 = x1 and math.max(x1, p[1] + self.size.x) or p[1] + self.size.x
+				y1 = y1 and math.max(y1, p[2] + self.size.y) or p[2] + self.size.y
+			end
+		end
+	end
+	-- attached (//xp buffbox attach): with the solid box on, the buff box reaches over to it, like a tab
+	-- coming out of the party block, and has no line on the side that joins it
+	local joinSide
+	if x0 and Settings.buffBoxAttach and Settings.solid then
+		-- measured from where the solid box is actually drawn on screen
+		local pl = self.parent
+		while pl and not pl.solidFill do pl = pl.parent end
+		local fill = pl and pl.solidFill
+		local sx = self.absoluteScale.x
+		if fill and sx and sx > 0 and fill.absolutePos and fill.absoluteWidth and fill.absoluteWidth > 0 then
+			local function toLocal(screenX) return math.floor((screenX - self.absolutePos.x) / sx + 0.5) end
+			if self.layout.alignRight then
+				local lx = toLocal(fill.absolutePos.x) + 1    -- one pixel under the box's edge, so there is no seam
+				if lx > x1 then x1 = lx; joinSide = 'right' end
+			else
+				local rx = toLocal(fill.absolutePos.x + fill.absoluteWidth) - 1
+				if rx < x0 then x0 = rx; joinSide = 'left' end
+			end
+		end
+		if uiBuffIcons.debug then
+			uiBuffIcons.debug = false
+			log(('buffbox attach: fill %s, fillX %s, fillW %s, myX %s, scale %s, icons %s..%s, join %s'):format(
+				tostring(fill ~= nil), tostring(fill and fill.absolutePos and fill.absolutePos.x), tostring(fill and fill.absoluteWidth),
+				tostring(self.absolutePos.x), tostring(sx), tostring(x0), tostring(x1), tostring(joinSide)))
+		end
+	end
+	local sig = x0 and table.concat({ x0, y0, x1, y1, tostring(Settings.solidTheme), tostring(Settings.buffBoxTheme), tostring(Settings.buffBoxOpacity), tostring(joinSide) }, ',') or 'off'
+	if sig == self.boxSig then return end
+	self.boxSig = sig
+
+	local on = x0 ~= nil
+	self.boxFill:visible(on, const.visFeature)
+	for e = 1, 4 do self.boxEdges[e]:visible(on, const.visFeature) end
+	if not on then return end
+
+	-- its own theme (//xp buffbox theme <name>), or the solid box's when none is set
+	local themes = require('solidthemes')
+	local bt = Settings.buffBoxTheme
+	local theme = (bt and bt ~= '' and bt ~= 'order' and themes[bt]) or themes[Settings.solidTheme or ''] or {}
+	local bg, line = theme.bg or BOX.BASE, theme.border or BOX.LINE
+	local x, y = x0 - BOX.PAD, y0 - BOX.PAD
+	local w, h = x1 - x0 + 2 * BOX.PAD, y1 - y0 + 2 * BOX.PAD
+	if joinSide == 'right' then w = x1 - x end             -- joined side: no padding past the party box's edge
+	if joinSide == 'left' then x = x0; w = x1 + BOX.PAD - x0 end
+	self.boxFill:color(bg[1], bg[2], bg[3])
+	local pct = math.max(0, math.min(100, tonumber(Settings.buffBoxOpacity) or 55))
+	local fill = math.floor(255 * pct / 100 + 0.5)
+	local edge = math.min(255, fill + 60)   -- the border line stays a little stronger than the inside
+	self.boxFill:alpha(fill)
+	self.boxFill:pos(x, y)
+	self.boxFill:size(w, h)
+	local edges = { {x, y, w, 1}, {x, y + h - 1, w, 1}, {x, y + 1, 1, h - 2}, {x + w - 1, y + 1, 1, h - 2} }
+	if joinSide == 'right' then edges[4] = nil elseif joinSide == 'left' then edges[3] = nil end
+	for e = 1, 4 do
+		local img, r = self.boxEdges[e], edges[e]
+		img:visible(r ~= nil, const.visFeature)
+		if r then
+			img:color(line[1], line[2], line[3])
+			img:alpha(math.floor(edge * ((line[4] or 255) / 255)))
+			img:pos(r[1], r[2])
+			img:size(r[3], r[4])
+		end
+	end
+end
+
 function uiBuffIcons:update()
 	if not self.isEnabled then return end
 
@@ -196,6 +290,8 @@ function uiBuffIcons:update()
 			end
 		end
 	end
+
+	self:updateBox()
 
 	self.super:update()
 end
