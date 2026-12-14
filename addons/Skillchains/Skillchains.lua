@@ -340,7 +340,7 @@ local function initialize(text, settings)
     if settings.Show.timer[info.job] then properties:append('${timer}') end
     if settings.Show.step[info.job] then properties:append('Step: ${step} → ${name}') end
     if settings.Show.props[info.job] then
-        properties:append('[${props}] ${elements}')
+        properties:append('${hpad}[${props}] ${elements}')
     elseif settings.Show.burst[info.job] then
         properties:append('${elements}')
     end
@@ -1015,6 +1015,13 @@ windower.register_event('prerender', function()
         end
         reson.props = reson.props or (not reson.bound and colorize(reson.active)) or ('Chainbound Lv.%d'):format(reson.bound)
         reson.elements = reson.elements or (reson.step > 1 and settings.Show.burst[info.job] and ('(%s)'):format(colorize(sc_info[reson.active[1]])) or '')
+        -- the [properties] line sits centred over the list below it
+        local lw = 0
+        for line in ((reson.disp_info or '') .. '\n'):gmatch('(.-)\n') do
+            local n = ulen(plain(line)); if n > lw then lw = n end
+        end
+        local head = ulen((plain('[' .. tostring(reson.props) .. '] ' .. tostring(reson.elements)):gsub(' +$', '')))
+        reson.hpad = string.rep(' ', math.max(0, math.floor((lw - head) / 2)))
         skill_props:update(reson)
         skill_props:show()
         shown_reson = reson

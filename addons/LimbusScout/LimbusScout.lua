@@ -40,6 +40,7 @@ LimbusScout on every character for their rows to show.
   //ls floors <part> <n>   how many cards a part has (north west east central
                    nw sw ne se). Defaults: Temenos towers 4, Central 3;
                    Apollyon NW/NE 5, SW/SE 4
+  //ls minimap      show/hide the zoomed-in map on the left of the full grid
   //ls monsters     show/hide the animated monsters in the corners (Temenos: Aern
                    and Ultima; Apollyon: Spheroid and Omega)
   The bar is compact (two lines) by default: every card as a small square
@@ -81,7 +82,7 @@ LimbusScout on every character for their rows to show.
 
 _addon.name     = 'LimbusScout'
 _addon.author   = 'Draylo'
-_addon.version  = '1.14'
+_addon.version  = '1.15'
 _addon.commands = {'limbusscout', 'ls'}
 
 local config  = require('config')
@@ -103,7 +104,7 @@ local defaults = {
     code = {temenos = 0, apollyon = 0},
     -- "You may collect data N more times" (Temenos / Apollyon Operator), and when it was said (UTC)
     left = {temenos = -1, apollyon = -1, t_temenos = 0, t_apollyon = 0},
-    bar = {show = true, x = -1, y = -1, size = 20, collapsed = false, full = false, theme = 'slate', monsters = true, progress = true},
+    bar = {show = true, x = -1, y = -1, size = 20, collapsed = false, full = false, theme = 'slate', monsters = true, progress = true, minimap = true},
     map = {x = -1, y = -1, size = 300, zoom = 1, last_t = '', last_a = ''},
     -- how many floor/sector cards each part has (as played: Temenos towers 4, Central 3);
     -- //ls floors <part> <n> to change
@@ -387,6 +388,7 @@ local themes = {
 local theme_names = {'classic', 'slate', 'vanadiel', 'azure', 'gold', 'crimson', 'glass', 'sandoria', 'bastok', 'windurst', 'jeuno', 'ahturhgan', 'adoulin', 'ffwindow', 'promathia', 'abyssea', 'dynamis', 'moghouse', 'crystal', 'fire', 'ice', 'wind', 'earth', 'lightning', 'water', 'light', 'dark', 'moogle', 'chocobo', 'mythril', 'tonberry'}
 
 local images = require('images')
+local MAP              -- the map module (lsmap.lua), set further down
 local B = {
     peers = {},          -- other windows: name -> {zone, ids = {[id] = true}, t}
     mine = {}, mine_sig = '', sent_t = -100,
@@ -628,6 +630,7 @@ local function current_part(set_name)
 end
 
 local function hide_bar()
+    if MAP then MAP.mini_off() end
     if B.ui then for _, o in ipairs(B.ui.all) do o:hide() end end
     B.geo = nil
 end
@@ -708,6 +711,8 @@ local function draw_compact(set_name, chars)
     local W = pad + (mon and ms + pad or 0) + content_w + pad + (can_open and cs + pad or 0) + (mon and ms + pad or 0) + btn_w
 
     local ws = windower.get_windower_settings()
+    if B.anchor then settings.bar.x, settings.bar.y = math.floor(B.anchor.cx - W / 2), B.anchor.y; B.anchor = nil; settings:save() end
+    if MAP then MAP.mini_off() end
     if settings.bar.x < 0 then settings.bar.x, settings.bar.y = math.floor((ws.ui_x_res - W) / 2), math.floor(ws.ui_y_res * 0.12) end
     settings.bar.x = math.max(0, math.min(settings.bar.x, ws.ui_x_res - W))
     settings.bar.y = math.max(0, math.min(settings.bar.y, ws.ui_y_res - H))
@@ -909,7 +914,7 @@ local function draw(set_name, chars)
     local prog = settings.bar.progress
     local name_w = math.floor(s * (prog and 3.5 or 1.5))
     local mon = settings.bar.monsters
-    local hh = mon and math.floor(s * 2.6) or math.floor(s * 1.1)       -- the title band (monsters fit its height)
+    local hh = mon and math.floor(s * 3.4) or math.floor(s * 1.6)       -- the title band (monsters fit its height)
     local grp_h, num_h = math.floor(s * 0.7), math.floor(s * 0.6)
     local row_h = math.max(5, math.floor(s * 0.55))
     local ncols, ngroups = #ui.cols, #DATA_SETS[set_name]
@@ -936,27 +941,41 @@ local function draw(set_name, chars)
     local grid_w = pad * 2 + name_w + ncols * (s + cg) - cg + (ngroups - 1) * gg
     local title_w = math.floor(#title * fs * 0.95) + pad * 2
     local sub_w = math.floor(30 * (fs - 1) * 0.55)
-    local head_w = math.max(title_w, sub_w) + (mon and hh * 2 or 0) + btn_w * 2 + pad * 2
+    -- the chest (every card in, or holding an unused Code), left of the right-hand monster
+    local has_code = QB.holding_code(set_name)
+    local opening = B.chest_open_t and (os.clock() - B.chest_open_t) < 4
+    local can_open = (done and #chars > 0) or has_code or opening
+    local lfs = math.max(6, math.floor(s * 0.36))
+    local lbl_h = math.floor(lfs * 1.35)
+    local cs = math.floor(hh - lbl_h)
+    local head_w = math.max(title_w, sub_w) + (mon and hh * 2 or 0) + (can_open and cs + pad or 0) + btn_w * 2 + pad * 2
     local w = folded and head_w or math.max(grid_w, head_w)
     local h = pad * 2 + hh + (folded and 0 or (grp_h + s + num_h + #chars * (row_h + cg)))
+    -- a zoomed-in map of your floor down the left side
+    local mini = settings.bar.minimap and MAP and not folded
+    local mm = mini and (h - pad * 2) or 0
+    local W = w + (mini and mm + pad or 0)
     local ws = windower.get_windower_settings()
-    if settings.bar.x < 0 then settings.bar.x, settings.bar.y = math.floor((ws.ui_x_res - w) / 2), math.floor(ws.ui_y_res * 0.18) end
-    settings.bar.x = math.max(0, math.min(settings.bar.x, ws.ui_x_res - w))
+    if B.anchor then settings.bar.x, settings.bar.y = math.floor(B.anchor.cx - W / 2), B.anchor.y; B.anchor = nil; settings:save() end
+    if settings.bar.x < 0 then settings.bar.x, settings.bar.y = math.floor((ws.ui_x_res - W) / 2), math.floor(ws.ui_y_res * 0.18) end
+    settings.bar.x = math.max(0, math.min(settings.bar.x, ws.ui_x_res - W))
     settings.bar.y = math.max(0, math.min(settings.bar.y, ws.ui_y_res - h))
-    local x, y = settings.bar.x, settings.bar.y
+    local X0, y = settings.bar.x, settings.bar.y
+    local x = X0 + (mini and mm + pad or 0)                -- the grid's part of the panel
 
     -- frame, in the theme's colours
     local bg = T.bg
-    ui.bg:color(bg[1], bg[2], bg[3]); ui.bg:alpha(bg[4]); place(ui.bg, x, y, w, h)
+    ui.bg:color(bg[1], bg[2], bg[3]); ui.bg:alpha(bg[4]); place(ui.bg, X0, y, W, h)
     local bd = T.border
     for _, e in ipairs(ui.edge) do
         if bd then e:color(bd[1], bd[2], bd[3]); e:alpha(bd[4]) else e:hide() end
     end
     if bd then
         local bw = bd[5] or 1
-        place(ui.edge[1], x, y, w, bw); place(ui.edge[2], x, y + h - bw, w, bw)
-        place(ui.edge[3], x, y, bw, h); place(ui.edge[4], x + w - bw, y, bw, h)
+        place(ui.edge[1], X0, y, W, bw); place(ui.edge[2], X0, y + h - bw, W, bw)
+        place(ui.edge[3], X0, y, bw, h); place(ui.edge[4], X0 + W - bw, y, bw, h)
     end
+    if mini then MAP.mini(X0 + pad, y + pad, mm) else MAP.mini_off() end
     local acc = bd or {200, 210, 235}                         -- accent: the border colour
     local cel = T.cells
 
@@ -976,18 +995,30 @@ local function draw(set_name, chars)
     local lt = QB.left_text(set_name)
     ui.title:text(lt and (lt .. '   ' .. title) or title)
     if done then ui.title:color(140, 235, 140) else ui.title:color(255, 222, 150) end
-    place(ui.title, x + (w - title_w) / 2 + pad, y + pad + hh / 2 - fs * 1.05)
+    -- centred in the space between the left monster and the chest (or the right monster)
+    local le = x + pad + (mon and hh or 0)
+    local re = x + w - pad - btn_w - (mon and hh + pad or 0) - (can_open and cs + pad or 0)
+    local tcx = (le + re) / 2
+    place(ui.title, tcx - title_w / 2 + pad, y + pad + hh / 2 - fs * 1.05)
     local sub = ('%d/%d cards everyone has'):format(full, ncols)
     if #chars == 1 and not B.demo then sub = sub .. ' - only this window reports' end
     ui.sub:text(sub)
     if done then ui.sub:color(140, 235, 140) else ui.sub:color(190, 190, 200) end
-    place(ui.sub, x + (w - #sub * (fs - 1) * 0.52) / 2, y + pad + hh / 2 + fs * 0.25)
+    place(ui.sub, tcx - #sub * (fs - 1) * 0.26, y + pad + hh / 2 + fs * 0.25)
     ui.btn:text('[-]'); ui.btn:color(acc[1], acc[2], acc[3])
     local bx, by = x + w - pad - btn_w + 2, y + pad
     place(ui.btn, bx, by)
-    B.geo = {x = x, y = y, w = w, h = h, btn = {x = bx - 3, y = by - 2, w = btn_w + 4, h = fs * 1.6}}
-    ui.chest:hide(); ui.chest_lbl:hide()
-    if (done and #chars > 0) or QB.holding_code(set_name) then ui.done = {} else ui.done = nil; ui.glow:hide() end
+    B.geo = {x = X0, y = y, w = W, h = h, btn = {x = bx - 3, y = by - 2, w = btn_w + 4, h = fs * 1.6}}
+    if can_open then
+        local cx = x + w - pad - btn_w - (mon and hh + pad or 0) - cs
+        ui.done = {chest = {x = cx, y = y + pad + lbl_h, s = cs}, opening = opening}
+        local lbl = opening and 'Opened!' or (done and has_code and 'Code + cards') or (has_code and 'Code') or 'All cards'
+        ui.chest_lbl:text(lbl)
+        if opening then ui.chest_lbl:color(140, 235, 140) else ui.chest_lbl:color(255, 215, 110) end
+        place(ui.chest_lbl, cx + cs / 2 - #lbl * lfs * 0.33, y + pad - 1)
+    else
+        ui.done = nil; ui.chest:hide(); ui.chest_lbl:hide(); ui.glow:hide()
+    end
 
     if folded then
         for _, gr in ipairs(ui.groups) do gr.t:hide(); gr.line:hide() end
@@ -1110,7 +1141,7 @@ bar_tick = function(now)
     if now - B.check_t < 0.5 and not B.dirty then return end
     B.check_t = now
     local p = windower.ffxi.get_player()
-    local in_cs = p and p.status == 4
+    -- the bar stays up through menus and events (e.g. picking a floor at a teleport); it only shows in Limbus anyway
     if not B.demo and p then
         local m, sig = read_mine()
         if sig ~= B.mine_sig then
@@ -1119,7 +1150,7 @@ bar_tick = function(now)
         elseif now - B.sent_t > 10 then send_mine() end
     end
     local set_name, chars = current()
-    if not settings.bar.show or not set_name or in_cs or not p or not (B.demo or QB.shown_here()) then hide_bar(); return end
+    if not settings.bar.show or not set_name or not p or not (B.demo or QB.shown_here()) then hide_bar(); return end
     local sig = set_name .. '|' .. settings.bar.size
     for _, g in ipairs(DATA_SETS[set_name]) do sig = sig .. ',' .. floors(g[2]) end
     for _, c in ipairs(chars) do sig = sig .. '|' .. c.name end
@@ -1128,7 +1159,6 @@ bar_tick = function(now)
     B.dirty = B.dirty_again or false; B.dirty_again = false
 end
 
-local MAP
 local function save_bar() if settings then settings:save() end end
 
 windower.register_event('keyboard', function(dik, down)
@@ -1143,7 +1173,7 @@ windower.register_event('mouse', function(t, x, y, delta, blocked)
         local b = g.btn
         B.press_btn = false
         if b and x >= b.x and x <= b.x + b.w and y >= b.y and y <= b.y + b.h then
-            settings.bar.full = not settings.bar.full; B.hover = nil; save_bar(); B.dirty = true
+            B.anchor = B.geo and {cx = B.geo.x + B.geo.w / 2, y = B.geo.y}; settings.bar.full = not settings.bar.full; B.hover = nil; save_bar(); B.dirty = true
         end
         return true
     end
@@ -1176,7 +1206,7 @@ windower.register_event('mouse', function(t, x, y, delta, blocked)
         local lc = B.last_click
         if lc and now - lc.t < 0.4 and math.abs(x - lc.x) < 6 and math.abs(y - lc.y) < 6 then
             B.last_click = nil
-            settings.bar.full = not settings.bar.full; B.hover = nil
+            B.anchor = B.geo and {cx = B.geo.x + B.geo.w / 2, y = B.geo.y}; settings.bar.full = not settings.bar.full; B.hover = nil
             save_bar(); B.dirty = true
             return true
         end
@@ -1184,7 +1214,7 @@ windower.register_event('mouse', function(t, x, y, delta, blocked)
         B.drag = {dx = x - g.x, dy = y - g.y}; return true
     elseif t == 2 then
         if B.press_btn and on_btn then
-            settings.bar.full = not settings.bar.full; B.hover = nil
+            B.anchor = B.geo and {cx = B.geo.x + B.geo.w / 2, y = B.geo.y}; settings.bar.full = not settings.bar.full; B.hover = nil
             save_bar(); B.dirty = true
         end
         B.press_btn = false
@@ -1590,12 +1620,21 @@ windower.register_event('prerender', function()
     for _, c in ipairs(chars) do if not (c.ids and c.ids[id]) then all = false; break end end
     local was = DIS.all[id]
     DIS.all[id] = all
-    if all and was == false then
+    -- the last card just came in: for the next 30 seconds, stop attacking whenever this character
+    -- is engaged (the game can ignore one /attack off, and the next monster may already be pulled)
+    if all and was == false then DIS.until_t, DIS.sent, DIS.told = now + 30, 0, false end
+    if DIS.until_t and now < DIS.until_t then
         local p = windower.ffxi.get_player()
-        if p and p.status == 1 then
+        if p and p.status == 1 and now - (DIS.sent or 0) >= 1.5 then
+            DIS.sent = now
             windower.send_command('input /attack off')
-            chat(('Everyone has the %s F%d card - stopped attacking.'):format(g[1], fl))
+            if not DIS.told then
+                DIS.told = true
+                chat(('Everyone has the %s F%d card - stopped attacking.'):format(g[1], fl))
+            end
         end
+    elseif DIS.until_t then
+        DIS.until_t = nil
     end
 end)
 
@@ -1608,6 +1647,7 @@ MAP.init({
     floor_name = function() return B.floor_name end,
     msg = chat,
     ctrl = function() return B.ctrl end,
+    demo = function() return B.demo end,
     -- the one window that writes automatic map line-ups: your //ls main, or else the first of
     -- your characters here by name
     writer = function()
@@ -1788,6 +1828,9 @@ windower.register_event('addon command', function(cmd, arg, arg2)
             f:write(('==== %s, zone %s, %s\n'):format(me, tostring(my_zone()), os.date('%Y-%m-%d %H:%M:%S')))
             chat('Recorder on: fight until the data bar fills once (you get the card), then //ls record again.')
         end
+    elseif cmd == 'minimap' then
+        settings.bar.minimap = not settings.bar.minimap; settings:save(); B.dirty = true
+        chat('Mini map in the full grid ' .. (settings.bar.minimap and 'on' or 'off') .. '.')
     elseif cmd == 'monsters' then
         settings.bar.monsters = not settings.bar.monsters; settings:save(); B.dirty = true
         chat('Corner monsters ' .. (settings.bar.monsters and 'on' or 'off') .. '.')

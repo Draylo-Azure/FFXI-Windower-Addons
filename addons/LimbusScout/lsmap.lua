@@ -583,9 +583,132 @@ local function watch(now)
     AUTO.last = {x = me.x, y = me.y, t = now, zone = zone, key = k}
 end
 
+---------------------------------------------------------------- the mini map (left of LimbusScout's full grid)
+-- A zoomed-in view of your floor: 3x3 of the map's 6x6 pieces around you (or around the
+-- teleport if the floor isn't lined up yet), the teleports, you and your party.
+local MINI = {on = false, tiles = {}, rings = {}, dots = {}, key = nil}
+local MINI_N = 3
+
+function M.mini(x, y, size)
+    MINI.on, MINI.x, MINI.y, MINI.s = true, math.floor(x), math.floor(y), math.floor(size)
+    MINI.key, MINI.tx = nil, nil                          -- place everything again on the next frame
+end
+
+function M.mini_off()
+    if not MINI.on then return end
+    MINI.on = false
+    for _, list in ipairs({MINI.tiles, MINI.rings, MINI.dots}) do for _, o in pairs(list) do o:hide() end end
+    if MINI.label then MINI.label:hide() end
+    if MINI.back then MINI.back:hide() end
+end
+
+local function mini_key()
+    local z = zone_name() or 'Temenos'
+    if demo or (ctx.demo and ctx.demo()) then return 'TN2' end
+    return auto_key() or (DATA.order[z] and pick_key())
+end
+
+local function draw_mini(now)
+    if not MINI.on then return end
+    local k = mini_key()
+    if not k or not DATA[k] then return M.mini_off() end
+    local info = DATA[k]
+    local old = key; key = k                              -- the helpers below work on 'key'
+    local n, S = MINI_N, MINI.s
+    -- the people on this floor
+    local people = {}
+    local dm = demo or (ctx.demo and ctx.demo())
+    if dm then people = demo_party()
+    else
+        local party = windower.ffxi.get_party() or {}
+        for _, slot in ipairs({'p0', 'p1', 'p2', 'p3', 'p4', 'p5'}) do
+            local m = party[slot]
+            if m and m.mob and m.mob.x then
+                local cx, cy = game_to_crop(m.mob.x, m.mob.y)
+                if cx then people[#people + 1] = {name = m.name, cx = cx, cy = cy, me = slot == 'p0'} end
+            end
+        end
+    end
+    local me
+    for _, p in ipairs(people) do if p.me then me = p end end
+    local fx, fy
+    if me then fx, fy = me.cx, me.cy
+    elseif info.tp[1] then fx, fy = to_crop(info.tp[1][1], info.tp[1][2])
+    else fx, fy = GRID * TPX / 2, GRID * TPX / 2 end
+    local tx = math.max(0, math.min(GRID - n, math.floor(fx / TPX - n / 2 + 0.5)))
+    local ty = math.max(0, math.min(GRID - n, math.floor(fy / TPX - n / 2 + 0.5)))
+    local ts = S / n
+    if not MINI.back then
+        MINI.back = images.new({color = {alpha = 255, red = 40, green = 34, blue = 24}, draggable = false})
+    end
+    MINI.back:pos(MINI.x, MINI.y); MINI.back:size(S, S); MINI.back:show()
+    if MINI.key ~= k or MINI.tx ~= tx or MINI.ty ~= ty then
+        MINI.key, MINI.tx, MINI.ty = k, tx, ty
+        local i = 0
+        for r = ty, ty + n - 1 do
+            for c = tx, tx + n - 1 do
+                i = i + 1
+                local o = MINI.tiles[i]
+                if not o then o = pic(); MINI.tiles[i] = o end
+                o:path(DIR .. info.img .. '/' .. r .. '_' .. c .. '.png')
+                o:pos(math.floor(MINI.x + (c - tx) * ts + 0.5), math.floor(MINI.y + (r - ty) * ts + 0.5))
+                o:size(math.ceil(ts), math.ceil(ts)); o:show()
+            end
+        end
+    end
+    local sc = S / (n * TPX)                               -- screen pixels per map piece pixel
+    local function at(cx, cy)
+        if cx < tx * TPX or cy < ty * TPX or cx > (tx + n) * TPX or cy > (ty + n) * TPX then return nil end
+        return MINI.x + (cx - tx * TPX) * sc, MINI.y + (cy - ty * TPX) * sc
+    end
+    local pulse = 0.5 + 0.5 * math.sin(now * 5)
+    local list = {}
+    for _, p in ipairs(info.tp) do list[#list + 1] = p end
+    for _, p in ipairs(cal.pads[k] or {}) do list[#list + 1] = p end
+    local ri = 0
+    for _, p in ipairs(list) do
+        local sx, sy = at(to_crop(p[1], p[2]))
+        if sx then
+            ri = ri + 1
+            local o = MINI.rings[ri]
+            if not o then o = pic(DIR .. 'ring.png'); MINI.rings[ri] = o end
+            local r = math.max(6, S / 22) * (1 + 0.3 * pulse)
+            o:pos(math.floor(sx - r), math.floor(sy - r)); o:size(math.floor(r * 2), math.floor(r * 2))
+            o:color(255, 205 + math.floor(40 * pulse), 60); o:alpha(200 + math.floor(55 * pulse)); o:show()
+        end
+    end
+    for i = ri + 1, #MINI.rings do MINI.rings[i]:hide() end
+    local di = 0
+    for _, p in ipairs(people) do
+        local sx, sy = at(p.cx, p.cy)
+        if sx then
+            di = di + 1
+            local o = MINI.dots[di]
+            if not o then o = pic(DIR .. 'dot.png'); MINI.dots[di] = o end
+            local r = p.me and math.max(4, S / 28) or math.max(3, S / 36)
+            o:pos(math.floor(sx - r), math.floor(sy - r)); o:size(math.floor(r * 2), math.floor(r * 2))
+            if p.me then o:color(255, 255, 255) else o:color(90, 170, 255) end
+            o:show()
+        end
+    end
+    for i = di + 1, #MINI.dots do MINI.dots[i]:hide() end
+    -- the floor's name along the bottom
+    if not MINI.label then
+        MINI.label = texts.new('', {pos = {x = 0, y = 0}, text = {font = 'Arial', size = 8, stroke = {width = 1, alpha = 220}},
+            flags = {draggable = false, bold = true}, bg = {visible = false}})
+    end
+    local lf = math.max(7, math.floor(S / 20))
+    MINI.label:size(lf)
+    MINI.label:text(info.name .. ((not me and not dm) and ' (not lined up)' or ''))
+    MINI.label:pos(MINI.x + 3, MINI.y + S - math.floor(lf * 1.7))
+    MINI.label:show()
+    key = old
+end
+
 local last_fname
 function M.tick(now)
     watch(now)
+    draw_mini(now)
     if not is_open then return end
     local fname = ctx.floor_name()
     if fname ~= last_fname then
@@ -608,6 +731,18 @@ local function set_here(sx, sy)
     if not me then return end
     local cx, cy = screen_to_crop(sx, sy)
     local mx, my = from_crop(cx, cy)
+    -- clicked on (or right next to) a teleport or arrival marker: use the marker's exact spot,
+    -- so standing on a pad and clicking it lines the floor up as closely as the map allows
+    local best, bd = nil, 14 * 14
+    local scale = geo.ms / (geo.n * TPX)
+    for _, list in ipairs({DATA[key].tp, DATA[key].arr, cal.pads[key] or {}}) do
+        for _, p in ipairs(list) do
+            local px, py = crop_to_screen(to_crop(p[1], p[2]))
+            local d2 = (px - sx) ^ 2 + (py - sy) ^ 2
+            if d2 < bd then best, bd = p, d2 end
+        end
+    end
+    if best then mx, my = best[1], best[2] end
     local g = group(key)
     local s = cal.s[g]
     if s then

@@ -12,7 +12,8 @@ A compact two-line bar shows up in Temenos and Apollyon.
 - **The part you're in** (the tower or sector) gets a gold frame around its letter and squares, and it moves as you go from tower to tower. In the full grid its name turns gold.
 - **Point at a square** to see who's missing it ("West F2: missing Cairn, Faro"), or at a character for their full name, cards held, data bar and the cards they still need.
 - **Bottom line:** each character's short name, how many cards they hold, and their data bar for the floor they're on, read from the game's own bar (about an eighth per kill; it empties again when the card drops).
-- **Double-click** the bar, or click [+] / [-], to switch to the full grid with the card icons and a row per character, and back.
+- **Double-click** the bar, or click [+] / [-], to switch to the full grid and back. The full grid has the card icons, a row per character, bigger monsters, the coffer when there's a chest to open, and a zoomed-in map of your floor down the left side (`//ls minimap` turns it off). It opens centred where the compact bar was.
+- The bar stays up through menus, so you can still see it while picking a floor at a teleport.
 - **Chest time:** once every character has every card, or while you hold an unused Temenos / Apollyon Code, the bar pulses gold and the Temenos Coffer appears next to the Central squares, rumbling, with "All cards", "Code" or "Code + cards" above it. When you open the real chest its lid swings open ("Opened!") (`//ls demo full` / `demo code` / `demo open` show it).
 - An animated Aern and Ultima in the Temenos corners, a Spheroid and Omega in Apollyon, rendered from the game's own models (`//ls monsters` turns them off).
 
@@ -26,13 +27,13 @@ Card counts: Temenos North, West and East F1-4, Central F1-3; Apollyon NW 1-5, S
 
 - **Teleports** pulse in gold: that's the one to use. Grey rings mark the teleport you arrived on, which you can't use again. **[+ Teleport]** lets you add your own marker (click it again to remove it).
 - **Zoom:** scroll over the map, or click [-] / [+]. **Hold the right button** and drag to move around it (on a map showing the whole floor this zooms in first). A zoomed map keeps you in view.
-- **You and your party** show as dots with your names once a floor is lined up. Some floors come lined up already, and tower floors line themselves up as you go through them (each teleport up gives the pad you left from and the spot you landed on). For any other floor, click Set my spot, then click where you're standing (the first floor of each kind needs two spots 20+ yalms apart). Line-ups are saved in `data/map_cal.lua` and shared by all your windows.
+- **You and your party** show as dots with your names once a floor is lined up. Some floors come lined up already, and tower floors line themselves up as you go through them (each teleport up gives the pad you left from and the spot you landed on). For any other floor, click Set my spot, then click where you're standing (standing on a teleport pad and clicking the pad lines it up exactly) (the first floor of each kind needs two spots 20+ yalms apart). Line-ups are saved in `data/map_cal.lua` and shared by all your windows.
 - **[<] [>]** look at another floor. If the game names a floor the map doesn't know yet, pick it once with [<] [>] and it's remembered.
 - Drag it anywhere, Ctrl + scroll to resize, Esc closes it while the mouse is over it. `//ls map demo` shows it with made-up party members.
 
 ## Auto-disengage (`//ls disengage`)
 
-Off by default. When it's on, the moment the last of your characters gets the card for the floor you're on, each window stops attacking (`/attack off`) and says so in chat. It only fires at that moment, so you can still fight on a floor everyone has finished.
+Off by default. When it's on, once the last of your characters gets the card for the floor you're on, each window stops attacking (`/attack off`) and says so in chat, and keeps stopping it for 30 seconds if it engages again. After that you can still fight on a floor everyone has finished.
 
 ## The ??? card
 
@@ -65,6 +66,7 @@ It only sees a ??? once the game has loaded it near you. It doesn't scan the zon
 | `//ls bar size <n>` / `bar reset` | bar size / put it back in the middle |
 | `//ls theme <name>` / `next` / `prev` | colour theme (31 themes) |
 | `//ls floors <part> <n>` | cards per part: north west east central nw sw ne se |
+| `//ls minimap` | the mini map in the full grid on/off |
 | `//ls monsters` | corner monsters on/off |
 | `//ls progress` | progress bars on/off |
 | `//ls demo` / `demo full` / `demo code` / `demo open` | made-up characters and cards (or everyone complete, holding a Code, or the chest opening), for testing and screenshots |
