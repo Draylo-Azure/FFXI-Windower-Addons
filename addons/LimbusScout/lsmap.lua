@@ -635,7 +635,7 @@ function M.draw_marks(now)
     -- a line from you to the nearest ??? while it's close (within 60 yalms), dots marching toward it
     local li = 0
     local me_g = windower.ffxi.get_mob_by_target('me')
-    if me and me_g and not demo then
+    if me and me_g and not demo and (not ctx.want_line or ctx.want_line()) then
         local best, bd
         for _, q in ipairs(ctx.qqq and ctx.qqq() or {}) do
             local dd = math.sqrt((q.x - me_g.x) ^ 2 + (q.y - me_g.y) ^ 2)
@@ -1018,7 +1018,7 @@ local function draw_mini(now)
     -- the line to a ??? that's close
     local li = 0
     local me_g = windower.ffxi.get_mob_by_target('me')
-    if me and me_g and not dm then
+    if me and me_g and not dm and (not ctx.want_line or ctx.want_line()) then
         local best, bd
         for _, q in ipairs(ctx.qqq and ctx.qqq() or {}) do
             local dd = math.sqrt((q.x - me_g.x) ^ 2 + (q.y - me_g.y) ^ 2)

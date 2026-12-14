@@ -2015,7 +2015,8 @@ windower.register_event('prerender', function()
     end
     -- TargetLines draws a line from you to the nearest ??? within 50 yalms (only told when it changes)
     local want
-    if settings.targetline ~= false then
+    -- only while you're still after the ???: the finder is on and someone still needs this week's Code
+    if settings.targetline ~= false and settings.enabled and not QB.all_have() then
         local q, d = nearest_qqq()
         if q and d <= 50 then want = q.id end
     end
@@ -2033,6 +2034,7 @@ MAP.init({
     theme = theme,
     floor_name = function() return B.floor_name end,
     qqq = function() local out = {} for _, q in pairs(SEEN.list) do out[#out + 1] = q end return out end,
+    want_line = function() return settings.enabled and not QB.all_have() end,   -- still after the ???
     msg = chat,
     ctrl = function() return B.ctrl end,
     demo = function() return B.demo end,

@@ -38,7 +38,7 @@ Card counts: Temenos North, West and East F1-4, Central F1-3; Apollyon NW 1-5, S
 
 ## In-game line to the ??? (`//ls tline`)
 
-When a ??? is within 50 yalms, a purple line runs from your character to it in the game world, so you can follow it straight there. It goes away once the ??? is opened or you move off. `//ls tline` turns it on or off. It's drawn with the renderer from TargetLines by MogSafe, bundled with LimbusScout, so you don't need TargetLines loaded (see Credits).
+When a ??? is within 50 yalms, a purple line runs from your character to it in the game world, so you can follow it straight there. It goes away once the ??? is opened or you move off, and doesn't show once everyone has this week's Code or the finder is off (`//ls off`); the dotted line on the map follows the same rule. `//ls tline` turns it on or off. It's drawn with the renderer from TargetLines by MogSafe, bundled with LimbusScout, so you don't need TargetLines loaded (see Credits).
 
 ## Auto-disengage (`//ls disengage`)
 
