@@ -40,6 +40,10 @@ LimbusScout on every character for their rows to show.
   //ls floors <part> <n>   how many cards a part has (north west east central
                    nw sw ne se). Defaults: Temenos towers 4, Central 3;
                    Apollyon NW/NE 5, SW/SE 4
+  //ls post         write the ??? you just saw as a post for the FFXIAH thread: copied to
+                   your clipboard, and the thread opens for you to paste it and post
+  //ls reports      read the FFXIAH ??? thread for your server now and list this week's reports
+                   (the newest shows under the bar); //ls reports off / on
   //ls tline        in-game line from you to a ??? within 50y (on/off); drawn with the
                    TargetLines renderer by MogSafe (MIT) - see TargetLines_LICENSE.md
   //ls cap <t> <a>  your Temenos / Apollyon Units caps from Currencies 2, shown in the
@@ -91,7 +95,7 @@ LimbusScout on every character for their rows to show.
 
 _addon.name     = 'LimbusScout'
 _addon.author   = 'Draylo'
-_addon.version  = '1.19'
+_addon.version  = '1.20'
 _addon.commands = {'limbusscout', 'ls'}
 
 local config  = require('config')
@@ -114,6 +118,7 @@ local defaults = {
     bonus = {temenos = '', apollyon = ''},
     cap = {temenos = 0, apollyon = 0},                 -- your Units caps (//ls cap); each chest raises it by 3,000
     targetline = true,                                 -- ask TargetLines for a line to a close ??? (//ls tline)
+    reports = true,                                    -- FFXIAH ??? reports for your server under the bar (//ls reports)
     here = '',                                        -- '' follow //ls main, 'show' / 'hide' this window only             -- chests that gave 3,000 since the last 5,000 (see 'the 5k chest')
     -- "You may collect data N more times" (Temenos / Apollyon Operator), and when it was said (UTC)
     left = {temenos = -1, apollyon = -1, t_temenos = 0, t_apollyon = 0},
@@ -2039,6 +2044,7 @@ end)
 ---------------------------------------------------------------- ??? spots for the map
 -- Every ??? seen this visit (and the monster that drops one), kept after you walk away so the map
 -- can still show it; one you're close to that has gone (opened) is dropped.
+local REP = require('lsreports')      -- ??? spots players report on FFXIAH (read only when asked or on entering)
 local LINE = require('lsline')        -- the in-game line to the ??? (renderer from TargetLines, credited there)
 local SEEN = {list = {}, t = 0}
 windower.register_event('prerender', function()
@@ -2050,7 +2056,11 @@ windower.register_event('prerender', function()
     if not me then return end
     local here = {}
     for _, m in pairs(windower.ffxi.get_mob_array()) do
-        if is_qqq(m) then here[m.id] = true; SEEN.list[m.id] = {x = m.x, y = m.y, label = '???'} end
+        if is_qqq(m) then
+            here[m.id] = true; SEEN.list[m.id] = {x = m.x, y = m.y, label = '???'}
+            -- the last one seen, for //ls post
+            SEEN.last = {zone = ZONE_SET[my_zone()], key = MAP and MAP.where and MAP.where(), x = m.x, y = m.y, t = os.time()}
+        end
     end
     if gauge_mob and gauge_mob.x then
         here[gauge_mob.id] = true
@@ -2071,6 +2081,65 @@ end)
 windower.register_event('prerender', function() LINE.tick() end)
 windower.register_event('unload', function() LINE.stop() end)
 windower.register_event('zone change', function() SEEN.list = {} end)
+
+---------------------------------------------------------------- FFXIAH reports under the bar
+-- The newest ??? report for your server from the community thread for this zone, in a strip under
+-- the bar: "FFXIAH ??? (Asura): SE F4 - Exit  (Dec 13)". Read when you enter (only the window showing
+-- the bar, at most every 20 minutes) or with //ls reports.
+local RS = {t = 0}
+local MONTHS = {'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'}
+local function my_server()
+    local i = windower.ffxi.get_info()
+    local sv = i and res.servers and res.servers[i.server]
+    return sv and sv.en or nil
+end
+local function part_label(zone, part)
+    if not part then return '' end
+    if zone == 'Apollyon' then return part:upper() end
+    return part:sub(1, 1):upper() .. part:sub(2)
+end
+local function report_text(zone, r)
+    local where = part_label(zone, r.part) .. (r.floor and (' F' .. r.floor) or '')
+    local y, m, d = r.date:match('(%d+)%-(%d+)%-(%d+)')
+    local when = m and (MONTHS[tonumber(m)] .. ' ' .. tonumber(d)) or r.date
+    return ('%s - %s  (%s)'):format(where ~= '' and where or '?', r.loc ~= '' and r.loc or 'no details', when)
+end
+local function fetch_reports(zone, force)
+    if not zone then return end
+    local c = REP.get(zone, force and 0 or 1200)
+    B.dirty = true
+    return c
+end
+windower.register_event('zone change', function(new_id)
+    local zone = ZONE_SET[new_id]
+    if not zone or not settings or settings.reports == false then return end
+    coroutine.schedule(function()
+        if ZONE_SET[my_zone()] == zone and QB.shown_here() then fetch_reports(zone) end
+    end, 8)
+end)
+windower.register_event('prerender', function()
+    local now = os.clock()
+    if now - RS.t < 0.5 then return end
+    RS.t = now
+    local zone = ZONE_SET[my_zone()]
+    local g = B.geo
+    local list = zone and settings and settings.reports ~= false and REP.for_server(zone, my_server(), 7) or {}
+    if not (g and zone and #list > 0) then if RS.box then RS.box:hide() end; return end
+    if not RS.box then
+        RS.box = texts.new('', {pos = {x = 0, y = 0}, text = {font = 'Arial', size = 9, stroke = {width = 0}},
+            bg = {alpha = 215, red = 14, green = 16, blue = 24, visible = true}, flags = {draggable = false, bold = true}, padding = 3})
+    end
+    local fs = math.max(7, math.floor((settings.bar.size or 20) * 0.42))   -- the bar's small text size (also under the full grid)
+    local n = REP.agree(list, list[1])
+    local lines = {('FFXIAH ??? (%s): %s%s'):format(my_server() or '?', report_text(zone, list[1]),
+        n > 1 and ('  [%d reports]'):format(n) or '')}
+    if list[2] then lines[2] = '   before: ' .. report_text(zone, list[2]) end
+    -- never wider than the bar: long locations are cut
+    local maxc = math.max(30, math.floor(g.w / (fs * 0.62)))
+    for i, l in ipairs(lines) do if #l > maxc then lines[i] = l:sub(1, maxc - 3) .. '...' end end
+    RS.box:size(fs); RS.box:text(table.concat(lines, '\n')); RS.box:color(225, 190, 255)
+    RS.box:pos(g.x, g.y + g.h + 2); RS.box:show()
+end)
 
 ---------------------------------------------------------------- floor map (lsmap.lua)
 MAP = require('lsmap')
@@ -2300,6 +2369,46 @@ windower.register_event('addon command', function(cmd, arg, arg2)
             local f = io.open(windower.addon_path .. 'data/pos.txt', 'a')
             if f then f:write((windower.ffxi.get_player() or {}).name or '?', '  ', line, '\n'); f:close() end
         end
+    elseif cmd == 'post' then
+        -- write this visit's ??? as a post for the FFXIAH thread: copied, and the thread opened
+        local q = SEEN.last
+        if not q or not q.zone then return chat("I haven't seen a ??? yet this visit - it can only be posted once the game has shown it to you.") end
+        local k = q.key or ''
+        local fl
+        if q.zone == 'Apollyon' then
+            local w, n = k:match('^A([NS][EW])(%d)$')
+            fl = w and (w .. n) or (k:match('^AENT') and 'Entrance') or '?'
+        else
+            local parts = {TN = 'North', TW = 'West', TE = 'East', TC = 'Central'}
+            local p2, n = k:match('^(T[NWEC])(%d)$')
+            fl = p2 and (parts[p2] .. ' #' .. n) or (k == 'TCB1' and 'Central B1') or (k == 'TENT' and 'Entrance') or '?'
+        end
+        local where = MAP.describe and MAP.describe(k, q.x, q.y)
+        local loc = (where and (where:sub(1, 1):upper() .. where:sub(2)) or 'Here') .. (' (x %d, y %d)'):format(math.floor(q.x + 0.5), math.floor(q.y + 0.5))
+        local off = os.time() - os.time(os.date('!*t'))
+        local tz = ('UTC%s%d'):format(off >= 0 and '+' or '-', math.floor(math.abs(off) / 3600 + 0.5))
+        local text = ('Server: %s\nFloor: %s\nLocation: %s\nTime: %s %s'):format(
+            my_server() or '?', fl, loc, os.date('%Y-%m-%d %H:%M', q.t), tz)
+        windower.copy_to_clipboard(text)
+        for line in text:gmatch('[^\n]+') do chat('  ' .. line) end
+        local url = REP.url(q.zone)
+        if url and windower.open_url then pcall(windower.open_url, url) end
+        chat('Copied. ' .. (url and 'The thread is opening in your browser - log in, paste it into a reply and post it.' or 'Paste it into the thread on FFXIAH.'))
+    elseif cmd == 'reports' or cmd == 'report' then
+        local a = (arg or ''):lower()
+        if a == 'off' or a == 'on' then
+            settings.reports = (a == 'on'); settings:save()
+            return chat('FFXIAH ??? reports under the bar ' .. a .. '.')
+        end
+        local zone = ZONE_SET[my_zone()] or (a == 'temenos' and 'Temenos') or (a == 'apollyon' and 'Apollyon')
+        if not zone then return chat('In Temenos or Apollyon (or //ls reports temenos / apollyon).') end
+        chat('Reading the ' .. zone .. ' ??? thread on FFXIAH...')
+        local c = fetch_reports(zone, true)
+        if c and c.err then return chat('FFXIAH: ' .. c.err) end
+        local list = REP.for_server(zone, my_server(), 7)
+        if #list == 0 then return chat(('No %s ??? reports for %s in the last week.'):format(zone, my_server() or 'your server')) end
+        chat(('%s ??? reports for %s (newest first):'):format(zone, my_server()))
+        for i = 1, math.min(6, #list) do chat('  ' .. report_text(zone, list[i])) end
     elseif cmd == 'tline' or cmd == 'targetline' then
         settings.targetline = settings.targetline == false
         settings:save()

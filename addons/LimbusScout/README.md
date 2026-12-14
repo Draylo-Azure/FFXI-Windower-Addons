@@ -36,6 +36,16 @@ Card counts: Temenos North, West and East F1-4, Central F1-3; Apollyon NW 1-5, S
 - **[<] [>]** look at another floor. If the game names a floor the map doesn't know yet, pick it once with [<] [>] and it's remembered.
 - Drag it anywhere, Ctrl + scroll to resize, Esc closes it once you've clicked on it (click anywhere else and Esc goes back to the game). `//ls map demo` shows it with made-up party members.
 
+## ??? reports from FFXIAH (`//ls reports`, `//ls post`)
+
+![Reports](../../previews/limbusscout_reports.png)
+
+When you enter Temenos or Apollyon, LimbusScout reads the last two pages of the community ??? threads on FFXIAH ([Temenos](https://www.ffxiah.com/forum/topic/58531/temenos-locations), [Apollyon](https://www.ffxiah.com/forum/topic/58489/apollyon-locations)) and shows the newest report for your server under the bar, with its date (and "[3 reports]" when several players agree). `//ls reports` lists the last week's reports in chat; `//ls reports off` / `on` hides or shows the strip.
+
+`//ls post` writes the ??? you just saw as a post for the thread (server, floor, where it is from the exit teleport, coordinates, your time and time zone), copies it to your clipboard and opens the thread in your browser, for you to paste and post under your own account.
+
+It's a plain read of a public page over HTTPS: nothing is sent to Square Enix, no character or server name is sent, posts only ever show as plain text (nothing is run, Windower text codes are stripped), it reads at most every 20 minutes from the one window showing the bar, and it never posts or touches your FFXIAH account. Windower waits for the page, so you may see a short pause a few seconds after zoning in.
+
 ## In-game line to the ??? (`//ls tline`)
 
 When a ??? is within 50 yalms, a purple line runs from your character to it in the game world, so you can follow it straight there. It goes away once the ??? is opened or you move off, and doesn't show once everyone has this week's Code or the finder is off (`//ls off`); the dotted line on the map follows the same rule. `//ls tline` turns it on or off. It's drawn with the renderer from TargetLines by MogSafe, bundled with LimbusScout, so you don't need TargetLines loaded (see Credits).
@@ -79,6 +89,8 @@ It only sees a ??? once the game has loaded it near you. It doesn't scan the zon
 | `//ls map` / `map demo` / `map center` / `map reset [all]` | the floor map / with made-up party members / picture back on you / forget this floor's line-up (or all of them) |
 | `//ls disengage` | auto-disengage on/off (stop attacking once everyone has this floor's card) |
 | `//ls tline` | in-game line to a ??? within 50 yalms, on/off |
+| `//ls reports` / `reports off` / `on` | this week's FFXIAH ??? reports for your server / hide or show the strip |
+| `//ls post` | write the ??? you saw as a post for the FFXIAH thread (copied, thread opened) |
 | `//ls bonus` / `bonus <part> 3\|5` / `bonus reset` | where each character's 5k chest can be / note a chest by hand / start over |
 | `//ls cap <t> <a>` | your Temenos / Apollyon Units caps |
 | `//ls show` / `hide` / `show auto` | show or hide the bar and card in this window only, whoever is `//ls main` / follow `//ls main` again |

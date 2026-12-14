@@ -743,6 +743,42 @@ function M.tp_label(k)
     return 'Teleport'
 end
 
+-- a game position from a map pixel (the reverse of g2m)
+local function m2g(k, a, s, mx, my)
+    if a.r then
+        local s2, c, sn = a.s or s, math.cos(a.r), math.sin(a.r)
+        local dx, dy = (mx - a.ox) / s2, (my - a.oy) / s2
+        local u, v = c * dx + sn * dy, -sn * dx + c * dy
+        return u, -v
+    end
+    if ROT[k] then return (my - a.oy) / s, (mx - a.ox) / s end
+    return (mx - a.ox) / s, (a.oy - my) / s
+end
+
+-- where a game position is on floor k, in words for a report: "about 35 yalms north-west of the
+-- exit teleport", or "right by the exit teleport"; nil when the floor isn't lined up
+local COMPASS = {'east', 'north-east', 'north', 'north-west', 'west', 'south-west', 'south', 'south-east'}
+function M.describe(k, gx, gy)
+    local a, s = cal.at[AT(k)], scale_of(k)
+    local info = DATA[k]
+    if not (a and s and info) then return nil end
+    local best, bd
+    local list = {}
+    for _, p in ipairs(info.tp or {}) do list[#list + 1] = p end
+    for _, p in ipairs(cal.pads[k] or {}) do list[#list + 1] = p end
+    for _, p in ipairs(list) do
+        local tx, ty = m2g(k, a, s, p[1], p[2])
+        local d = math.sqrt((gx - tx) ^ 2 + (gy - ty) ^ 2)
+        if not bd or d < bd then best, bd = {tx, ty}, d end
+    end
+    if not best then return nil end
+    local what = (k:sub(1, 1) == 'A' or k:match('^T[NWE]') or k:match('^TC')) and 'exit teleport' or 'teleport'
+    if bd < 8 then return 'right by the ' .. what end
+    local ang = math.atan2(gy - best[2], gx - best[1])
+    local i = math.floor((ang / (2 * math.pi)) * 8 + 0.5) % 8 + 1
+    return ('about %d yalms %s of the %s'):format(math.floor(bd / 5 + 0.5) * 5, COMPASS[i], what)
+end
+
 -- the floor you're on (map key, e.g. 'TN2' or 'TENT'), from the game's floor name or where you stand
 function M.where() return auto_key() end
 

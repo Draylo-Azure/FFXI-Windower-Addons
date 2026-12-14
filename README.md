@@ -60,6 +60,7 @@ A compact bar for Temenos and Apollyon: how many more times you may collect data
 
 - `//ls map`: a map of the floor you're on (Remapster's maps from BG Wiki) that follows you between floors, with the teleports pulsing gold, you and your party by name and the ??? once it's been seen, scroll to zoom and hold the right button to move around. Every Temenos and Apollyon floor comes lined up
 - `//ls tline`: an in-game line from you to a ??? within 50 yalms (drawn with the TargetLines renderer by MogSafe, bundled)
+- `//ls reports`: this week's ??? reports for your server from the FFXIAH threads, under the bar; `//ls post` writes your own find as a post for the thread
 - `//ls disengage`: stop attacking on every character the moment the last one gets this floor's card (off by default)
 
 - When a ??? loads near you, a card shows the distance and direction and pulses gold, faster as you get closer. It lists who still needs this week's Temenos / Apollyon Code; once everyone has it you just get a chat line instead
