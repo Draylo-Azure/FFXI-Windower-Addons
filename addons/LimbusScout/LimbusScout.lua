@@ -1,0 +1,1486 @@
+--[[
+LimbusScout - Limbus data cards, progress bars and the ??? (Temenos and Apollyon).
+
+  * Chat alert (once per ???) when one comes into range.
+  * The ??? card: "??? 23.4y  ahead-right (NE)", updated as you move, and who
+    still needs this week's Code.
+  * Auto-targets the ??? when it is close (if you're not fighting).
+  * //ls go runs you to it in a straight line (stops if stuck).
+  * If you /check a monster and it is "impossible to gauge", it is marked as
+    the ??? monster; when it dies you get an alert that the ??? spawns there.
+
+Multibox safe: settings are per character, and when one window posts an alert
+it tells the other windows (IPC) so the same ??? isn't announced in every window.
+
+Commands (//ls or //limbusscout):
+  //ls             show status
+  //ls on|off      turn the addon on or off
+  //ls go          run to the nearest ???
+  //ls stop        stop running
+  //ls target      put your cursor on the nearest ???
+  //ls auto        toggle auto-targeting when close
+  //ls range <y>   auto-target distance (default 20)
+  //ls box         show/hide the ??? card
+  //ls test        show the ??? card for 10 seconds (to place it)
+  //ls scan        list every NPC/object around you (to see what the ??? is called)
+  //ls debug       toggle a chat line whenever anything with '?' in its name loads
+
+Data bar (Temenos / Apollyon): one icon per floor/sector data card, with a row
+per character underneath (short names, like InvSpacePlus). A character's cell
+lights green when they carry that card; the icon lights up gold once every
+character has it. The other game windows report their cards over IPC, so load
+LimbusScout on every character for their rows to show.
+  //ls bar          show/hide the data bar
+  //ls bar size <n> cell size (or hold Ctrl and scroll over the bar)
+  //ls bar reset    put the bar back in the middle of the screen
+  //ls theme <name> | next | prev   colour theme (the same 31 as the other addons;
+                   //adm theme <name> switches this one with the others)
+  //ls floors <part> <n>   how many cards a part has (north west east central
+                   nw sw ne se). Defaults: Temenos towers 4, Central 3;
+                   Apollyon NW/NE 5, SW/SE 4
+  //ls monsters     show/hide the animated monsters in the corners (Temenos: Aern
+                   and Ultima; Apollyon: Spheroid and Omega)
+  The bar is compact (two lines) by default: every card as a small square
+  (gold = everyone has it, green = most, dark green = some, dim = nobody) and
+  every character with their progress bar and how many cards they hold.
+  Point at a square to see who's missing that card.
+  Double-click the bar (or click [+] / [-] at the top right) to switch between
+  compact and the full grid.
+  //ls progress     show/hide each character's floor progress bar beside their name
+  //ls record       records what the game sends while you fight, to
+                   data/record_<name>.txt (for working out new game messages)
+  //ls demo         made-up characters and cards (for testing and screenshots)
+  //ls code         who has this week's Temenos / Apollyon Code (from the ???);
+                   //ls code reset clears this character's mark
+  The ??? card pulses gold, faster as you get closer, and lists who still needs
+  this week's Code (reset: conquest tally, Sunday 00:00 JST). Once everyone has it,
+  it turns grey and stops pulsing, and stops auto-targeting.
+  Drag the bar or the ??? box anywhere with the mouse.
+]]
+
+_addon.name     = 'LimbusScout'
+_addon.author   = 'Draylo'
+_addon.version  = '1.7'
+_addon.commands = {'limbusscout', 'ls'}
+
+local config  = require('config')
+local texts   = require('texts')
+local packets = require('packets')
+local res     = require('resources')
+
+local defaults = {
+    enabled = true,
+    auto_target = true,
+    target_range = 20,
+    stop_at = 3,
+    show_box = true,
+    debug = false,
+    box = {pos = {x = 400, y = 250}, scale = 1},
+    -- when this character last got a Temenos / Apollyon Code (os.time); one a week
+    code = {temenos = 0, apollyon = 0},
+    bar = {show = true, x = -1, y = -1, size = 20, collapsed = false, full = false, theme = 'slate', monsters = true, progress = true},
+    -- how many floor/sector cards each part has (as played: Temenos towers 4, Central 3);
+    -- //ls floors <part> <n> to change
+    floors = {north = 4, west = 4, east = 4, central = 3, nw = 5, sw = 4, ne = 5, se = 4},
+}
+-- Settings: one file per character (data/settings_<name>.xml), so several game
+-- windows never write over each other. The first time, the old shared
+-- data/settings.xml is copied in.
+local settings
+local QB = {}             -- the ??? card (drawn further down)
+local function load_settings()
+    local p = windower.ffxi.get_player()
+    if not (windower.ffxi.get_info().logged_in and p and p.name) then return config.load(defaults) end
+    local rel = ('data/settings_%s.xml'):format(p.name:lower())
+    local fresh = not windower.file_exists(windower.addon_path .. rel)
+    local s = config.load(rel, defaults)
+    if fresh and windower.file_exists(windower.addon_path .. 'data/settings.xml') then
+        local ok, old = pcall(config.load, 'data/settings.xml', defaults)
+        if ok and type(old) == 'table' then
+            for _, k in ipairs({'enabled', 'auto_target', 'target_range', 'stop_at', 'show_box', 'debug'}) do
+                if old[k] ~= nil then s[k] = old[k] end
+            end
+            if old.box and old.box.pos then s.box.pos.x, s.box.pos.y = old.box.pos.x, old.box.pos.y end
+            config.save(s)
+        end
+    end
+    return s
+end
+local function init_settings()
+    if QB.destroy then QB.destroy() end
+    settings = load_settings()
+    -- settings saved before the Temenos counts were corrected still say 7 / 4: fix them once
+    if (tonumber(settings.floors_set) or 0) < 2 then
+        settings.floors.north, settings.floors.west, settings.floors.east, settings.floors.central = 4, 4, 4, 3
+        settings.floors_set = 2
+        pcall(function() settings:save() end)
+    end
+end
+init_settings()
+
+local LIMBUS = {Temenos = true, Apollyon = true}
+local announced = {}     -- ??? ids already announced (here or by another window)
+local targeted  = {}     -- ??? ids already auto-targeted
+local gauge_mob = nil    -- {id, name, x, y} of the "impossible to gauge" monster
+local going = nil        -- {id, started, best, best_t}
+local last_scan = 0
+local test_until = 0
+local logged = {}       -- ids already shown by debug mode
+
+local function chat(t) windower.add_to_chat(207, '[LimbusScout] ' .. t) end
+
+local function in_limbus()
+    local info = windower.ffxi.get_info()
+    local z = info and res.zones[info.zone]
+    if not z then return false end
+    for name in pairs(LIMBUS) do if z.en:find(name) then return true end end
+    return false
+end
+
+---------------------------------------------------------------- geometry
+-- Windower angles: 0 = east, increasing clockwise (same as mob.facing).
+local function angle_to(fx, fy, tx, ty)
+    return math.atan2 and math.atan2(-(ty - fy), tx - fx) or math.atan(-(ty - fy), tx - fx)
+end
+
+local SIDES = {'ahead', 'ahead-right', 'right', 'behind-right',
+               'behind', 'behind-left', 'left', 'ahead-left'}
+local function side_of(me, mob)
+    local rel = angle_to(me.x, me.y, mob.x, mob.y) - me.facing
+    rel = (rel + math.pi) % (2 * math.pi) - math.pi          -- -pi..pi, + = right
+    return SIDES[math.floor((rel + math.pi / 8) / (math.pi / 4)) % 8 + 1]
+end
+
+local COMPASS = {'E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'}  -- clockwise from east
+local function compass_of(me, mob)
+    local a = angle_to(me.x, me.y, mob.x, mob.y) % (2 * math.pi)
+    return COMPASS[math.floor((a + math.pi / 8) / (math.pi / 4)) % 8 + 1]
+end
+
+local function yalms(mob) return mob and mob.distance and math.sqrt(mob.distance) or 999 end
+
+-- A ??? counts if its name is question marks (spaces ignored). It no longer has
+-- to be "valid_target": some ??? sit in the list untargetable until shown.
+-- Targetable ones are preferred; an untargetable one is returned only if no
+-- targetable one is around, and is flagged as hidden.
+local function is_qqq(m)
+    if not (m and m.name and m.x) then return false end
+    if m.spawn_type == 16 or m.in_party or m.in_alliance then return false end
+    local n = m.name:gsub('%s', '')
+    return n ~= '' and n:match('^%?+$') ~= nil
+end
+
+local function nearest_qqq()
+    local best, best_d, hid, hid_d = nil, 999, nil, 999
+    for _, m in pairs(windower.ffxi.get_mob_array()) do
+        if is_qqq(m) then
+            local d = yalms(m)
+            if m.valid_target then
+                if d < best_d then best, best_d = m, d end
+            elseif d < hid_d then hid, hid_d = m, d end
+        end
+    end
+    if best then return best, best_d, false end
+    if hid then return hid, hid_d, true end
+    return nil, 999, false
+end
+
+---------------------------------------------------------------- targeting
+local function set_target(mob)
+    local me = windower.ffxi.get_player()
+    if not (me and mob) then return end
+    packets.inject(packets.new('incoming', 0x058, {
+        ['Player'] = me.id, ['Target'] = mob.id, ['Player Index'] = me.index,
+    }))
+end
+
+---------------------------------------------------------------- running
+local function stop_going(why)
+    if going then windower.ffxi.run(false) end
+    going = nil
+    if why then chat(why) end
+end
+
+local function step_going(me)
+    local mob = windower.ffxi.get_mob_by_id(going.id)
+    if not is_qqq(mob) then return stop_going('The ??? is gone - stopped.') end
+    local player = windower.ffxi.get_player()
+    if player and player.status == 1 then return stop_going('You engaged - stopped running.') end
+    local d = yalms(mob)
+    if d <= settings.stop_at then
+        stop_going()
+        windower.ffxi.turn(angle_to(me.x, me.y, mob.x, mob.y))
+        set_target(mob)
+        chat('At the ??? - it is targeted.')
+        return
+    end
+    local now = os.clock()
+    if d < going.best - 0.5 then going.best, going.best_t = d, now end
+    if now - going.best_t > 2.5 then
+        return stop_going(('Stuck (wall or corner?) %.1fy away - stopped.'):format(d))
+    end
+    if now - going.started > 60 then return stop_going('Took over 60s - stopped.') end
+    windower.ffxi.run(angle_to(me.x, me.y, mob.x, mob.y))
+end
+
+---------------------------------------------------------------- main loop
+local bar_tick      -- the data bar, further down
+windower.register_event('prerender', function()
+    local now = os.clock()
+    if bar_tick then bar_tick(now) end
+    if QB.tick then QB.tick(now) end
+    if now - last_scan < 0.2 then return end
+    last_scan = now
+
+    local me = windower.ffxi.get_mob_by_target('me')
+    if not me then QB.hide() return end
+
+    if now < test_until then
+        QB.show({dist = 6 + (test_until - now) * 2.5, dir = 'ahead-right (NE)'})   -- walks closer
+        return
+    end
+
+    if not settings.enabled or not in_limbus() then
+        if going then stop_going() end
+        QB.hide()
+        return
+    end
+
+    -- the "impossible to gauge" monster: alert when it dies
+    if gauge_mob then
+        local m = windower.ffxi.get_mob_by_id(gauge_mob.id)
+        if m then gauge_mob.x, gauge_mob.y = m.x, m.y end
+        if not m or (m.hpp or 0) == 0 or m.status == 2 or m.status == 3 then
+            chat(('%s defeated - the ??? should appear where it died.'):format(gauge_mob.name))
+            gauge_mob = nil
+        end
+    end
+
+    local q, d, hidden = nearest_qqq()
+    if going then step_going(me) end
+
+    -- debug: report every new entity whose name has a '?' in it
+    if settings.debug then
+        for _, m in pairs(windower.ffxi.get_mob_array()) do
+            if m.name and m.name:find('?', 1, true) and not logged[m.id] then
+                logged[m.id] = true
+                chat(('[debug] "%s" id %d idx %d  %.1fy  targetable=%s  type=%s')
+                    :format(m.name, m.id, m.index, yalms(m), tostring(m.valid_target), tostring(m.spawn_type)))
+            end
+        end
+    end
+
+    if not q then
+        if gauge_mob then
+            if settings.show_box then QB.show({gauge = gauge_mob.name}) else QB.hide() end
+        else
+            QB.hide()
+        end
+        return
+    end
+
+    local tag = hidden and ' (not targetable yet)' or ''
+    if not announced[q.id] then
+        announced[q.id] = true
+        windower.send_ipc_message('ls|seen|' .. q.id)
+        windower.add_to_chat(167, ('[LimbusScout] ??? nearby%s! %.1fy %s (%s). %s')
+            :format(tag, d, side_of(me, q), compass_of(me, q), QB.code_line and QB.code_line() or '//ls go to run to it.'))
+    end
+
+    local player = windower.ffxi.get_player()
+    if not hidden and settings.auto_target and not targeted[q.id] and d <= settings.target_range
+       and not (QB.i_have_code and QB.i_have_code())
+       and player and player.status == 0 then
+        targeted[q.id] = true
+        set_target(q)
+    end
+
+    if settings.show_box then QB.show({dist = d, dir = ('%s (%s)'):format(side_of(me, q), compass_of(me, q)), hidden = hidden})
+    else QB.hide() end
+end)
+
+---------------------------------------------------------------- data bar
+-- The floor/sector data cards (Temporary items). Each part: label, settings key, first item id.
+-- The game's items go up to F7 / #5; how many each part really has is settings.floors.
+local DATA_SETS = {
+    Temenos  = {{'North', 'north', 9956}, {'West', 'west', 9963}, {'East', 'east', 9970}, {'Central', 'central', 9977}},
+    Apollyon = {{'NW', 'nw', 9981}, {'SW', 'sw', 9986}, {'NE', 'ne', 9990}, {'SE', 'se', 9995}},
+}
+local MAX_FLOORS = {north = 7, west = 7, east = 7, central = 4, nw = 5, sw = 4, ne = 5, se = 4}
+local ZONE_SET = {[37] = 'Temenos', [38] = 'Apollyon'}
+-- left corner, right corner: each corner takes turns through its list (12 s each)
+local MONSTERS = {Temenos = {{'aern'}, {'ultima'}}, Apollyon = {{'spheroid'}, {'omega'}}}
+local SPRITE_FRAMES, SPRITE_FPS = 12, 8
+local DEMO_NAMES = {'Aldric', 'Brienne', 'Cairn', 'Dovra', 'Eshe', 'Faro'}
+
+local themes = {
+    classic    = {bg = {0, 0, 0, 72}, border = false, cells = false},
+    slate      = {bg = {16, 18, 24, 190}, border = {150, 160, 180, 255, 2}, cells = {255, 255, 255, 18}},
+    vanadiel   = {bg = {10, 20, 60, 200}, border = {170, 190, 255, 255, 2}, cells = {120, 150, 255, 30}},
+    azure      = {bg = {4, 22, 40, 200}, border = {60, 180, 230, 255, 2}, cells = {90, 200, 255, 26}},
+    gold       = {bg = {20, 14, 4, 200}, border = {220, 180, 90, 255, 2}, cells = {255, 210, 120, 24}},
+    crimson    = {bg = {30, 6, 8, 200}, border = {200, 70, 70, 255, 2}, cells = {255, 120, 120, 24}},
+    glass      = {bg = {255, 255, 255, 28}, border = {255, 255, 255, 120, 1}, cells = false},
+    sandoria   = {bg = {40, 8, 12, 205}, border = {200, 200, 215, 255, 2}, cells = {255, 120, 120, 24}},
+    bastok     = {bg = {18, 26, 36, 205}, border = {80, 150, 230, 255, 2}, cells = {120, 170, 240, 24}},
+    windurst   = {bg = {8, 28, 14, 205}, border = {220, 190, 80, 255, 2}, cells = {140, 220, 120, 24}},
+    jeuno      = {bg = {30, 12, 34, 205}, border = {225, 185, 90, 255, 2}, cells = {230, 180, 255, 24}},
+    ahturhgan  = {bg = {4, 32, 34, 205}, border = {215, 180, 110, 255, 2}, cells = {100, 220, 210, 24}},
+    adoulin    = {bg = {34, 40, 44, 200}, border = {225, 240, 225, 255, 2}, cells = {140, 220, 160, 24}},
+    ffwindow   = {bg = {8, 16, 96, 215}, border = {225, 230, 240, 255, 2}, cells = {120, 140, 255, 28}},
+    promathia  = {bg = {8, 6, 12, 215}, border = {190, 170, 230, 255, 2}, cells = {190, 170, 230, 20}},
+    abyssea    = {bg = {24, 6, 30, 210}, border = {220, 60, 200, 255, 2}, cells = {220, 90, 220, 24}},
+    dynamis    = {bg = {16, 2, 4, 215}, border = {170, 20, 30, 255, 2}, cells = {200, 40, 50, 24}},
+    moghouse   = {bg = {40, 26, 16, 210}, border = {235, 220, 180, 255, 2}, cells = {240, 210, 160, 22}},
+    crystal    = {bg = {170, 220, 235, 60}, border = {235, 250, 255, 200, 1}, cells = {255, 255, 255, 30}},
+    fire       = {bg = {36, 8, 4, 205}, border = {240, 90, 40, 255, 2}, cells = {255, 120, 80, 24}},
+    ice        = {bg = {10, 26, 40, 200}, border = {170, 230, 255, 255, 2}, cells = {190, 235, 255, 26}},
+    wind       = {bg = {6, 30, 16, 200}, border = {90, 220, 120, 255, 2}, cells = {120, 240, 150, 24}},
+    earth      = {bg = {34, 24, 6, 205}, border = {220, 160, 50, 255, 2}, cells = {240, 190, 90, 24}},
+    lightning  = {bg = {24, 8, 40, 205}, border = {190, 120, 255, 255, 2}, cells = {200, 150, 255, 24}},
+    water      = {bg = {4, 12, 40, 205}, border = {50, 120, 240, 255, 2}, cells = {90, 150, 255, 24}},
+    light      = {bg = {40, 36, 24, 190}, border = {255, 245, 200, 255, 2}, cells = {255, 250, 220, 26}},
+    dark       = {bg = {8, 4, 14, 220}, border = {120, 70, 170, 255, 2}, cells = {140, 90, 190, 20}},
+    moogle     = {bg = {40, 34, 40, 200}, border = {230, 50, 70, 255, 2}, cells = {255, 170, 200, 26}},
+    chocobo    = {bg = {44, 36, 6, 205}, border = {250, 210, 60, 255, 2}, cells = {255, 225, 110, 24}},
+    mythril    = {bg = {28, 32, 38, 200}, border = {200, 210, 225, 255, 2}, cells = {220, 230, 245, 22}},
+    tonberry   = {bg = {14, 30, 20, 205}, border = {255, 150, 40, 255, 2}, cells = {120, 200, 140, 24}},
+}
+local theme_names = {'classic', 'slate', 'vanadiel', 'azure', 'gold', 'crimson', 'glass', 'sandoria', 'bastok', 'windurst', 'jeuno', 'ahturhgan', 'adoulin', 'ffwindow', 'promathia', 'abyssea', 'dynamis', 'moghouse', 'crystal', 'fire', 'ice', 'wind', 'earth', 'lightning', 'water', 'light', 'dark', 'moogle', 'chocobo', 'mythril', 'tonberry'}
+
+local images = require('images')
+local B = {
+    peers = {},          -- other windows: name -> {zone, ids = {[id] = true}, t}
+    mine = {}, mine_sig = '', sent_t = -100,
+    demo = false,
+    ui = nil, sig = '',  -- the objects on screen, and what they were made for
+    geo = nil,           -- {x, y, w, h} of the bar; btn = the fold button
+    drag = nil, press_btn = false, ctrl = false, dirty = true, check_t = 0,
+    icons = {}, icon_queue = {}, extractor = nil, frame = -1,
+    prog = {},           -- floor progress (0-100) heard from the other windows: name -> {pct, t}
+    my_pct = nil,        -- this character's progress, once the game's message for it is known
+    rec = nil,           -- the recorder: {file, lines, seen = {id -> last payload}}
+}
+local ICON_DIR = windower.addon_path .. 'icons/items/'
+
+local function theme() return themes[settings.bar.theme] or themes.slate end
+local function floors(key)
+    local n = tonumber(settings.floors and settings.floors[key]) or MAX_FLOORS[key]
+    return math.max(1, math.min(MAX_FLOORS[key], math.floor(n)))
+end
+
+local function my_name() local p = windower.ffxi.get_player(); return p and p.name end
+local function my_zone() local i = windower.ffxi.get_info(); return i and i.zone end
+
+-- the cards this character carries (Temporary bag)
+local function read_mine()
+    local out, list = {}, {}
+    local bag = windower.ffxi.get_items(3)
+    if type(bag) == 'table' then
+        for _, it in ipairs(bag) do
+            if type(it) == 'table' and it.id and it.id >= 9956 and it.id <= 9998 then
+                out[it.id] = true; list[#list + 1] = it.id
+            end
+        end
+    end
+    table.sort(list)
+    return out, table.concat(list, ',')
+end
+
+local function send_mine(force)
+    local name = my_name()
+    if not name then return end
+    windower.send_ipc_message(('ls|data|%s|%d|%s'):format(name, my_zone() or 0, B.mine_sig ~= '' and B.mine_sig or '-'))
+    B.sent_t = os.clock()
+end
+
+-- icons: taken from the game's files once and kept in icons/items/<id>.bmp
+local function icon_for(id)
+    if B.icons[id] ~= nil then return B.icons[id] or nil end
+    local p = ICON_DIR .. id .. '.bmp'
+    if windower.file_exists(p) then B.icons[id] = p; return p end
+    if not B.icon_queue[id] then B.icon_queue[id] = true; B.icon_queue[#B.icon_queue + 1] = id end
+    return nil
+end
+local function extract_one()          -- one icon a frame, so the first showing doesn't stall
+    local id = table.remove(B.icon_queue, 1)
+    if not id then return false end
+    if B.extractor == nil then
+        local ok, m = pcall(require, 'icon_extractor')
+        B.extractor = ok and m or false
+    end
+    if not B.extractor then B.icons[id] = false; return true end
+    if not windower.dir_exists(windower.addon_path .. 'icons') then windower.create_dir(windower.addon_path .. 'icons') end
+    if not windower.dir_exists(ICON_DIR) then windower.create_dir(ICON_DIR) end
+    local p = ICON_DIR .. id .. '.bmp'
+    if not windower.file_exists(p) then
+        local tmp = p .. '.' .. (my_name() or 'x') .. '.tmp'    -- each window writes its own file, then moves it in
+        local ok = pcall(B.extractor.item_by_id, id, tmp)
+        if ok and windower.file_exists(tmp) then
+            if windower.file_exists(p) then os.remove(tmp) else os.rename(tmp, p) end
+        else
+            os.remove(tmp)
+        end
+    end
+    B.icons[id] = windower.file_exists(p) and p or false
+    B.dirty = true
+    return true
+end
+
+local function sprite_path(name, k)
+    return ('%simages/%s/%02d.png'):format(windower.addon_path, name, k)
+end
+
+-- two letters of each name; three where two would be the same for two characters
+local function short_names(list)
+    local count = {}
+    for _, c in ipairs(list) do local k = c.name:sub(1, 2):lower(); count[k] = (count[k] or 0) + 1 end
+    for _, c in ipairs(list) do
+        local n = count[c.name:sub(1, 2):lower()] > 1 and 3 or 2
+        c.short = c.name:sub(1, 1):upper() .. c.name:sub(2, n):lower()
+    end
+end
+
+-- what the bar shows now: the zone's set and the characters (or nil)
+local function current()
+    local set_name = B.demo and (ZONE_SET[my_zone()] or 'Temenos') or ZONE_SET[my_zone()]
+    if not set_name then return nil end
+    local chars = {}
+    if B.demo then
+        for i, n in ipairs(DEMO_NAMES) do
+            local ids = {}
+            for id = 9956, 9998 do if id % 3 == 0 or (id * 7 + i * 13) % 10 < 6 then ids[id] = true end end
+            chars[#chars + 1] = {name = n, ids = ids, pct = math.floor((os.clock() * 6 + i * 23) % 101)}
+        end
+    else
+        local me, zone, now = my_name(), my_zone(), os.clock()
+        if me then chars[1] = {name = me, ids = B.mine} end
+        for n, pr in pairs(B.peers) do
+            if now - pr.t > 45 then B.peers[n] = nil
+            elseif pr.zone == zone and n ~= me then chars[#chars + 1] = {name = n, ids = pr.ids} end
+        end
+        table.sort(chars, function(a, b) return a.name < b.name end)
+        for _, c in ipairs(chars) do
+            if c.name == me then c.pct = B.my_pct
+            else local pg = B.prog[c.name]; c.pct = pg and now - pg.t < 120 and pg.pct or nil end
+        end
+    end
+    short_names(chars)
+    return set_name, chars
+end
+
+local function rect(r, g, b, a)
+    local o = images.new({color = {alpha = a or 255, red = r, green = g, blue = b},
+        pos = {x = 0, y = 0}, size = {width = 1, height = 1}, draggable = false})
+    o:hide(); return o
+end
+local function picture()
+    local o = images.new({color = {alpha = 255, red = 255, green = 255, blue = 255}, texture = {fit = false},
+        pos = {x = 0, y = 0}, size = {width = 32, height = 32}, draggable = false})
+    o:hide(); return o
+end
+local function label(sz)
+    local o = texts.new('', {pos = {x = 0, y = 0},
+        text = {font = 'Arial', size = sz, stroke = {width = 1, alpha = 220, red = 0, green = 0, blue = 0}},
+        bg = {visible = false}, flags = {draggable = false, bold = true}, padding = 0})
+    o:hide(); return o
+end
+
+local function destroy_ui()
+    if not B.ui then return end
+    for _, o in ipairs(B.ui.all) do o:destroy() end
+    B.ui = nil
+end
+
+-- the columns of a set: {id, group, n}, with the floors each part really has
+local function set_cols(set_name)
+    local cols = {}
+    for gi, g in ipairs(DATA_SETS[set_name]) do
+        for k = 1, floors(g[2]) do cols[#cols + 1] = {id = g[3] + k - 1, group = gi, n = k} end
+    end
+    return cols
+end
+
+-- (re)makes every piece for this set and these characters
+local function build(set_name, chars)
+    destroy_ui()
+    local ui = {all = {}, groups = {}, cols = {}, rows = {}, spr = {}}
+    local function keep(o) ui.all[#ui.all + 1] = o; return o end
+    local fs = math.max(6, math.floor(settings.bar.size * 0.42))
+    local first_full = #ui.all
+    ui.bg = keep(rect(0, 0, 0, 200))
+    ui.edge = {keep(rect(255, 255, 255)), keep(rect(255, 255, 255)), keep(rect(255, 255, 255)), keep(rect(255, 255, 255))}
+    ui.hband = keep(rect(255, 255, 255, 18))                  -- a faint band behind the title
+    for k, list in ipairs(MONSTERS[set_name]) do ui.spr[k] = {names = list, img = keep(picture())} end
+    ui.title = keep(label(math.max(7, fs + 2)))
+    ui.sub = keep(label(math.max(6, fs - 1)))
+    ui.btn = keep(label(math.max(6, fs)))
+    for gi, g in ipairs(DATA_SETS[set_name]) do
+        ui.groups[gi] = {t = keep(label(fs)), line = keep(rect(255, 255, 255, 180))}
+    end
+    for _, c in ipairs(set_cols(set_name)) do
+        c.glow = keep(rect(255, 200, 70, 255))
+        c.back = keep(rect(40, 44, 58, 255))
+        c.img = keep(picture())
+        c.num = keep(label(math.max(6, fs - 1)))
+        c.cells = {}
+        for ri = 1, #chars do c.cells[ri] = keep(rect(50, 54, 66, 255)) end
+        ui.cols[#ui.cols + 1] = c
+    end
+    for ri = 1, #chars do local pe = keep(rect(255, 255, 255, 120)); ui.rows[ri] = {t = keep(label(fs)), pe = pe, pb = keep(rect(30, 30, 40, 255)), pf = keep(rect(80, 200, 110, 255))} end
+    -- which pieces belong to the full grid only (the frame, monsters and button are shared)
+    ui.full_objs = {ui.hband, ui.title, ui.sub}
+    for _, gr in ipairs(ui.groups) do ui.full_objs[#ui.full_objs + 1] = gr.t; ui.full_objs[#ui.full_objs + 1] = gr.line end
+    for _, c in ipairs(ui.cols) do
+        for _, o in ipairs({c.glow, c.back, c.img, c.num}) do ui.full_objs[#ui.full_objs + 1] = o end
+        for _, o in ipairs(c.cells) do ui.full_objs[#ui.full_objs + 1] = o end
+    end
+    for _, rw in ipairs(ui.rows) do for _, o in ipairs({rw.t, rw.pe, rw.pb, rw.pf}) do ui.full_objs[#ui.full_objs + 1] = o end end
+    -- the compact bar's own pieces
+    local C = {objs = {}, letters = {}, pips = {}, chars = {}}
+    local function keepc(o) keep(o); C.objs[#C.objs + 1] = o; return o end
+    C.title = keepc(label(math.max(7, fs + 2)))
+    C.count = keepc(label(math.max(6, fs)))
+    C.hl = keepc(rect(255, 255, 255, 255))
+    C.div = keepc(rect(255, 255, 255, 70))
+    for gi = 1, #DATA_SETS[set_name] do C.letters[gi] = keepc(label(math.max(6, fs - 1))) end
+    for ci = 1, #ui.cols do C.pips[ci] = keepc(rect(50, 54, 66, 255)) end
+    for ri = 1, #chars do
+        C.chars[ri] = {t = keepc(label(fs)), pe = keepc(rect(255, 255, 255, 140)), pb = keepc(rect(18, 18, 26, 255)),
+                       pf = keepc(rect(80, 200, 110, 255)), n = keepc(label(math.max(6, fs - 1)))}
+    end
+    -- the "who's missing it" popup: text with its own background, so nothing shows through it
+    C.tip = keepc(texts.new('', {pos = {x = 0, y = 0}, text = {font = 'Arial', size = math.max(7, fs),
+        stroke = {width = 0}}, bg = {alpha = 235, red = 10, green = 12, blue = 20, visible = true},
+        flags = {draggable = false, bold = true}, padding = 3}))
+    C.tip:hide()
+    ui.c = ui.c or C
+    B.ui, B.frame = ui, -1
+end
+
+local function place(o, x, y, w, h) o:pos(math.floor(x), math.floor(y)); if w then o:size(math.max(1, math.floor(w)), math.max(1, math.floor(h))) end; o:show() end
+
+local function hide_bar()
+    if B.ui then for _, o in ipairs(B.ui.all) do o:hide() end end
+    B.geo = nil
+end
+
+-- the compact bar: line 1 = zone, count and one square per card; line 2 = each character
+local function hide_list(list) for _, o in ipairs(list) do o:hide() end end
+local function draw_compact(set_name, chars)
+    local ui, T = B.ui, theme()
+    local C = ui.c
+    hide_list(ui.full_objs)
+    local s = settings.bar.size
+    local pad = math.max(3, math.floor(s * 0.25))
+    local fs = math.max(7, math.floor(s * 0.42) + 2)
+    local nfs = math.max(6, math.floor(s * 0.42))
+    local l1, l2 = math.floor(s * 1.0), math.floor(s * 0.9)
+    local H = pad * 2 + l1 + l2
+    local mon = settings.bar.monsters
+    local ms = mon and (H - 4) or 0
+    local ps, pg, gg = math.max(4, math.floor(s * 0.42)), math.max(1, math.floor(s * 0.1)), math.max(3, math.floor(s * 0.3))
+    local ncols, ngroups = #ui.cols, #DATA_SETS[set_name]
+    local nchar = #chars
+
+    -- who has what
+    local full = 0
+    for _, col in ipairs(ui.cols) do
+        local n = 0
+        for _, c in ipairs(chars) do if c.ids[col.id] then n = n + 1 end end
+        col.count = n
+        if nchar > 0 and n == nchar then full = full + 1 end
+    end
+    local held = {}
+    for ri, c in ipairs(chars) do
+        local n = 0
+        for _, col in ipairs(ui.cols) do if c.ids[col.id] then n = n + 1 end end
+        held[ri] = n
+    end
+    local done = full == ncols
+
+    -- sizes
+    local title = set_name:upper() .. (B.demo and ' (demo)' or '')
+    local count = ('%d/%d'):format(full, ncols)
+    -- text widths: a guess the first time, then the real width once the game has drawn it
+    local function measured(o, txt, guess)
+        if o:text() == txt then
+            local w = o:extents()
+            if w and w > 0 then return math.max(math.floor(w), math.floor(guess * 0.85)) end
+        else
+            B.dirty_again = true                                 -- measure on the next pass
+        end
+        return guess
+    end
+    local tw = measured(C.title, title, math.floor(#title * fs * 1.0))
+    local cw = measured(C.count, count, math.floor(#count * nfs * 0.8))
+    local lw = math.floor(nfs * 0.95)                        -- a part's letter (N, W, NW...)
+    local pips_w = 0
+    local function letter_w(key) return math.floor(((#key <= 2) and 2.3 or 1.15) * nfs) + 3 end
+    for _, g in ipairs(DATA_SETS[set_name]) do pips_w = pips_w + letter_w(g[2]) + floors(g[2]) * (ps + pg) + gg end
+    local line1_w = tw + pad + cw + pad * 2 + pips_w
+    -- progress bars only once a character's progress is known (no empty boxes)
+    local prog = false
+    if settings.bar.progress then for _, c in ipairs(chars) do if c.pct then prog = true; break end end end
+    local name_w, bar_w, cnt_w = math.floor(nfs * 2.2), prog and math.floor(s * 1.5) or 0, math.floor(nfs * 1.5)
+    local ew = name_w + (prog and bar_w + 4 or 0) + cnt_w + math.floor(s * 0.7)
+    local line2_w = math.max(0, nchar * ew - math.floor(s * 0.7))
+    local content_w = math.max(line1_w, line2_w)
+    local btn_w = math.floor(fs * 1.6)
+    local W = pad + (mon and ms + pad or 0) + content_w + pad + (mon and ms + pad or 0) + btn_w
+
+    local ws = windower.get_windower_settings()
+    if settings.bar.x < 0 then settings.bar.x, settings.bar.y = math.floor((ws.ui_x_res - W) / 2), math.floor(ws.ui_y_res * 0.12) end
+    settings.bar.x = math.max(0, math.min(settings.bar.x, ws.ui_x_res - W))
+    settings.bar.y = math.max(0, math.min(settings.bar.y, ws.ui_y_res - H))
+    local x, y = settings.bar.x, settings.bar.y
+
+    -- frame
+    local bg, bd, cel = T.bg, T.border, T.cells
+    ui.bg:color(bg[1], bg[2], bg[3]); ui.bg:alpha(bg[4]); place(ui.bg, x, y, W, H)
+    for _, e in ipairs(ui.edge) do if bd then e:color(bd[1], bd[2], bd[3]); e:alpha(bd[4]) else e:hide() end end
+    if bd then
+        local bw = bd[5] or 1
+        place(ui.edge[1], x, y, W, bw); place(ui.edge[2], x, y + H - bw, W, bw)
+        place(ui.edge[3], x, y, bw, H); place(ui.edge[4], x + W - bw, y, bw, H)
+    end
+    local acc = bd or {200, 210, 235}
+    local empty = cel and {math.floor(cel[1] * 0.3), math.floor(cel[2] * 0.3), math.floor(cel[3] * 0.3)} or {50, 54, 66}
+
+    -- monsters: one each side, as tall as the bar
+    for k, sp in ipairs(ui.spr) do
+        if mon then
+            local sx = (k == 1) and (x + pad) or (x + W - pad - btn_w - ms)
+            sp.img:size(ms, ms); sp.img:pos(math.floor(sx), math.floor(y + 2)); sp.img:show()
+        else sp.img:hide() end
+    end
+    B.frame = -1
+
+    -- line 1
+    local x0 = x + pad + (mon and ms + pad or 0)
+    local y1, y2 = y + pad, y + pad + l1
+    C.title:text(title)
+    if done then C.title:color(140, 235, 140) else C.title:color(255, 222, 150) end
+    place(C.title, x0, y1 + (l1 - fs * 1.35) / 2)
+    C.count:text(count)
+    if done then C.count:color(140, 235, 140) else C.count:color(200, 200, 210) end
+    place(C.count, x0 + tw + pad, y1 + (l1 - nfs * 1.35) / 2 + 1)
+    local off1 = math.floor((content_w - line1_w) / 2)
+    C.title:pos(math.floor(x0 + off1), math.floor(y1 + (l1 - fs * 1.35) / 2))
+    C.count:pos(math.floor(x0 + off1 + tw + pad), math.floor(y1 + (l1 - nfs * 1.35) / 2 + 1))
+    local px = x0 + off1 + tw + pad + cw + pad * 2
+    local py = y1 + math.floor((l1 - ps) / 2)
+    local hit = {}
+    local ci = 0
+    local hov = B.hover
+    C.hl:hide()
+    for gi, g in ipairs(DATA_SETS[set_name]) do
+        local le = C.letters[gi]
+        le:text(g[2]:upper():sub(1, (#g[2] <= 2) and 2 or 1)); le:color(acc[1], acc[2], acc[3])
+        place(le, px, y1 + (l1 - (nfs - 1) * 1.35) / 2)
+        px = px + letter_w(g[2])
+        for k = 1, floors(g[2]) do
+            ci = ci + 1
+            local col, pip = ui.cols[ci], C.pips[ci]
+            local n = col.count
+            if nchar > 0 and n == nchar then pip:color(255, 205, 80)
+            elseif n >= math.max(1, math.ceil(nchar * 0.6)) then pip:color(70, 190, 100)
+            elseif n > 0 then pip:color(55, 115, 75)
+            else pip:color(empty[1], empty[2], empty[3]) end
+            if hov == ci then place(C.hl, px - 1, py - 1, ps + 2, ps + 2) end
+            place(pip, px, py, ps, ps)
+            hit[#hit + 1] = {x = px - 1, y = py - 2, w = ps + pg + 1, h = ps + 4, ci = ci, part = g[1], n = k}
+            px = px + ps + pg
+        end
+        px = px + gg
+    end
+
+    -- line 2: each character
+    -- a faint line between the two rows
+    C.div:color(acc[1], acc[2], acc[3]); C.div:alpha(70)
+    place(C.div, x0, y2 - 1, content_w, 1)
+    local ex = x0 + math.floor((content_w - line2_w) / 2)
+    local bh = math.max(4, math.floor(s * 0.38))
+    for ri, c in ipairs(chars) do
+        local e = C.chars[ri]
+        e.t:text(c.short)
+        if held[ri] == ncols then e.t:color(120, 230, 120) else e.t:color(230, 230, 230) end
+        place(e.t, ex, y2 + (l2 - nfs * 1.35) / 2)
+        e.n:text(tostring(held[ri]))
+        if held[ri] == ncols then e.n:color(120, 230, 120) else e.n:color(190, 190, 200) end
+        place(e.n, ex + name_w, y2 + (l2 - (nfs - 1) * 1.35) / 2 + 1)
+        local bx = ex + name_w + cnt_w
+        if prog and c.pct then
+            local by = y2 + math.floor((l2 - bh) / 2)
+            e.pe:color(acc[1], acc[2], acc[3]); e.pe:alpha(170)
+            place(e.pe, bx - 1, by - 1, bar_w + 2, bh + 2)
+            place(e.pb, bx, by, bar_w, bh)
+            if c.pct > 0 then
+                if c.pct >= 100 then e.pf:color(255, 210, 90) else e.pf:color(80, 200, 110) end
+                place(e.pf, bx, by, math.max(1, bar_w * math.min(100, c.pct) / 100), bh)
+            else e.pf:hide() end
+        else
+            e.pe:hide(); e.pb:hide(); e.pf:hide()
+        end
+        ex = ex + ew
+    end
+
+    -- fold button: [+] opens the full grid
+    ui.btn:text('[+]'); ui.btn:color(acc[1], acc[2], acc[3])
+    local bx, by = x + W - pad - btn_w + 2, y + pad
+    place(ui.btn, bx, by)
+
+    -- who's missing the card under the mouse
+    if hov and hit[hov] then
+        local h, col = hit[hov], ui.cols[hov]
+        local miss = {}
+        for _, c in ipairs(chars) do if not c.ids[col.id] then miss[#miss + 1] = c.short end end
+        local where = (#h.part <= 2) and (h.part .. ' #' .. h.n) or (h.part .. ' F' .. h.n)
+        local txt
+        if nchar == 0 then txt = where
+        elseif #miss == 0 then txt = where .. ': everyone has it'
+        elseif #miss == nchar then txt = where .. ': nobody has it yet'
+        else txt = where .. ': missing ' .. table.concat(miss, ', ') end
+        C.tip:text(' ' .. txt .. ' ')
+        C.tip:color(255, 235, 190)
+        local ty = y - math.floor(fs * 2.1)
+        if ty < 0 then ty = y + H + 2 end
+        place(C.tip, h.x, ty)
+    else
+        C.tip:hide()
+    end
+
+    B.geo = {x = x, y = y, w = W, h = H, btn = {x = bx - 3, y = by - 2, w = btn_w + 4, h = fs * 1.6}, pips = hit}
+end
+
+local function draw(set_name, chars)
+    if not settings.bar.full then return draw_compact(set_name, chars) end
+    hide_list(B.ui.c.objs)
+    local ui, T = B.ui, theme()
+    local s = settings.bar.size
+    local folded = false
+    local pad, cg, gg = math.max(3, math.floor(s * 0.25)), math.max(1, math.floor(s * 0.1)), math.max(4, math.floor(s * 0.45))
+    local prog = settings.bar.progress
+    local name_w = math.floor(s * (prog and 3.5 or 1.5))
+    local mon = settings.bar.monsters
+    local hh = mon and math.floor(s * 2.6) or math.floor(s * 1.1)       -- the title band (monsters fit its height)
+    local grp_h, num_h = math.floor(s * 0.7), math.floor(s * 0.6)
+    local row_h = math.max(5, math.floor(s * 0.55))
+    local ncols, ngroups = #ui.cols, #DATA_SETS[set_name]
+    local fs = math.max(7, math.floor(s * 0.42) + 2)
+
+    -- who has what
+    local full = 0
+    for _, col in ipairs(ui.cols) do
+        local n = 0
+        for _, c in ipairs(chars) do if c.ids[col.id] then n = n + 1 end end
+        col.count = n
+        if #chars > 0 and n == #chars then full = full + 1 end
+    end
+    local have_all = {}
+    for ri, c in ipairs(chars) do
+        local all = true
+        for _, col in ipairs(ui.cols) do if not c.ids[col.id] then all = false; break end end
+        have_all[ri] = all
+    end
+    local done = full == ncols
+
+    local title = set_name:upper() .. (B.demo and ' (demo)' or '')
+    local btn_w = math.floor(fs * 1.6)
+    local grid_w = pad * 2 + name_w + ncols * (s + cg) - cg + (ngroups - 1) * gg
+    local title_w = math.floor(#title * fs * 0.95) + pad * 2
+    local sub_w = math.floor(30 * (fs - 1) * 0.55)
+    local head_w = math.max(title_w, sub_w) + (mon and hh * 2 or 0) + btn_w * 2 + pad * 2
+    local w = folded and head_w or math.max(grid_w, head_w)
+    local h = pad * 2 + hh + (folded and 0 or (grp_h + s + num_h + #chars * (row_h + cg)))
+    local ws = windower.get_windower_settings()
+    if settings.bar.x < 0 then settings.bar.x, settings.bar.y = math.floor((ws.ui_x_res - w) / 2), math.floor(ws.ui_y_res * 0.18) end
+    settings.bar.x = math.max(0, math.min(settings.bar.x, ws.ui_x_res - w))
+    settings.bar.y = math.max(0, math.min(settings.bar.y, ws.ui_y_res - h))
+    local x, y = settings.bar.x, settings.bar.y
+
+    -- frame, in the theme's colours
+    local bg = T.bg
+    ui.bg:color(bg[1], bg[2], bg[3]); ui.bg:alpha(bg[4]); place(ui.bg, x, y, w, h)
+    local bd = T.border
+    for _, e in ipairs(ui.edge) do
+        if bd then e:color(bd[1], bd[2], bd[3]); e:alpha(bd[4]) else e:hide() end
+    end
+    if bd then
+        local bw = bd[5] or 1
+        place(ui.edge[1], x, y, w, bw); place(ui.edge[2], x, y + h - bw, w, bw)
+        place(ui.edge[3], x, y, bw, h); place(ui.edge[4], x + w - bw, y, bw, h)
+    end
+    local acc = bd or {200, 210, 235}                         -- accent: the border colour
+    local cel = T.cells
+
+    -- title band: monsters in the corners, the zone name in the middle, the fold button top right
+    if cel then ui.hband:color(cel[1], cel[2], cel[3]); ui.hband:alpha(math.min(255, cel[4] * 2)) else ui.hband:color(255, 255, 255); ui.hband:alpha(14) end
+    place(ui.hband, x + 2, y + 2, w - 4, pad + hh - 2)
+    for k, sp in ipairs(ui.spr) do
+        if mon then
+            local sx = (k == 1) and (x + pad) or (x + w - pad - hh - btn_w)
+            sp.x, sp.y = sx, y + pad
+            sp.img:size(hh, hh); sp.img:pos(math.floor(sx), math.floor(y + pad)); sp.img:show()
+        else
+            sp.img:hide()
+        end
+    end
+    B.frame = -1                                              -- the next tick sets the pictures
+    ui.title:text(title)
+    if done then ui.title:color(140, 235, 140) else ui.title:color(255, 222, 150) end
+    place(ui.title, x + (w - title_w) / 2 + pad, y + pad + hh / 2 - fs * 1.05)
+    local sub = ('%d/%d cards everyone has'):format(full, ncols)
+    if #chars == 1 and not B.demo then sub = sub .. ' - only this window reports' end
+    ui.sub:text(sub)
+    if done then ui.sub:color(140, 235, 140) else ui.sub:color(190, 190, 200) end
+    place(ui.sub, x + (w - #sub * (fs - 1) * 0.52) / 2, y + pad + hh / 2 + fs * 0.25)
+    ui.btn:text('[-]'); ui.btn:color(acc[1], acc[2], acc[3])
+    local bx, by = x + w - pad - btn_w + 2, y + pad
+    place(ui.btn, bx, by)
+    B.geo = {x = x, y = y, w = w, h = h, btn = {x = bx - 3, y = by - 2, w = btn_w + 4, h = fs * 1.6}}
+
+    if folded then
+        for _, gr in ipairs(ui.groups) do gr.t:hide(); gr.line:hide() end
+        for _, col in ipairs(ui.cols) do
+            col.glow:hide(); col.back:hide(); col.img:hide(); col.num:hide()
+            for _, c in ipairs(col.cells) do c:hide() end
+        end
+        for _, r in ipairs(ui.rows) do r.t:hide(); r.pb:hide(); r.pf:hide(); r.pe:hide() end
+        return
+    end
+
+    local empty = cel and {math.floor(cel[1] * 0.3), math.floor(cel[2] * 0.3), math.floor(cel[3] * 0.3)} or {55, 58, 72}
+    local cx = x + pad + name_w + math.floor((w - grid_w) / 2)
+    local iy = y + pad + hh + grp_h
+    local gstart = {}
+    for ci, col in ipairs(ui.cols) do
+        if ci > 1 and col.group ~= ui.cols[ci - 1].group then cx = cx + gg end
+        if not gstart[col.group] then gstart[col.group] = {x0 = cx} end
+        gstart[col.group].x1 = cx + s
+        local all = #chars > 0 and col.count == #chars
+        local g = math.max(1, math.floor(s * 0.08))
+        if all then place(col.glow, cx - g, iy - g, s + g * 2, s + g * 2) else col.glow:hide() end
+        col.back:color(empty[1], empty[2], empty[3]); place(col.back, cx, iy, s, s)
+        local p = icon_for(col.id)
+        if p then
+            col.img:path(p); col.img:alpha(all and 255 or (col.count > 0 and 150 or 60)); place(col.img, cx, iy, s, s)
+        else
+            col.img:hide()
+        end
+        col.num:text(tostring(col.n))
+        if all then col.num:color(255, 220, 120) else col.num:color(170, 170, 180) end
+        place(col.num, cx + s / 2 - s * 0.12, iy + s + 1)
+        for ri, c in ipairs(chars) do
+            local cell = col.cells[ri]
+            if c.ids[col.id] then cell:color(80, 210, 110); cell:alpha(255)
+            else cell:color(empty[1], empty[2], empty[3]); cell:alpha(255) end
+            place(cell, cx + 1, iy + s + num_h + (ri - 1) * (row_h + cg), s - 2, row_h)
+        end
+        cx = cx + s + cg
+    end
+    for gi, gr in ipairs(ui.groups) do
+        local st = gstart[gi]
+        gr.t:text(DATA_SETS[set_name][gi][1]); gr.t:color(acc[1], acc[2], acc[3])
+        place(gr.t, st.x0, y + pad + hh + 2)
+        gr.line:color(acc[1], acc[2], acc[3]); gr.line:alpha(150)
+        place(gr.line, st.x0, iy - math.max(2, math.floor(s * 0.12)), st.x1 - st.x0, 1)
+    end
+    local nx = x + pad + math.floor((w - grid_w) / 2)
+    for ri, c in ipairs(chars) do
+        local t = ui.rows[ri].t
+        t:text(c.short)
+        if have_all[ri] then t:color(120, 230, 120) else t:color(230, 230, 230) end
+        local ry = iy + s + num_h + (ri - 1) * (row_h + cg)
+        place(t, nx, ry - math.floor(s * 0.08))
+        local rw = ui.rows[ri]
+        if prog then
+            -- this character's data bar for the floor they're on: empty outline until it's known
+            local bx, bw = nx + math.floor(s * 1.35), math.floor(s * 1.85)
+            rw.pe:color(acc[1], acc[2], acc[3]); rw.pe:alpha(c.pct and 160 or 70)
+            place(rw.pe, bx - 1, ry - 1, bw + 2, row_h + 2)
+            rw.pb:color(18, 18, 26); place(rw.pb, bx, ry, bw, row_h)
+            if c.pct and c.pct > 0 then
+                local full = c.pct >= 100
+                if full then rw.pf:color(255, 210, 90) else rw.pf:color(80, 200, 110) end
+                place(rw.pf, bx, ry, math.max(1, bw * math.min(100, c.pct) / 100), row_h)
+            else
+                rw.pf:hide()
+            end
+        else
+            rw.pb:hide(); rw.pf:hide(); rw.pe:hide()
+        end
+    end
+end
+
+-- called every frame from prerender: cheap unless something changed
+bar_tick = function(now)
+    if not settings then return end
+    if #B.icon_queue > 0 and extract_one() then end
+    if B.ui and B.geo and settings.bar.monsters then           -- the corner monsters move all the time
+        local f = math.floor(now * SPRITE_FPS) % SPRITE_FRAMES
+        if f ~= B.frame then
+            B.frame = f
+            local turn = math.floor(now / 12)
+            for _, sp in ipairs(B.ui.spr) do sp.img:path(sprite_path(sp.names[turn % #sp.names + 1], f)) end
+        end
+    end
+    if B.demo and settings.bar.progress and now - B.check_t >= 0.5 then B.dirty = true end
+    if now - B.check_t < 0.5 and not B.dirty then return end
+    B.check_t = now
+    local p = windower.ffxi.get_player()
+    local in_cs = p and p.status == 4
+    if not B.demo and p then
+        local m, sig = read_mine()
+        if sig ~= B.mine_sig then B.mine, B.mine_sig = m, sig; send_mine(); B.dirty = true
+        elseif now - B.sent_t > 10 then send_mine() end
+    end
+    local set_name, chars = current()
+    if not settings.bar.show or not set_name or in_cs or not p then hide_bar(); return end
+    local sig = set_name .. '|' .. settings.bar.size
+    for _, g in ipairs(DATA_SETS[set_name]) do sig = sig .. ',' .. floors(g[2]) end
+    for _, c in ipairs(chars) do sig = sig .. '|' .. c.name end
+    if sig ~= B.sig or not B.ui then B.sig = sig; build(set_name, chars); B.dirty = true end
+    if B.dirty or not B.geo then B.dirty_again = false; draw(set_name, chars) end
+    B.dirty = B.dirty_again or false; B.dirty_again = false
+end
+
+local function save_bar() if settings then settings:save() end end
+
+windower.register_event('keyboard', function(dik, down)
+    if dik == 29 or dik == 157 then B.ctrl = down end
+end)
+
+windower.register_event('mouse', function(t, x, y, delta, blocked)
+    local g = B.geo
+    if not g then B.drag = nil; return end
+    if t == 2 and B.press_btn and not B.drag then
+        local b = g.btn
+        B.press_btn = false
+        if b and x >= b.x and x <= b.x + b.w and y >= b.y and y <= b.y + b.h then
+            settings.bar.full = not settings.bar.full; B.hover = nil; save_bar(); B.dirty = true
+        end
+        return true
+    end
+    if B.drag then
+        if t == 0 then
+            settings.bar.x, settings.bar.y = x - B.drag.dx, y - B.drag.dy
+            B.dirty = true; return true
+        elseif t == 2 then
+            B.drag = nil; save_bar(); return true
+        end
+    end
+    local inside = x >= g.x and x <= g.x + g.w and y >= g.y and y <= g.y + g.h
+    if t == 0 then                                             -- pointing at a card square: who's missing it
+        local hv
+        if inside and g.pips and not blocked then
+            for _, h in ipairs(g.pips) do
+                if x >= h.x and x < h.x + h.w and y >= h.y and y < h.y + h.h then hv = h.ci; break end
+            end
+        end
+        if hv ~= B.hover then B.hover = hv; B.dirty = true end
+    end
+    if blocked then return end
+    if not inside then return end
+    local b = g.btn
+    local on_btn = b and x >= b.x and x <= b.x + b.w and y >= b.y and y <= b.y + b.h
+    if t == 1 then
+        if on_btn then B.press_btn = true; return true end
+        -- double-click anywhere on the bar: switch compact <-> full grid
+        local now = os.clock()
+        local lc = B.last_click
+        if lc and now - lc.t < 0.4 and math.abs(x - lc.x) < 6 and math.abs(y - lc.y) < 6 then
+            B.last_click = nil
+            settings.bar.full = not settings.bar.full; B.hover = nil
+            save_bar(); B.dirty = true
+            return true
+        end
+        B.last_click = {t = now, x = x, y = y}
+        B.drag = {dx = x - g.x, dy = y - g.y}; return true
+    elseif t == 2 then
+        if B.press_btn and on_btn then
+            settings.bar.full = not settings.bar.full; B.hover = nil
+            save_bar(); B.dirty = true
+        end
+        B.press_btn = false
+        return true
+    elseif t == 10 and B.ctrl then
+        settings.bar.size = math.max(12, math.min(48, settings.bar.size + (delta > 0 and 1 or -1)))
+        B.dirty = true; save_bar(); return true
+    end
+end)
+
+
+
+---------------------------------------------------------------- floor progress
+-- This character's data bar: set_progress(pct) shows it here and tells the other windows.
+local function set_progress(pct)
+    pct = math.max(0, math.min(100, math.floor(pct + 0.5)))
+    if pct == B.my_pct then return end
+    B.my_pct, B.dirty = pct, true
+    local me = my_name()
+    if me then windower.send_ipc_message(('ls|prog|%s|%d'):format(me, pct)) end
+end
+
+-- The game's Limbus display message (0x075) carries the data bar: after "Temenos_Lv135" /
+-- "Apollyon_Lv..." (from byte 45) comes the bar value (bytes 61-64, 0-100: about 12 a kill),
+-- then the floor's name (from byte 65, e.g. "Center_Tower_F1").
+windower.register_event('incoming chunk', function(id, data)
+    if id ~= 0x075 or #data < 80 then return end
+    local zone_tag = data:sub(45, 52)
+    if not (zone_tag:find('^Temenos') or zone_tag:find('^Apollyon')) then return end
+    local v = data:byte(61) + data:byte(62) * 256 + data:byte(63) * 65536 + data:byte(64) * 16777216
+    if v > 1000 then return end                       -- not a bar value
+    local floor_name = data:sub(65, 84):match('^[%w_]+')
+    if floor_name and floor_name ~= B.floor_name then B.floor_name = floor_name; B.dirty = true end
+    set_progress(math.min(100, v))
+end)
+
+-- the recorder: everything the game sends while in Limbus, minus the constant chatter
+-- (positions, other players, the chat itself is written as text), each message only
+-- when its contents change, with a KILL line whenever a monster is defeated
+local REC_SKIP = {[0x00D] = true, [0x00E] = true, [0x015] = true, [0x017] = true, [0x01F] = true, [0x020] = true,
+    [0x028] = true, [0x037] = true, [0x038] = true, [0x044] = true, [0x067] = true, [0x068] = true,
+    [0x076] = true, [0x0DD] = true, [0x0DF] = true, [0x0E2] = true}
+local function rec_write(line)
+    local R = B.rec
+    if not R then return end
+    R.f:write(('%.2f %s\n'):format(os.clock() - R.t0, line)); R.f:flush()
+    R.lines = R.lines + 1
+    if R.lines >= 4000 then
+        R.f:close(); B.rec = nil
+        chat('Recorder stopped by itself (4000 lines). Send me data/record_' .. (my_name() or ''):lower() .. '.txt')
+    end
+end
+local function hex(data)
+    local t = {}
+    for i = 1, #data do t[i] = ('%02X'):format(data:byte(i)) end
+    return table.concat(t, ' ')
+end
+windower.register_event('incoming chunk', function(id, data)
+    if not B.rec or REC_SKIP[id] then return end
+    if id == 0x029 then
+        local p = packets.parse('incoming', data)
+        local m = p and p['Message']
+        if m == 6 or m == 20 or m == 97 or m == 646 then
+            local mob = windower.ffxi.get_mob_by_id(p['Target'])
+            rec_write(('KILL %s (msg %d)'):format(mob and mob.name or '?', m))
+        end
+    end
+    local body = data:sub(5)                 -- leave out the header (it changes every time)
+    if B.rec.seen[id] == body then return end
+    B.rec.seen[id] = body
+    rec_write(('IN 0x%03X len %d: %s'):format(id, #data, hex(data)))
+end)
+windower.register_event('incoming text', function(original, modified, mode)
+    if B.rec then rec_write(('TEXT mode %d: %s'):format(mode, (original or ''):gsub('[%c]', ' '))) end
+end)
+
+
+---------------------------------------------------------------- the ??? card
+-- A small card for the ???: an animated Aern (Temenos) / Spheroid (Apollyon), the distance
+-- and direction, and who still needs this week's Code. Its border and glow pulse gold,
+-- faster the closer you get; once everyone has their Code it turns grey and stops pulsing.
+local CODE_ITEM = {Temenos = 10044, Apollyon = 10045}
+local CODE_KEY = {Temenos = 'temenos', Apollyon = 'apollyon'}
+local CARD_MON = {Temenos = 'aern', Apollyon = 'spheroid'}
+local Q = {state = nil, ui = nil, codes = {}, scan_t = -100, drag = nil, geo = nil, frame = -1}
+
+-- the weekly reset: conquest tally, Sunday 00:00 JST = Saturday 15:00 UTC
+local function last_reset()
+    local now = os.time(os.date('!*t'))          -- UTC seconds
+    local anchor = 2 * 86400 + 15 * 3600         -- 1970-01-03 (a Saturday) 15:00 UTC
+    return now - ((now - anchor) % (7 * 86400))
+end
+local function utc_now() return os.time(os.date('!*t')) end
+
+-- this character: holding a Code now (any bag), or got one since the reset
+local function holding(item)
+    local all = windower.ffxi.get_items()
+    if type(all) ~= 'table' then return false end
+    for _, bag in pairs(all) do
+        if type(bag) == 'table' then
+            for _, it in ipairs(bag) do
+                if type(it) == 'table' and it.id == item then return true end
+            end
+        end
+    end
+    return false
+end
+local function mark_got(key)
+    if not settings.code then settings.code = {temenos = 0, apollyon = 0} end
+    if (tonumber(settings.code[key]) or 0) < last_reset() then
+        settings.code[key] = utc_now(); settings:save()
+    end
+end
+local function my_codes()
+    local reset, out = last_reset(), {}
+    for zone, key in pairs(CODE_KEY) do
+        out[zone] = (tonumber(settings.code and settings.code[key]) or 0) >= reset
+    end
+    return out
+end
+local function send_codes()
+    local me = my_name()
+    if not me then return end
+    local c = my_codes()
+    windower.send_ipc_message(('ls|code|%s|%d|%d'):format(me, c.Temenos and 1 or 0, c.Apollyon and 1 or 0))
+end
+local function scan_codes()
+    for zone, item in pairs(CODE_ITEM) do
+        if holding(item) then mark_got(CODE_KEY[zone]) end
+    end
+    send_codes()
+end
+-- backup: the chat line "Obtained temporary item: Temenos code."
+windower.register_event('incoming text', function(original)
+    if not original or not original:find('Obtained', 1, true) then return end
+    local low = original:lower()
+    for zone, key in pairs(CODE_KEY) do
+        if low:find(key .. ' code', 1, true) then mark_got(key); send_codes(); B.dirty = true end
+    end
+end)
+windower.register_event('add item', function(bag, index, id, count)
+    for zone, item in pairs(CODE_ITEM) do
+        if id == item then mark_got(CODE_KEY[zone]); send_codes(); B.dirty = true end
+    end
+end)
+
+-- who in this zone still needs the Code: list of short names; nil when nothing is known
+local function needs(set_name)
+    local _, chars = current()
+    if not chars or #chars == 0 then return nil end
+    local list, unknown = {}, 0
+    local me = my_name()
+    for _, c in ipairs(chars) do
+        local has
+        if B.demo then has = (#c.name % 2 == 0)
+        elseif c.name == me then has = my_codes()[set_name]
+        else
+            local pc = Q.codes[c.name]
+            if pc and os.clock() - pc.t < 300 then has = pc[set_name] end
+        end
+        if has == nil then unknown = unknown + 1; list[#list + 1] = c.short .. '?'
+        elseif not has then list[#list + 1] = c.short end
+    end
+    return list, #chars
+end
+
+QB.i_have_code = function()
+    local set_name = ZONE_SET[my_zone()]
+    return set_name and my_codes()[set_name] or false
+end
+QB.code_line = function()
+    local set_name = ZONE_SET[my_zone()]
+    if not set_name then return nil end
+    local list = needs(set_name)
+    if not list then return nil end
+    if #list == 0 then return ('Everyone has this week\'s %s Code - you can skip it.'):format(set_name) end
+    return ('Needs the %s Code: %s.'):format(set_name, table.concat(list, ', '))
+end
+
+local function q_build()
+    if Q.ui then return end
+    local ui = {all = {}}
+    local function keep(o) ui.all[#ui.all + 1] = o; return o end
+    ui.glow = keep(rect(255, 205, 80, 0))
+    ui.bg = keep(rect(0, 0, 0, 200))
+    ui.edge = {keep(rect(255, 255, 255)), keep(rect(255, 255, 255)), keep(rect(255, 255, 255)), keep(rect(255, 255, 255))}
+    ui.mon = keep(picture())
+    local k = tonumber(settings.box.scale) or 1
+    ui.main = keep(label(math.floor(13 * k)))
+    ui.dir = keep(label(math.floor(9 * k)))
+    ui.code = keep(label(math.floor(9 * k)))
+    Q.ui, Q.k = ui, k
+end
+local function q_destroy()
+    if Q.ui then for _, o in ipairs(Q.ui.all) do o:destroy() end end
+    Q.ui, Q.geo = nil, nil
+end
+QB.destroy = q_destroy
+QB.hide = function()
+    Q.state = nil
+    if Q.ui then for _, o in ipairs(Q.ui.all) do o:hide() end end
+    Q.geo = nil
+end
+QB.show = function(st) Q.state = st end
+
+local function q_draw(now)
+    local st = Q.state
+    if (tonumber(settings.box.scale) or 1) ~= Q.k then q_destroy() end
+    q_build()
+    local ui, k, T = Q.ui, Q.k, theme()
+    local set_name = ZONE_SET[my_zone()] or 'Temenos'
+
+    -- texts
+    local main, dir, code_txt, done
+    if st.gauge then
+        main, dir = '??? monster', st.gauge .. ' - the ??? appears where it dies'
+    else
+        main = ('???  %.1fy'):format(st.dist or 0)
+        dir = (st.dir or '') .. (st.hidden and '  (not targetable yet)' or '')
+    end
+    local list, n = needs(set_name)
+    if list then
+        if #list == 0 then code_txt, done = 'Everyone has this week\'s Code - skip it', true
+        else code_txt = 'Needs Code: ' .. table.concat(list, ', ') end
+    else
+        code_txt = QB.i_have_code() and 'You have this week\'s Code' or 'Code: not yet this week'
+        done = QB.i_have_code()
+    end
+
+    -- size
+    local fs_main, fs_small = math.floor(13 * k), math.floor(9 * k)
+    local pad = math.floor(5 * k)
+    local H = math.floor(52 * k)
+    local ms = H - 4
+    local tw = math.max(#main * fs_main * 0.85, #dir * fs_small * 0.78, #code_txt * fs_small * 0.78)
+    local W = math.floor(pad + ms + pad + tw + pad * 2)
+    local ws = windower.get_windower_settings()
+    local x = math.max(0, math.min(settings.box.pos.x, ws.ui_x_res - W))
+    local y = math.max(0, math.min(settings.box.pos.y, ws.ui_y_res - H))
+
+    -- pulse: faster when closer; none once everyone has the Code
+    local p = 0
+    if not done and st.dist then
+        local period = math.max(0.35, math.min(1.6, st.dist / 25))
+        p = (math.sin(now * 2 * math.pi / period) + 1) / 2
+    elseif not done then
+        p = (math.sin(now * 2 * math.pi / 1.2) + 1) / 2
+    end
+    local bg, bd = T.bg, T.border or {150, 160, 180, 255, 2}
+    ui.bg:color(bg[1], bg[2], bg[3]); ui.bg:alpha(math.max(bg[4], 170)); place(ui.bg, x, y, W, H)
+    local er, eg, eb
+    if done then er, eg, eb = 110, 110, 120
+    else er = math.floor(bd[1] + (255 - bd[1]) * p); eg = math.floor(bd[2] + (205 - bd[2]) * p); eb = math.floor(bd[3] + (80 - bd[3]) * p) end
+    local bw = math.max(2, bd[5] or 2)
+    for _, e in ipairs(ui.edge) do e:color(er, eg, eb); e:alpha(255) end
+    place(ui.edge[1], x, y, W, bw); place(ui.edge[2], x, y + H - bw, W, bw)
+    place(ui.edge[3], x, y, bw, H); place(ui.edge[4], x + W - bw, y, bw, H)
+    if done then ui.glow:hide()
+    else
+        local g = math.floor((3 + 5 * p) * k)
+        ui.glow:alpha(math.floor(40 + 110 * p)); place(ui.glow, x - g, y - g, W + g * 2, H + g * 2)
+    end
+
+    -- the monster
+    local f = math.floor(now * SPRITE_FPS) % SPRITE_FRAMES
+    ui.mon:path(sprite_path(CARD_MON[set_name] or 'aern', f))
+    ui.mon:alpha(done and 120 or 255)
+    place(ui.mon, x + pad, y + 2, ms, ms)
+
+    -- words
+    local tx = x + pad + ms + pad
+    ui.main:text(main)
+    if done then ui.main:color(170, 170, 180) else ui.main:color(255, 222, 150) end
+    place(ui.main, tx, y + pad - 1)
+    ui.dir:text(dir); ui.dir:color(done and 150 or 215, done and 150 or 220, done and 160 or 235)
+    place(ui.dir, tx, y + pad + fs_main * 1.45)
+    ui.code:text(code_txt)
+    if done then ui.code:color(140, 200, 140) else ui.code:color(255, 190, 110) end
+    place(ui.code, tx, y + pad + fs_main * 1.45 + fs_small * 1.4)
+    Q.geo = {x = x, y = y, w = W, h = H}
+end
+
+QB.tick = function(now)
+    if not settings then return end
+    if now - Q.scan_t > 15 and windower.ffxi.get_player() then Q.scan_t = now; scan_codes() end
+    if not Q.state then return end
+    q_draw(now)
+end
+
+-- drag the card anywhere; Ctrl + scroll over it to resize
+windower.register_event('mouse', function(t, x, y, delta, blocked)
+    local g = Q.geo
+    if not g then Q.drag = nil; return end
+    if Q.drag then
+        if t == 0 then settings.box.pos.x, settings.box.pos.y = x - Q.drag.dx, y - Q.drag.dy; return true
+        elseif t == 2 then Q.drag = nil; settings:save(); return true end
+    end
+    if blocked then return end
+    if x < g.x or x > g.x + g.w or y < g.y or y > g.y + g.h then return end
+    if t == 1 then Q.drag = {dx = x - g.x, dy = y - g.y}; return true
+    elseif t == 2 then return true
+    elseif t == 10 and B.ctrl then
+        settings.box.scale = math.max(0.6, math.min(2.5, (tonumber(settings.box.scale) or 1) + (delta > 0 and 0.1 or -0.1)))
+        settings:save(); return true
+    end
+end)
+
+---------------------------------------------------------------- /check result
+windower.register_event('incoming chunk', function(id, data)
+    if id ~= 0x029 or not settings.enabled then return end
+    local p = packets.parse('incoming', data)
+    if p and p['Message'] == 249 then
+        local m = windower.ffxi.get_mob_by_id(p['Target'])
+        if m and (not gauge_mob or gauge_mob.id ~= m.id) then
+            gauge_mob = {id = m.id, name = m.name, x = m.x, y = m.y}
+            windower.add_to_chat(167, ('[LimbusScout] %s is the ??? monster! Kill it and the ??? spawns where it dies.')
+                :format(m.name))
+        end
+    end
+end)
+
+---------------------------------------------------------------- IPC
+windower.register_event('ipc message', function(msg)
+    local name, zone, ids = msg:match('^ls|data|(%a+)|(%d+)|(.*)$')
+    if name then
+        local set = {}
+        for id in ids:gmatch('%d+') do set[tonumber(id)] = true end
+        local old = B.peers[name]
+        B.peers[name] = {zone = tonumber(zone), ids = set, t = os.clock()}
+        if not old or old.zone ~= tonumber(zone) or old.sig ~= ids then B.dirty = true end
+        B.peers[name].sig = ids
+        return
+    end
+    local pn, pv = msg:match('^ls|prog|(%a+)|(%d+)$')
+    if pn then B.prog[pn] = {pct = tonumber(pv), t = os.clock()}; B.dirty = true; return end
+    local cn, ct, ca = msg:match('^ls|code|(%a+)|(%d)|(%d)$')
+    if cn then Q.codes[cn] = {Temenos = ct == '1', Apollyon = ca == '1', t = os.clock()}; return end
+    if msg == 'ls|who' then send_mine(); send_codes(); return end
+    local kind, id = msg:match('^ls|(%a+)|(%d+)$')
+    if kind == 'seen' then announced[tonumber(id)] = true end
+end)
+
+windower.register_event('zone change', function()
+    B.dirty = true
+    coroutine.schedule(function() send_mine(); windower.send_ipc_message('ls|who') end, 6)
+    stop_going()
+    announced, targeted, gauge_mob, logged = {}, {}, nil, {}
+end)
+
+windower.register_event('unload', function() stop_going(); destroy_ui(); if B.rec then B.rec.f:close(); B.rec = nil end end)
+windower.register_event('login', function()
+    init_settings(); B.sig = ''; B.dirty = true
+    coroutine.schedule(function() windower.send_ipc_message('ls|who') end, 5)
+end)
+windower.register_event('logout', function() hide_bar() end)
+windower.send_ipc_message('ls|who')
+
+---------------------------------------------------------------- commands
+windower.register_event('addon command', function(cmd, arg, arg2)
+    cmd = (cmd or ''):lower()
+    if cmd == 'on' or cmd == 'off' then
+        settings.enabled = (cmd == 'on'); settings:save()
+        chat('Turned ' .. cmd .. '.')
+    elseif cmd == 'go' then
+        if not in_limbus() then return chat('Only works in Temenos or Apollyon.') end
+        local q, d = nearest_qqq()
+        if not q then return chat('No ??? in range.') end
+        going = {id = q.id, started = os.clock(), best = d, best_t = os.clock()}
+        chat(('Running to the ??? (%.1fy). //ls stop to cancel.'):format(d))
+    elseif cmd == 'stop' then
+        stop_going(going and 'Stopped.' or nil)
+    elseif cmd == 'target' or cmd == 't' then
+        local q = nearest_qqq()
+        if q then set_target(q) else chat('No ??? in range.') end
+    elseif cmd == 'auto' then
+        settings.auto_target = not settings.auto_target; settings:save()
+        chat('Auto-target ' .. (settings.auto_target and 'on' or 'off') .. '.')
+    elseif cmd == 'range' and tonumber(arg) then
+        settings.target_range = tonumber(arg); settings:save()
+        chat('Auto-target range: ' .. arg .. 'y.')
+    elseif cmd == 'box' then
+        settings.show_box = not settings.show_box; settings:save()
+        chat('Box ' .. (settings.show_box and 'shown' or 'hidden') .. '.')
+    elseif cmd == 'scan' then
+        local list = {}
+        for _, m in pairs(windower.ffxi.get_mob_array()) do
+            if m.name and m.name ~= '' and m.spawn_type ~= 16 and not m.in_party
+               and not m.in_alliance and m.spawn_type ~= 13 and yalms(m) <= 60 then
+                list[#list + 1] = m
+            end
+        end
+        table.sort(list, function(a, b) return yalms(a) < yalms(b) end)
+        chat(('Scan: %d NPCs/objects within 60y (in Limbus: %s)'):format(#list, tostring(in_limbus())))
+        for i = 1, math.min(#list, 20) do
+            local m = list[i]
+            chat(('  "%s"  %.1fy  targetable=%s  type=%s  idx %d%s'):format(m.name, yalms(m),
+                tostring(m.valid_target), tostring(m.spawn_type), m.index, is_qqq(m) and '  <- counts as ???' or ''))
+        end
+    elseif cmd == 'debug' then
+        settings.debug = not settings.debug; settings:save()
+        logged = {}
+        chat('Debug ' .. (settings.debug and 'on' or 'off') .. '.')
+    elseif cmd == 'bar' then
+        local a = (arg or ''):lower()
+        if a == 'size' and tonumber(arg2) then
+            settings.bar.size = math.max(12, math.min(48, tonumber(arg2)))
+            chat('Bar size ' .. settings.bar.size .. '.')
+        elseif a == 'reset' then
+            settings.bar.x, settings.bar.y, settings.bar.size = -1, -1, 20
+            chat('Bar put back in the middle, size 20.')
+        else
+            settings.bar.show = not settings.bar.show
+            chat('Data bar ' .. (settings.bar.show and 'shown (in Temenos and Apollyon)' or 'hidden') .. '.')
+        end
+        settings:save(); B.dirty = true
+    elseif cmd == 'theme' or cmd == 'themes' then
+        local v = (arg or ''):lower()
+        if v == 'next' or v == 'prev' then
+            local at = 1
+            for i, n in ipairs(theme_names) do if n == settings.bar.theme then at = i end end
+            v = theme_names[(at - 1 + (v == 'next' and 1 or -1)) % #theme_names + 1]
+        end
+        if themes[v] then
+            settings.bar.theme = v; settings:save(); B.dirty = true
+            chat('Theme: ' .. v .. '.')
+        else
+            chat('Themes: ' .. table.concat(theme_names, ', ') .. '   (now: ' .. settings.bar.theme .. ')')
+        end
+    elseif cmd == 'floors' then
+        local key, n = (arg or ''):lower(), tonumber(arg2)
+        if MAX_FLOORS[key] and n then
+            settings.floors[key] = math.max(1, math.min(MAX_FLOORS[key], math.floor(n)))
+            settings:save(); B.dirty = true
+            chat(('%s: %d cards.'):format(key, settings.floors[key]))
+        else
+            local t = {}
+            for _, k in ipairs({'north', 'west', 'east', 'central', 'nw', 'sw', 'ne', 'se'}) do t[#t + 1] = k .. ' ' .. floors(k) end
+            chat('Cards per part: ' .. table.concat(t, ', ') .. '.  //ls floors <part> <n>')
+        end
+    elseif cmd == 'code' or cmd == 'codes' then
+        if (arg or ''):lower() == 'reset' then
+            settings.code = {temenos = 0, apollyon = 0}; settings:save(); send_codes()
+            chat('This character\'s Code marks cleared.')
+        else
+            local c = my_codes()
+            chat(('This character: Temenos Code %s, Apollyon Code %s (this week).'):format(
+                c.Temenos and 'yes' or 'no', c.Apollyon and 'yes' or 'no'))
+            local line = QB.code_line()
+            if line then chat(line) end
+        end
+    elseif cmd == 'progress' then
+        settings.bar.progress = not settings.bar.progress; settings:save(); B.dirty = true
+        chat('Progress bars ' .. (settings.bar.progress and 'on' or 'off') .. '.')
+    elseif cmd == 'record' then
+        if B.rec then
+            B.rec.f:close(); B.rec = nil
+            chat('Recorder off. Send me data/record_' .. (my_name() or ''):lower() .. '.txt (in the LimbusScout folder).')
+        else
+            local me = my_name() or 'unknown'
+            local path = windower.addon_path .. 'data/record_' .. me:lower() .. '.txt'
+            local f = io.open(path, 'a')
+            if not f then return chat('Could not open ' .. path) end
+            B.rec = {f = f, lines = 0, seen = {}, t0 = os.clock()}
+            f:write(('==== %s, zone %s, %s\n'):format(me, tostring(my_zone()), os.date('%Y-%m-%d %H:%M:%S')))
+            chat('Recorder on: fight until the data bar fills once (you get the card), then //ls record again.')
+        end
+    elseif cmd == 'monsters' then
+        settings.bar.monsters = not settings.bar.monsters; settings:save(); B.dirty = true
+        chat('Corner monsters ' .. (settings.bar.monsters and 'on' or 'off') .. '.')
+    elseif cmd == 'demo' then
+        B.demo = not B.demo; B.sig = ''; B.dirty = true
+        if B.demo then test_until = os.clock() + 15 end
+        chat(B.demo and 'Demo on: made-up characters and cards, shown anywhere (Temenos unless you are in Apollyon). //ls demo again to stop.' or 'Demo off.')
+    elseif cmd == 'test' then
+        test_until = os.clock() + 10
+        chat('Showing a test box for 10 seconds - drag it where you want it.')
+    else
+        chat(('%s | auto-target %s at %dy | %s%s'):format(
+            settings.enabled and 'On' or 'Off', settings.auto_target and 'on' or 'off',
+            settings.target_range, in_limbus() and 'in Limbus' or 'not in Limbus',
+            gauge_mob and (' | ??? monster: ' .. gauge_mob.name) or ''))
+        chat('Commands: on/off, go, stop, target, auto, range <y>, box, test, scan, debug, bar [size <n>|reset], theme, floors, monsters, progress, record, demo')
+    end
+end)

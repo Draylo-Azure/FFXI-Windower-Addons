@@ -53,6 +53,22 @@ The wyvern pictures are included and work straight away. To use your own, replac
 
 *Based on SMN-HUD by Nalfey (BSD 3-Clause).* [Download](downloads/WyvHUD.zip)
 
+## LimbusScout — Limbus data cards, progress bars and the ???
+![LimbusScout](previews/limbusscout_bar.gif)
+
+A compact bar for Temenos and Apollyon: one square per floor data card (gold once every character has it; point at one to see who's missing it), and each character's card count and live data bar from the game's own bar. Double-click it for the full grid with the card icons.
+
+- When a ??? loads near you, a card shows the distance and direction and pulses gold, faster as you get closer. It lists who still needs this week's Temenos / Apollyon Code, and turns grey once everyone has it
+- Auto-targets the ??? when you're close and not fighting; `//ls go` runs you to it
+- Animated Aern, Ultima, Spheroid and Omega in the corners, rendered from the game's models; 31 themes; drag anytime, Ctrl + mouse wheel to resize
+- Load it on every character: each window reports its own cards, Code and data bar to the others. Settings are saved per character
+
+![The ??? card](previews/limbusscout_qqq.gif)
+
+Commands: `//ls go` · `//ls target` · `//ls code` · `//ls bar` · `//ls theme <name>|next|prev` · `//ls floors <part> <n>` · `//ls demo` · the full list is in the [addon README](addons/LimbusScout/README.md). [Download](downloads/LimbusScout.zip)
+
+---
+
 ## LimbusTarget — better auto-target in Limbus
 
 In Temenos and Apollyon, when your target dies and the game's auto-target picks a **pet** or a monster **4+ yalms away**, it switches you to the nearest monster that's already fighting your party instead (including slept or unclaimed ones that have aggroed). It never pulls idle monsters, never stays on a pet, and disengages if only pets are left. A manual `/assist` or target change is never touched.
