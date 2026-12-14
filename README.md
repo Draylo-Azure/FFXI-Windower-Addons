@@ -185,6 +185,7 @@ Ivaar's Skillchains (with Nsane's Prema/Aeonic features), reworked. It shows whi
 - `//sc test spell {Sinker Drill} dist` blue magic tests · `//sc test spell` lists your set blue magic
 - `//sc fx elements|simple` full effects or a lighter style · `//sc fx size|width|height <n>` · `//sc fx off`
 - `//sc profile save <name> all` save your settings and load them on every character · `//sc profile load <name> [all]`
+- Ctrl + mouse wheel over the box (or `//sc size <n>`) to resize · `//sc center` brings it back if it's off screen
 
 Full command list in the addon's [README](addons/Skillchains/README.md). The effect frames were rendered from FFXI's own effect files, so the download is about 45 MB.
 

@@ -32,7 +32,7 @@ per-character settings by Draylo.
 _addon.author  = 'Ivaar, additional features by Nsane, UI and effects by Draylo'
 _addon.command = 'sc'
 _addon.name    = 'Skillchains'
-_addon.version = '2026.12.4'
+_addon.version = '2026.12.14'
 
 -- Dependencies (Windower environment)
 require('luau')
@@ -432,6 +432,7 @@ local function check_props(old, new)
 end
 
 weapon_note = 'no weapon skill list built yet'
+local NAME_W = 17
 local function add_skills(t, abilities, active, resource, AM, icons)
     local tt = {{},{},{},{}}
     local tp = {{},{},{},{}}
@@ -445,7 +446,10 @@ local function add_skills(t, abilities, active, resource, AM, icons)
                 prop = AM and aeonic or prop
 
                 local name_raw   = res[resource][ability_id].name
-                local name_field = ('%-16s'):format(name_raw)
+                -- every name gets the same width, so the arrows and properties line up (17 fits the
+                -- longest ones like Thrashing Assault and Jishnu's Radiance; anything longer is cut)
+                if #name_raw > NAME_W then name_raw = name_raw:sub(1, NAME_W - 1) .. '.' end
+                local name_field = ('%-' .. NAME_W .. 's'):format(name_raw)
 				if settings.color and info.has_prema and skillchain.weapon == info.prema_name then
 					name_field = ("%s%s\\cr"):format(PREMA_TIER_COLOR(lv), name_field)
 				end
@@ -1380,9 +1384,58 @@ windower.register_event('ipc message', function(msg)
 end)
 
 -- Commands -------------------------------------------------------------------
+-- text size: the display's font; the icons, background and theme follow it (they're measured from the text)
+local function set_text_size(n)
+    n = math.max(8, math.min(30, math.floor(n)))
+    if n == settings.display.text.size then return n end
+    settings.display.text.size = n
+    skill_props:size(n)
+    if probe then probe:destroy(); probe = nil end
+    char_w, line_h, measure_tries = nil, nil, 0
+    config.save(settings)
+    return n
+end
+
+-- Ctrl + mouse wheel over the display resizes it (1 point a notch, same as //sc size); a plain wheel
+-- still zooms the camera. Each game window only sees its own mouse and keyboard.
+local ctrl_down = false
+windower.register_event('keyboard', function(dik, down)
+    if dik == 29 or dik == 157 then ctrl_down = down end
+end)
+windower.register_event('mouse', function(type, x, y, delta, blocked)
+    if blocked or type ~= 10 or not ctrl_down or not skill_props:visible() or not skill_props:hover(x, y) then return end
+    set_text_size(settings.display.text.size + (delta > 0 and 1 or -1))
+    return true
+end)
+
 windower.register_event('addon command', function(cmd, ...)
     cmd = cmd and cmd:lower()
     local args = {...}
+
+    if cmd == 'size' then
+        local n = tonumber(args[1])
+        if n then set_text_size(n) end
+        windower.add_to_chat(207, ('%s: text size %d  (//sc size <8-30>, or hold Ctrl and scroll the wheel over the display)'):format(_addon.name, settings.display.text.size))
+        return
+    end
+
+    if cmd == 'center' or cmd == 'centre' then
+        -- puts the box back in the middle of the screen (e.g. after it ended up off screen)
+        local ws = windower.get_windower_settings()
+        local w, h = skill_props:extents()
+        if not w or w < 10 then w, h = 300, 120 end
+        local x, y = math.floor((ws.ui_x_res - w) / 2), math.floor((ws.ui_y_res - h) / 2)
+        skill_props:pos(x, y)
+        settings.display.pos.x, settings.display.pos.y = x, y
+        config.save(settings)
+        visible = true
+        if not skill_props:visible() then
+            skill_props:update({disp_info='     --- SkillChains ---\n\n\n\nClick and drag to move display.\n//sc move to hide this.'})
+            skill_props:show()
+        end
+        windower.add_to_chat(207, ('%s: box moved to the middle of the screen (%d, %d). Drag it where you want; //sc move hides the preview.'):format(_addon.name, x, y))
+        return
+    end
 
     if cmd == 'move' then
         visible = not visible
@@ -1489,7 +1542,7 @@ windower.register_event('addon command', function(cmd, ...)
         simulate_ws_on_self(ws, sc, kind)
 
     else
-        windower.add_to_chat(207, ('%s: valid commands [save | move | test | simulate | burst | weapon | spell | pet | props | step | timer | colors (on|off|toggle) | aeonic | icons | theme | fx]\nUsage:\n  sc test "weaponskill"\n  sc test "skillchain"\n  sc test "weaponskill" "skillchain"\nExamples:\n  sc test "Savage Blade"\n  sc test "Fragmentation"   (or just: sc test frag)\n  sc test {Savage Blade} {Fragmentation}\n  sc test spell "Sinker Drill"\n  sc test spell {Sinker Drill} {Distortion}\n  sc test spell   (lists your set blue magic)'):format(_addon.name))
+        windower.add_to_chat(207, ('%s: valid commands [save | move | center | test | simulate | burst | weapon | spell | pet | props | step | timer | colors (on|off|toggle) | aeonic | icons | theme | fx]\nUsage:\n  sc test "weaponskill"\n  sc test "skillchain"\n  sc test "weaponskill" "skillchain"\nExamples:\n  sc test "Savage Blade"\n  sc test "Fragmentation"   (or just: sc test frag)\n  sc test {Savage Blade} {Fragmentation}\n  sc test spell "Sinker Drill"\n  sc test spell {Sinker Drill} {Distortion}\n  sc test spell   (lists your set blue magic)'):format(_addon.name))
     end
 end)
 

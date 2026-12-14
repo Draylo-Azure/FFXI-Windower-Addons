@@ -35,6 +35,8 @@ Unzip into `Windower/addons/` so you end up with `Windower/addons/Skillchains/Sk
 | `//sc profile save <name> [all]` | Save this character's settings as a profile (`all` also loads it on your other characters) |
 | `//sc profile load <name> [all]` | Load a profile here, or on every character |
 | `//sc profile list` · `delete <name>` | Manage profiles |
+| `//sc size <8-30>` | Text size (or hold Ctrl and scroll over the box); the icons, background and theme follow it |
+| `//sc center` | Put the box back in the middle of the screen (if it ended up off screen) |
 | `//sc move` · `//sc colors` · `//sc aeonic` | As in the original |
 | `//sc burst` · `weapon` · `spell` · `pet` · `props` · `step` · `timer` | Toggle each part of the list |
 
