@@ -28,7 +28,7 @@ Card counts: Temenos North, West and East F1-4, Central F1-3; Apollyon NW 1-5, S
 `//ls map` opens a map of the floor you're on, using the community maps by Remapster from BG Wiki. It follows you as you move between floors (every Temenos tower floor, Central F1-3 and B1, the entrance, both Apollyon entrances, and each Apollyon floor on its own, zoomed onto its island).
 
 - **Teleports** pulse in gold, labelled with where they lead (like "-> F3"): that's the one to use. Grey rings mark where you arrive, which you can't use again. On Central, where the map doesn't draw the teleports, the ones found in game come marked. **[+ Teleport]** lets you add your own marker (click it again to remove it).
-- **Zoom:** scroll over the map, or click [-] / [+]. **Hold the right button** and drag to move around it (on a map showing the whole floor this zooms in first). A zoomed map keeps you in view.
+- **Zoom:** scroll over the map, or click [-] / [+]. **Hold the right button** and drag to move around it (on a map showing the whole floor this zooms in first). A zoomed map keeps you in view; **[o]** (or `//ls map center`) puts the picture back on you after you've moved it.
 - **You and your party** show as dots with your names once a floor is lined up, each with a small arrow pointing the way they face. Party members still on another floor are left off until they arrive. Every Temenos and Apollyon floor comes lined up already. Apollyon has no in-game map, and the BG Wiki drawings place each floor's island where it fits on the page, each at its own size and angle, so every Apollyon floor was lined up from positions taken in game. Tower floors also line themselves up as you go through them (each teleport up gives the pad you left from and the spot you landed on). For any other floor, click Set my spot, then click where you're standing (standing on a teleport pad and clicking the pad lines it up exactly) (the first floor of each kind needs two spots 20+ yalms apart). Line-ups are saved in `data/map_cal.lua` and shared by all your windows.
 - The map knows which floor you're on from the game and from where you stand (in the lobby the game stops naming the floor, so it goes by your position). Apollyon only names the wing, so there it also counts your teleports up from F1.
 - **The ???** shows as a pulsing purple ring once LimbusScout has seen it (the monster that drops one is marked too), and stays after you walk away, until it's opened. Within 60 yalms a dotted line leads from you to it. The mini map shows it too.
@@ -76,7 +76,7 @@ It only sees a ??? once the game has loaded it near you. It doesn't scan the zon
 | `//ls box` | show/hide the ??? card |
 | `//ls test` | show the ??? card for 10 seconds, to place it |
 | `//ls main` | only this character shows the bar, card and alerts; `//ls main <name>` picks another, `//ls main all` shows them everywhere |
-| `//ls map` / `map demo` / `map reset [all]` | the floor map / with made-up party members / forget this floor's line-up (or all of them) |
+| `//ls map` / `map demo` / `map center` / `map reset [all]` | the floor map / with made-up party members / picture back on you / forget this floor's line-up (or all of them) |
 | `//ls disengage` | auto-disengage on/off (stop attacking once everyone has this floor's card) |
 | `//ls tline` | in-game line to a ??? within 50 yalms, on/off |
 | `//ls bonus` / `bonus <part> 3\|5` / `bonus reset` | where each character's 5k chest can be / note a chest by hand / start over |

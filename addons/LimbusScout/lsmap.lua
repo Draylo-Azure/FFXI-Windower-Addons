@@ -305,7 +305,7 @@ local function build()
 end
 
 local BTN = {{'prev', '[<]'}, {'next', '[>]'}, {'set', '[Set my spot]'}, {'mark', '[+ TP]'}, {'dead', '[+ Dead end]'}}
-local TOP = {{'zout', '[-]'}, {'zin', '[+]'}, {'close', '[x]'}}   -- right end of the title row
+local TOP = {{'center', '[o]'}, {'zout', '[-]'}, {'zin', '[+]'}, {'close', '[x]'}}   -- [o]: back on you   -- right end of the title row
 
 -- a text's width on screen: the real one once Windower has drawn it, a guess before that
 local function width(o, chars, fs)
@@ -1283,6 +1283,7 @@ function M.mouse(t, x, y, delta, blocked)
                 if b.id == 'prev' then step(-1)
                 elseif b.id == 'next' then step(1)
                 elseif b.id == 'zin' then zoom_by(1)
+                elseif b.id == 'center' then M.center()
                 elseif b.id == 'zout' then zoom_by(-1)
                 elseif b.id == 'close' then M.close()
                 elseif b.id == 'set' then
@@ -1331,6 +1332,18 @@ function M.key(dik, down)
     if not M.focused then return false end
     if down then M.close(); M.focused = false end
     return true
+end
+
+-- //ls map center: the picture inside the map back on you (after dragging it around); the
+-- window itself stays where it is
+function M.center()
+    if not is_open then M.open() end
+    view.manual = false
+    local me = windower.ffxi.get_mob_by_target('me')
+    local cx, cy
+    if me then cx, cy = game_to_crop(me.x, me.y) end
+    if cx then view.cx, view.cy = cx, cy end
+    place_view(); M.draw_marks(os.clock())
 end
 
 -- //ls map here: same as clicking Set my spot

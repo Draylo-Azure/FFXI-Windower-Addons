@@ -79,6 +79,7 @@ LimbusScout on every character for their rows to show.
                    the arrival spot you land on).
                    [+ Teleport]: click the map to add your own teleport marker.
   //ls map demo     the map with made-up party members
+  //ls map center   move the picture inside the map back onto you (after dragging it)
   //ls map reset [all]   forget this floor's line-up (or all of them)
   //ls code         who has this week's Temenos / Apollyon Code (from the ???);
                    //ls code reset clears this character's mark
@@ -2344,6 +2345,7 @@ windower.register_event('addon command', function(cmd, arg, arg2)
         local a = (arg or ''):lower()
         if a == 'demo' then MAP.toggle(true)
         elseif a == 'here' or a == 'set' then MAP.set_mode()
+        elseif a == 'center' or a == 'centre' then MAP.center()
         elseif a == 'reset' then MAP.forget((arg2 or ''):lower() == 'all'); chat('Map line-up cleared.')
         elseif a == 'size' and tonumber(arg2) then settings.map.size = math.max(160, math.min(800, tonumber(arg2))); settings:save(); MAP.layout()
         else MAP.toggle(false) end
@@ -2355,6 +2357,6 @@ windower.register_event('addon command', function(cmd, arg, arg2)
             settings.enabled and 'On' or 'Off', settings.auto_target and 'on' or 'off',
             settings.target_range, in_limbus() and 'in Limbus' or 'not in Limbus',
             gauge_mob and (' | ??? monster: ' .. gauge_mob.name) or ''))
-        chat('Commands: on/off, go, stop, target, auto, range <y>, box, test, scan, debug, bar [size <n>|reset], theme, floors, monsters, progress, record, map [demo|reset], disengage, main, show, hide, bonus, code, demo')
+        chat('Commands: on/off, go, stop, target, auto, range <y>, box, test, scan, debug, bar [size <n>|reset], theme, floors, monsters, progress, record, map [demo|center|reset], disengage, main, show, hide, bonus, code, demo')
     end
 end)
