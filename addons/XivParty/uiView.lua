@@ -81,21 +81,27 @@ local buffOriginals = setmetatable({}, {__mode = 'k'})
 local BUFFS_LEFT_EDGE, BUFFS_PER_ROW = -27, 16  -- right edge of the icons (left of the job picture), icons per row
 -- with the icons gone from the right, party actions move right to a clean column of their own: starting over
 -- the end of the MP bar, so names have room, with the whole TP bar area free for long spell names
-local ACTION_START_BUFFS_LEFT, ACTION_SIZE_BUFFS_LEFT = 225, 12
+-- on the name's line, in the free space above the TP bar. The longest spell, ability or weapon skill in the game
+-- (about 138 units at this size, e.g. "Goddess's Hymnus", "Cimicine Discharge") runs past the TP bar's end, so the
+-- solid box is made ACTION_BOX_EXTRA longer on the right to hold it
+-- (about 127 units at size 11). Starting at the TP bar's left end (282) it needs only a little more room
+local ACTION_START_BUFFS_LEFT, ACTION_SIZE_BUFFS_LEFT, ACTION_Y_BUFFS_LEFT, ACTION_MAX_CHARS = 282, 11, 3, 0
+local ACTION_BOX_EXTRA = 282 + 128 - 402 + 3
 local ZONE_RIGHT_BUFFS_LEFT = 396 -- right edge of the zone name (the end of the TP bar)
 local actionOriginals = setmetatable({}, {__mode = 'k'})
 
 local function applyActionColumn(layout)
 	local a = layout and layout.listItem and layout.listItem.txtAction
 	if not a or a.alignRight then return end
-	if not actionOriginals[a] then actionOriginals[a] = {startX = a.startX, pos = a.pos, size = a.size} end
+	if not actionOriginals[a] then actionOriginals[a] = {startX = a.startX, pos = a.pos, size = a.size, maxChars = a.maxChars} end
 	local o = actionOriginals[a]
 	if Settings.buffsLeft then
 		a.startX = ACTION_START_BUFFS_LEFT
-		a.pos = L{ ACTION_START_BUFFS_LEFT, utils:coord(o.pos).y }
+		a.pos = L{ ACTION_START_BUFFS_LEFT, ACTION_Y_BUFFS_LEFT }
 		a.size = ACTION_SIZE_BUFFS_LEFT
+		a.maxChars = ACTION_MAX_CHARS   -- a very long name ends in ... rather than running out of the box
 	else
-		a.startX, a.pos, a.size = o.startX, o.pos, o.size
+		a.startX, a.pos, a.size, a.maxChars = o.startX, o.pos, o.size, o.maxChars
 	end
 
 	-- the zone name of a member in another zone: lined up against the right edge and running leftwards,
@@ -113,13 +119,90 @@ local function applyActionColumn(layout)
 	end
 end
 
+-- Spacing for party actions with the buffs on the left (//xp actions normal|line|wide), added by Draylo:
+--   line = taller rows: each action gets its own thin line under the name, above the bars (names are never cut)
+--   wide = a wider list: the MP and TP bars move right, so names and actions both get more room
+-- Only the loaded layout tables are changed; the layout file stays as it is, and 'normal' puts everything back.
+local LINE_EXTRA, WIDE_EXTRA = 14, 48
+local spacingOriginals = setmetatable({}, {__mode = 'k'})
+
+local function shiftPos(t, key, dx, dy)
+	local el = t[key]
+	if not el or not el.pos then return end
+	local p = utils:coord(el.pos)
+	el.pos = L{ p.x + dx, p.y + dy }
+end
+
+local function applySpacing(layout)
+	local li = layout and layout.listItem
+	if not li then return 0 end
+	if not spacingOriginals[layout] then
+		local o = { rowHeight = layout.rowHeight, columnWidth = layout.columnWidth, pos = {}, size = {} }
+		for _, k in ipairs({'hp', 'mp', 'tp', 'range', 'jobIcon', 'txtJob', 'txtSubJob', 'leader'}) do
+			if li[k] then o.pos[k] = li[k].pos end
+		end
+		for _, k in ipairs({'hover', 'cursor'}) do
+			if li[k] then o.size[k] = li[k].size end
+		end
+		spacingOriginals[layout] = o
+	end
+	local o = spacingOriginals[layout]
+	layout.rowHeight, layout.columnWidth = o.rowHeight, o.columnWidth
+	for k, v in pairs(o.pos) do li[k].pos = v end
+	for k, v in pairs(o.size) do li[k].size = v end
+
+	local mode = 'normal'   -- line and wide were tried and set aside; kept here switched off
+	if mode == 'line' then
+		local d, half = LINE_EXTRA, LINE_EXTRA / 2
+		layout.rowHeight = o.rowHeight + d
+		for _, k in ipairs({'hp', 'mp', 'tp', 'range'}) do shiftPos(li, k, 0, d) end
+		for _, k in ipairs({'jobIcon', 'txtJob', 'txtSubJob', 'leader', 'buffIcons'}) do shiftPos(li, k, 0, half) end
+		for _, k in ipairs({'hover', 'cursor'}) do
+			if li[k] and li[k].size then local s = utils:coord(li[k].size); li[k].size = L{ s.x, s.y + d } end
+		end
+		local a, n = li.txtAction, li.txtName
+		if a and n then
+			local np = utils:coord(n.pos)
+			a.startX = np.x
+			a.pos = L{ np.x, np.y + 17 }
+			a.size = 11
+			a.ownLine = true
+		end
+		return 0
+	elseif mode == 'wide' then
+		local w = WIDE_EXTRA
+		layout.columnWidth = o.columnWidth + w
+		shiftPos(li, 'mp', w / 2, 0)
+		shiftPos(li, 'tp', w, 0)
+		for _, k in ipairs({'hover', 'cursor'}) do
+			if li[k] and li[k].size then local s = utils:coord(li[k].size); li[k].size = L{ s.x + w, s.y } end
+		end
+		if li.txtAction then
+			li.txtAction.startX = (li.txtAction.startX or 0) + w
+			shiftPos(li, 'txtAction', w, 0)
+			li.txtAction.ownLine = nil
+		end
+		shiftPos(li, 'txtZone', w, 0)
+		return w
+	end
+	if li.txtAction then li.txtAction.ownLine = nil end
+	return 0
+end
+
+local TIMER_ICON_GAP = 0   -- the timers fit inside their icons, so no extra room is needed
 local function applyBuffSide(layout)
 	local b = layout and layout.listItem and layout.listItem.buffIcons
 	if not b then return end
 	if not buffOriginals[b] then
-		buffOriginals[b] = {alignRight = b.alignRight, pos = b.pos, numIconsByRow = b.numIconsByRow, offsetByRow = b.offsetByRow}
+		buffOriginals[b] = {alignRight = b.alignRight, pos = b.pos, numIconsByRow = b.numIconsByRow, offsetByRow = b.offsetByRow, spacing = b.spacing}
 	end
 	local o = buffOriginals[b]
+	-- buff timers on (//xp timers): a few units between icons, so each icon's countdown has room of its own
+	b.spacing = o.spacing
+	if Settings.buffTimers and o.spacing then
+		local s = utils:coord(o.spacing)
+		b.spacing = L{ s.x + TIMER_ICON_GAP, s.y }
+	end
 	if Settings.buffsLeft and not o.alignRight then -- a layout that already grows its icons leftwards (xiv_mirror) is left alone
 		-- with alignRight, the icons end (maxIcons - perRow) icons left of pos; place pos so they end at BUFFS_LEFT_EDGE
 		local size = utils:coord(b.size)
@@ -159,9 +242,12 @@ function uiView:reload()
 	self.layout, self.layoutAlliance = loadLayout(Settings.layout)
 	applyBuffSide(self.layout.partyList)
 	applyActionColumn(self.layout.partyList)
+	uiPartyList.extraRight = applySpacing(self.layout.partyList)   -- the solid box grows with a wider list
+		+ (Settings.buffsLeft and ACTION_BOX_EXTRA or 0)            -- ...and with room for long actions
 	if self.layoutAlliance ~= self.layout then
 		applyBuffSide(self.layoutAlliance.partyList)
 		applyActionColumn(self.layoutAlliance.partyList)
+		applySpacing(self.layoutAlliance.partyList)
 	end
 
 	for i = 0, self.lastPartyIndex do

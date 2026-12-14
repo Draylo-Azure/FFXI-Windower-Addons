@@ -73,6 +73,10 @@ function uiListItem:init(layout, player, isUiLocked, itemWidth, itemHeight)
 		-- party leader: a pulsing gold border round the job picture (made after it, so it draws on top)
 		self.leaderRing = {}
 		local R = LEADER_RING
+		if layout.jobIcon and layout.jobIcon.pos then         -- follows the job picture when rows are taller
+			local jp = utils:coord(layout.jobIcon.pos)
+			R = { x = jp.x, y = jp.y, w = LEADER_RING.w, h = LEADER_RING.h, t = LEADER_RING.t }
+		end
 		for ring = 1, 2 do
 			local o = R.t * ring          -- inner ring hugs the picture, the outer one sits just outside it
 			local x0, y0, w, h = R.x - o, R.y - o, R.w + 2 * o, R.h + 2 * o
@@ -263,6 +267,9 @@ function uiListItem:placeAction(acting)
 	if x ~= self.txtAction.posX then
 		self.txtAction:pos(x, self.txtAction.posY)
 	end
+
+	-- actions on their own line (//xp actions line): nothing to cut
+	if lay.ownLine then self.cutName = nil return end
 
 	-- cut a long name so it ends before the action (update() has just put the full name back)
 	local name = self.player and self.player.name and uiListItem.shownName(self.player.name)

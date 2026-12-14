@@ -234,13 +234,14 @@ function uiPartyList:updateSolid(hasRows, adjustY, contentHeight)
 	local on = Settings.solid and hasRows
 	local theme = solidThemes[Settings.solidTheme or ''] or solidThemes.ffwindow
 	local top, bottom = adjustY + SOLID_TOP, adjustY + contentHeight + SOLID_BOTTOM
-	local sig = tostring(on) .. ',' .. tostring(Settings.solidTheme) .. ',' .. top .. ',' .. bottom
+	local right = SOLID_RIGHT + (uiPartyList.extraRight or 0)   -- wider with //xp actions wide
+	local sig = tostring(on) .. ',' .. tostring(Settings.solidTheme) .. ',' .. top .. ',' .. bottom .. ',' .. right
 	if sig == self.solidSig then return end
 	self.solidSig = sig
 
 	self.solidFill:visible(on, const.visFeature)
 	if on then
-		local w, h = SOLID_RIGHT - SOLID_LEFT, bottom - top
+		local w, h = SOLID_RIGHT + (uiPartyList.extraRight or 0) - SOLID_LEFT, bottom - top
 		self.solidFill:color(theme.bg[1], theme.bg[2], theme.bg[3])
 		self.solidFill:alpha(255)
 		self.solidFill:pos(SOLID_LEFT, top)
@@ -255,10 +256,10 @@ function uiPartyList:updateSolid(hasRows, adjustY, contentHeight)
 			local t = b[5]
 			e:color(b[1], b[2], b[3])
 			e:alpha(b[4])
-			if i == 1 then e:pos(SOLID_LEFT, top); e:size(SOLID_RIGHT - SOLID_LEFT, t)
-			elseif i == 2 then e:pos(SOLID_LEFT, bottom - t); e:size(SOLID_RIGHT - SOLID_LEFT, t)
+			if i == 1 then e:pos(SOLID_LEFT, top); e:size(right - SOLID_LEFT, t)
+			elseif i == 2 then e:pos(SOLID_LEFT, bottom - t); e:size(right - SOLID_LEFT, t)
 			elseif i == 3 then e:pos(SOLID_LEFT, top); e:size(t, bottom - top)
-			else e:pos(SOLID_RIGHT - t, top); e:size(t, bottom - top) end
+			else e:pos(right - t, top); e:size(t, bottom - top) end
 		end
 	end
 end

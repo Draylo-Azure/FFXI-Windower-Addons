@@ -249,6 +249,7 @@ local function showHelp()
 	log('solid - toggles a solid background box that can cover the game\'s own party list')
 	log('cover - solid box on, buffs on the left, list snapped over the game\'s party list (lower right)')
 	log('theme <name> | next | prev - colour of the solid box (same themes as your other addons)')
+	log('timers on|off | above | corner | all | only | add <name> | remove <name> | clear | list - countdowns on the buff icons (all buffs, or only the ones you pick)')
 	log('buffbox - toggles a see-through box round each member\'s buff icons; buffbox <0-100> sets its opacity; buffbox attach joins it onto the solid box; buffbox theme <name>|next|prev|same gives it its own colours')
 	log('buffs left | right - buff icons left of the job picture (growing leftwards) or right (original)')
 	log('swapSingleAlliance - shows single alliance in the 2nd alliance list')
@@ -424,6 +425,8 @@ windower.register_event('addon command', function(...)
 		else
 			log('Themes: ' .. table.concat(themes.order, ', '))
 		end
+	elseif command == 'timers' or command == 'timer' then
+		if require('bufftimers').command(args) then view:reload() end
 	elseif command == 'buffbox' then
 		local pct = tonumber(args[2])
 		if args[2] and args[2]:lower() == 'debug' then
@@ -485,7 +488,7 @@ windower.register_event('addon command', function(...)
 		local scale = Settings:getUiScale(0).x
 		if not scale or scale <= 0 then scale = utils:round(ws.ui_y_res / const.baseResY, 2) end
 		local list = require('uiPartyList')
-		local x = math.floor(ws.ui_x_res - list.SOLID_RIGHT * scale - 2)
+		local x = math.floor(ws.ui_x_res - (list.SOLID_RIGHT + (list.extraRight or 0)) * scale - 2)
 		local y = math.floor(ws.ui_y_res - list.SOLID_BOTTOM * scale - 2)
 		Settings.solid = true
 		Settings.buffsLeft = true

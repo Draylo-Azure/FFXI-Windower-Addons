@@ -44,6 +44,11 @@ local defaults = {
 	buffBoxOpacity = 55, -- how solid that box is, 0 (clear) to 100 (solid) (//xp buffbox <0-100>)
 	buffBoxAttach = false, -- with the solid box on, the buff box joins onto it like a tab (//xp buffbox attach)
 	buffBoxTheme = '', -- the buff box's own colour theme, '' = same as the solid box (//xp buffbox theme <name>|same)
+	buffTimers = false, -- small countdowns on the buff icons (//xp timers on|off)
+	buffTimerPos = 'corner', -- where the countdown sits: 'corner' (lower right of the icon) or 'above' (//xp timers above|corner)
+	buffTimerMode = 'all', -- 'all' = every buff, 'list' = only the buffs in buffTimerList (//xp timers all|only)
+	buffTimerList = '', -- buff IDs that get a timer in 'list' mode, separated by ; (//xp timers add|remove <name>)
+	actionSpace = 'normal', -- room for party actions with the buffs on the left: normal | line | wide (//xp actions)
 	buffsLeft = false, -- buff icons left of the job picture, growing leftwards (for a list in the lower right corner)
 	swapSingleAlliance = false, -- when only one alliance party exists, show the members in the 2nd alliance list
 

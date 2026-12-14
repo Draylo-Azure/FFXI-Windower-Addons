@@ -225,10 +225,14 @@ The completion sound is `snd/complete.wav`; swap it for any WAV you like. Full d
 
 Tylas's XivParty, reworked so it can sit right on top of the game's party list and take its place. `//xp cover` drops it into the lower right corner on a solid box that hides the original menu completely: the list grows upward like the game's does, buff icons fan out to the left, and the zone name of anyone in another area stays on screen. The box comes in 31 colour themes.
 
-What you get over the game's menu: HP, MP and TP as bars and numbers, every member's buffs and debuffs, distance, an animated moogle in each job's Artifact hat, and what each person is doing right now. Spells and items in progress show in white over the MP bar, finished spells, abilities and weapon skills in gold, interruptions in red. The party leader's picture has a pulsing gold border.
+What you get over the game's menu: HP, MP and TP as bars and numbers, every member's buffs and debuffs, distance, an animated moogle in each job's Artifact hat, and what each person is doing right now. Spells and items in progress show in white over the MP bar, finished spells, abilities and weapon skills in gold, interruptions in red. The party leader's picture has a pulsing gold border. New buffs the icon pack doesn't cover (the new Limbus ones, for example) use the real icon from your own game files.
 
 - `//xp cover` put it over the game's party list in one go · `//xp solid on|off` the solid box on its own
 - `//xp theme <name>|next|prev` box colours (also on AddonManager's `//adm theme`) · `//xp buffs left|right` which side the buffs go
+- Buff timers like the game's own, on every character you multibox: `//xp timers on` · `all|only` · `add|remove <name>` · `corner|above`
+
+![Buff timers](previews/xivparty_timers.gif)
+
 - Each member's buffs sit in a see-through box sized to how many they have: `//xp buffbox <0-100>` opacity · `//xp buffbox attach on` joins them onto the party box like tabs · `//xp buffbox theme <name>|same` their own colours
 - Drag to move at any time (a quick click still targets) · CTRL while dragging for grid snap · CTRL + mouse wheel to resize
 - `//xp moogles off` job helmets instead of moogles: random Artifact, Relic or Empyrean ones each zone, from your own game files

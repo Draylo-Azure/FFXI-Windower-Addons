@@ -32,6 +32,9 @@ local uiContainer = require('uiContainer')
 local uiImage = require('uiImage')
 local const = require('const')
 local utils = require('utils')
+local uiText = require('uiText')
+local bufftimers = require('bufftimers')
+local buffimages = require('buffimages')
 
 -- create the class, derive from uiContainer
 local uiBuffIcons = classes.class(uiContainer)
@@ -90,6 +93,21 @@ function uiBuffIcons:init(layout, player)
 			self.buffImages[i]:color(color)
 			self.buffImages[i]:hide(const.visFeature)
         end
+
+		-- buff timers (//xp timers): a small countdown on each icon, like the game's status icons. Drawn from
+		-- ready-made pictures (assets/timers/<text>.png, crisp at this size, unlike tiny text) made after the icons
+		-- so they sit on top of them; in the lower right corner, or just above the icon (//xp timers corner|above)
+		if Settings.buffTimers then
+			self.timerImgs = {}
+			for i = 1, self.maxBuffCount do
+				local p = self.iconPos[i]
+				if not p then break end
+				local ty = (Settings.buffTimerPos == 'above') and (p[2] - 11) or (p[2] + self.size.y - 7)
+				self.timerImgs[i] = self:addChild(uiImage.create('', 22, 12, p[1] + self.size.x - 21, ty))
+				self.timerImgs[i]:hide(const.visFeature)
+			end
+			self.slotBuff = {}
+		end
 	end
 end
 
@@ -243,6 +261,26 @@ function uiBuffIcons:updateBox()
 	end
 end
 
+-- the countdowns: redrawn once a second, or when the buffs or anyone's timer data change
+function uiBuffIcons:updateTimers()
+	if not self.timerImgs then return end
+	local sig = os.time() .. '|' .. bufftimers.version .. '|' .. tostring(Settings.buffTimerMode) .. tostring(Settings.buffTimerList)
+	if sig == self.timerSig then return end
+	self.timerSig = sig
+
+	local name = self.player and self.player.name
+	for i, img in ipairs(self.timerImgs) do
+		local s = self.slotBuff[i]
+		local text
+		if s and bufftimers.wanted(s[1]) then
+			local left = bufftimers.remaining(name, s[1], s[2])
+			if left then text = bufftimers.format(left) end   -- minutes white, the last minute in yellow seconds, red under 10 (in the pictures)
+		end
+		if text then img:path('assets/timers/' .. text .. '.png') end
+		img:visible(text ~= nil, const.visFeature)
+	end
+end
+
 function uiBuffIcons:update()
 	if not self.isEnabled then return end
 
@@ -254,8 +292,17 @@ function uiBuffIcons:update()
 	if not table.equals(buffs, self.currentBuffs) then
 		self.currentBuffs = table.copy(buffs)
 
+		-- which copy of a buff each entry is (several songs can share one buff ID), for the timers
+		local occ, seen = {}, {}
+		for k = 1, buffs:length() do
+			local id = buffs[k]
+			seen[id] = (seen[id] or 0) + 1
+			occ[k] = seen[id]
+		end
+
 		for i = 1, self.maxBuffCount do -- iterate through all images
 			local buff
+			local bufIndex
 			local image = self.buffImages[i]
 
 			-- right aligned: find the index of the buff to place in the current image
@@ -274,15 +321,20 @@ function uiBuffIcons:update()
 
 				if index - sumPreviousRows > 0 then -- make sure that the indexOffset doesn't push us to the previous rows
 					buff = buffs[index]
+					bufIndex = index
 				else
 					buff = nil -- clear the image
 				end
 			else -- left aligned: buff index = image index
 				buff = buffs[i]
+				bufIndex = i
 			end
 
+			if self.slotBuff then self.slotBuff[i] = buff and { buff, occ[bufIndex] or 1 } or nil end
+			self.timerSig = nil
+
 			if buff then
-				image:path(self.layout.path .. tostring(buff) .. '.png')
+				image:path(buffimages.path(self.layout.path, buff)) -- the game's own icon for buffs the pack lacks
 				image:show(const.visFeature)
 			else
 				image:path('')
@@ -292,6 +344,7 @@ function uiBuffIcons:update()
 	end
 
 	self:updateBox()
+	self:updateTimers()
 
 	self.super:update()
 end
