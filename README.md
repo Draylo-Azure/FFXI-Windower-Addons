@@ -56,7 +56,7 @@ The wyvern pictures are included and work straight away. To use your own, replac
 ## LimbusScout — Limbus data cards, progress bars and the ???
 ![LimbusScout](previews/limbusscout_bar.gif)
 
-A compact bar for Temenos and Apollyon: how many more times you may collect data this week (3/5), one square per floor data card (gold once every character has it; point at one to see who's missing it), a gold frame around the tower or sector you're in, and each character's card count and live data bar from the game's own bar. Double-click it for the full grid with the card icons. Once everyone has every card, or while you hold an unused Code, it pulses gold and the coffer appears.
+A compact bar for Temenos and Apollyon: how many more times you may collect data this week (3/5), one square per floor data card (solid green once every character has it, yellow while only some do; point at one to see who's missing it), a gold frame around the tower or sector you're in, and each character's card count and live data bar from the game's own bar. Double-click it for the full grid with the card icons and a mini map of your floor. Once everyone has every card, or while you hold an unused Code, it pulses gold and the coffer appears.
 
 - `//ls map`: a map of the floor you're on (Remapster's maps from BG Wiki) that follows you between floors, with the teleports pulsing gold, you and your party by name, scroll to zoom and hold the right button to move around
 - `//ls disengage`: stop attacking on every character the moment the last one gets this floor's card (off by default)

@@ -563,7 +563,7 @@ local function build(set_name, chars)
         ui.groups[gi] = {t = keep(label(fs)), line = keep(rect(255, 255, 255, 180))}
     end
     for _, c in ipairs(set_cols(set_name)) do
-        c.glow = keep(rect(255, 200, 70, 255))
+        c.glow = keep(rect(80, 215, 110, 255))                  -- green frame: everyone has this card
         c.back = keep(rect(40, 44, 58, 255))
         c.img = keep(picture())
         c.num = keep(label(math.max(6, fs - 1)))
@@ -780,9 +780,9 @@ local function draw_compact(set_name, chars)
             ci = ci + 1
             local col, pip = ui.cols[ci], C.pips[ci]
             local n = col.count
-            if nchar > 0 and n == nchar then pip:color(255, 205, 80)
-            elseif n >= math.max(1, math.ceil(nchar * 0.6)) then pip:color(70, 190, 100)
-            elseif n > 0 then pip:color(55, 115, 75)
+            if nchar > 0 and n == nchar then pip:color(80, 215, 110)             -- everyone: solid green
+            elseif n >= math.max(1, math.ceil(nchar * 0.6)) then pip:color(240, 200, 70)   -- most: yellow
+            elseif n > 0 then pip:color(140, 115, 45)                             -- some: dim yellow
             else pip:color(empty[1], empty[2], empty[3]) end
             if hov == #hit + 1 then place(C.hl, px - 1, py - 1, ps + 2, ps + 2) end
             place(pip, px, py, ps, ps)
@@ -1049,7 +1049,7 @@ local function draw(set_name, chars)
             col.img:hide()
         end
         col.num:text(tostring(col.n))
-        if all then col.num:color(255, 220, 120) else col.num:color(170, 170, 180) end
+        if all then col.num:color(120, 235, 140) elseif col.count > 0 then col.num:color(240, 200, 70) else col.num:color(170, 170, 180) end
         place(col.num, cx + s / 2 - s * 0.12, iy + s + 1)
         for ri, c in ipairs(chars) do
             local cell = col.cells[ri]

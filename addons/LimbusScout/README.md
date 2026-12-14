@@ -8,7 +8,7 @@ Load it on every character you bring in. Each window reports its own cards, Code
 
 A compact two-line bar shows up in Temenos and Apollyon.
 
-- **Top line:** how many more times you may collect data this week (like 3/5, from the Operator's "You may collect data 3 more times" after a chest; 5/5 again after the weekly reset), the zone, how many cards everyone has (like 5/15), and one small square per card, grouped by tower or sector (N W E C in Temenos, NW SW NE SE in Apollyon). Gold means everyone has it, green means most, dark green means some, and dim means nobody yet.
+- **Top line:** how many more times you may collect data this week (like 3/5, from the Operator's "You may collect data 3 more times" after a chest; 5/5 again after the weekly reset), the zone, how many cards everyone has (like 5/15), and one small square per card, grouped by tower or sector (N W E C in Temenos, NW SW NE SE in Apollyon). Solid green means everyone has it, yellow means most, dim yellow means some, and grey means nobody yet.
 - **The part you're in** (the tower or sector) gets a gold frame around its letter and squares, and it moves as you go from tower to tower. In the full grid its name turns gold.
 - **Point at a square** to see who's missing it ("West F2: missing Cairn, Faro"), or at a character for their full name, cards held, data bar and the cards they still need.
 - **Bottom line:** each character's short name, how many cards they hold, and their data bar for the floor they're on, read from the game's own bar (about an eighth per kill; it empties again when the card drops).
@@ -18,6 +18,8 @@ A compact two-line bar shows up in Temenos and Apollyon.
 - An animated Aern and Ultima in the Temenos corners, a Spheroid and Omega in Apollyon, rendered from the game's own models (`//ls monsters` turns them off).
 
 Card counts: Temenos North, West and East F1-4, Central F1-3; Apollyon NW 1-5, SW 1-4, NE 1-5, SE 1-4. `//ls floors <part> <n>` changes them.
+
+![The full grid](../../previews/limbusscout_fullgrid.gif)
 
 ## The floor map (`//ls map`)
 
