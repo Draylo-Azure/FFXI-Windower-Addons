@@ -1,6 +1,6 @@
 # LimbusScout
 
-A helper for the new Limbus (Temenos and Apollyon): which floor data cards each of your characters has, how far along each one is on the current floor's data bar, and where the ??? is, with who still needs this week's Code from it.
+A helper for the new Limbus (Temenos and Apollyon): which floor data cards each of your characters has, how far along each one is on the current floor's data bar, a map of the floor you're on with its teleports, and where the ??? is, with who still needs this week's Code from it.
 
 Load it on every character you bring in. Each window reports its own cards, Code and data bar to the others. If you only want to see it on one character, type `//ls main` there: the other windows hide the bar, the card and the alerts, and keep reporting in the background.
 
@@ -9,6 +9,7 @@ Load it on every character you bring in. Each window reports its own cards, Code
 A compact two-line bar shows up in Temenos and Apollyon.
 
 - **Top line:** how many more times you may collect data this week (like 3/5, from the Operator's "You may collect data 3 more times" after a chest; 5/5 again after the weekly reset), the zone, how many cards everyone has (like 5/15), and one small square per card, grouped by tower or sector (N W E C in Temenos, NW SW NE SE in Apollyon). Gold means everyone has it, green means most, dark green means some, and dim means nobody yet.
+- **The part you're in** (the tower or sector) gets a gold frame around its letter and squares, and it moves as you go from tower to tower. In the full grid its name turns gold.
 - **Point at a square** to see who's missing it ("West F2: missing Cairn, Faro"), or at a character for their full name, cards held, data bar and the cards they still need.
 - **Bottom line:** each character's short name, how many cards they hold, and their data bar for the floor they're on, read from the game's own bar (about an eighth per kill; it empties again when the card drops).
 - **Double-click** the bar, or click [+] / [-], to switch to the full grid with the card icons and a row per character, and back.
@@ -16,6 +17,22 @@ A compact two-line bar shows up in Temenos and Apollyon.
 - An animated Aern and Ultima in the Temenos corners, a Spheroid and Omega in Apollyon, rendered from the game's own models (`//ls monsters` turns them off).
 
 Card counts: Temenos North, West and East F1-4, Central F1-3; Apollyon NW 1-5, SW 1-4, NE 1-5, SE 1-4. `//ls floors <part> <n>` changes them.
+
+## The floor map (`//ls map`)
+
+![The map](../../previews/limbusscout_map.gif)
+
+`//ls map` opens a map of the floor you're on, using the community maps by Remapster from BG Wiki. It follows you as you move between floors (every Temenos tower floor, Central F1-3 and B1, the entrance, and each Apollyon sector and entrance).
+
+- **Teleports** pulse in gold: that's the one to use. Grey rings mark the teleport you arrived on, which you can't use again. **[+ Teleport]** lets you add your own marker (click it again to remove it).
+- **Zoom:** scroll over the map, or click [-] / [+]. **Hold the right button** and drag to move around it (on a map showing the whole floor this zooms in first). A zoomed map keeps you in view.
+- **You and your party** show as dots with your names once a floor is lined up. Some floors come lined up already, and tower floors line themselves up as you go through them (each teleport up gives the pad you left from and the spot you landed on). For any other floor, click Set my spot, then click where you're standing (the first floor of each kind needs two spots 20+ yalms apart). Line-ups are saved in `data/map_cal.lua` and shared by all your windows.
+- **[<] [>]** look at another floor. If the game names a floor the map doesn't know yet, pick it once with [<] [>] and it's remembered.
+- Drag it anywhere, Ctrl + scroll to resize, Esc closes it while the mouse is over it. `//ls map demo` shows it with made-up party members.
+
+## Auto-disengage (`//ls disengage`)
+
+Off by default. When it's on, the moment the last of your characters gets the card for the floor you're on, each window stops attacking (`/attack off`) and says so in chat. It only fires at that moment, so you can still fight on a floor everyone has finished.
 
 ## The ??? card
 
@@ -41,6 +58,8 @@ It only sees a ??? once the game has loaded it near you. It doesn't scan the zon
 | `//ls box` | show/hide the ??? card |
 | `//ls test` | show the ??? card for 10 seconds, to place it |
 | `//ls main` | only this character shows the bar, card and alerts; `//ls main <name>` picks another, `//ls main all` shows them everywhere |
+| `//ls map` / `map demo` / `map reset [all]` | the floor map / with made-up party members / forget this floor's line-up (or all of them) |
+| `//ls disengage` | auto-disengage on/off (stop attacking once everyone has this floor's card) |
 | `//ls code` | who has this week's Code; `//ls code reset` clears this character's mark |
 | `//ls bar` | show/hide the data bar |
 | `//ls bar size <n>` / `bar reset` | bar size / put it back in the middle |
@@ -55,10 +74,10 @@ Drag the bar and the card anytime; hold Ctrl and scroll over them to resize.
 
 ## Safety
 
-It only reads what the game already sends you: your bags, the things loaded around you, and the Limbus data bar. The bar and the card are display only. Auto-target and `//ls target` only move your cursor inside your own game client, like clicking the ??? yourself. `//ls go` is Windower's normal run command, the same as holding a direction key, and only runs when you type it. As with any Windower addon, third-party tools are against SE's terms in general.
+It only reads what the game already sends you: your bags, the things loaded around you, and the Limbus data bar. The bar and the card are display only. Auto-target and `//ls target` only move your cursor inside your own game client, like clicking the ??? yourself. `//ls go` is Windower's normal run command, the same as holding a direction key, and only runs when you type it. Auto-disengage (off unless you turn it on) types `/attack off` for you, the same as typing it yourself. As with any Windower addon, third-party tools are against SE's terms in general.
 
 Settings are saved per character (`data/settings_<name>.xml`), and the windows talk only through Windower's own messages on your PC.
 
 ## Credits
 
-`icon_extractor.lua` by Rubenator reads the card icons from your game files (they're saved in `icons/items` the first time). Floor and sector lists from BG Wiki.
+`icon_extractor.lua` by Rubenator reads the card icons from your game files (they're saved in `icons/items` the first time). Floor and sector lists from BG Wiki. Floor maps by Remapster (remapster.com), from BG Wiki.

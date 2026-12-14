@@ -20,6 +20,8 @@ Commands (//ls or //limbusscout):
   //ls target      put your cursor on the nearest ???
   //ls auto        toggle auto-targeting when close
   //ls range <y>   auto-target distance (default 20)
+  //ls disengage   toggle: stop attacking (/attack off) on every character the moment
+                   the last one gets this floor's card (off by default)
   //ls box         show/hide the ??? card
   //ls test        show the ??? card for 10 seconds (to place it)
   //ls scan        list every NPC/object around you (to see what the ??? is called)
@@ -57,6 +59,18 @@ LimbusScout on every character for their rows to show.
                    (the others keep reporting); //ls main <name>, //ls main all
   Left of the zone name: how many more times you may collect data this week
   (x/5), from the Operator's "You may collect data N more times" after a chest.
+  //ls map          map of the floor you are on, teleports marked in pulsing gold
+                   (maps: Remapster, BG Wiki). Scroll over it to zoom in/out, hold
+                   the right button to move around a zoomed map, drag it anywhere,
+                   Ctrl + scroll to resize. [<] [>] pick another floor.
+                   Set my spot: click where you stand, and you and your party show
+                   on it (first floor of a kind: twice, 20+ yalms apart).
+                   Tower floors also line up by themselves as you go through
+                   them: each teleport gives a point (the pad you left from and
+                   the arrival spot you land on).
+                   [+ Teleport]: click the map to add your own teleport marker.
+  //ls map demo     the map with made-up party members
+  //ls map reset [all]   forget this floor's line-up (or all of them)
   //ls code         who has this week's Temenos / Apollyon Code (from the ???);
                    //ls code reset clears this character's mark
   The ??? card pulses gold, faster as you get closer, and lists who still needs
@@ -67,7 +81,7 @@ LimbusScout on every character for their rows to show.
 
 _addon.name     = 'LimbusScout'
 _addon.author   = 'Draylo'
-_addon.version  = '1.13'
+_addon.version  = '1.14'
 _addon.commands = {'limbusscout', 'ls'}
 
 local config  = require('config')
@@ -79,6 +93,7 @@ local defaults = {
     enabled = true,
     auto_target = true,
     target_range = 20,
+    auto_disengage = false,
     stop_at = 3,
     show_box = true,
     main = '',              -- //ls main: only this character shows the bar, card and alerts ('' = all)
@@ -89,6 +104,7 @@ local defaults = {
     -- "You may collect data N more times" (Temenos / Apollyon Operator), and when it was said (UTC)
     left = {temenos = -1, apollyon = -1, t_temenos = 0, t_apollyon = 0},
     bar = {show = true, x = -1, y = -1, size = 20, collapsed = false, full = false, theme = 'slate', monsters = true, progress = true},
+    map = {x = -1, y = -1, size = 300, zoom = 1, last_t = '', last_a = ''},
     -- how many floor/sector cards each part has (as played: Temenos towers 4, Central 3);
     -- //ls floors <part> <n> to change
     floors = {north = 4, west = 4, east = 4, central = 3, nw = 5, sw = 4, ne = 5, se = 4},
@@ -570,6 +586,8 @@ local function build(set_name, chars)
     C.count = keepc(label(math.max(6, fs)))
     C.hl = keepc(rect(255, 255, 255, 255))
     C.div = keepc(rect(255, 255, 255, 70))
+    C.selbg = keepc(rect(255, 210, 90, 40))                   -- the part you're in: a faint fill and a gold frame
+    C.sel = {keepc(rect(255, 210, 90)), keepc(rect(255, 210, 90)), keepc(rect(255, 210, 90)), keepc(rect(255, 210, 90))}
     for gi = 1, #DATA_SETS[set_name] do C.letters[gi] = keepc(label(math.max(6, fs - 1))) end
     for ci = 1, #ui.cols do C.pips[ci] = keepc(rect(50, 54, 66, 255)) end
     for ri = 1, #chars do
@@ -586,6 +604,28 @@ local function build(set_name, chars)
 end
 
 local function place(o, x, y, w, h) o:pos(math.floor(x), math.floor(y)); if w then o:size(math.max(1, math.floor(w)), math.max(1, math.floor(h))) end; o:show() end
+
+-- which part you are in now (index into DATA_SETS[set_name]), from the floor name the game sends
+-- (e.g. "North_Tower_F2"); the demo pretends you're in the first part
+local function current_part(set_name)
+    if B.demo then return 1 end
+    local n = (B.floor_name or ''):lower()
+    if n == '' then return nil end
+    local key
+    if set_name == 'Apollyon' then
+        if n:find('north_?west') or n:find('%f[%a]nw%f[%A]') then key = 'nw'
+        elseif n:find('south_?west') or n:find('%f[%a]sw%f[%A]') then key = 'sw'
+        elseif n:find('north_?east') or n:find('%f[%a]ne%f[%A]') then key = 'ne'
+        elseif n:find('south_?east') or n:find('%f[%a]se%f[%A]') then key = 'se' end
+    else
+        if n:find('cent') then key = 'central'
+        elseif n:find('north') then key = 'north'
+        elseif n:find('west') then key = 'west'
+        elseif n:find('east') then key = 'east' end
+    end
+    for gi, g in ipairs(DATA_SETS[set_name] or {}) do if g[2] == key then return gi end end
+    return nil
+end
 
 local function hide_bar()
     if B.ui then for _, o in ipairs(B.ui.all) do o:hide() end end
@@ -722,9 +762,13 @@ local function draw_compact(set_name, chars)
     local ci = 0
     local hov = B.hover
     C.hl:hide()
+    local cur = current_part(set_name)
+    C.selbg:hide(); for _, e in ipairs(C.sel) do e:hide() end
     for gi, g in ipairs(DATA_SETS[set_name]) do
         local le = C.letters[gi]
-        le:text(g[2]:upper():sub(1, (#g[2] <= 2) and 2 or 1)); le:color(acc[1], acc[2], acc[3])
+        local gx0 = px
+        le:text(g[2]:upper():sub(1, (#g[2] <= 2) and 2 or 1))
+        if gi == cur then le:color(255, 220, 110) else le:color(acc[1], acc[2], acc[3]) end
         place(le, px, y1 + (l1 - (nfs - 1) * 1.35) / 2)
         px = px + letter_w(g[2])
         for k = 1, floors(g[2]) do
@@ -739,6 +783,14 @@ local function draw_compact(set_name, chars)
             place(pip, px, py, ps, ps)
             hit[#hit + 1] = {x = px - 1, y = py - 2, w = ps + pg + 1, h = ps + 4, ci = ci, part = g[1], n = k, idx = #hit + 1}
             px = px + ps + pg
+        end
+        if gi == cur then
+            local fx0, fx1 = gx0 - 3, px - pg + 3
+            local fy0 = math.max(y + 1, math.min(py - 3, y1 + (l1 - nfs * 1.35) / 2 - 1))
+            local fy1 = math.min(y2 - 2, math.max(py + ps + 3, y1 + (l1 + nfs * 1.35) / 2 + 1))
+            place(C.selbg, fx0, fy0, fx1 - fx0, fy1 - fy0)
+            place(C.sel[1], fx0, fy0, fx1 - fx0, 1); place(C.sel[2], fx0, fy1 - 1, fx1 - fx0, 1)
+            place(C.sel[3], fx0, fy0, 1, fy1 - fy0); place(C.sel[4], fx1 - 1, fy0, 1, fy1 - fy0)
         end
         px = px + gg
     end
@@ -976,12 +1028,15 @@ local function draw(set_name, chars)
         end
         cx = cx + s + cg
     end
+    local cur = current_part(set_name)
     for gi, gr in ipairs(ui.groups) do
         local st = gstart[gi]
-        gr.t:text(DATA_SETS[set_name][gi][1]); gr.t:color(acc[1], acc[2], acc[3])
+        local here = gi == cur                     -- the part you're in: gold name and a thicker gold line
+        gr.t:text(DATA_SETS[set_name][gi][1] .. (here and '  <' or ''))
+        if here then gr.t:color(255, 220, 110) else gr.t:color(acc[1], acc[2], acc[3]) end
         place(gr.t, st.x0, y + pad + hh + 2)
-        gr.line:color(acc[1], acc[2], acc[3]); gr.line:alpha(150)
-        place(gr.line, st.x0, iy - math.max(2, math.floor(s * 0.12)), st.x1 - st.x0, 1)
+        if here then gr.line:color(255, 210, 90); gr.line:alpha(255) else gr.line:color(acc[1], acc[2], acc[3]); gr.line:alpha(150) end
+        place(gr.line, st.x0, iy - math.max(2, math.floor(s * 0.12)), st.x1 - st.x0, here and 2 or 1)
     end
     local nx = x + pad + math.floor((w - grid_w) / 2)
     for ri, c in ipairs(chars) do
@@ -1073,10 +1128,12 @@ bar_tick = function(now)
     B.dirty = B.dirty_again or false; B.dirty_again = false
 end
 
+local MAP
 local function save_bar() if settings then settings:save() end end
 
 windower.register_event('keyboard', function(dik, down)
     if dik == 29 or dik == 157 then B.ctrl = down end
+    if dik == 1 and MAP and MAP.key(dik, down) then return true end
 end)
 
 windower.register_event('mouse', function(t, x, y, delta, blocked)
@@ -1512,8 +1569,62 @@ windower.register_event('incoming chunk', function(id, data)
     end
 end)
 
+---------------------------------------------------------------- auto-disengage
+-- //ls disengage: when the last of your characters gets this floor's card, each window stops
+-- attacking (/attack off) - only at that moment, so you can still fight a floor everyone has done.
+local DIS = {all = {}, t = 0}
+windower.register_event('prerender', function()
+    local now = os.clock()
+    if now - DIS.t < 0.5 then return end
+    DIS.t = now
+    if not settings or not settings.auto_disengage or B.demo then return end
+    local set_name, chars = current()
+    if not set_name or not chars or #chars == 0 then return end
+    local gi = current_part(set_name)
+    local fl = tonumber((B.floor_name or ''):lower():match('f(%d)'))
+    if not gi or not fl then return end
+    local g = DATA_SETS[set_name][gi]
+    if fl > floors(g[2]) then return end
+    local id = g[3] + fl - 1
+    local all = true
+    for _, c in ipairs(chars) do if not (c.ids and c.ids[id]) then all = false; break end end
+    local was = DIS.all[id]
+    DIS.all[id] = all
+    if all and was == false then
+        local p = windower.ffxi.get_player()
+        if p and p.status == 1 then
+            windower.send_command('input /attack off')
+            chat(('Everyone has the %s F%d card - stopped attacking.'):format(g[1], fl))
+        end
+    end
+end)
+
+---------------------------------------------------------------- floor map (lsmap.lua)
+MAP = require('lsmap')
+MAP.init({
+    data = function() return settings.map end,
+    save = function() settings:save() end,
+    theme = theme,
+    floor_name = function() return B.floor_name end,
+    msg = chat,
+    ctrl = function() return B.ctrl end,
+    -- the one window that writes automatic map line-ups: your //ls main, or else the first of
+    -- your characters here by name
+    writer = function()
+        local me = my_name()
+        if not me then return false end
+        if settings.main and settings.main ~= '' then return settings.main == me end
+        local _, chars = current()
+        for _, c in ipairs(chars or {}) do if c.name < me then return false end end
+        return true
+    end,
+})
+windower.register_event('prerender', function() MAP.tick(os.clock()) end)
+windower.register_event('mouse', function(t, x, y, delta, blocked) return MAP.mouse(t, x, y, delta, blocked) end)
+
 ---------------------------------------------------------------- IPC
 windower.register_event('ipc message', function(msg)
+    if MAP.ipc(msg) then return end
     local name, zone, ids = msg:match('^ls|data|(%a+)|(%d+)|(.*)$')
     if name then
         local set = {}
@@ -1542,13 +1653,13 @@ windower.register_event('ipc message', function(msg)
 end)
 
 windower.register_event('zone change', function()
-    B.dirty = true
+    B.dirty = true; B.floor_name = nil
     coroutine.schedule(function() send_mine(); windower.send_ipc_message('ls|who') end, 6)
     stop_going()
     announced, targeted, gauge_mob, logged = {}, {}, nil, {}
 end)
 
-windower.register_event('unload', function() stop_going(); destroy_ui(); if B.rec then B.rec.f:close(); B.rec = nil end end)
+windower.register_event('unload', function() MAP.close(); stop_going(); destroy_ui(); if B.rec then B.rec.f:close(); B.rec = nil end end)
 windower.register_event('login', function()
     init_settings(); B.sig = ''; B.dirty = true
     coroutine.schedule(function() windower.send_ipc_message('ls|who') end, 5)
@@ -1576,6 +1687,9 @@ windower.register_event('addon command', function(cmd, arg, arg2)
     elseif cmd == 'auto' then
         settings.auto_target = not settings.auto_target; settings:save()
         chat('Auto-target ' .. (settings.auto_target and 'on' or 'off') .. '.')
+    elseif cmd == 'disengage' or cmd == 'dis' then
+        settings.auto_disengage = not settings.auto_disengage; settings:save()
+        chat('Auto-disengage ' .. (settings.auto_disengage and 'on: when the last character gets this floor\'s card, each one stops attacking.' or 'off.'))
     elseif cmd == 'range' and tonumber(arg) then
         settings.target_range = tonumber(arg); settings:save()
         chat('Auto-target range: ' .. arg .. 'y.')
@@ -1685,6 +1799,13 @@ windower.register_event('addon command', function(cmd, arg, arg2)
         B.sig = ''; B.dirty = true
         if B.demo then test_until = os.clock() + 15 end
         chat(B.demo and 'Demo on: made-up characters and cards, shown anywhere (Temenos unless you are in Apollyon). //ls demo again to stop.' or 'Demo off.')
+    elseif cmd == 'map' then
+        local a = (arg or ''):lower()
+        if a == 'demo' then MAP.toggle(true)
+        elseif a == 'here' or a == 'set' then MAP.set_mode()
+        elseif a == 'reset' then MAP.forget((arg2 or ''):lower() == 'all'); chat('Map line-up cleared.')
+        elseif a == 'size' and tonumber(arg2) then settings.map.size = math.max(160, math.min(800, tonumber(arg2))); settings:save(); MAP.layout()
+        else MAP.toggle(false) end
     elseif cmd == 'test' then
         test_until = os.clock() + 10
         chat('Showing a test box for 10 seconds - drag it where you want it.')
@@ -1693,6 +1814,6 @@ windower.register_event('addon command', function(cmd, arg, arg2)
             settings.enabled and 'On' or 'Off', settings.auto_target and 'on' or 'off',
             settings.target_range, in_limbus() and 'in Limbus' or 'not in Limbus',
             gauge_mob and (' | ??? monster: ' .. gauge_mob.name) or ''))
-        chat('Commands: on/off, go, stop, target, auto, range <y>, box, test, scan, debug, bar [size <n>|reset], theme, floors, monsters, progress, record, demo')
+        chat('Commands: on/off, go, stop, target, auto, range <y>, box, test, scan, debug, bar [size <n>|reset], theme, floors, monsters, progress, record, map [demo|reset], disengage, main, code, demo')
     end
 end)
