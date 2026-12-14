@@ -8,7 +8,7 @@ Load it on every character you bring in. Each window reports its own cards, Code
 
 A compact two-line bar shows up in Temenos and Apollyon.
 
-- **Top line:** the zone, how many cards everyone has (like 5/15), and one small square per card, grouped by tower or sector (N W E C in Temenos, NW SW NE SE in Apollyon). Gold means everyone has it, green means most, dark green means some, and dim means nobody yet.
+- **Top line:** how many more times you may collect data this week (like 3/5, from the Operator's "You may collect data 3 more times" after a chest; 5/5 again after the weekly reset), the zone, how many cards everyone has (like 5/15), and one small square per card, grouped by tower or sector (N W E C in Temenos, NW SW NE SE in Apollyon). Gold means everyone has it, green means most, dark green means some, and dim means nobody yet.
 - **Point at a square** to see who's missing it ("West F2: missing Cairn, Faro"), or at a character for their full name, cards held, data bar and the cards they still need.
 - **Bottom line:** each character's short name, how many cards they hold, and their data bar for the floor they're on, read from the game's own bar (about an eighth per kill; it empties again when the card drops).
 - **Double-click** the bar, or click [+] / [-], to switch to the full grid with the card icons and a row per character, and back.

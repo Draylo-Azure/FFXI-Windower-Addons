@@ -56,7 +56,7 @@ The wyvern pictures are included and work straight away. To use your own, replac
 ## LimbusScout — Limbus data cards, progress bars and the ???
 ![LimbusScout](previews/limbusscout_bar.gif)
 
-A compact bar for Temenos and Apollyon: one square per floor data card (gold once every character has it; point at one to see who's missing it), and each character's card count and live data bar from the game's own bar. Double-click it for the full grid with the card icons. Once everyone has every card it pulses gold and the coffer appears.
+A compact bar for Temenos and Apollyon: how many more times you may collect data this week (3/5), one square per floor data card (gold once every character has it; point at one to see who's missing it), and each character's card count and live data bar from the game's own bar. Double-click it for the full grid with the card icons. Once everyone has every card it pulses gold and the coffer appears.
 
 - When a ??? loads near you, a card shows the distance and direction and pulses gold, faster as you get closer. It lists who still needs this week's Temenos / Apollyon Code; once everyone has it you just get a chat line instead
 - Auto-targets the ??? when you're close and not fighting; `//ls go` runs you to it

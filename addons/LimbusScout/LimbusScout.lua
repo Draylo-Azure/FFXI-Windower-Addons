@@ -53,6 +53,8 @@ LimbusScout on every character for their rows to show.
                    //ls demo full = everyone has every card (the bar pulses, the chest opens)
   //ls main         only this character shows the bar, the ??? card and alerts
                    (the others keep reporting); //ls main <name>, //ls main all
+  Left of the zone name: how many more times you may collect data this week
+  (x/5), from the Operator's "You may collect data N more times" after a chest.
   //ls code         who has this week's Temenos / Apollyon Code (from the ???);
                    //ls code reset clears this character's mark
   The ??? card pulses gold, faster as you get closer, and lists who still needs
@@ -63,7 +65,7 @@ LimbusScout on every character for their rows to show.
 
 _addon.name     = 'LimbusScout'
 _addon.author   = 'Draylo'
-_addon.version  = '1.10'
+_addon.version  = '1.11'
 _addon.commands = {'limbusscout', 'ls'}
 
 local config  = require('config')
@@ -82,6 +84,8 @@ local defaults = {
     box = {pos = {x = 400, y = 250}, scale = 1},
     -- when this character last got a Temenos / Apollyon Code (os.time); one a week
     code = {temenos = 0, apollyon = 0},
+    -- "You may collect data N more times" (Temenos / Apollyon Operator), and when it was said (UTC)
+    left = {temenos = -1, apollyon = -1, t_temenos = 0, t_apollyon = 0},
     bar = {show = true, x = -1, y = -1, size = 20, collapsed = false, full = false, theme = 'slate', monsters = true, progress = true},
     -- how many floor/sector cards each part has (as played: Temenos towers 4, Central 3);
     -- //ls floors <part> <n> to change
@@ -92,7 +96,8 @@ local defaults = {
 -- data/settings.xml is copied in.
 local settings
 local QB = {shown_here = function() return true end, all_have = function() return false end,
-            code_line = function() return nil end}   -- the ??? card (filled in further down)
+            code_line = function() return nil end, left_text = function() return nil end,
+            left_of = function() return nil end}   -- the ??? card (filled in further down)
 local function load_settings()
     local p = windower.ffxi.get_player()
     if not (windower.ffxi.get_info().logged_in and p and p.name) then return config.load(defaults) end
@@ -556,6 +561,7 @@ local function build(set_name, chars)
     -- the compact bar's own pieces
     local C = {objs = {}, letters = {}, pips = {}, chars = {}}
     local function keepc(o) keep(o); C.objs[#C.objs + 1] = o; return o end
+    C.left = keepc(label(math.max(7, fs)))
     C.title = keepc(label(math.max(7, fs + 2)))
     C.count = keepc(label(math.max(6, fs)))
     C.hl = keepc(rect(255, 255, 255, 255))
@@ -630,12 +636,15 @@ local function draw_compact(set_name, chars)
         return guess
     end
     local tw = measured(C.title, title, math.floor(#title * fs * 1.0))
+    -- "3/5": how many more times this character may collect data this week
+    local left_txt, left_n = QB.left_text(set_name)
+    local lw0 = left_txt and (measured(C.left, left_txt, math.floor(#left_txt * nfs * 0.9)) + pad + 2) or 0
     local cw = measured(C.count, count, math.floor(#count * nfs * 0.8))
     local lw = math.floor(nfs * 0.95)                        -- a part's letter (N, W, NW...)
     local pips_w = 0
     local function letter_w(key) return math.floor(((#key <= 2) and 2.3 or 1.15) * nfs) + 3 end
     for _, g in ipairs(DATA_SETS[set_name]) do pips_w = pips_w + letter_w(g[2]) + floors(g[2]) * (ps + pg) + gg end
-    local line1_w = tw + pad + cw + pad * 2 + pips_w
+    local line1_w = lw0 + tw + pad + cw + pad * 2 + pips_w
     -- progress bars only once a character's progress is known (no empty boxes)
     local prog = false
     if settings.bar.progress then for _, c in ipairs(chars) do if c.pct then prog = true; break end end end
@@ -684,11 +693,20 @@ local function draw_compact(set_name, chars)
     if done then C.count:color(140, 235, 140) else C.count:color(200, 200, 210) end
     place(C.count, x0 + tw + pad, y1 + (l1 - nfs * 1.35) / 2 + 1)
     local off1 = math.floor((content_w - line1_w) / 2)
+    if left_txt then
+        C.left:text(left_txt)
+        if left_n == 0 then C.left:color(255, 120, 110) elseif left_n then C.left:color(150, 215, 255) else C.left:color(160, 160, 170) end
+        place(C.left, x0 + off1, y1 + (l1 - fs * 1.35) / 2 + 1)
+    else
+        C.left:hide()
+    end
+    off1 = off1 + lw0
     C.title:pos(math.floor(x0 + off1), math.floor(y1 + (l1 - fs * 1.35) / 2))
     C.count:pos(math.floor(x0 + off1 + tw + pad), math.floor(y1 + (l1 - nfs * 1.35) / 2 + 1))
     local px = x0 + off1 + tw + pad + cw + pad * 2
     local py = y1 + math.floor((l1 - ps) / 2)
     local hit = {}
+    if left_txt then hit[1] = {x = x0 + off1 - lw0, y = y1, w = lw0, h = l1, left = true, idx = 1} end
     local ci = 0
     local hov = B.hover
     C.hl:hide()
@@ -705,7 +723,7 @@ local function draw_compact(set_name, chars)
             elseif n >= math.max(1, math.ceil(nchar * 0.6)) then pip:color(70, 190, 100)
             elseif n > 0 then pip:color(55, 115, 75)
             else pip:color(empty[1], empty[2], empty[3]) end
-            if hov == ci then place(C.hl, px - 1, py - 1, ps + 2, ps + 2) end
+            if hov == #hit + 1 then place(C.hl, px - 1, py - 1, ps + 2, ps + 2) end
             place(pip, px, py, ps, ps)
             hit[#hit + 1] = {x = px - 1, y = py - 2, w = ps + pg + 1, h = ps + 4, ci = ci, part = g[1], n = k, idx = #hit + 1}
             px = px + ps + pg
@@ -753,10 +771,16 @@ local function draw_compact(set_name, chars)
     if hov and hit[hov] then
         local h = hit[hov]
         local txt
-        if h.char then
+        if h.left then
+            local me = my_name() or 'You'
+            if left_n then txt = ('%s may collect data %d more time%s this week'):format(me, left_n, left_n == 1 and '' or 's')
+            else txt = 'Times left to collect data this week: not known yet (shown after opening a chest)' end
+        elseif h.char then
             -- a character: full name, cards held, and the floor's data bar
             local c = chars[h.char]
             txt = ('%s: %d/%d cards'):format(c.name, held[h.char], ncols)
+            local lo = QB.left_of(c.name, set_name)
+            if lo then txt = txt .. (', data %d/5 left'):format(lo) end
             if c.pct then txt = txt .. (', data bar %d%%'):format(c.pct) end
             local missing = {}
             for _, col in ipairs(ui.cols) do
@@ -868,7 +892,8 @@ local function draw(set_name, chars)
         end
     end
     B.frame = -1                                              -- the next tick sets the pictures
-    ui.title:text(title)
+    local lt = QB.left_text(set_name)
+    ui.title:text(lt and (lt .. '   ' .. title) or title)
     if done then ui.title:color(140, 235, 140) else ui.title:color(255, 222, 150) end
     place(ui.title, x + (w - title_w) / 2 + pad, y + pad + hh / 2 - fs * 1.05)
     local sub = ('%d/%d cards everyone has'):format(full, ncols)
@@ -1185,6 +1210,8 @@ local function send_codes()
     if not me then return end
     local c = my_codes()
     windower.send_ipc_message(('ls|code|%s|%d|%d'):format(me, c.Temenos and 1 or 0, c.Apollyon and 1 or 0))
+    local lt, la = QB.my_left('Temenos'), QB.my_left('Apollyon')
+    windower.send_ipc_message(('ls|left|%s|%d|%d'):format(me, lt or -1, la or -1))
 end
 local function scan_codes()
     for zone, item in pairs(CODE_ITEM) do
@@ -1236,6 +1263,41 @@ QB.all_have = function()
     local list = needs(set_name)
     return list ~= nil and #list == 0
 end
+-- times this character may still collect data this week (nil = not known yet)
+local LEFT_MAX = 5
+Q.left = {}
+QB.my_left = function(zone)
+    local key = CODE_KEY[zone]
+    if not key or not settings.left then return nil end
+    local v, t = tonumber(settings.left[key]), tonumber(settings.left['t_' .. key]) or 0
+    if not v or v < 0 then return nil end
+    if t < last_reset() then return LEFT_MAX end             -- a new week since it was said
+    return v
+end
+QB.left_of = function(name, zone)
+    if name == my_name() then return QB.my_left(zone) end
+    local pl = Q.left[name]
+    if pl and os.clock() - pl.t < 300 then return pl[zone] end
+    return nil
+end
+QB.left_text = function(zone)
+    if B.demo then return '3/5', 3 end
+    local n = QB.my_left(zone)
+    return (n and tostring(n) or '?') .. '/' .. LEFT_MAX, n
+end
+-- "Temenos Operator : You may collect data 3 more times."
+windower.register_event('incoming text', function(original)
+    if not original then return end
+    local n = original:match('may collect data (%d+) more time')
+    if not n then return end
+    local zone = original:find('Apollyon', 1, true) and 'Apollyon' or (original:find('Temenos', 1, true) and 'Temenos') or ZONE_SET[my_zone()]
+    local key = zone and CODE_KEY[zone]
+    if not key then return end
+    settings.left = settings.left or {}
+    settings.left[key] = tonumber(n); settings.left['t_' .. key] = utc_now()
+    settings:save(); send_codes(); B.dirty = true
+end)
+
 QB.i_have_code = function()
     local set_name = ZONE_SET[my_zone()]
     return set_name and my_codes()[set_name] or false
@@ -1408,6 +1470,12 @@ windower.register_event('ipc message', function(msg)
     if pn then B.prog[pn] = {pct = tonumber(pv), t = os.clock()}; B.dirty = true; return end
     local mn = msg:match('^ls|main|(%a*)$')
     if mn then settings.main = mn; settings:save(); B.dirty = true; return end
+    local ln, lt, la = msg:match('^ls|left|(%a+)|(%-?%d+)|(%-?%d+)$')
+    if ln then
+        lt, la = tonumber(lt), tonumber(la)
+        Q.left[ln] = {Temenos = lt >= 0 and lt or nil, Apollyon = la >= 0 and la or nil, t = os.clock()}
+        B.dirty = true; return
+    end
     local cn, ct, ca = msg:match('^ls|code|(%a+)|(%d)|(%d)$')
     if cn then Q.codes[cn] = {Temenos = ct == '1', Apollyon = ca == '1', t = os.clock()}; return end
     if msg == 'ls|who' then send_mine(); send_codes(); return end
