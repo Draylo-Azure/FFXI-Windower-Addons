@@ -51,7 +51,8 @@ LimbusScout on every character for their rows to show.
                    data/record_<name>.txt (for working out new game messages)
   //ls demo         made-up characters and cards (for testing and screenshots);
                    //ls demo full = everyone has every card (the bar pulses, the chest opens);
-                   //ls demo code = you hold a Code (the chest shows with no cards)
+                   //ls demo code = you hold a Code (the chest shows with no cards);
+                   //ls demo open = play the chest opening
   //ls main         only this character shows the bar, the ??? card and alerts
                    (the others keep reporting); //ls main <name>, //ls main all
   Left of the zone name: how many more times you may collect data this week
@@ -66,7 +67,7 @@ LimbusScout on every character for their rows to show.
 
 _addon.name     = 'LimbusScout'
 _addon.author   = 'Draylo'
-_addon.version  = '1.12'
+_addon.version  = '1.13'
 _addon.commands = {'limbusscout', 'ls'}
 
 local config  = require('config')
@@ -534,6 +535,7 @@ local function build(set_name, chars)
     ui.bg = keep(rect(0, 0, 0, 200))
     ui.edge = {keep(rect(255, 255, 255)), keep(rect(255, 255, 255)), keep(rect(255, 255, 255)), keep(rect(255, 255, 255))}
     ui.chest = keep(picture())
+    ui.chest_lbl = keep(label(math.max(6, math.floor(settings.bar.size * 0.36))))
     ui.hband = keep(rect(255, 255, 255, 18))                  -- a faint band behind the title
     for k, list in ipairs(MONSTERS[set_name]) do ui.spr[k] = {names = list, img = keep(picture())} end
     ui.title = keep(label(math.max(7, fs + 2)))
@@ -657,8 +659,12 @@ local function draw_compact(set_name, chars)
     local btn_w = math.floor(fs * 1.6)
     -- the chest: once every card is in, or while this character holds an unused Code
     local has_code = QB.holding_code(set_name)
-    local can_open = done or has_code
-    local cs = math.floor(H - 6)
+    -- the chest opening plays for a few seconds after you open a real one
+    local opening = B.chest_open_t and (os.clock() - B.chest_open_t) < 4
+    local can_open = done or has_code or opening
+    local lfs = math.max(6, math.floor(s * 0.36))
+    local lbl_h = math.floor(lfs * 1.35)
+    local cs = math.floor(H - 4 - lbl_h)
     local W = pad + (mon and ms + pad or 0) + content_w + pad + (can_open and cs + pad or 0) + (mon and ms + pad or 0) + btn_w
 
     local ws = windower.get_windower_settings()
@@ -711,7 +717,7 @@ local function draw_compact(set_name, chars)
     local px = x0 + off1 + tw + pad + cw + pad * 2
     local py = y1 + math.floor((l1 - ps) / 2)
     local hit = {}
-    if can_open then hit[#hit + 1] = {x = x0 + content_w + pad, y = y + 3, w = cs, h = cs, chest = true, idx = #hit + 1} end
+    if can_open then hit[#hit + 1] = {x = x0 + content_w + pad, y = y + 1, w = cs, h = cs + lbl_h, chest = true, idx = #hit + 1} end
     if left_txt then hit[#hit + 1] = {x = x0 + off1 - lw0, y = y1, w = lw0, h = l1, left = true, idx = #hit + 1} end
     local ci = 0
     local hov = B.hover
@@ -779,7 +785,8 @@ local function draw_compact(set_name, chars)
         local txt
         if h.chest then
             local me = my_name() or 'You'
-            if done and has_code then txt = ('Every card is in, and %s holds the %s Code - two chests to open'):format(me, set_name)
+            if opening then txt = 'Chest opened!'
+            elseif done and has_code then txt = ('Every card is in, and %s holds the %s Code - two chests to open'):format(me, set_name)
             elseif done then txt = 'Every card is in - open a chest'
             else txt = ('%s holds the %s Code - it opens a chest'):format(me, set_name) end
         elseif h.left then
@@ -828,9 +835,14 @@ local function draw_compact(set_name, chars)
 
     B.geo = {x = x, y = y, w = W, h = H, btn = {x = bx - 3, y = by - 2, w = btn_w + 4, h = fs * 1.6}, pips = hit}
     if can_open then
-        ui.done = {chest = {x = x0 + content_w + pad, y = y + 3, s = cs}}
+        ui.done = {chest = {x = x0 + content_w + pad, y = y + 2 + lbl_h, s = cs}, opening = opening}
+        -- what the chest is for, above it
+        local lbl = opening and 'Opened!' or (done and has_code and 'Code + cards') or (has_code and 'Code') or 'All cards'
+        ui.chest_lbl:text(lbl)
+        if opening then ui.chest_lbl:color(140, 235, 140) else ui.chest_lbl:color(255, 215, 110) end
+        place(ui.chest_lbl, x0 + content_w + pad + cs / 2 - #lbl * lfs * 0.33, y + 1)
     else
-        ui.done = nil; ui.chest:hide(); ui.glow:hide()
+        ui.done = nil; ui.chest:hide(); ui.chest_lbl:hide(); ui.glow:hide()
     end
     B.frame = -1
 end
@@ -922,7 +934,7 @@ local function draw(set_name, chars)
     local bx, by = x + w - pad - btn_w + 2, y + pad
     place(ui.btn, bx, by)
     B.geo = {x = x, y = y, w = w, h = h, btn = {x = bx - 3, y = by - 2, w = btn_w + 4, h = fs * 1.6}}
-    ui.chest:hide()
+    ui.chest:hide(); ui.chest_lbl:hide()
     if (done and #chars > 0) or QB.holding_code(set_name) then ui.done = {} else ui.done = nil; ui.glow:hide() end
 
     if folded then
@@ -1014,9 +1026,21 @@ bar_tick = function(now)
         end
         local c = u.done.chest
         if c then
-            local f = CHEST_SEQ[math.floor(now * 10) % #CHEST_SEQ + 1]
+            local f, dx, dy = 0, 0, 0
+            if B.chest_open_t and now - B.chest_open_t < 4 then
+                f = math.min(11, math.floor((now - B.chest_open_t) * 9))  -- the lid opens once, then stays open
+            else
+                if u.done.opening then B.dirty = true end                 -- the opening has finished: redraw
+                local t = now % 1.8                                       -- a short rumble every 1.8 s
+                if t < 0.5 then
+                    local k = math.max(1, math.floor(c.s / 24))
+                    dx = math.floor(math.sin(now * 70) * 1.6 * k + 0.5)
+                    dy = math.floor(math.sin(now * 53) * 0.8 * k + 0.5)
+                end
+            end
             if f ~= u.chest_f then u.chest_f = f; u.chest:path(sprite_path('chest', f)) end
-            place(u.chest, c.x, c.y, c.s, c.s)
+            local D = math.floor(c.s * 1.2)                         -- the box sits low in its picture: draw it a bit bigger,
+            place(u.chest, c.x + (c.s - D) / 2 + dx, c.y + c.s - D + dy, D, D)   -- standing on the slot's bottom
         end
     end
     if B.ui and B.geo and settings.bar.monsters then           -- the corner monsters move all the time
@@ -1034,7 +1058,9 @@ bar_tick = function(now)
     local in_cs = p and p.status == 4
     if not B.demo and p then
         local m, sig = read_mine()
-        if sig ~= B.mine_sig then B.mine, B.mine_sig = m, sig; send_mine(); B.dirty = true
+        if sig ~= B.mine_sig then
+            if B.mine_sig ~= '' and sig == '' and ZONE_SET[my_zone()] then B.chest_open_t = now end   -- cards used on a chest
+            B.mine, B.mine_sig = m, sig; send_mine(); B.dirty = true
         elseif now - B.sent_t > 10 then send_mine() end
     end
     local set_name, chars = current()
@@ -1235,7 +1261,10 @@ local function scan_codes()
     for zone, item in pairs(CODE_ITEM) do
         local h = holding(item)
         if h then mark_got(CODE_KEY[zone]) end
-        if (Q.hold[zone] or false) ~= h then Q.hold[zone] = h; B.dirty = true end
+        if (Q.hold[zone] or false) ~= h then
+            if Q.hold[zone] and not h and ZONE_SET[my_zone()] then B.chest_open_t = os.clock() end   -- Code used on a chest
+            Q.hold[zone] = h; B.dirty = true
+        end
     end
     send_codes()
 end
@@ -1324,7 +1353,7 @@ windower.register_event('incoming text', function(original)
     if not key then return end
     settings.left = settings.left or {}
     settings.left[key] = tonumber(n); settings.left['t_' .. key] = utc_now()
-    settings:save(); send_codes(); B.dirty = true
+    settings:save(); send_codes(); B.chest_open_t = os.clock(); B.dirty = true
 end)
 
 QB.i_have_code = function()
@@ -1650,6 +1679,7 @@ windower.register_event('addon command', function(cmd, arg, arg2)
         chat('Corner monsters ' .. (settings.bar.monsters and 'on' or 'off') .. '.')
     elseif cmd == 'demo' then
         local a = (arg or ''):lower()
+        if a == 'open' then B.chest_open_t = os.clock(); B.dirty = true; return end
         if a == 'full' or a == 'code' then B.demo = (B.demo ~= a) and a or false
         else B.demo = not B.demo end
         B.sig = ''; B.dirty = true
