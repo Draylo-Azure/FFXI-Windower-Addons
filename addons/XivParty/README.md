@@ -14,6 +14,12 @@ This is Tylas's XivParty 2.1.0 with these changes. The original is at https://gi
 * **Per-character settings files** (`data/settings_<name>.xml`), so several game windows never overwrite each other's positions. Your old `settings.xml` values are copied over the first time each character loads.
 * **AF helmet job icons:** each zone, job icons become one of that job's Artifact, Relic or Empyrean helmets, pulled from your own game files. Delete `afhelmets.lua` to keep the normal icons.
 * **`//xp showcase`:** a sample full party of Blue Mages for screenshots. Type it again to go back.
+* **Job moogles:** `//xp moogles on|off` shows an animated moogle wearing the job's Artifact hat as each job picture.
+* **Solid cover box:** `//xp solid on|off` puts the list on a solid, see-nothing-through box, so it can sit right over the game's own party list. `//xp cover` moves it into the lower right corner over the game's list in one go (solid box on, buffs on the left, list grows upward).
+* **Box themes:** `//xp theme <name>|next|prev` picks the solid box's colours from 31 themes. It is also on AddonManager's `//adm theme` list.
+* **Buffs on the left:** `//xp buffs left|right` puts the buff icons on the left of the list, growing outward, so the list can sit against the right edge of the screen.
+* **Party leader:** the leader's job picture gets a pulsing gold border. The leader is read from the game all the time, so it shows straight after a reload.
+* **`//xp anon`:** shows everyone as Player1, Player2... for videos and screenshots. Not saved; type it again to go back.
 * Fixed a typo that reset a custom bar color after HP went back above 75%.
 
 ## Installation

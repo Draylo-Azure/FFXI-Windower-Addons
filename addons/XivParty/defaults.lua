@@ -38,6 +38,9 @@ local defaults = {
 	hideCutscene = true, -- hides UI during cutscenes or when talking to NPCs
 	mouseTargeting = true, -- enables targeting party members using the mouse
 	moogles = true, -- job icon = an animated moogle in that job's AF1 hat (assets/jobIcons/moogle/<JOB>/), else the AF helmet
+	solid = false, -- solid background box behind the list (fully opaque, can cover the game's own party list)
+	solidTheme = 'ffwindow', -- colour theme of the solid box, see solidthemes.lua (//xp theme <name>)
+	buffsLeft = false, -- buff icons left of the job picture, growing leftwards (for a list in the lower right corner)
 	swapSingleAlliance = false, -- when only one alliance party exists, show the members in the 2nd alliance list
 
 	rangeNumeric = false, -- enables numeric display of party member distances
@@ -75,4 +78,4 @@ local defaults = {
 	}
 }
 
-return defaults
+return defaults

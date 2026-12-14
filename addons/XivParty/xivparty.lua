@@ -245,6 +245,11 @@ local function showHelp()
 	log('hideCutscene - hides the UI during cutscenes')
 	log('mouseTargeting - toggles targeting party members using the mouse')
 	log('moogles - toggles the animated moogles in AF1 hats as job icons (off = AF helmets)')
+	log('anon - shows party names as Player1, Player2 ... for videos and screenshots (until the addon reloads)')
+	log('solid - toggles a solid background box that can cover the game\'s own party list')
+	log('cover - solid box on, buffs on the left, list snapped over the game\'s party list (lower right)')
+	log('theme <name> | next | prev - colour of the solid box (same themes as your other addons)')
+	log('buffs left | right - buff icons left of the job picture (growing leftwards) or right (original)')
 	log('swapSingleAlliance - shows single alliance in the 2nd alliance list')
 	log('alignBottom - expands the party list from bottom to top')
 	log('showEmptyRows - show empty rows in partially filled parties')
@@ -394,6 +399,55 @@ windower.register_event('addon command', function(...)
 		local ret = handleCommandOnOff(Settings.hideCutscene, args[2], 'Party list hiding during cutscenes')
 		Settings.hideCutscene = ret
 		Settings:save()
+	elseif command == 'anon' then
+		local listItem = require('uiListItem')
+		local ret = handleCommandOnOff(listItem.anon, args[2], 'Anonymous names (Player1, Player2 ...)')
+		listItem.setAnon(ret)
+	elseif command == 'solid' then
+		local ret = handleCommandOnOff(Settings.solid, args[2], 'Solid background')
+		Settings.solid = ret
+		Settings:save()
+	elseif command == 'theme' then
+		local themes = require('solidthemes')
+		local name = args[2] and args[2]:lower() or ''
+		if name == 'next' or name == 'prev' then
+			local cur = 1
+			for i, n in ipairs(themes.order) do if n == Settings.solidTheme then cur = i end end
+			cur = (cur - 1 + (name == 'next' and 1 or -1)) % #themes.order + 1
+			name = themes.order[cur]
+		end
+		if themes[name] and name ~= 'order' then
+			Settings.solidTheme = name
+			Settings:save()
+			log('Solid background theme: ' .. name .. (Settings.solid and '' or ' (shows when the solid background is on: //xp solid on)'))
+		else
+			log('Themes: ' .. table.concat(themes.order, ', '))
+		end
+	elseif command == 'buffs' then
+		local side = args[2] and args[2]:lower()
+		if side == 'left' or side == 'right' then
+			Settings.buffsLeft = side == 'left'
+			Settings:save()
+			view:reload()
+			log('Buff icons: ' .. side)
+		else
+			log('Usage: //xp buffs left | right (now: ' .. (Settings.buffsLeft and 'left' or 'right') .. ')')
+		end
+	elseif command == 'cover' then
+		-- solid box on, buffs on the left, bottom alignment, and the list's lower right corner in the screen's lower right
+		local ws = windower.get_windower_settings()
+		local scale = Settings:getUiScale(0).x
+		if not scale or scale <= 0 then scale = utils:round(ws.ui_y_res / const.baseResY, 2) end
+		local list = require('uiPartyList')
+		local x = math.floor(ws.ui_x_res - list.SOLID_RIGHT * scale - 2)
+		local y = math.floor(ws.ui_y_res - list.SOLID_BOTTOM * scale - 2)
+		Settings.solid = true
+		Settings.buffsLeft = true
+		Settings.party.alignBottom = true
+		Settings:setUiPosition(x, y, 0)
+		Settings:save()
+		view:reload()
+		log('Party list placed over the game\'s party list. Drag it or CTRL + mouse wheel to fine-tune. //xp solid off to undo the box.')
 	elseif command == 'moogle' or command == 'moogles' then
 		local ret = handleCommandOnOff(Settings.moogles, args[2], 'Animated job moogles', true)
 		Settings.moogles = ret
@@ -577,4 +631,4 @@ windower.register_event('keyboard', function(key, down)
 	if Settings and Settings.hideKeyCode > 0 and key == Settings.hideKeyCode then
 		view:visible(not down, const.visKeyboard)
 	end
-end)
+end)

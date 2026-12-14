@@ -35,6 +35,7 @@ local uiContainer = require('uiContainer')
 local uiPartyList = require('uiPartyList')
 local layoutDefaults = require('layout')
 local const = require('const')
+local utils = require('utils')
 
 -- create the class, derive from uiContainer
 local uiView = classes.class(uiContainer)
@@ -73,6 +74,66 @@ local function loadLayout(layoutName)
 	return layout, layoutAlliance
 end
 
+-- Buff icons on the left (added by Draylo, //xp buffs left|right): for a list kept in the lower right corner,
+-- the icons sit just left of the job picture and grow leftwards, so the list's right side stays put.
+-- The layout file is never changed; its own values are kept aside and put back for 'right'.
+local buffOriginals = setmetatable({}, {__mode = 'k'})
+local BUFFS_LEFT_EDGE, BUFFS_PER_ROW = -27, 16  -- right edge of the icons (left of the job picture), icons per row
+-- with the icons gone from the right, party actions move right to a clean column of their own: starting over
+-- the end of the MP bar, so names have room, with the whole TP bar area free for long spell names
+local ACTION_START_BUFFS_LEFT, ACTION_SIZE_BUFFS_LEFT = 225, 12
+local ZONE_RIGHT_BUFFS_LEFT = 396 -- right edge of the zone name (the end of the TP bar)
+local actionOriginals = setmetatable({}, {__mode = 'k'})
+
+local function applyActionColumn(layout)
+	local a = layout and layout.listItem and layout.listItem.txtAction
+	if not a or a.alignRight then return end
+	if not actionOriginals[a] then actionOriginals[a] = {startX = a.startX, pos = a.pos, size = a.size} end
+	local o = actionOriginals[a]
+	if Settings.buffsLeft then
+		a.startX = ACTION_START_BUFFS_LEFT
+		a.pos = L{ ACTION_START_BUFFS_LEFT, utils:coord(o.pos).y }
+		a.size = ACTION_SIZE_BUFFS_LEFT
+	else
+		a.startX, a.pos, a.size = o.startX, o.pos, o.size
+	end
+
+	-- the zone name of a member in another zone: lined up against the right edge and running leftwards,
+	-- so it stays inside the box when the list sits in the lower right corner
+	local z = layout.listItem.txtZone
+	if z then
+		if not actionOriginals[z] then actionOriginals[z] = {alignRight = z.alignRight, pos = z.pos} end
+		local oz = actionOriginals[z]
+		if Settings.buffsLeft then
+			z.alignRight = true
+			z.pos = L{ ZONE_RIGHT_BUFFS_LEFT, utils:coord(oz.pos).y }
+		else
+			z.alignRight, z.pos = oz.alignRight, oz.pos
+		end
+	end
+end
+
+local function applyBuffSide(layout)
+	local b = layout and layout.listItem and layout.listItem.buffIcons
+	if not b then return end
+	if not buffOriginals[b] then
+		buffOriginals[b] = {alignRight = b.alignRight, pos = b.pos, numIconsByRow = b.numIconsByRow, offsetByRow = b.offsetByRow}
+	end
+	local o = buffOriginals[b]
+	if Settings.buffsLeft and not o.alignRight then -- a layout that already grows its icons leftwards (xiv_mirror) is left alone
+		-- with alignRight, the icons end (maxIcons - perRow) icons left of pos; place pos so they end at BUFFS_LEFT_EDGE
+		local size = utils:coord(b.size)
+		local spacing = utils:coord(b.spacing)
+		local maxIcons = math.min(const.maxBuffs, BUFFS_PER_ROW * 2)
+		b.alignRight = true
+		b.numIconsByRow = L{ BUFFS_PER_ROW, BUFFS_PER_ROW }
+		b.offsetByRow = L{ 0, 0 }
+		b.pos = L{ BUFFS_LEFT_EDGE + (maxIcons - BUFFS_PER_ROW) * (size.x + spacing.x), utils:coord(o.pos).y }
+	else
+		b.alignRight, b.pos, b.numIconsByRow, b.offsetByRow = o.alignRight, o.pos, o.numIconsByRow, o.offsetByRow
+	end
+end
+
 function uiView:init(model, isUiLocked)
 	if isUiLocked == nil then isUiLocked = true end
 
@@ -96,6 +157,12 @@ function uiView:reload()
 
 	checkLayout(Settings.layout)
 	self.layout, self.layoutAlliance = loadLayout(Settings.layout)
+	applyBuffSide(self.layout.partyList)
+	applyActionColumn(self.layout.partyList)
+	if self.layoutAlliance ~= self.layout then
+		applyBuffSide(self.layoutAlliance.partyList)
+		applyActionColumn(self.layoutAlliance.partyList)
+	end
 
 	for i = 0, self.lastPartyIndex do
 		self.partyLists[i] = self:addChild(uiPartyList.new(

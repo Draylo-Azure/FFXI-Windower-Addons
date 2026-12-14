@@ -1474,7 +1474,8 @@ end
 -- that isn't a display setting is left exactly as it was.
 local SYNC_EXACT = {x = true, y = true, bg = true, text = true, texts = true, flags = true, display = true, box = true,
     window = true, background = true, ui = true, gui = true, hud = true, icon = true, icons = true, bar = true,
-    bars = true, stroke = true}
+    bars = true, stroke = true,
+    solid = true, buffsleft = true}   -- XivParty: the solid cover box and buffs on the left
 local SYNC_PART = {'pos', 'scale', 'size', 'font', 'color', 'colour', 'alpha', 'opacity', 'width', 'height', 'offset',
     'padding', 'anchor', 'align', 'layout', 'theme', 'style', 'zoom', 'spacing', 'margin', '_text', 'text_', '_bg', 'bg_'}
 -- groups of on/off choices, not looks: never looked into (InfobarPlus <show><position>)
@@ -2592,7 +2593,7 @@ end
 -- //adm theme: the addons that take '<command> theme <name>', and the theme names they share.
 -- (Kept on the gui table: the main chunk is at Lua's 200-local limit.) To add another themed addon,
 -- add its folder name and its command here.
-gui.THEMED = {equipviewerplus = 'evp', invspaceplus = 'isp'}
+gui.THEMED = {equipviewerplus = 'evp', invspaceplus = 'isp', xivparty = 'xp'}
 gui.THEME_NAMES = 'classic slate vanadiel azure gold crimson glass sandoria bastok windurst jeuno ahturhgan adoulin ffwindow promathia abyssea dynamis moghouse crystal fire ice wind earth lightning water light dark moogle chocobo mythril tonberry'
 function gui.theme_here(name)               -- switch the themed addons running in this window
     load_model(); load_user(); scan_addons(); refresh_outside()   -- the addon list, even if the window was never opened

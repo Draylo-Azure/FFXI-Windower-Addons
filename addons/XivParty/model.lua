@@ -88,6 +88,21 @@ function model:updatePlayers()
 			self.parties[idx][i % 6] = nil
 		end
 	end
+
+	-- leaders straight from the game (added by Draylo): the 0xC8 packet only arrives when the party changes,
+	-- so after a reload nobody was marked as leader until then
+	local leaders = { members.party1_leader, members.party2_leader, members.party3_leader }
+	local allianceLeader = members.alliance_leader
+	for idx = 0, 2 do
+		local leaderId = leaders[idx + 1]
+		for i = 0, 5 do
+			local p = self.parties[idx][i]
+			if p and p.id then
+				if leaderId then p.isLeader = (p.id == leaderId) end
+				if allianceLeader then p.isAllianceLeader = (p.id == allianceLeader) end
+			end
+		end
+	end
 end
 
 -- gets or creates a player based on name or ID

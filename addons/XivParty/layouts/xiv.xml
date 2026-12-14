@@ -392,7 +392,7 @@
                 <txtAction>
                     <enabled>true</enabled>
                     <alignRight>false</alignRight>
-                    <startX>197</startX>
+                    <startX>190</startX>
                     <nameGap>6</nameGap>
                     <castingColor>#FFFFFFFF</castingColor>
                     <color>#FFFFFFFF</color>
@@ -400,7 +400,7 @@
                     <font>Arial</font>
                     <interruptedColor>#FF8C8CFF</interruptedColor>
                     <maxChars>0</maxChars>
-                    <pos>197,4</pos>
+                    <pos>190,4</pos>
                     <size>11</size>
                     <snapToRaster>true</snapToRaster>
                     <stroke>#062D54C8</stroke>

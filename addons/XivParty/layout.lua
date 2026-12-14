@@ -436,8 +436,8 @@ local layout = {
 			}),
 			-- what the party member is doing (spell, item, weapon skill, ability)
 			txtAction = text({
-				pos = L{ 197, 4 }, -- y is used; x comes from startX
-				startX = 197, -- every row's action text starts at this x (over the MP bar); a name too long to fit is cut short while an action shows
+				pos = L{ 190, 4 }, -- y is used; x comes from startX
+				startX = 190, -- every row's action text starts at this x (over the MP bar); a name too long to fit is cut short while an action shows
 				nameGap = 6, -- if a long player name would reach the text, that row starts this far after the name
 				font = 'Arial',
 				size = 11,
@@ -456,4 +456,4 @@ local layout = {
 	}
 }
 
-return layout
+return layout

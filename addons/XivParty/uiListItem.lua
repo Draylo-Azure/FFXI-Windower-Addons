@@ -46,6 +46,10 @@ local partyActions = require('partyactions')
 -- create the class, derive from uiContainer
 local uiListItem = classes.class(uiContainer)
 
+-- the party leader's gold border (added by Draylo), in the row's own units: a frame around the job picture
+-- (which sits at -11,-2 and is 36x36), an inner ring and a softer outer ring; alpha pulses between lo and hi
+local LEADER_RING = { x = -11, y = -2, w = 36, h = 36, t = 2, lo = 110, hi = 255 }
+
 local isDebug = false
 
 function uiListItem:init(layout, player, isUiLocked, itemWidth, itemHeight)
@@ -66,6 +70,22 @@ function uiListItem:init(layout, player, isUiLocked, itemWidth, itemHeight)
 
 		self.jobIcon = self:addChild(uiJobIcon.new(layout.jobIcon, player))
 
+		-- party leader: a pulsing gold border round the job picture (made after it, so it draws on top)
+		self.leaderRing = {}
+		local R = LEADER_RING
+		for ring = 1, 2 do
+			local o = R.t * ring          -- inner ring hugs the picture, the outer one sits just outside it
+			local x0, y0, w, h = R.x - o, R.y - o, R.w + 2 * o, R.h + 2 * o
+			for _, b in ipairs({ {x0, y0, w, R.t}, {x0, y0 + h - R.t, w, R.t}, {x0, y0 + R.t, R.t, h - 2 * R.t}, {x0 + w - R.t, y0 + R.t, R.t, h - 2 * R.t} }) do
+				local img = self:addChild(uiImage.create('', b[3], b[4], b[1], b[2]))
+				img:color(255, 205, 90)
+				img:alpha(0)
+				img:hide(const.visFeature)
+				img.ringOuter = (ring == 2)
+				self.leaderRing[#self.leaderRing + 1] = img
+			end
+		end
+
 		self.txtName = self:addChild(uiText.new(layout.txtName))
 		self.txtZone = self:addChild(uiText.new(layout.txtZone))
 
@@ -81,6 +101,7 @@ function uiListItem:init(layout, player, isUiLocked, itemWidth, itemHeight)
 		end
 
 		self.leader = self:addChild(uiLeader.new(layout.leader, player))
+
 
 		self.range = self:addChild(uiRange.new(layout.range, player))
 		self.buffIcons = self:addChild(uiBuffIcons.new(layout.buffIcons, player))
@@ -136,7 +157,7 @@ function uiListItem:update()
 	if not self.isEnabled or not self.player then return end
 
 	if self.player.name then
-		self.txtName:update(self.player.name)
+		self.txtName:update(uiListItem.shownName(self.player.name))
 	else
 		self.txtName:update('???')
 	end
@@ -144,6 +165,7 @@ function uiListItem:update()
 	self:updateZone()
 	self:updateJob()
 	self:updateCursor()
+	self:updateLeader()
 	self:updateAction()
 
 	self.super:update()
@@ -203,6 +225,25 @@ function uiListItem:updateAction()
 	self:placeAction(text ~= nil)
 end
 
+-- Anonymous mode (//xp anon, added by Draylo): names show as Player1, Player2 ... in the order they first
+-- appear, for videos and screenshots. Not saved; reloading the addon turns it off.
+uiListItem.anon = false
+local anonNames, anonCount = {}, 0
+
+function uiListItem.setAnon(on)
+	uiListItem.anon = on
+	anonNames, anonCount = {}, 0
+end
+
+function uiListItem.shownName(name)
+	if not uiListItem.anon or not name then return name end
+	if not anonNames[name] then
+		anonCount = anonCount + 1
+		anonNames[name] = 'Player' .. anonCount
+	end
+	return anonNames[name]
+end
+
 -- Party action line: every row starts at the same x (just above the MP bar) and shows the
 -- full text. While an action shows, a name long enough to reach it is cut short so it ends
 -- before the action; with no action the full name is back.
@@ -224,9 +265,16 @@ function uiListItem:placeAction(acting)
 	end
 
 	-- cut a long name so it ends before the action (update() has just put the full name back)
-	local name = self.player and self.player.name
+	local name = self.player and self.player.name and uiListItem.shownName(self.player.name)
 	if not acting or not name or #name < 2 then self.cutName = nil return end
-	local room = x - (lay.nameGap or 6) - self.txtName.posX
+	-- room for the name: normal layout = from the name's left edge to the action's start;
+	-- mirrored layout (right-aligned action and name, //xp layout xiv_mirror) = from the action's end to the name's right edge
+	local room
+	if lay.alignRight then
+		room = self.txtName.posX - x - (lay.nameGap or 6)
+	else
+		room = x - (lay.nameGap or 6) - self.txtName.posX
+	end
 	if self.cutName and self.cutName.full == name then           -- already worked out for this name
 		if self.cutName.text then self.txtName:update(self.cutName.text) end
 		return
@@ -240,6 +288,18 @@ function uiListItem:placeAction(acting)
 	end
 	self.cutName = {full = name, text = text}
 	if text then self.txtName:update(text) end
+end
+
+function uiListItem:updateLeader()
+	local lead = self.player.isLeader and true or false
+	local a = 0
+	if lead then   -- slow pulse
+		a = math.floor(LEADER_RING.lo + (LEADER_RING.hi - LEADER_RING.lo) * (0.5 + 0.5 * math.sin(os.clock() * 2.5)))
+	end
+	for _, img in ipairs(self.leaderRing) do
+		img:visible(lead, const.visFeature)
+		if lead then img:alpha(img.ringOuter and math.floor(a * 0.4) or a) end
+	end
 end
 
 function uiListItem:updateCursor()
@@ -283,4 +343,4 @@ function uiListItem:handleWindowerMouse(type, x, y, delta, blocked)
     return false
 end
 
-return uiListItem
+return uiListItem

@@ -34,9 +34,16 @@ local uiListItem = require('uiListItem')
 local uiImage = require('uiImage')
 local const = require('const')
 local utils = require('utils')
+local solidThemes = require('solidthemes')
 
 -- create the class
 local uiPartyList = classes.class(uiContainer)
+
+-- Solid background (added by Draylo): a fully opaque box behind the whole list, so it can sit on top of the
+-- game's own party list and hide it (//xp solid on|off, //xp cover, //xp theme <name>|next|prev).
+-- Box edges in the list's own (unscaled) units: from just left of the job picture to just past the TP bar.
+local SOLID_LEFT, SOLID_RIGHT, SOLID_TOP, SOLID_BOTTOM = -16, 402, -12, 14
+uiPartyList.SOLID_RIGHT, uiPartyList.SOLID_BOTTOM = SOLID_RIGHT, SOLID_BOTTOM
 
 local isDebug = false
 
@@ -97,6 +104,12 @@ function uiPartyList:init(layout, partyIndex, model, isUiLocked)
         self.posY = pos.y
 		self.scaleX = scale.x
 		self.scaleY = scale.y
+
+		-- solid box: made before the background and the rows, so everything else draws on top of it
+		self.solidFill = self:addChild(uiImage.create())
+		self.solidEdges = {}
+		for i = 1, 4 do self.solidEdges[i] = self:addChild(uiImage.create()) end
+		self.solidSig = nil
 
 		self.background = self:addChild(uiBackground.new(layout.background))
 		self.bgPos = utils:coord(layout.background.pos)
@@ -185,7 +198,7 @@ function uiPartyList:update()
 	local contentHeight = rowCount * self.layout.rowHeight + (rowCount - 1) * partySettings.itemSpacing
 
 	self.background:setContentHeight(contentHeight)
-	self.background:visible(count > 0, const.visFeature)
+	self.background:visible(count > 0 and not Settings.solid, const.visFeature) -- with the solid box on, the see-through background steps aside
 	self.imgMouse:size(self.layout.columns * self.layout.columnWidth, rowCount * self.layout.rowHeight)
 
 	-- bottom alignment
@@ -196,6 +209,8 @@ function uiPartyList:update()
 
 	self.background:pos(self.bgPos.x, self.bgPos.y + alignBottomAdjustY)
 	self.imgMouse:pos(0, alignBottomAdjustY)
+
+	self:updateSolid(count > 0, alignBottomAdjustY, contentHeight)
 
 	-- update the grid
 	for i = 0, 5 do
@@ -212,6 +227,40 @@ function uiPartyList:update()
 	end
 
 	self.super:update()
+end
+
+-- the solid box: on with Settings.solid, coloured by Settings.solidTheme, sized to the rows shown
+function uiPartyList:updateSolid(hasRows, adjustY, contentHeight)
+	local on = Settings.solid and hasRows
+	local theme = solidThemes[Settings.solidTheme or ''] or solidThemes.ffwindow
+	local top, bottom = adjustY + SOLID_TOP, adjustY + contentHeight + SOLID_BOTTOM
+	local sig = tostring(on) .. ',' .. tostring(Settings.solidTheme) .. ',' .. top .. ',' .. bottom
+	if sig == self.solidSig then return end
+	self.solidSig = sig
+
+	self.solidFill:visible(on, const.visFeature)
+	if on then
+		local w, h = SOLID_RIGHT - SOLID_LEFT, bottom - top
+		self.solidFill:color(theme.bg[1], theme.bg[2], theme.bg[3])
+		self.solidFill:alpha(255)
+		self.solidFill:pos(SOLID_LEFT, top)
+		self.solidFill:size(w, h)
+	end
+
+	local b = theme.border
+	for i = 1, 4 do
+		local e = self.solidEdges[i]
+		e:visible(on and b and true or false, const.visFeature)
+		if on and b then
+			local t = b[5]
+			e:color(b[1], b[2], b[3])
+			e:alpha(b[4])
+			if i == 1 then e:pos(SOLID_LEFT, top); e:size(SOLID_RIGHT - SOLID_LEFT, t)
+			elseif i == 2 then e:pos(SOLID_LEFT, bottom - t); e:size(SOLID_RIGHT - SOLID_LEFT, t)
+			elseif i == 3 then e:pos(SOLID_LEFT, top); e:size(t, bottom - top)
+			else e:pos(SOLID_RIGHT - t, top); e:size(t, bottom - top) end
+		end
+	end
 end
 
 function uiPartyList:handleWindowerKeyboard(key, down)
