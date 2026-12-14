@@ -95,7 +95,7 @@ LimbusScout on every character for their rows to show.
 
 _addon.name     = 'LimbusScout'
 _addon.author   = 'Draylo'
-_addon.version  = '1.20'
+_addon.version  = '1.21'
 _addon.commands = {'limbusscout', 'ls'}
 
 local config  = require('config')
@@ -686,6 +686,15 @@ local function current_part(set_name)
         if k then
             for gi, g in ipairs(DATA_SETS[set_name]) do if g[2] == part then return gi end end
             return nil                                     -- the entrance: no part
+        end
+    end
+    -- Apollyon: the game keeps the wing's name in the lobby, so ask the map where you stand
+    if set_name == 'Apollyon' and MAP and MAP.where then
+        local k = MAP.where()
+        if k and k:match('^AENT') then return nil end              -- the lobby: no sector
+        local w = k and k:match('^A([NS][EW])')
+        if w then
+            for gi, g in ipairs(DATA_SETS[set_name]) do if g[2] == w:lower() then return gi end end
         end
     end
     local n = (B.floor_name or ''):lower()
