@@ -33,6 +33,9 @@ local function cal_path() return windower.addon_path .. 'data/map_cal.lua' end
 
 local function read_table(path)
     local f = loadfile(path)
+    -- the file is only data: run it with nothing reachable (no os, io, windower), so even an edited
+    -- or shared line-up file can't do anything but hand back numbers
+    if f and setfenv then setfenv(f, {}) end
     local ok, t = pcall(function() return f and f() end)
     return ok and type(t) == 'table' and t or nil
 end

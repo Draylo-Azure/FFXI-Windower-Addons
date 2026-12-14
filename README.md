@@ -68,7 +68,7 @@ A compact bar for Temenos and Apollyon: how many more times you may collect data
 - Animated Aern, Ultima, Spheroid and Omega in the corners, rendered from the game's models; 31 themes; drag anytime, Ctrl + mouse wheel to resize
 - Load it on every character: each window reports its own cards, Code and data bar to the others. `//ls main` shows it on one character only. Settings are saved per character
 
-![The map](previews/limbusscout_map2.gif) ![The ??? card](previews/limbusscout_qqq.gif)
+![The map](previews/limbusscout_map_walk.gif) ![The ??? card](previews/limbusscout_qqq.gif)
 
 ![The line to the ???](previews/limbusscout_qqq_line.gif)
 

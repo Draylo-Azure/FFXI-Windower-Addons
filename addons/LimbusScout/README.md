@@ -23,7 +23,7 @@ Card counts: Temenos North, West and East F1-4, Central F1-3; Apollyon NW 1-5, S
 
 ## The floor map (`//ls map`)
 
-![The map](../../previews/limbusscout_map2.gif)
+![The map](../../previews/limbusscout_map_walk.gif)
 
 `//ls map` opens a map of the floor you're on, using the community maps by Remapster from BG Wiki. It follows you as you move between floors (every Temenos tower floor, Central F1-3 and B1, the entrance, both Apollyon entrances, and each Apollyon floor on its own, zoomed onto its island).
 
