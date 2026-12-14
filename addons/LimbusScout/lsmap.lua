@@ -710,6 +710,7 @@ end
 function M.open(dm)
     demo = dm or false
     is_open = true
+    M.focused = false                 -- Esc won't close it until you click on it
     if demo then manual_key = nil end
     key = pick_key()
     view.manual = false
@@ -1323,10 +1324,11 @@ function M.mouse(t, x, y, delta, blocked)
     return false
 end
 
--- Esc closes the map while it has focus (you clicked on it last, or the mouse is over it)
+-- Esc closes the map only while it has focus: you clicked on it last (a click anywhere else
+-- gives the focus back to the game, and Esc does what it normally does)
 function M.key(dik, down)
     if dik ~= 1 or not is_open then return false end
-    if not (M.focused or hover_inside) then return false end
+    if not M.focused then return false end
     if down then M.close(); M.focused = false end
     return true
 end

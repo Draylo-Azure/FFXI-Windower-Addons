@@ -34,7 +34,7 @@ Card counts: Temenos North, West and East F1-4, Central F1-3; Apollyon NW 1-5, S
 - **The ???** shows as a pulsing purple ring once LimbusScout has seen it (the monster that drops one is marked too), and stays after you walk away, until it's opened. Within 60 yalms a dotted line leads from you to it. The mini map shows it too.
 - **The Central chest** is marked at the top of each tower, and **[+ Dead end]** marks a dead end (suggested ones show faint until you check them).
 - **[<] [>]** look at another floor. If the game names a floor the map doesn't know yet, pick it once with [<] [>] and it's remembered.
-- Drag it anywhere, Ctrl + scroll to resize, Esc closes it while the mouse is over it. `//ls map demo` shows it with made-up party members.
+- Drag it anywhere, Ctrl + scroll to resize, Esc closes it once you've clicked on it (click anywhere else and Esc goes back to the game). `//ls map demo` shows it with made-up party members.
 
 ## In-game line to the ??? (`//ls tline`)
 
