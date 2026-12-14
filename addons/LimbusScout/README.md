@@ -25,18 +25,32 @@ Card counts: Temenos North, West and East F1-4, Central F1-3; Apollyon NW 1-5, S
 
 ![The map](../../previews/limbusscout_map2.gif)
 
-`//ls map` opens a map of the floor you're on, using the community maps by Remapster from BG Wiki. It follows you as you move between floors (every Temenos tower floor, Central F1-3 and B1, the entrance, and each Apollyon sector and entrance).
+`//ls map` opens a map of the floor you're on, using the community maps by Remapster from BG Wiki. It follows you as you move between floors (every Temenos tower floor, Central F1-3 and B1, the entrance, both Apollyon entrances, and each Apollyon floor on its own, zoomed onto its island).
 
-- **Teleports** pulse in gold: that's the one to use. Grey rings mark where you arrive, which you can't use again. On Central, where the map doesn't draw the teleports, the ones found in game come marked. **[+ Teleport]** lets you add your own marker (click it again to remove it).
+- **Teleports** pulse in gold, labelled with where they lead (like "-> F3"): that's the one to use. Grey rings mark where you arrive, which you can't use again. On Central, where the map doesn't draw the teleports, the ones found in game come marked. **[+ Teleport]** lets you add your own marker (click it again to remove it).
 - **Zoom:** scroll over the map, or click [-] / [+]. **Hold the right button** and drag to move around it (on a map showing the whole floor this zooms in first). A zoomed map keeps you in view.
-- **You and your party** show as dots with your names once a floor is lined up. Every Temenos floor comes lined up already. Tower floors also line themselves up as you go through them (each teleport up gives the pad you left from and the spot you landed on). For any other floor, click Set my spot, then click where you're standing (standing on a teleport pad and clicking the pad lines it up exactly) (the first floor of each kind needs two spots 20+ yalms apart). Line-ups are saved in `data/map_cal.lua` and shared by all your windows.
-- The map knows which floor you're on from the game and from where you stand (in the lobby the game stops naming the floor, so it goes by your position).
+- **You and your party** show as dots with your names once a floor is lined up. Every Temenos and Apollyon floor comes lined up already. Apollyon has no in-game map, and the BG Wiki drawings place each floor's island where it fits on the page, each at its own size and angle, so every Apollyon floor was lined up from positions taken in game. Tower floors also line themselves up as you go through them (each teleport up gives the pad you left from and the spot you landed on). For any other floor, click Set my spot, then click where you're standing (standing on a teleport pad and clicking the pad lines it up exactly) (the first floor of each kind needs two spots 20+ yalms apart). Line-ups are saved in `data/map_cal.lua` and shared by all your windows.
+- The map knows which floor you're on from the game and from where you stand (in the lobby the game stops naming the floor, so it goes by your position). Apollyon only names the wing, so there it also counts your teleports up from F1.
+- **The ???** shows as a pulsing purple ring once LimbusScout has seen it (the monster that drops one is marked too), and stays after you walk away, until it's opened. Within 60 yalms a dotted line leads from you to it. The mini map shows it too.
+- **The Central chest** is marked at the top of each tower, and **[+ Dead end]** marks a dead end (suggested ones show faint until you check them).
 - **[<] [>]** look at another floor. If the game names a floor the map doesn't know yet, pick it once with [<] [>] and it's remembered.
 - Drag it anywhere, Ctrl + scroll to resize, Esc closes it while the mouse is over it. `//ls map demo` shows it with made-up party members.
 
+## In-game line to the ??? (`//ls tline`)
+
+When a ??? is within 50 yalms, a purple line runs from your character to it in the game world, so you can follow it straight there. It goes away once the ??? is opened or you move off. `//ls tline` turns it on or off. It's drawn with the renderer from TargetLines by MogSafe, bundled with LimbusScout, so you don't need TargetLines loaded (see Credits).
+
 ## Auto-disengage (`//ls disengage`)
 
-Off by default. When it's on, once the last of your characters gets the card for the floor you're on, each window stops attacking (`/attack off`) and says so in chat, and keeps stopping it for 30 seconds if it engages again. After that you can still fight on a floor everyone has finished.
+Off by default. When it's on, once the last of your characters gets the card for the floor you're on, each window stops attacking (`/attack off`) and says so in chat, and keeps stopping it for 30 seconds if it engages again. After that you can still fight on a floor everyone has finished. It checks every tenth of a second, and works in Apollyon too (where the floor comes from the map).
+
+## The 5k chest (`//ls bonus`)
+
+Each character has one bonus chest per zone (one tower in Temenos, one sector in Apollyon) that gives 5,000 Units and better matter. A chest that gave 3,000 rules its tower out; a 5,000 one moves the bonus chest. `//ls bonus` says where each character's can still be; the full grid shows it per character.
+
+## Units and caps
+
+Your Units show on the bar, and both zones' Units and matter in the full grid. `//ls cap <temenos> <apollyon>` sets your caps from Currencies 2 (shown as "39,750 / 63,000"); each chest you open adds 3,000 by itself.
 
 ## The ??? card
 
@@ -64,6 +78,11 @@ It only sees a ??? once the game has loaded it near you. It doesn't scan the zon
 | `//ls main` | only this character shows the bar, card and alerts; `//ls main <name>` picks another, `//ls main all` shows them everywhere |
 | `//ls map` / `map demo` / `map reset [all]` | the floor map / with made-up party members / forget this floor's line-up (or all of them) |
 | `//ls disengage` | auto-disengage on/off (stop attacking once everyone has this floor's card) |
+| `//ls tline` | in-game line to a ??? within 50 yalms, on/off |
+| `//ls bonus` / `bonus <part> 3\|5` / `bonus reset` | where each character's 5k chest can be / note a chest by hand / start over |
+| `//ls cap <t> <a>` | your Temenos / Apollyon Units caps |
+| `//ls show` / `hide` / `show auto` | show or hide the bar and card in this window only, whoever is `//ls main` / follow `//ls main` again |
+| `//ls pos` | write where you stand to chat and `data/pos.txt` (for lining up maps) |
 | `//ls code` | who has this week's Code; `//ls code reset` clears this character's mark |
 | `//ls bar` | show/hide the data bar |
 | `//ls bar size <n>` / `bar reset` | bar size / put it back in the middle |
@@ -79,10 +98,10 @@ Drag the bar and the card anytime; hold Ctrl and scroll over them to resize.
 
 ## Safety
 
-It only reads what the game already sends you: your bags, the things loaded around you, and the Limbus data bar. For Units, the window showing the bar asks the game for your second currency page once a minute in Limbus, the same request the game makes when you open Currencies 2. The bar and the card are display only. Auto-target and `//ls target` only move your cursor inside your own game client, like clicking the ??? yourself. `//ls go` is Windower's normal run command, the same as holding a direction key, and only runs when you type it. Auto-disengage (off unless you turn it on) types `/attack off` for you, the same as typing it yourself. As with any Windower addon, third-party tools are against SE's terms in general.
+It only reads what the game already sends you: your bags, the things loaded around you, and the Limbus data bar. For Units, the window showing the bar asks the game for your second currency page once a minute in Limbus, the same request the game makes when you open Currencies 2. The bar and the card are display only. Auto-target and `//ls target` only move your cursor inside your own game client, like clicking the ??? yourself. `//ls go` is Windower's normal run command, the same as holding a direction key, and only runs when you type it. Auto-disengage (off unless you turn it on) types `/attack off` for you, the same as typing it yourself. The in-game line is drawn on your own screen by the bundled TargetLines renderer, which draws over the game's picture like TargetLines does; it sends nothing to the server. As with any Windower addon, third-party tools are against SE's terms in general.
 
 Settings are saved per character (`data/settings_<name>.xml`), and the windows talk only through Windower's own messages on your PC.
 
 ## Credits
 
-`icon_extractor.lua` by Rubenator reads the card icons from your game files (they're saved in `icons/items` the first time). Floor and sector lists from BG Wiki. Floor maps by Remapster (remapster.com), from BG Wiki.
+`icon_extractor.lua` by Rubenator reads the card icons from your game files (they're saved in `icons/items` the first time). Floor and sector lists from BG Wiki. Floor maps by Remapster (remapster.com), from BG Wiki. The in-game line to the ??? uses the renderer from TargetLines by MogSafe (MIT License), which includes SceneHook by Broguypal (BSD 3-Clause License); it's bundled unmodified as `libs/_TargetLines.dll`, and their licences are in `TargetLines_LICENSE.md`. Thank you both.

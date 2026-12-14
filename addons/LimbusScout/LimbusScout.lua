@@ -40,6 +40,12 @@ LimbusScout on every character for their rows to show.
   //ls floors <part> <n>   how many cards a part has (north west east central
                    nw sw ne se). Defaults: Temenos towers 4, Central 3;
                    Apollyon NW/NE 5, SW/SE 4
+  //ls tline        in-game line from you to a ??? within 50y (on/off); drawn with the
+                   TargetLines renderer by MogSafe (MIT) - see TargetLines_LICENSE.md
+  //ls cap <t> <a>  your Temenos / Apollyon Units caps from Currencies 2, shown in the
+                   full grid (each chest you open adds 3,000 by itself)
+  //ls bonus        where each character's 5k chest can be (chests that gave 3,000 rule
+                   their tower out); //ls bonus <part> 3|5 notes one by hand, //ls bonus reset
   //ls minimap      show/hide the zoomed-in map on the left of the full grid
   //ls monsters     show/hide the animated monsters in the corners (Temenos: Aern
                    and Ultima; Apollyon: Spheroid and Omega)
@@ -56,6 +62,8 @@ LimbusScout on every character for their rows to show.
                    //ls demo full = everyone has every card (the bar pulses, the chest opens);
                    //ls demo code = you hold a Code (the chest shows with no cards);
                    //ls demo open = play the chest opening
+  //ls show / hide  show or hide the bar, card and alerts in this window only,
+                   whoever is //ls main (//ls show auto follows //ls main again)
   //ls main         only this character shows the bar, the ??? card and alerts
                    (the others keep reporting); //ls main <name>, //ls main all
   Left of the zone name: how many more times you may collect data this week
@@ -82,7 +90,7 @@ LimbusScout on every character for their rows to show.
 
 _addon.name     = 'LimbusScout'
 _addon.author   = 'Draylo'
-_addon.version  = '1.16'
+_addon.version  = '1.17'
 _addon.commands = {'limbusscout', 'ls'}
 
 local config  = require('config')
@@ -102,6 +110,10 @@ local defaults = {
     box = {pos = {x = 400, y = 250}, scale = 1},
     -- when this character last got a Temenos / Apollyon Code (os.time); one a week
     code = {temenos = 0, apollyon = 0},
+    bonus = {temenos = '', apollyon = ''},
+    cap = {temenos = 0, apollyon = 0},                 -- your Units caps (//ls cap); each chest raises it by 3,000
+    targetline = true,                                 -- ask TargetLines for a line to a close ??? (//ls tline)
+    here = '',                                        -- '' follow //ls main, 'show' / 'hide' this window only             -- chests that gave 3,000 since the last 5,000 (see 'the 5k chest')
     -- "You may collect data N more times" (Temenos / Apollyon Operator), and when it was said (UTC)
     left = {temenos = -1, apollyon = -1, t_temenos = 0, t_apollyon = 0},
     bar = {show = true, x = -1, y = -1, size = 20, collapsed = false, full = false, theme = 'slate', monsters = true, progress = true, minimap = true},
@@ -389,6 +401,7 @@ local theme_names = {'classic', 'slate', 'vanadiel', 'azure', 'gold', 'crimson',
 
 local images = require('images')
 local MAP              -- the map module (lsmap.lua), set further down
+local BONUS = {}       -- the 5k chest helpers, filled in further down
 local B = {
     peers = {},          -- other windows: name -> {zone, ids = {[id] = true}, t}
     mine = {}, mine_sig = '', sent_t = -100,
@@ -596,6 +609,9 @@ local function build(set_name, chars)
     ui.uf = keep(label(math.max(6, fs - 1)))                -- full grid: "Temenos Units: 12,345"
     ui.mf_img = keep(picture())                               -- and the matter icon with "Alabaster Matter: 37"
     ui.mf = keep(label(math.max(6, fs - 1)))
+    ui.uf2 = keep(label(math.max(6, fs - 1)))                -- the other zone's Units, under this zone's
+    ui.mf2_img = keep(picture())                              -- the other zone's matter, under it
+    ui.mf2 = keep(label(math.max(6, fs - 1)))
     ui.btn = keep(label(math.max(6, fs)))
     for gi, g in ipairs(DATA_SETS[set_name]) do
         ui.groups[gi] = {t = keep(label(fs)), line = keep(rect(255, 255, 255, 180))}
@@ -609,15 +625,15 @@ local function build(set_name, chars)
         for ri = 1, #chars do c.cells[ri] = keep(rect(50, 54, 66, 255)) end
         ui.cols[#ui.cols + 1] = c
     end
-    for ri = 1, #chars do local pe = keep(rect(255, 255, 255, 120)); ui.rows[ri] = {t = keep(label(fs)), pe = pe, pb = keep(rect(30, 30, 40, 255)), pf = keep(rect(80, 200, 110, 255)), mi = keep(picture()), mn = keep(label(math.max(6, fs - 1)))} end
+    for ri = 1, #chars do local pe = keep(rect(255, 255, 255, 120)); ui.rows[ri] = {t = keep(label(fs)), pe = pe, pb = keep(rect(30, 30, 40, 255)), pf = keep(rect(80, 200, 110, 255)), mi = keep(picture()), mn = keep(label(math.max(6, fs - 1))), bk = keep(label(math.max(6, fs - 2)))} end
     -- which pieces belong to the full grid only (the frame, monsters and button are shared)
-    ui.full_objs = {ui.hband, ui.title, ui.sub, ui.uf, ui.mf_img, ui.mf}
+    ui.full_objs = {ui.hband, ui.title, ui.sub, ui.uf, ui.mf_img, ui.mf, ui.uf2, ui.mf2_img, ui.mf2}
     for _, gr in ipairs(ui.groups) do ui.full_objs[#ui.full_objs + 1] = gr.t; ui.full_objs[#ui.full_objs + 1] = gr.line end
     for _, c in ipairs(ui.cols) do
         for _, o in ipairs({c.glow, c.back, c.img, c.num}) do ui.full_objs[#ui.full_objs + 1] = o end
         for _, o in ipairs(c.cells) do ui.full_objs[#ui.full_objs + 1] = o end
     end
-    for _, rw in ipairs(ui.rows) do for _, o in ipairs({rw.t, rw.pe, rw.pb, rw.pf, rw.mi, rw.mn}) do ui.full_objs[#ui.full_objs + 1] = o end end
+    for _, rw in ipairs(ui.rows) do for _, o in ipairs({rw.t, rw.pe, rw.pb, rw.pf, rw.mi, rw.mn, rw.bk}) do ui.full_objs[#ui.full_objs + 1] = o end end
     -- the compact bar's own pieces
     local C = {objs = {}, letters = {}, pips = {}, chars = {}}
     local function keepc(o) keep(o); C.objs[#C.objs + 1] = o; return o end
@@ -932,6 +948,13 @@ local function draw_compact(set_name, chars)
             elseif done and has_code then txt = ('Every card is in, and %s holds the %s Code - two chests to open'):format(me, set_name)
             elseif done then txt = 'Every card is in - open a chest'
             else txt = ('%s holds the %s Code - it opens a chest'):format(me, set_name) end
+            -- where each character's 5k chest can be
+            local where = {}
+            for _, c in ipairs(chars) do
+                local bk = BONUS.text and BONUS.text(c.name, set_name, false)
+                if bk then where[#where + 1] = c.short .. ' ' .. bk end
+            end
+            if #where > 0 then txt = txt .. ' | 5k: ' .. table.concat(where, ', ') end
         elseif h.left then
             local me = my_name() or 'You'
             if left_n then txt = ('%s may collect data %d more time%s this week'):format(me, left_n, left_n == 1 and '' or 's')
@@ -951,6 +974,8 @@ local function draw_compact(set_name, chars)
                 end
             end
             if #missing > 0 and #missing <= 8 then txt = txt .. ' - needs ' .. table.concat(missing, ' ') end
+            local bk = BONUS.text and BONUS.text(c.name, set_name, true)
+            if bk then txt = txt .. ' - 5k chest: ' .. bk end
         else
             local col = ui.cols[h.ci]
             local miss = {}
@@ -1000,9 +1025,9 @@ local function draw(set_name, chars)
     local prog = settings.bar.progress
     local fmat = false
     for _, c in ipairs(chars) do if c.mat then fmat = true; break end end
-    local name_w = math.floor(s * (prog and 3.5 or 1.5)) + (fmat and math.floor(s * 2.0) or 0)
+    local name_w = math.floor(s * (prog and 3.5 or 1.5)) + (fmat and math.floor(s * 2.0) or 0) + math.floor(s * 2.7)   -- + the 5k column
     local mon = settings.bar.monsters
-    local hh = mon and math.floor(s * 3.4) or math.floor(s * 1.6)       -- the title band (monsters fit its height)
+    local hh = mon and math.floor(s * 4.0) or math.floor(s * 2.4)       -- the title band (monsters fit its height)
     local grp_h, num_h = math.floor(s * 0.7), math.floor(s * 0.6)
     local row_h = math.max(5, math.floor(s * 0.55))
     local ncols, ngroups = #ui.cols, #DATA_SETS[set_name]
@@ -1040,13 +1065,23 @@ local function draw(set_name, chars)
     local un, mn = B.units[set_name], B.matter[set_name]
     if B.demo then un, mn = un or 12450, mn or 37 end
     local MNAME = {Temenos = 'Alabaster Matter', Apollyon = 'Murky Matter'}
-    local ut = un and (set_name .. ' Units: ' .. commas(un)) or nil
+    local function capped(zone, n)
+        local c = settings.cap and tonumber(settings.cap[zone:lower()]) or 0
+        if B.demo then c = zone == 'Temenos' and 63000 or 48000 end
+        return c > 0 and (commas(n) .. ' / ' .. commas(c)) or commas(n)
+    end
+    local ut = un and (set_name .. ' Units: ' .. capped(set_name, un)) or nil
     local mt = mn and (MNAME[set_name] .. ': ' .. commas(mn)) or nil
     local lfs3 = fs - 1
     local function tw3(o, t) local e = o:text() == t and o:extents(); return (e and e > 0) and e or #t * lfs3 * 0.62 end
     local ico = math.floor(lfs3 * 1.7)
     local gap3 = math.floor(fs * 1.5)
-    local uw3 = ut and tw3(ui.uf, ut) or 0
+    -- the other zone's Units under this zone's
+    local other3 = set_name == 'Temenos' and 'Apollyon' or 'Temenos'
+    local un2 = B.units[other3]
+    if B.demo then un2 = un2 or 8300 end
+    local ut2 = un2 and (other3 .. ' Units: ' .. capped(other3, un2)) or nil
+    local uw3 = math.max(ut and tw3(ui.uf, ut) or 0, ut2 and tw3(ui.uf2, ut2) or 0)
     local mw3 = mt and (ico + 4 + tw3(ui.mf, mt)) or 0
     local total3 = uw3 + mw3 + ((ut and mt) and gap3 or 0)
     local head_w = math.max(title_w, sub_w, total3 + pad * 2) + (mon and hh * 2 or 0) + (can_open and cs + pad or 0) + btn_w * 2 + pad * 2
@@ -1100,20 +1135,32 @@ local function draw(set_name, chars)
     local le = x + pad + (mon and hh or 0)
     local re = x + w - pad - btn_w - (mon and hh + pad or 0) - (can_open and cs + pad or 0)
     local tcx = (le + re) / 2
-    place(ui.title, tcx - title_w / 2 + pad, y + pad + hh / 2 - fs * 1.75)
+    place(ui.title, tcx - title_w / 2 + pad, y + pad + hh / 2 - fs * 2.3)
     local sub = ('%d/%d cards everyone has'):format(full, ncols)
     if #chars == 1 and not B.demo then sub = sub .. ' - only this window reports' end
     ui.sub:text(sub)
     if done then ui.sub:color(140, 235, 140) else ui.sub:color(190, 190, 200) end
-    place(ui.sub, tcx - #sub * (fs - 1) * 0.26, y + pad + hh / 2 - fs * 0.45)
+    place(ui.sub, tcx - #sub * (fs - 1) * 0.26, y + pad + hh / 2 - fs * 1.0)
     local lx = tcx - total3 / 2
-    local ly = y + pad + hh / 2 + fs * 0.85
-    if ut then ui.uf:text(ut); ui.uf:color(200, 215, 235); place(ui.uf, lx, ly); lx = lx + uw3 + gap3 else ui.uf:hide() end
+    local ly = y + pad + hh / 2 + fs * 0.3
+    local ly2 = ly + math.floor(lfs3 * 1.45)
+    if ut then ui.uf:text(ut); ui.uf:color(200, 215, 235); place(ui.uf, lx, ly) else ui.uf:hide() end
+    if ut2 then ui.uf2:text(ut2); ui.uf2:color(185, 195, 215); place(ui.uf2, lx, ly2) else ui.uf2:hide() end
+    if ut or ut2 then lx = lx + uw3 + gap3 end
     if mt then
         local p = icon_for(MATTER[set_name])
         if p then ui.mf_img:path(p); place(ui.mf_img, lx, ly + (lfs3 * 1.35 - ico) / 2, ico, ico) else ui.mf_img:hide() end
         ui.mf:text(mt); ui.mf:color(235, 225, 200); place(ui.mf, lx + ico + 4, ly)
-    else ui.mf_img:hide(); ui.mf:hide() end
+        -- and the other zone's matter right under it
+        local other = set_name == 'Temenos' and 'Apollyon' or 'Temenos'
+        local on = B.matter[other]
+        if B.demo then on = on or 12 end
+        if on then
+            local p2 = icon_for(MATTER[other])
+            if p2 then ui.mf2_img:path(p2); place(ui.mf2_img, lx, ly2 + (lfs3 * 1.35 - ico) / 2, ico, ico) else ui.mf2_img:hide() end
+            ui.mf2:text(MNAME[other] .. ': ' .. commas(on)); ui.mf2:color(205, 200, 215); place(ui.mf2, lx + ico + 4, ly2)
+        else ui.mf2_img:hide(); ui.mf2:hide() end
+    else ui.mf_img:hide(); ui.mf:hide(); ui.mf2_img:hide(); ui.mf2:hide() end
     if (ut and ui.uf:text() ~= ut) or (mt and ui.mf:text() ~= mt) then B.dirty_again = true end
     ui.btn:text('[-]'); ui.btn:color(acc[1], acc[2], acc[3])
     local bx, by = x + w - pad - btn_w + 2, y + pad
@@ -1211,6 +1258,12 @@ local function draw(set_name, chars)
             rw.mn:text(tostring(c.mat)); rw.mn:color(235, 225, 200)
             place(rw.mn, mx2 + mis + 2, ry - math.floor(s * 0.08))
         else rw.mi:hide(); rw.mn:hide() end
+        local bk = BONUS.text and BONUS.text(c.name, set_name, false)
+        if bk then                                           -- where this character's 5k chest can be
+            local one = not bk:find(' ')
+            rw.bk:text('5k ' .. bk); if one then rw.bk:color(255, 215, 110) else rw.bk:color(200, 200, 210) end
+            place(rw.bk, nx + name_w - math.floor(s * 2.6), ry - math.floor(s * 0.05))
+        else rw.bk:hide() end
     end
 end
 
@@ -1517,6 +1570,9 @@ local function needs(set_name)
 end
 
 QB.shown_here = function()
+    -- this window's own choice (//ls show / //ls hide) wins over //ls main
+    if settings.here == 'show' then return true end
+    if settings.here == 'hide' then return false end
     local m = tostring(settings.main or '')
     return m == '' or (my_name() or ''):lower() == m:lower()
 end
@@ -1727,6 +1783,9 @@ windower.register_event('prerender', function()
     if now - B.matter_t > 3 then
         B.matter_t = now
         local n = count_matter(z)
+        local other = z == 'Temenos' and 'Apollyon' or 'Temenos'
+        local n2 = count_matter(other)                          -- the other zone's matter too (shown in the full grid)
+        if n2 ~= B.matter[other] then B.matter[other] = n2; B.dirty = true end
         local me = my_name()
         if n ~= B.matter[z] or now - (B.mat_sent or 0) > 30 then
             if n ~= B.matter[z] then B.dirty = true end
@@ -1736,6 +1795,11 @@ windower.register_event('prerender', function()
         end
     end
     if not QB.shown_here() then return end
+    -- after a menu or event closes (the furnace, an NPC, a chest), ask again a second later
+    local p = windower.ffxi.get_player()
+    local st = p and p.status
+    if B.last_status == 4 and st ~= 4 then B.units_t = now - 59 end
+    B.last_status = st
     if now - B.units_t > 60 then B.units_t = now; ask_units() end
 end)
 
@@ -1747,9 +1811,130 @@ windower.register_event('incoming chunk', function(id, data)
         return v
     end
     local t, a = int(0x98 + 1), int(0x9C + 1)
+    -- keep the whole message once (data/units_<name>.txt) to find where the game keeps the Units cap
+    if false and not B.units_dumped then
+        B.units_dumped = true
+        local me = my_name() or 'x'
+        local f = io.open(windower.addon_path .. 'data/units_' .. me .. '.txt', 'w')
+        if f then
+            local hex = {}
+            for i = 1, #data do hex[#hex + 1] = ('%02X'):format(data:byte(i)) end
+            f:write(('length %d (Temenos %d, Apollyon %d)\n'):format(#data, t, a))
+            for i = 1, #hex, 16 do f:write(('%04X  %s\n'):format(i - 1, table.concat(hex, ' ', i, math.min(#hex, i + 15)))) end
+            f:close()
+        end
+    end
     if t ~= B.units.Temenos or a ~= B.units.Apollyon then
         B.units.Temenos, B.units.Apollyon = math.max(0, t), math.max(0, a)
         B.dirty = true
+    end
+end)
+
+---------------------------------------------------------------- the 5k chest
+-- Each character has one bonus chest per zone (one tower in Temenos, one sector in Apollyon) that
+-- gives 5,000 Units instead of 3,000, with a much better chance of matter. It stays the same chest
+-- (even over the weekly reset) until it's opened, then moves at random (it can stay put). So every
+-- chest that gave 3,000 since the last 5,000 can't be it. We read the Units message when a chest
+-- opens, note which tower/sector you're in, and keep that per character.
+local BONUS_KEY = {Temenos = 'temenos', Apollyon = 'apollyon'}
+B.bonus = {}                              -- other characters: name -> {Temenos = {north = true}, ...}
+
+local function parts_of(set_name)
+    local list = {}
+    for _, g in ipairs(DATA_SETS[set_name] or {}) do list[#list + 1] = g[2] end
+    return list
+end
+local function my_misses(set_name)            -- this character's 3k chests, as a set
+    local out = {}
+    local str = settings and settings.bonus and settings.bonus[BONUS_KEY[set_name]] or ''
+    for p in tostring(str):gmatch('[%a]+') do out[p] = true end
+    return out
+end
+local function misses_of(name, set_name)
+    if name == my_name() then return my_misses(set_name) end
+    local b = B.bonus[name]
+    return b and b[set_name] or nil
+end
+-- where the 5k chest can be: the parts not ruled out (all four if nothing is known yet)
+local function bonus_candidates(name, set_name)
+    local miss = misses_of(name, set_name)
+    if not miss then return nil end
+    local out = {}
+    for _, p in ipairs(parts_of(set_name)) do if not miss[p] then out[#out + 1] = p end end
+    return out
+end
+local PART_LETTER = {north = 'N', west = 'W', east = 'E', central = 'C', nw = 'NW', sw = 'SW', ne = 'NE', se = 'SE'}
+local PART_NAME = {north = 'North', west = 'West', east = 'East', central = 'Central', nw = 'NW', sw = 'SW', ne = 'NE', se = 'SE'}
+function BONUS.text(name, set_name, long)
+    if B.demo then                                   -- made-up 5k chests for the demo
+        local parts = parts_of(set_name)
+        local k = #name % 3
+        local pick = k == 0 and {parts[2]} or (k == 1 and {parts[1], parts[3]} or {parts[2], parts[3], parts[4]})
+        local w = {}
+        for _, p in ipairs(pick) do w[#w + 1] = long and PART_NAME[p] or PART_LETTER[p] end
+        return table.concat(w, long and ' or ' or ' ')
+    end
+    local c = bonus_candidates(name, set_name)
+    if not c or #c == 0 or #c == #parts_of(set_name) then return nil end
+    local words = {}
+    for _, p in ipairs(c) do words[#words + 1] = long and PART_NAME[p] or PART_LETTER[p] end
+    return table.concat(words, long and ' or ' or ' ')
+end
+local function send_bonus()
+    local me = my_name()
+    if not me or not settings then return end
+    local function enc(set_name)
+        local t = {}
+        for p in pairs(my_misses(set_name)) do t[#t + 1] = p end
+        return #t > 0 and table.concat(t, '.') or '-'
+    end
+    windower.send_ipc_message(('ls|bonus|%s|%s|%s'):format(me, enc('Temenos'), enc('Apollyon')))
+end
+local function set_misses(set_name, set)
+    local t = {}
+    for p in pairs(set) do t[#t + 1] = p end
+    table.sort(t)
+    settings.bonus = settings.bonus or {temenos = '', apollyon = ''}
+    settings.bonus[BONUS_KEY[set_name]] = table.concat(t, ',')
+    settings:save(); send_bonus(); B.dirty = true
+end
+
+-- "... 3,000 ... units" / "... 5,000 ... units" when a chest opens (kills give a few hundred)
+windower.register_event('incoming text', function(original)
+    if not settings then return end
+    local set_name = ZONE_SET[my_zone()]
+    if not set_name then return end
+    local t = (original or ''):gsub('[%z\1-\31]', ' ')
+    if not t:lower():find('unit') then return end
+    local num = t:match('(%d[%d,]*)%s*%a*%s*[Uu]nits?')
+    local n = num and tonumber((num:gsub(',', '')))
+    if not n or n < 1000 then return end
+    -- only our own chest (a party member's line would name them)
+    for name in pairs(B.peers) do if name ~= my_name() and t:find(name, 1, true) then return end end
+    local gi = current_part(set_name)
+    local part = gi and DATA_SETS[set_name][gi][2]
+    if not part then
+        return chat(('%s Units from a chest, but I could not tell which %s - //ls bonus <part> 3 or 5 to note it.')
+            :format(commas(n), set_name == 'Temenos' and 'tower' or 'sector'))
+    end
+    local ck = set_name:lower()
+    if settings.cap and (tonumber(settings.cap[ck]) or 0) > 0 then
+        settings.cap[ck] = tonumber(settings.cap[ck]) + 3000; settings:save(); B.dirty = true
+    end
+    local miss = my_misses(set_name)
+    if n == 5000 then
+        set_misses(set_name, {})
+        chat(('5,000 Units from the %s chest - the bonus chest moves now (it can stay on %s, 1 in 4).'):format(PART_NAME[part], PART_NAME[part]))
+    elseif n == 3000 then
+        miss[part] = true
+        local all = true
+        for _, p in ipairs(parts_of(set_name)) do if not miss[p] then all = false end end
+        if all then miss = {[part] = true} end              -- can't all be ruled out: start again from this one
+        set_misses(set_name, miss)
+        local left = BONUS.text(my_name(), set_name, true)
+        chat(('3,000 Units from the %s chest - your 5k chest is %s.'):format(PART_NAME[part], left and ('now ' .. left) or 'one of the others'))
+    else
+        chat(('%s Units from the chest (near your cap?) - not counted for the 5k chest.'):format(commas(n)))
     end
 end)
 
@@ -1759,13 +1944,26 @@ end)
 local DIS = {all = {}, t = 0}
 windower.register_event('prerender', function()
     local now = os.clock()
-    if now - DIS.t < 0.5 then return end
+    if now - DIS.t < 0.1 then return end
     DIS.t = now
+    -- check our own cards often while auto-disengage is on, and tell the others at once
+    if settings and settings.auto_disengage and not B.demo and ZONE_SET[my_zone()] then
+        local m, sig = read_mine()
+        if sig ~= B.mine_sig then
+            if B.mine_sig ~= '' and sig == '' then B.chest_open_t = now end
+            B.mine, B.mine_sig = m, sig; send_mine(); B.dirty = true
+        end
+    end
     if not settings or not settings.auto_disengage or B.demo then return end
     local set_name, chars = current()
     if not set_name or not chars or #chars == 0 then return end
     local gi = current_part(set_name)
     local fl = tonumber((B.floor_name or ''):lower():match('f(%d)'))
+    -- Apollyon only names the wing ("NW_Floor_"): the map knows which floor (island) you're on
+    if not fl and set_name == 'Apollyon' and MAP and MAP.where then
+        local k = MAP.where()
+        fl = k and tonumber(k:match('^A[NS][EW](%d)$'))
+    end
     if not gi or not fl then return end
     local g = DATA_SETS[set_name][gi]
     if fl > floors(g[2]) then return end
@@ -1792,6 +1990,41 @@ windower.register_event('prerender', function()
     end
 end)
 
+---------------------------------------------------------------- ??? spots for the map
+-- Every ??? seen this visit (and the monster that drops one), kept after you walk away so the map
+-- can still show it; one you're close to that has gone (opened) is dropped.
+local LINE = require('lsline')        -- the in-game line to the ??? (renderer from TargetLines, credited there)
+local SEEN = {list = {}, t = 0}
+windower.register_event('prerender', function()
+    local now = os.clock()
+    if now - SEEN.t < 0.5 then return end
+    SEEN.t = now
+    if not ZONE_SET[my_zone()] then SEEN.list = {}; return end
+    local me = windower.ffxi.get_mob_by_target('me')
+    if not me then return end
+    local here = {}
+    for _, m in pairs(windower.ffxi.get_mob_array()) do
+        if is_qqq(m) then here[m.id] = true; SEEN.list[m.id] = {x = m.x, y = m.y, label = '???'} end
+    end
+    if gauge_mob and gauge_mob.x then
+        here[gauge_mob.id] = true
+        SEEN.list[gauge_mob.id] = {x = gauge_mob.x, y = gauge_mob.y, label = gauge_mob.name .. ' (???)'}
+    end
+    for id, q in pairs(SEEN.list) do
+        if not here[id] and math.sqrt((q.x - me.x) ^ 2 + (q.y - me.y) ^ 2) < 35 then SEEN.list[id] = nil end
+    end
+    -- TargetLines draws a line from you to the nearest ??? within 50 yalms (only told when it changes)
+    local want
+    if settings.targetline ~= false then
+        local q, d = nearest_qqq()
+        if q and d <= 50 then want = q.id end
+    end
+    if want ~= SEEN.line_id then SEEN.line_id = want; LINE.set(want) end
+end)
+windower.register_event('prerender', function() LINE.tick() end)
+windower.register_event('unload', function() LINE.stop() end)
+windower.register_event('zone change', function() SEEN.list = {} end)
+
 ---------------------------------------------------------------- floor map (lsmap.lua)
 MAP = require('lsmap')
 MAP.init({
@@ -1799,6 +2032,7 @@ MAP.init({
     save = function() settings:save() end,
     theme = theme,
     floor_name = function() return B.floor_name end,
+    qqq = function() local out = {} for _, q in pairs(SEEN.list) do out[#out + 1] = q end return out end,
     msg = chat,
     ctrl = function() return B.ctrl end,
     demo = function() return B.demo end,
@@ -1825,6 +2059,7 @@ windower.register_event('ipc message', function(msg)
         for id in ids:gmatch('%d+') do set[tonumber(id)] = true end
         local old = B.peers[name]
         B.peers[name] = {zone = tonumber(zone), ids = set, t = os.clock()}
+        DIS.t = 0                                            -- auto-disengage: look again on the next frame
         if not old or old.zone ~= tonumber(zone) or old.sig ~= ids then B.dirty = true end
         B.peers[name].sig = ids
         return
@@ -1848,7 +2083,14 @@ windower.register_event('ipc message', function(msg)
         if B.peer_mat[mname][mz] ~= tonumber(mcount) then B.peer_mat[mname][mz] = tonumber(mcount); B.dirty = true end
         return
     end
-    if msg == 'ls|who' then send_mine(); send_codes(); B.mat_sent = 0; return end
+    local bn, bt, ba = msg:match('^ls|bonus|(%a+)|([%a%.%-]+)|([%a%.%-]+)$')
+    if bn then
+        local function dec(str) local o = {} for p in str:gmatch('%a+') do o[p] = true end return o end
+        B.bonus[bn] = {Temenos = dec(bt), Apollyon = dec(ba)}
+        B.dirty = true
+        return
+    end
+    if msg == 'ls|who' then send_mine(); send_codes(); send_bonus(); B.mat_sent = 0; return end
     local kind, id = msg:match('^ls|(%a+)|(%d+)$')
     if kind == 'seen' then announced[tonumber(id)] = true end
 end)
@@ -1954,7 +2196,16 @@ windower.register_event('addon command', function(cmd, arg, arg2)
             for _, k in ipairs({'north', 'west', 'east', 'central', 'nw', 'sw', 'ne', 'se'}) do t[#t + 1] = k .. ' ' .. floors(k) end
             chat('Cards per part: ' .. table.concat(t, ', ') .. '.  //ls floors <part> <n>')
         end
+    elseif cmd == 'show' or cmd == 'hide' then
+        -- only this window: show (or hide) the bar, the ??? card and alerts, whoever is //ls main
+        local a = (arg or ''):lower()
+        if a == 'auto' or a == 'main' then settings.here = '' else settings.here = cmd end
+        settings:save(); B.sig = ''; B.dirty = true
+        if settings.here == '' then chat('This window follows //ls main again.')
+        elseif cmd == 'show' then chat('Showing here, whoever is //ls main. //ls hide to hide it, //ls show auto to follow //ls main again.')
+        else chat('Hidden here (still reporting to the others). //ls show to bring it back.') end
     elseif cmd == 'main' then
+        settings.here = ''                                   -- the main window shows, and follows //ls main from now on
         local a = (arg or ''):lower()
         if a == 'all' or a == 'off' then settings.main = ''
         elseif a ~= '' then settings.main = arg:sub(1, 1):upper() .. arg:sub(2):lower()
@@ -1990,6 +2241,44 @@ windower.register_event('addon command', function(cmd, arg, arg2)
             f:write(('==== %s, zone %s, %s\n'):format(me, tostring(my_zone()), os.date('%Y-%m-%d %H:%M:%S')))
             chat('Recorder on: fight until the data bar fills once (you get the card), then //ls record again.')
         end
+    elseif cmd == 'pos' or cmd == 'where' then
+        -- where you stand (for lining up the map): shown in chat and kept in data/pos.txt
+        local me = windower.ffxi.get_mob_by_target('me')
+        local info = windower.ffxi.get_info()
+        if me then
+            local line = ('%s  zone %s  x %.1f  y %.1f  z %.1f  floor %s  map %s'):format(os.date('%H:%M:%S'),
+                tostring(info and info.zone), me.x, me.y, me.z, tostring(B.floor_name or ''), tostring(MAP and MAP.where and MAP.where() or '-'))
+            chat(line)
+            local f = io.open(windower.addon_path .. 'data/pos.txt', 'a')
+            if f then f:write((windower.ffxi.get_player() or {}).name or '?', '  ', line, '\n'); f:close() end
+        end
+    elseif cmd == 'tline' or cmd == 'targetline' then
+        settings.targetline = settings.targetline == false
+        settings:save()
+        if settings.targetline == false and SEEN.line_id then SEEN.line_id = nil; LINE.set(nil) end
+        if LINE.available() then chat('In-game line to a close ??? ' .. (settings.targetline and 'on.' or 'off.'))
+        else chat('The in-game line can\'t be drawn: ' .. tostring(LINE.error())) end
+    elseif cmd == 'cap' then
+        -- your Units caps, as Currencies 2 shows them; from then on each chest adds 3,000
+        settings.cap = settings.cap or {temenos = 0, apollyon = 0}
+        local t = tonumber(((arg or ''):gsub(',', '')))
+        local a = tonumber(((arg2 or ''):gsub(',', '')))
+        if t then settings.cap.temenos = t end
+        if a then settings.cap.apollyon = a end
+        if t or a then settings:save(); B.dirty = true end
+        local function show(v) v = tonumber(v) or 0; return v > 0 and commas(v) or 'not set' end
+        chat(('Units caps here: Temenos %s, Apollyon %s. //ls cap <temenos> <apollyon> to set them (each chest adds 3,000).')
+            :format(show(settings.cap.temenos), show(settings.cap.apollyon)))
+    elseif cmd == 'bonus' or cmd == '5k' then
+        local set_name = ZONE_SET[my_zone()] or 'Temenos'
+        local a, b = (arg or ''):lower(), (arg2 or ''):lower()
+        if a == 'reset' then set_misses(set_name, {}); return chat('5k chest record cleared for ' .. set_name .. '.') end
+        local part
+        for _, p in ipairs(parts_of(set_name)) do if p == a or PART_LETTER[p]:lower() == a then part = p end end
+        if part and (b == '3' or b == '3000') then local m = my_misses(set_name); m[part] = true; set_misses(set_name, m)
+        elseif part and (b == '5' or b == '5000') then set_misses(set_name, {}) end
+        local txt = BONUS.text(my_name(), set_name, true)
+        chat(('%s 5k chest: %s. (//ls bonus <part> 3|5 to note a chest, //ls bonus reset)'):format(set_name, txt or 'not known yet (any of them)'))
     elseif cmd == 'minimap' then
         settings.bar.minimap = not settings.bar.minimap; settings:save(); B.dirty = true
         chat('Mini map in the full grid ' .. (settings.bar.minimap and 'on' or 'off') .. '.')
@@ -2019,6 +2308,6 @@ windower.register_event('addon command', function(cmd, arg, arg2)
             settings.enabled and 'On' or 'Off', settings.auto_target and 'on' or 'off',
             settings.target_range, in_limbus() and 'in Limbus' or 'not in Limbus',
             gauge_mob and (' | ??? monster: ' .. gauge_mob.name) or ''))
-        chat('Commands: on/off, go, stop, target, auto, range <y>, box, test, scan, debug, bar [size <n>|reset], theme, floors, monsters, progress, record, map [demo|reset], disengage, main, code, demo')
+        chat('Commands: on/off, go, stop, target, auto, range <y>, box, test, scan, debug, bar [size <n>|reset], theme, floors, monsters, progress, record, map [demo|reset], disengage, main, show, hide, bonus, code, demo')
     end
 end)

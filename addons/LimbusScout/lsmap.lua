@@ -21,7 +21,8 @@ local GRID, TPX = 6, 64                 -- each picture: 6x6 tiles of 64 px = 38
 local ZOOM = {6, 5, 4, 3, 2}         -- tiles across at each zoom step (scroll to change)
 local is_open, key, manual_key, demo = false, nil, nil, false
 local cal = {s = {}, at = {}, pads = {}, learn = {}}
-local setting, pending, marking = false, nil, false
+local setting, pending, marking, deadmode = false, nil, false, false
+local DEAD = {}             -- dead-end candidates per map (lsmapdead.lua)
 local ui, geo = nil, nil
 local view = {cx = 192, cy = 192, manual = false}
 local drag, pan, hover_inside = nil, nil, false
@@ -100,6 +101,7 @@ local function key_from_name(name, zone)
         elseif n:find('south_?west') or n:find('%f[%a]sw%f[%A]') then k = 'ASW'
         elseif n:find('north_?east') or n:find('%f[%a]ne%f[%A]') then k = 'ANE'
         elseif n:find('south_?east') or n:find('%f[%a]se%f[%A]') then k = 'ASE' end
+        if k and k ~= 'AENT1' and f and DATA[k .. f] then k = k .. f end
     else
         if n:find('entr') or n:find('lobby') then k = 'TENT'
         elseif n:find('cent') then k = (n:find('b%d') or n:find('base')) and 'TCB1' or (f and 'TC' .. f)
@@ -114,15 +116,36 @@ end
 -- lsmapmask.lua says where each map's floor is drawn. The game only names the floor during the
 -- Limbus display, so in the lobby (or right after a teleport) this is what finds it.
 local MASK = {}
+-- Game position -> map pixels. All the maps have north up (checked in game with two characters on
+-- Central F2); ROT can name a map that's turned a quarter (north right, east down) if one ever is.
+local ROT = {}
+local function g2m(k, a, s, gx, gy)
+    if a.r then                                   -- a floor with its own scale and turn (Apollyon's islands)
+        local s2, c, sn = a.s or s, math.cos(a.r), math.sin(a.r)
+        local u, v = gx, -gy
+        return a.ox + s2 * (c * u - sn * v), a.oy + s2 * (sn * u + c * v)
+    end
+    if ROT[k] then return a.ox + s * gy, a.oy + s * gx end
+    return a.ox + s * gx, a.oy - s * gy
+end
+-- the line-up (ox, oy) that puts game position gx, gy at map pixel mx, my
+local function offsets(k, s, mx, my, gx, gy)
+    if ROT[k] then return mx - s * gy, my - s * gx end
+    return mx - s * gx, my + s * gy
+end
 local group                 -- which kind of floor a map is (defined further down)
+local stand_in, scale_of, lined   -- (also further down)
+-- where a floor's line-up is kept. (Apollyon's floors are islands on one wing picture, but the islands
+-- aren't drawn where they are in the zone, so each floor has its own; they share the scale.)
+local function AT(k) return k end
 local function on_floor(k, gx, gy)
-    local a = cal.at[k]
+    local a = cal.at[AT(k)]
     local info = DATA[k]
     local rows = MASK[k]
     if not (a and info and rows) then return false end
-    local s = cal.s[group(k)] or (a.borrowed and cal.s.T)
+    local s = scale_of(k)
     if not s then return false end
-    local mx, my = a.ox + s * gx, a.oy - s * gy
+    local mx, my = g2m(k, a, s, gx, gy)
     local c = info.crop
     local cx, cy = (mx - c[1]) * 384 / c[3], (my - c[2]) * 384 / c[3]
     local col, row = math.floor(cx / 8), math.floor(cy / 8)
@@ -132,19 +155,56 @@ local function on_floor(k, gx, gy)
     return math.floor(nib / 2 ^ (3 - col % 4)) % 2 == 1
 end
 
+local WING = {}        -- the Apollyon floor you're on, when the map can't tell from where you stand
 local function auto_key()
     local z = zone_name()
     if demo then return 'TN2' end
     local named = key_from_name(ctx.floor_name(), z)
-    if z ~= 'Temenos' then return named end
+    if not z then return named end
     local me = windower.ffxi.get_mob_by_target('me')
     if not me then return named end
     local hits = {}
     for _, k in ipairs(DATA.order[z]) do
         if on_floor(k, me.x, me.y) then
             if k == named then return named end            -- the game's name agrees with where you stand
+            if named and DATA[k].wing == named then hits = {k}; break end   -- the game named the wing, this is the floor
             hits[#hits + 1] = k
         end
+    end
+    -- Apollyon only names the wing ("NW_Floor_"). Floors not lined up yet: you enter on F1, and each
+    -- teleport (a jump of 25+ yalms) takes you up one, so keep count of where you are
+    if named and named:match('^A[NS][EW]$') then
+        local W = WING
+        -- the game keeps the wing's name in the lobby: standing in the lobby wins
+        for _, h in ipairs(hits) do if h:find('^AENT') then return h end end
+        local jumped = W.x and math.sqrt((me.x - W.x) ^ 2 + (me.y - W.y) ^ 2) > 25
+        W.x, W.y = me.x, me.y
+        local cur = W.floor and W.floor:sub(1, 3) == named and W.floor or nil
+        if not cur then
+            -- just reloaded: the floor you were last on, if you're still near where you were
+            local saved = ctx.data().apfloor
+            if saved and saved.k and saved.k:sub(1, 3) == named and DATA[saved.k] and saved.x
+                and math.sqrt((me.x - saved.x) ^ 2 + (me.y - saved.y) ^ 2) < 120 then
+                cur, W.sure = saved.k, true
+            elseif saved and saved.k and saved.k:sub(1, 3) == named and lined(saved.k) and not on_floor(saved.k, me.x, me.y) then
+                -- not on the floor you were last on any more: you went up its teleport
+                local n = tonumber(saved.k:sub(4)) or 0
+                if DATA[named .. (n + 1)] then cur, W.sure = named .. (n + 1), false end
+            end
+        end
+        if #hits > 0 and DATA[hits[1]].wing == named then cur, W.sure = hits[1], true
+        elseif not cur then cur, W.sure = named .. '1', W.floor ~= nil   -- came in from the lobby or another wing: F1 for sure
+        elseif jumped then
+            local n = tonumber(cur:sub(4)) or 1
+            if DATA[named .. (n + 1)] then cur = named .. (n + 1) end
+        end
+        if cur ~= W.floor or not W.saved_t or os.clock() - W.saved_t > 20 then
+            W.saved_t = os.clock()
+            ctx.data().apfloor = {k = cur, x = math.floor(me.x), y = math.floor(me.y)}
+            if cur ~= W.floor then ctx.save() end
+        end
+        W.floor = cur
+        return cur
     end
     if #hits == 1 then return hits[1] end
     return named or hits[1]
@@ -161,6 +221,24 @@ group = function(k)
     if k:find('^AENT') then return 'AE' end
     return 'A'
 end
+-- a scale to use for a kind of floor that hasn't measured its own yet: the towers' for Central and
+-- the entrance; for Apollyon the other Apollyon kind's, else the towers' (close, not exact)
+stand_in = function(g)
+    if g == 'TC' or g == 'TENT' then return cal.s.T end
+    if g == 'A' then return cal.s.AE or cal.s.T or 1.282 end
+    if g == 'AE' then return cal.s.A or cal.s.T or 1.282 end
+    return nil
+end
+-- the scale a floor is drawn with (and whether it's a stand-in)
+scale_of = function(k)
+    local g = group(k)
+    local a = cal.at[AT(k)]
+    if a and a.s then return a.s, false end
+    if cal.s[g] then return cal.s[g], false end
+    if a and a.borrowed then return stand_in(g), true end
+    return nil
+end
+lined = function(k) return cal.at[AT(k)] and scale_of(k) and true or false end
 
 ---------------------------------------------------------------- coordinates
 -- map px = the 512x512 BG Wiki map; crop px = 0..384 across the part shown
@@ -184,10 +262,9 @@ local function screen_to_crop(sx, sy)
 end
 -- a game position -> crop px, if this floor is lined up
 local function game_to_crop(x, y)
-    local a, s = cal.at[key], cal.s[group(key)]
-    if a and a.borrowed and not s then s = cal.s.T end
+    local a, s = cal.at[AT(key)], scale_of(key)
     if not (a and s) then return nil end
-    return to_crop(a.ox + s * x, a.oy - s * y)
+    return to_crop(g2m(key, a, s, x, y))
 end
 
 ---------------------------------------------------------------- pictures
@@ -217,7 +294,7 @@ end
 
 local function build()
     destroy()
-    ui = {frame = {}, tiles = {}, glows = {}, rings = {}, arr = {}, dots = {}, labels = {}, btn = {}, misc = {}}
+    ui = {frame = {}, tiles = {}, glows = {}, rings = {}, tpl = {}, dead = {}, chest = {}, qq = {}, qline = {}, arr = {}, dots = {}, labels = {}, btn = {}, misc = {}}
     ui.frame.bg = rect()
     for i = 1, 4 do ui.frame['b' .. i] = rect() end
     ui.frame.mapbg = rect()
@@ -227,7 +304,7 @@ local function build()
     ui.misc.credit = txt(7)
 end
 
-local BTN = {{'prev', '[<]'}, {'next', '[>]'}, {'set', '[Set my spot]'}, {'mark', '[+ Teleport]'}}
+local BTN = {{'prev', '[<]'}, {'next', '[>]'}, {'set', '[Set my spot]'}, {'mark', '[+ TP]'}, {'dead', '[+ Dead end]'}}
 local TOP = {{'zout', '[-]'}, {'zin', '[+]'}, {'close', '[x]'}}   -- right end of the title row
 
 -- a text's width on screen: the real one once Windower has drawn it, a guess before that
@@ -240,7 +317,11 @@ end
 -- view: which tiles show (zoomed in, it follows you unless you moved it by hand)
 local function place_view()
     local n = zoom_n()
+    -- an Apollyon floor is one island of its wing's picture: zoomed out, show just that island
+    local fv = DATA[key].view
+    if fv and n >= fv[3] then n = fv[3] end
     if n >= GRID then geo.tx, geo.ty = 0, 0
+    elseif fv and n == fv[3] and not view.manual then geo.tx, geo.ty = fv[1], fv[2]
     else
         local cx, cy = view.cx, view.cy
         geo.tx = math.max(0, math.min(GRID - n, math.floor(cx / TPX - n / 2 + 0.5)))
@@ -309,7 +390,7 @@ function M.layout(again)
         local o = ui.btn[id]
         if not o then o = txt(fs, true); ui.btn[id] = o end
         o:size(fs)
-        local on = (id == 'set' and setting) or (id == 'mark' and marking)
+        local on = (id == 'set' and setting) or (id == 'mark' and marking) or (id == 'dead' and deadmode)
         o:color(on and 255 or 230, on and 210 or 230, on and 90 or 230)
         if id == 'set' then ui.setbtn = o end
         o:text(label)
@@ -350,9 +431,11 @@ function M.hint()
         h = 'Demo: made-up party. Scroll over the map to zoom.'
     elseif setting then
         h = pending and 'Now walk 20+ yalms away, and click where you are.' or 'Click the spot on the map where you are standing.'
+    elseif deadmode then
+        h = 'Click a dead end to mark it; click a red X to clear it.'
     elseif marking then
         h = 'Click the map to add a teleport there (click one of yours again to remove it).'
-    elseif not demo and not (cal.at[key] and cal.s[group(key)]) then
+    elseif not demo and not lined(key) then
         h = pending and 'Walk 20+ yalms away, click Set my spot, click where you are.'
             or 'Not lined up: click Set my spot, then where you stand.'
     elseif (tonumber(d().zoom) or 1) == 1 then
@@ -388,7 +471,7 @@ function M.draw_marks(now)
     if not (is_open and ui and geo) then return end
     -- this floor isn't lined up yet: Set my spot pulses gold until it is
     if ui.setbtn and not setting then
-        if not demo and not (cal.at[key] and cal.s[group(key)]) then
+        if not demo and not lined(key) then
             local p = 0.5 + 0.5 * math.sin(now * 4)
             ui.setbtn:color(255, 190 + math.floor(50 * p), 60 + math.floor(120 * (1 - p)))
         else
@@ -416,9 +499,19 @@ function M.draw_marks(now)
             local r = math.max(10, 8 * scale) * (1 + 0.3 * pulse)
             o:pos(math.floor(sx - r), math.floor(sy - r)); o:size(math.floor(r * 2), math.floor(r * 2))
             o:color(255, 205 + math.floor(40 * pulse), 60); o:alpha(200 + math.floor(55 * pulse)); o:show()
+            -- where it takes you, next to the ring ("-> F2"), on its own dark background
+            local lt = M.tp_label(key)
+            if lt then
+                local l = pool(ui.tpl, ri, function()
+                    return texts.new('', {pos = {x = 0, y = 0}, text = {font = 'Arial', size = 8, stroke = {width = 0}},
+                        flags = {draggable = false, bold = true}, bg = {visible = true, alpha = 210, red = 20, green = 16, blue = 8}, padding = 1})
+                end)
+                l:size(math.max(7, geo.fs - 2)); l:text(lt); l:color(255, 215, 110)
+                l:pos(math.floor(sx + r + 2), math.floor(sy - geo.fs * 0.7)); l:show()
+            elseif ui.tpl[ri] then ui.tpl[ri]:hide() end
         end
     end
-    for i = ri + 1, #ui.rings do ui.rings[i]:hide(); ui.glows[i]:hide() end
+    for i = ri + 1, #ui.rings do ui.rings[i]:hide(); ui.glows[i]:hide(); if ui.tpl[i] then ui.tpl[i]:hide() end end
     local ai = 0
     for _, p in ipairs(info.arr) do
         local cx, cy = to_crop(p[1], p[2])
@@ -432,6 +525,67 @@ function M.draw_marks(now)
         end
     end
     for i = ai + 1, #ui.arr do ui.arr[i]:hide() end
+
+    -- the chest at the top of the tower (beyond the edge of the drawn floor)
+    local ci0 = 0
+    for _, p in ipairs(info.chest or {}) do
+        local cx, cy = to_crop(p[1], p[2])
+        if shown(cx, cy) then
+            ci0 = ci0 + 1
+            local o = pool(ui.chest, ci0 * 2 - 1, function() return pic(windower.addon_path .. 'images/chest/00.png') end)
+            local r = math.max(10, 9 * scale)
+            local sx, sy = crop_to_screen(cx, cy)
+            o:pos(math.floor(sx - r), math.floor(sy - r * 1.3)); o:size(math.floor(r * 2), math.floor(r * 2)); o:show()
+            local l = pool(ui.chest, ci0 * 2, function()
+                return texts.new('', {pos = {x = 0, y = 0}, text = {font = 'Arial', size = 8, stroke = {width = 0}},
+                    flags = {draggable = false, bold = true}, bg = {visible = true, alpha = 210, red = 20, green = 16, blue = 8}, padding = 1})
+            end)
+            l:size(math.max(7, geo.fs - 2)); l:text('Chest'); l:color(255, 215, 110)
+            l:pos(math.floor(sx + r + 2), math.floor(sy - geo.fs * 0.7)); l:show()
+        end
+    end
+    for i = ci0 * 2 + 1, #ui.chest do ui.chest[i]:hide() end
+
+    -- the ??? (and the monster that drops it) once LimbusScout has seen it: a pulsing purple ring
+    local qi = 0
+    local qlist = demo and {{x = 0, y = 0, demo = true}} or (ctx.qqq and ctx.qqq() or {})
+    for _, q in ipairs(qlist) do
+        local cx, cy
+        if q.demo then cx, cy = to_crop(DATA[key].crop[1] + DATA[key].crop[3] * 0.62, DATA[key].crop[2] + DATA[key].crop[3] * 0.4)
+        else cx, cy = game_to_crop(q.x, q.y) end
+        if cx and shown(cx, cy) then
+            qi = qi + 1
+            local pulse = 0.5 + 0.5 * math.sin(now * 6)
+            local o = pool(ui.qq, qi * 2 - 1, function() return pic(DIR .. 'ring.png') end)
+            local r = math.max(8, 7 * scale) * (1 + 0.35 * pulse)
+            local sx, sy = crop_to_screen(cx, cy)
+            o:pos(math.floor(sx - r), math.floor(sy - r)); o:size(math.floor(r * 2), math.floor(r * 2))
+            o:color(220, 90 + math.floor(60 * pulse), 255); o:alpha(190 + math.floor(65 * pulse)); o:show()
+            local l = pool(ui.qq, qi * 2, function()
+                return texts.new('', {pos = {x = 0, y = 0}, text = {font = 'Arial', size = 8, stroke = {width = 0}},
+                    flags = {draggable = false, bold = true}, bg = {visible = true, alpha = 210, red = 30, green = 10, blue = 40}, padding = 1})
+            end)
+            l:size(math.max(7, geo.fs - 2)); l:text(q.label or '???'); l:color(235, 170, 255)
+            l:pos(math.floor(sx + r + 2), math.floor(sy - geo.fs * 0.7)); l:show()
+        end
+    end
+    for i = qi * 2 + 1, #ui.qq do ui.qq[i]:hide() end
+
+    -- dead ends: yours in bright red, the ones the map suggests (not yet checked) faint
+    local di0 = 0
+    for _, d in ipairs(M.dead_list(key)) do
+        local cx, cy = to_crop(d[1], d[2])
+        if shown(cx, cy) then
+            di0 = di0 + 1
+            local o = pool(ui.dead, di0, function() return pic(DIR .. 'x.png') end)
+            local r = math.max(6, 5 * scale)
+            local sx, sy = crop_to_screen(cx, cy)
+            o:pos(math.floor(sx - r), math.floor(sy - r)); o:size(math.floor(r * 2), math.floor(r * 2))
+            if d.sure then o:color(235, 40, 40); o:alpha(255) else o:color(255, 120, 120); o:alpha(110) end
+            o:show()
+        end
+    end
+    for i = di0 + 1, #ui.dead do ui.dead[i]:hide() end
 
     -- you and your party
     local people = {}
@@ -460,7 +614,9 @@ function M.draw_marks(now)
     local di = 0
     local fsl = math.max(7, geo.fs - 2)
     for _, p in ipairs(people) do
-        if shown(p.cx, p.cy) then
+        local px, py = crop_to_screen(p.cx, p.cy)
+        local inside = px >= geo.mx and py >= geo.my and px <= geo.mx + geo.ms and py <= geo.my + geo.ms
+        if shown(p.cx, p.cy) and inside then
             di = di + 1
             local o = pool(ui.dots, di, function() return pic(DIR .. 'dot.png') end)
             local r = p.me and math.max(6, geo.fs * 0.6) or math.max(5, geo.fs * 0.45)
@@ -475,6 +631,41 @@ function M.draw_marks(now)
         end
     end
     for i = di + 1, #ui.dots do ui.dots[i]:hide(); ui.labels[i]:hide() end
+
+    -- a line from you to the nearest ??? while it's close (within 60 yalms), dots marching toward it
+    local li = 0
+    local me_g = windower.ffxi.get_mob_by_target('me')
+    if me and me_g and not demo then
+        local best, bd
+        for _, q in ipairs(ctx.qqq and ctx.qqq() or {}) do
+            local dd = math.sqrt((q.x - me_g.x) ^ 2 + (q.y - me_g.y) ^ 2)
+            if dd < 60 and (not bd or dd < bd) then best, bd = q, dd end
+        end
+        local qx, qy
+        if best then qx, qy = game_to_crop(best.x, best.y) end
+        if qx then
+            local ax, ay = crop_to_screen(me.cx, me.cy)
+            local bx, by = crop_to_screen(qx, qy)
+            local len = math.sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
+            local step = math.max(6, geo.fs * 0.8)
+            local phase = (now * 2) % 1
+            local n = math.floor(len / step)
+            for i = 1, math.min(n, 120) do
+                local t = (i - 1 + phase) * step / len
+                if t < 1 then
+                    local x, y = ax + (bx - ax) * t, ay + (by - ay) * t
+                    if x >= geo.mx and y >= geo.my and x <= geo.mx + geo.ms and y <= geo.my + geo.ms then
+                        li = li + 1
+                        local o = pool(ui.qline, li, function() return pic(DIR .. 'dot.png') end)
+                        local r = math.max(2, geo.fs * 0.2)
+                        o:pos(math.floor(x - r), math.floor(y - r)); o:size(math.floor(r * 2), math.floor(r * 2))
+                        o:color(225, 130, 255); o:alpha(230); o:show()
+                    end
+                end
+            end
+        end
+    end
+    for i = li + 1, #ui.qline do ui.qline[i]:hide() end
 end
 
 ---------------------------------------------------------------- open / close / floors
@@ -509,6 +700,7 @@ end
 
 function M.close()
     is_open, setting, marking, pending, drag, pan = false, false, false, nil, nil, nil
+    deadmode = false
     demo = false
     destroy()
     geo = nil
@@ -519,6 +711,16 @@ function M.toggle(dm)
 end
 
 function M.is_open() return is_open end
+
+-- what a floor's teleport leads to: the next floor up ("-> F2"), or just "Teleport" where that
+-- isn't known (the top floors, Central B1, the entrance, Apollyon)
+function M.tp_label(k)
+    if not k or k == 'TENT' or k == 'TCB1' or k:sub(1, 1) ~= 'T' then return 'Teleport' end
+    local f = tonumber(k:match('(%d)$'))
+    local top = k:sub(1, 2) == 'TC' and 3 or 4
+    if f and f < top then return ('-> F%d'):format(f + 1) end
+    return 'Teleport'
+end
 
 -- the floor you're on (map key, e.g. 'TN2' or 'TENT'), from the game's floor name or where you stand
 function M.where() return auto_key() end
@@ -550,7 +752,59 @@ end
 -- (your //ls main, or the first of your characters by name), so they don't all write at once.
 local AUTO = {last = nil, arrive = nil, pts = {}}
 
+-- Apollyon's islands were drawn by hand (the game has no map there), each its own size and turned its
+-- own way. So each floor is worked out from the spots you gave it (teleport pads, Set my spot clicks):
+-- two spots 15+ yalms apart give its scale, turn and position; one spot just places it (scale borrowed).
+local function fit_floor(c, k)
+    local list = c.raw and c.raw[k] or {}
+    if #list == 0 then return 'none' end
+    local n = #list
+    local zx, zy, wx, wy = 0, 0, 0, 0
+    for _, p in ipairs(list) do zx, zy, wx, wy = zx + p[3], zy - p[4], wx + p[1], wy + p[2] end
+    zx, zy, wx, wy = zx / n, zy / n, wx / n, wy / n
+    local nr, ni, den, spread = 0, 0, 0, 0
+    for _, p in ipairs(list) do
+        local ax, ay = p[3] - zx, -p[4] - zy
+        local bx, by = p[1] - wx, p[2] - wy
+        nr = nr + bx * ax + by * ay           -- (b) * conj(a)
+        ni = ni + by * ax - bx * ay
+        den = den + ax * ax + ay * ay
+        spread = math.max(spread, math.sqrt(ax * ax + ay * ay))
+    end
+    if n >= 2 and spread >= 7.5 and den > 0 then
+        local ar, ai = nr / den, ni / den
+        local sc, r = math.sqrt(ar * ar + ai * ai), math.atan2(ai, ar)
+        if sc > 0.05 and sc < 8 then
+            c.at[k] = {ox = wx - (ar * zx - ai * zy), oy = wy - (ai * zx + ar * zy), s = sc, r = r}
+            return 'fit'
+        end
+    end
+    local p = list[#list]
+    local bs = c.s and c.s[group(k)] or stand_in(group(k)) or 1
+    c.at[k] = {ox = p[1] - bs * p[3], oy = p[2] + bs * p[4], borrowed = true}
+    return 'one'
+end
+local function add_spot(c, k, mx, my, gx, gy)
+    c.raw = c.raw or {}
+    local list = c.raw[k] or {}
+    for _, p in ipairs(list) do if math.abs(p[3] - gx) < 3 and math.abs(p[4] - gy) < 3 then return end end
+    list[#list + 1] = {math.floor(mx + 0.5), math.floor(my + 0.5), math.floor(gx * 10 + 0.5) / 10, math.floor(gy * 10 + 0.5) / 10}
+    while #list > 6 do table.remove(list, 1) end
+    c.raw[k] = list
+end
+
 local function add_point(k, mx, my, gx, gy)
+    if not demo and k and DATA[k] and DATA[k].wing and ctx.writer() then
+        if not WING.sure and not lined(k) then return end
+        -- not on that floor's island (only judged once the floor has its own scale): some other place
+        local a = cal.at[k]
+        if a and a.s and not on_floor(k, gx, gy) then return end
+        local how
+        change(function(c) add_spot(c, k, mx, my, gx, gy); how = fit_floor(c, k) end)
+        if how == 'fit' then ctx.msg(DATA[k].name .. ' lined up by itself.') end
+        if is_open then M.layout(); M.draw_marks(os.clock()) end
+        return
+    end
     if demo or not k or not DATA[k] or not ctx.writer() then return end
     local g = group(k)
     local list = AUTO.pts[k] or {}
@@ -570,18 +824,18 @@ local function add_point(k, mx, my, gx, gy)
     end
     -- no scale for this kind yet: borrow the towers' (the maps are drawn alike) for Central and the entrance
     local borrowed = false
-    if not s and (g == 'TC' or g == 'TENT') and cal.s.T then s, borrowed = cal.s.T, true end
+    if not s and stand_in(g) then s, borrowed = stand_in(g), true end
     if not s then return end
-    if cal.at[k] and cal.s[g] and not cal.at[k].auto then return end   -- you lined it up yourself: keep yours
+    if cal.at[AT(k)] and cal.s[g] and not cal.at[AT(k)].auto then return end   -- you lined it up yourself: keep yours
     local ox, oy = 0, 0
-    for _, p in ipairs(list) do ox = ox + (p.mx - s * p.gx); oy = oy + (p.my + s * p.gy) end
+    for _, p in ipairs(list) do local px, py = offsets(k, s, p.mx, p.my, p.gx, p.gy); ox = ox + px; oy = oy + py end
     ox, oy = ox / #list, oy / #list
     change(function(c)
         if measured or (not c.s[g] and not borrowed) then
             c.s[g] = s
             if c.borrowed then c.borrowed[g] = nil end
         end
-        c.at[k] = {ox = ox, oy = oy, auto = true, borrowed = borrowed or nil}
+        c.at[AT(k)] = {ox = ox, oy = oy, auto = true, borrowed = borrowed or nil}
     end)
     AUTO.told = AUTO.told or {}
     if not AUTO.told[k] then
@@ -631,14 +885,14 @@ end
 ---------------------------------------------------------------- the mini map (left of LimbusScout's full grid)
 -- A zoomed-in view of your floor: 3x3 of the map's 6x6 pieces around you (or around the
 -- teleport if the floor isn't lined up yet), the teleports, you and your party.
-local MINI = {on = false, tiles = {}, rings = {}, dots = {}, key = nil}
+local MINI = {on = false, tiles = {}, rings = {}, dots = {}, line = {}, key = nil}
 local MINI_N = 3
 
 function M.mini(x, y, size, gen)
     -- the bar made new pieces (drawn after, so on top of ours): make ours again so they're on top
     if gen and gen ~= MINI.gen then
         MINI.gen = gen
-        for _, list in ipairs({MINI.tiles, MINI.rings, MINI.dots}) do
+        for _, list in ipairs({MINI.tiles, MINI.rings, MINI.dots, MINI.line}) do
             for k, o in pairs(list) do o:destroy(); list[k] = nil end
         end
         if MINI.back then MINI.back:destroy(); MINI.back = nil end
@@ -651,7 +905,7 @@ end
 function M.mini_off()
     if not MINI.on then return end
     MINI.on = false
-    for _, list in ipairs({MINI.tiles, MINI.rings, MINI.dots}) do for _, o in pairs(list) do o:hide() end end
+    for _, list in ipairs({MINI.tiles, MINI.rings, MINI.dots, MINI.line}) do for _, o in pairs(list) do o:hide() end end
     if MINI.label then MINI.label:hide() end
     if MINI.back then MINI.back:hide() end
 end
@@ -731,6 +985,21 @@ local function draw_mini(now)
             o:color(255, 205 + math.floor(40 * pulse), 60); o:alpha(200 + math.floor(55 * pulse)); o:show()
         end
     end
+    if not dm then
+        for _, q in ipairs(ctx.qqq and ctx.qqq() or {}) do
+            local qx, qy = game_to_crop(q.x, q.y)
+            local sx, sy
+            if qx then sx, sy = at(qx, qy) end
+            if sx then
+                ri = ri + 1
+                local o = MINI.rings[ri]
+                if not o then o = pic(DIR .. 'ring.png'); MINI.rings[ri] = o end
+                local r = math.max(6, S / 20) * (1 + 0.35 * pulse)
+                o:pos(math.floor(sx - r), math.floor(sy - r)); o:size(math.floor(r * 2), math.floor(r * 2))
+                o:color(220, 90 + math.floor(60 * pulse), 255); o:alpha(200 + math.floor(55 * pulse)); o:show()
+            end
+        end
+    end
     for i = ri + 1, #MINI.rings do MINI.rings[i]:hide() end
     local di = 0
     for _, p in ipairs(people) do
@@ -746,6 +1015,38 @@ local function draw_mini(now)
         end
     end
     for i = di + 1, #MINI.dots do MINI.dots[i]:hide() end
+    -- the line to a ??? that's close
+    local li = 0
+    local me_g = windower.ffxi.get_mob_by_target('me')
+    if me and me_g and not dm then
+        local best, bd
+        for _, q in ipairs(ctx.qqq and ctx.qqq() or {}) do
+            local dd = math.sqrt((q.x - me_g.x) ^ 2 + (q.y - me_g.y) ^ 2)
+            if dd < 60 and (not bd or dd < bd) then best, bd = q, dd end
+        end
+        local qx, qy
+        if best then qx, qy = game_to_crop(best.x, best.y) end
+        if qx then
+            local ax, ay = MINI.x + (me.cx - tx * TPX) * sc, MINI.y + (me.cy - ty * TPX) * sc
+            local bx, by = MINI.x + (qx - tx * TPX) * sc, MINI.y + (qy - ty * TPX) * sc
+            local len = math.sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
+            local step = math.max(5, S / 30)
+            local phase = (now * 2) % 1
+            for i = 1, math.min(math.floor(len / step), 80) do
+                local t = (i - 1 + phase) * step / len
+                local x, y = ax + (bx - ax) * t, ay + (by - ay) * t
+                if t < 1 and x >= MINI.x and y >= MINI.y and x <= MINI.x + S and y <= MINI.y + S then
+                    li = li + 1
+                    local o = MINI.line[li]
+                    if not o then o = pic(DIR .. 'dot.png'); MINI.line[li] = o end
+                    local r = math.max(2, S / 70)
+                    o:pos(math.floor(x - r), math.floor(y - r)); o:size(math.floor(r * 2), math.floor(r * 2))
+                    o:color(225, 130, 255); o:alpha(230); o:show()
+                end
+            end
+        end
+    end
+    for i = li + 1, #MINI.line do MINI.line[i]:hide() end
     -- the floor's name along the bottom
     if not MINI.label then
         MINI.label = texts.new('', {pos = {x = 0, y = 0}, text = {font = 'Arial', size = 8, stroke = {width = 1, alpha = 220}},
@@ -780,6 +1081,49 @@ function M.tick(now)
 end
 
 ---------------------------------------------------------------- set my spot / add a teleport
+-- dead ends on a map: the ones you marked (sure) and the suggested ones you haven't cleared
+function M.dead_list(k)
+    local out = {}
+    local no = cal.nodead and cal.nodead[k] or {}
+    local function cleared(p) for _, q in ipairs(no) do if math.abs(q[1] - p[1]) <= 3 and math.abs(q[2] - p[2]) <= 3 then return true end end end
+    for _, p in ipairs(cal.dead and cal.dead[k] or {}) do out[#out + 1] = {p[1], p[2], sure = true} end
+    for _, p in ipairs(DEAD[k] or {}) do
+        local dup = false
+        for _, q in ipairs(out) do if math.abs(q[1] - p[1]) <= 3 and math.abs(q[2] - p[2]) <= 3 then dup = true end end
+        if not dup and not cleared(p) then out[#out + 1] = {p[1], p[2], sure = false} end
+    end
+    return out
+end
+
+-- click on the map in dead-end mode: a faint suggestion becomes yours, one of yours is cleared,
+-- anywhere else gets a new one
+function M.dead_here(sx, sy)
+    local cx, cy = screen_to_crop(sx, sy)
+    local mx, my = from_crop(cx, cy)
+    local best, bd
+    for _, d in ipairs(M.dead_list(key)) do
+        local px, py = crop_to_screen(to_crop(d[1], d[2]))
+        local d2 = (px - sx) ^ 2 + (py - sy) ^ 2
+        if d2 < 14 * 14 and (not bd or d2 < bd) then best, bd = d, d2 end
+    end
+    change(function(c)
+        c.dead = c.dead or {}; c.nodead = c.nodead or {}
+        local mine = c.dead[key] or {}
+        if best and best.sure then
+            for i, p in ipairs(mine) do if p[1] == best[1] and p[2] == best[2] then table.remove(mine, i); break end end
+            local no = c.nodead[key] or {}
+            no[#no + 1] = {best[1], best[2]}            -- and don't suggest it again
+            c.nodead[key] = no
+        elseif best then
+            mine[#mine + 1] = {best[1], best[2]}
+        else
+            mine[#mine + 1] = {math.floor(mx + 0.5), math.floor(my + 0.5)}
+        end
+        c.dead[key] = #mine > 0 and mine or nil
+    end)
+    M.draw_marks(os.clock())
+end
+
 local function set_here(sx, sy)
     local me = windower.ffxi.get_mob_by_target('me')
     if not me then return end
@@ -797,15 +1141,40 @@ local function set_here(sx, sy)
         end
     end
     if best then mx, my = best[1], best[2] end
+    -- keep the spot you clicked and where you stood (the last few per floor): with two of them on
+    -- one floor the map's scale and which way it faces can be worked out exactly
+    change(function(c)
+        c.raw = c.raw or {}
+        local list = c.raw[key] or {}
+        list[#list + 1] = {math.floor(mx + 0.5), math.floor(my + 0.5), math.floor(me.x * 10 + 0.5) / 10, math.floor(me.y * 10 + 0.5) / 10}
+        while #list > 6 do table.remove(list, 1) end
+        c.raw[key] = list
+    end)
+    if DATA[key].wing then
+        local how
+        change(function(c) how = fit_floor(c, key) end)
+        if how == 'fit' then ctx.msg(DATA[key].name .. ' lined up (scale and turn from your spots). Another spot far away makes it even closer.')
+        else ctx.msg('Got it - you show on the map now, roughly. Walk 20+ yalms away (the tip of an arm is easiest), Set my spot again and click where you are.') end
+        pending, setting = nil, false
+        M.layout(); M.draw_marks(os.clock())
+        return
+    end
     local g = group(key)
     local s = cal.s[g]
     if s then
-        change(function(c) c.at[key] = {ox = mx - s * me.x, oy = my + s * me.y} end)
+        local ox, oy = offsets(key, s, mx, my, me.x, me.y)
+        change(function(c) c.at[AT(key)] = {ox = ox, oy = oy} end)
         setting = false
         ctx.msg(DATA[key].name .. ' lined up.')
     elseif not pending or pending.key ~= key then
         pending = {key = key, mx = mx, my = my, x = me.x, y = me.y}
-        ctx.msg('Got it. Now walk 20+ yalms away on this floor, click Set my spot again and click where you are.')
+        -- show you right away with a stand-in scale; the second click measures the real one
+        local bs = stand_in(g)
+        if bs then
+            local ox, oy = offsets(key, bs, mx, my, me.x, me.y)
+            change(function(c) c.at[AT(key)] = {ox = ox, oy = oy, borrowed = true} end)
+        end
+        ctx.msg('Got it - you show on the map now, roughly. For an exact fit walk 20+ yalms away on this floor, click Set my spot again and click where you are.')
         setting = false
     else
         local dg = math.sqrt((me.x - pending.x) ^ 2 + (me.y - pending.y) ^ 2)
@@ -814,7 +1183,8 @@ local function set_here(sx, sy)
             ctx.msg('Too close to the first spot - walk further away and try again.')
         else
             local ns = dp / dg
-            change(function(c) c.s[g] = ns; c.at[key] = {ox = mx - ns * me.x, oy = my + ns * me.y} end)
+            local nox, noy = offsets(key, ns, mx, my, me.x, me.y)
+            change(function(c) c.s[g] = ns; c.at[AT(key)] = {ox = nox, oy = noy}; if c.borrowed then c.borrowed[g] = nil end end)
             pending = nil
             ctx.msg(('%s lined up. Floors of the same kind need one click each now.'):format(DATA[key].name))
         end
@@ -845,6 +1215,12 @@ end
 local function zoom_by(dz, sx, sy)
     local dd = d()
     local z = math.max(1, math.min(#ZOOM, (tonumber(dd.zoom) or 1) + dz))
+    -- an Apollyon floor already starts zoomed onto its island: skip the steps that look the same
+    local fv = DATA[key].view
+    if fv then
+        while z > 1 and z < #ZOOM and ZOOM[z] >= fv[3] and dz > 0 do z = z + 1 end
+        if ZOOM[z] >= fv[3] then z = dz > 0 and (tonumber(dd.zoom) or 1) or 1 end
+    end
     if z == (tonumber(dd.zoom) or 1) then return end
     if sx then view.cx, view.cy = screen_to_crop(sx, sy); view.manual = true
     else view.cx, view.cy = (geo.tx + geo.n / 2) * TPX, (geo.ty + geo.n / 2) * TPX end
@@ -889,13 +1265,15 @@ function M.mouse(t, x, y, delta, blocked)
                 elseif b.id == 'zout' then zoom_by(-1)
                 elseif b.id == 'close' then M.close()
                 elseif b.id == 'set' then
-                    if demo then ctx.msg('Not in demo mode.') else setting = not setting; marking = false; M.layout() end
-                elseif b.id == 'mark' then marking = not marking; setting = false; M.layout() end
+                    if demo then ctx.msg('Not in demo mode.') else setting = not setting; marking = false; deadmode = false; M.layout() end
+                elseif b.id == 'mark' then marking = not marking; setting = false; deadmode = false; M.layout()
+                elseif b.id == 'dead' then deadmode = not deadmode; setting = false; marking = false; M.layout() end
                 return true
             end
         end
         if on_map and setting then set_here(x, y); return true end
         if on_map and marking then mark_here(x, y); return true end
+        if on_map and deadmode then M.dead_here(x, y); return true end
         if on_map and geo.n < GRID then
             pan = {x = x, y = y, cx = (geo.tx + geo.n / 2) * TPX, cy = (geo.ty + geo.n / 2) * TPX, up = 2}
         else
@@ -945,7 +1323,7 @@ end
 -- //ls map reset [all]: forget this floor's line-up (or all of them)
 function M.forget(all)
     change(function(c)
-        if all then c.s, c.at = {}, {} elseif key then c.at[key] = nil end
+        if all then c.s, c.at = {}, {} elseif key then c.at[AT(key)] = nil; if c.raw then c.raw[key] = nil end end
     end)
     pending = nil
     if is_open then M.layout() end
@@ -960,6 +1338,8 @@ function M.init(c)
     ctx = c
     DIR = windower.addon_path .. 'images/maps/'
     DATA = dofile(windower.addon_path .. 'lsmapdata.lua')
+    local okd, dd = pcall(dofile, windower.addon_path .. 'lsmapdead.lua')
+    DEAD = okd and type(dd) == 'table' and dd or {}
     local ok, m = pcall(dofile, windower.addon_path .. 'lsmapmask.lua')
     MASK = ok and type(m) == 'table' and m or {}
     load_cal()

@@ -58,7 +58,8 @@ The wyvern pictures are included and work straight away. To use your own, replac
 
 A compact bar for Temenos and Apollyon: how many more times you may collect data this week (3/5), one square per floor data card (solid green once every character has it, yellow while only some do; point at one to see who's missing it), a gold frame around the tower or sector you're in, each character's card count, live data bar and matter, and your Units. Double-click it for the full grid with the card icons and a mini map of your floor. Once everyone has every card, or while you hold an unused Code, it pulses gold and the coffer appears.
 
-- `//ls map`: a map of the floor you're on (Remapster's maps from BG Wiki) that follows you between floors, with the teleports pulsing gold, you and your party by name, scroll to zoom and hold the right button to move around
+- `//ls map`: a map of the floor you're on (Remapster's maps from BG Wiki) that follows you between floors, with the teleports pulsing gold, you and your party by name and the ??? once it's been seen, scroll to zoom and hold the right button to move around. Every Temenos and Apollyon floor comes lined up
+- `//ls tline`: an in-game line from you to a ??? within 50 yalms (drawn with the TargetLines renderer by MogSafe, bundled)
 - `//ls disengage`: stop attacking on every character the moment the last one gets this floor's card (off by default)
 
 - When a ??? loads near you, a card shows the distance and direction and pulses gold, faster as you get closer. It lists who still needs this week's Temenos / Apollyon Code; once everyone has it you just get a chat line instead
@@ -68,7 +69,9 @@ A compact bar for Temenos and Apollyon: how many more times you may collect data
 
 ![The map](previews/limbusscout_map2.gif) ![The ??? card](previews/limbusscout_qqq.gif)
 
-Commands: `//ls map` · `//ls disengage` · `//ls go` · `//ls target` · `//ls code` · `//ls bar` · `//ls theme <name>|next|prev` · `//ls floors <part> <n>` · `//ls demo` · the full list is in the [addon README](addons/LimbusScout/README.md). [Download](downloads/LimbusScout.zip)
+![The line to the ???](previews/limbusscout_qqq_line.gif)
+
+Commands: `//ls map` · `//ls tline` · `//ls disengage` · `//ls bonus` · `//ls go` · `//ls target` · `//ls code` · `//ls bar` · `//ls theme <name>|next|prev` · `//ls floors <part> <n>` · `//ls demo` · the full list is in the [addon README](addons/LimbusScout/README.md). [Download](downloads/LimbusScout.zip)
 
 ---
 
@@ -250,5 +253,5 @@ All of the original commands still work, see the addon's [README](addons/XivPart
 - **Terms of service:** like all Windower addons, these are against Square Enix's terms of service in principle. LimbusTarget changes your target and can disengage on its own, Hoxne equips and uses the Ampulla on its own, PeculiarFoes sets and removes Records of Eminence objectives (the same request the RoE menu sends), and InvSpacePlus drops, moves and sorts items when you ask it to (the same requests the item menus send). Use them at your own risk.
 - **Built with AI help:** written with Claude and tested on my own multibox setup. Bug reports are welcome in the Issues tab.
 - **Licence:** LimbusTarget and Draylo's additions are BSD 3-Clause (see [`LICENSE`](LICENSE)). AddonManager (Byrth's plugin_manager), WyvHUD (Nalfey), Reraise (DTR), TreasurePool and InvSpacePlus (Kenshi), Skillchains (Ivaar) and XivParty (Tylas) keep their original authors' licences, which are in their files.
-- **Credits:** thanks to Byrth (plugin_manager), Nalfey, DTR, Kenshi, Ivaar and Nsane (Skillchains), Tylas (XivParty), Key (Bars, the idea for party actions), Rubenator (icon_extractor), LandSandBoat and BG-Wiki (PeculiarFoes' footprint positions, objective names and routes; InvSpacePlus' sell prices), Remapster (LimbusScout's floor maps, via BG Wiki) and the Windower team.
+- **Credits:** thanks to Byrth (plugin_manager), Nalfey, DTR, Kenshi, Ivaar and Nsane (Skillchains), Tylas (XivParty), Key (Bars, the idea for party actions), Rubenator (icon_extractor), LandSandBoat and BG-Wiki (PeculiarFoes' footprint positions, objective names and routes; InvSpacePlus' sell prices), Remapster (LimbusScout's floor maps, via BG Wiki), MogSafe and Broguypal (TargetLines and SceneHook, LimbusScout's in-game line to the ???) and the Windower team.
 - **Item icons:** Reraise and TreasurePool pull icons from your own game files the first time they're needed. Skillchains is the exception: it includes weapon skill icons and effect frames rendered from the game files.
