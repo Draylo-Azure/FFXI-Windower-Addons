@@ -1,19 +1,20 @@
 -- lsmapdata.lua - generated. Per floor: the picture it uses (images/maps/<img>/), the part of the
 -- 512x512 BG Wiki map that is shown (x, y, size), and its teleports (teal pads) and arrival
--- markers, in map pixels. Maps: Remapster, BG Wiki (bg-wiki.com), used with credit.
+-- markers, in map pixels. Tower floors: the teal pad on the map is where you arrive, the
+-- grey one is the teleport you leave from (checked in game). Maps: Remapster, BG Wiki (bg-wiki.com), used with credit.
 return {
-    TN1 = {img = 'T1', zone = 'Temenos', name = 'North Tower F1', crop = {144, 152, 228}, tp = {{228, 344}}, arr = {{285, 347}}},
-    TN2 = {img = 'T2', zone = 'Temenos', name = 'North Tower F2', crop = {144, 152, 228}, tp = {{285, 357}}, arr = {{229, 358}}},
-    TN3 = {img = 'T3', zone = 'Temenos', name = 'North Tower F3', crop = {144, 152, 228}, tp = {{227, 307}}, arr = {{284, 309}}},
-    TN4 = {img = 'T4', zone = 'Temenos', name = 'North Tower F4', crop = {144, 152, 228}, tp = {{284, 315}}, arr = {{228, 317}}},
-    TW1 = {img = 'T1', zone = 'Temenos', name = 'West Tower F1', crop = {144, 152, 228}, tp = {{228, 344}}, arr = {{285, 347}}},
-    TW2 = {img = 'T2', zone = 'Temenos', name = 'West Tower F2', crop = {144, 152, 228}, tp = {{285, 357}}, arr = {{229, 358}}},
-    TW3 = {img = 'T3', zone = 'Temenos', name = 'West Tower F3', crop = {144, 152, 228}, tp = {{227, 307}}, arr = {{284, 309}}},
-    TW4 = {img = 'T4', zone = 'Temenos', name = 'West Tower F4', crop = {144, 152, 228}, tp = {{284, 315}}, arr = {{228, 317}}},
-    TE1 = {img = 'T1', zone = 'Temenos', name = 'East Tower F1', crop = {144, 152, 228}, tp = {{228, 344}}, arr = {{285, 347}}},
-    TE2 = {img = 'T2', zone = 'Temenos', name = 'East Tower F2', crop = {144, 152, 228}, tp = {{285, 357}}, arr = {{229, 358}}},
-    TE3 = {img = 'T3', zone = 'Temenos', name = 'East Tower F3', crop = {144, 152, 228}, tp = {{227, 307}}, arr = {{284, 309}}},
-    TE4 = {img = 'T4', zone = 'Temenos', name = 'East Tower F4', crop = {144, 152, 228}, tp = {{284, 315}}, arr = {{228, 317}}},
+    TN1 = {img = 'T1', zone = 'Temenos', name = 'North Tower F1', crop = {144, 152, 228}, tp = {{285, 347}}, arr = {{228, 344}}},
+    TN2 = {img = 'T2', zone = 'Temenos', name = 'North Tower F2', crop = {144, 152, 228}, tp = {{229, 358}}, arr = {{285, 357}}},
+    TN3 = {img = 'T3', zone = 'Temenos', name = 'North Tower F3', crop = {144, 152, 228}, tp = {{284, 309}}, arr = {{227, 307}}},
+    TN4 = {img = 'T4', zone = 'Temenos', name = 'North Tower F4', crop = {144, 152, 228}, tp = {{228, 317}}, arr = {{284, 315}}},
+    TW1 = {img = 'T1', zone = 'Temenos', name = 'West Tower F1', crop = {144, 152, 228}, tp = {{285, 347}}, arr = {{228, 344}}},
+    TW2 = {img = 'T2', zone = 'Temenos', name = 'West Tower F2', crop = {144, 152, 228}, tp = {{229, 358}}, arr = {{285, 357}}},
+    TW3 = {img = 'T3', zone = 'Temenos', name = 'West Tower F3', crop = {144, 152, 228}, tp = {{284, 309}}, arr = {{227, 307}}},
+    TW4 = {img = 'T4', zone = 'Temenos', name = 'West Tower F4', crop = {144, 152, 228}, tp = {{228, 317}}, arr = {{284, 315}}},
+    TE1 = {img = 'T1', zone = 'Temenos', name = 'East Tower F1', crop = {144, 152, 228}, tp = {{285, 347}}, arr = {{228, 344}}},
+    TE2 = {img = 'T2', zone = 'Temenos', name = 'East Tower F2', crop = {144, 152, 228}, tp = {{229, 358}}, arr = {{285, 357}}},
+    TE3 = {img = 'T3', zone = 'Temenos', name = 'East Tower F3', crop = {144, 152, 228}, tp = {{284, 309}}, arr = {{227, 307}}},
+    TE4 = {img = 'T4', zone = 'Temenos', name = 'East Tower F4', crop = {144, 152, 228}, tp = {{228, 317}}, arr = {{284, 315}}},
     TC1 = {img = 'TC1', zone = 'Temenos', name = 'Central Tower F1', crop = {124, 136, 264}, tp = {}, arr = {{284, 345}}},
     TC2 = {img = 'TC2', zone = 'Temenos', name = 'Central Tower F2', crop = {124, 136, 264}, tp = {}, arr = {{284, 374}}},
     TC3 = {img = 'TC3', zone = 'Temenos', name = 'Central Tower F3', crop = {124, 136, 264}, tp = {}, arr = {{234, 340}}},

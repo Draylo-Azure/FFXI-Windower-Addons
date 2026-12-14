@@ -110,17 +110,51 @@ local function key_from_name(name, zone)
     return k and DATA[k] and k or nil
 end
 
+-- Where you stand also tells the floor: every lined-up floor sits somewhere else in the zone, and
+-- lsmapmask.lua says where each map's floor is drawn. The game only names the floor during the
+-- Limbus display, so in the lobby (or right after a teleport) this is what finds it.
+local MASK = {}
+local group                 -- which kind of floor a map is (defined further down)
+local function on_floor(k, gx, gy)
+    local a = cal.at[k]
+    local info = DATA[k]
+    local rows = MASK[k]
+    if not (a and info and rows) then return false end
+    local s = cal.s[group(k)] or (a.borrowed and cal.s.T)
+    if not s then return false end
+    local mx, my = a.ox + s * gx, a.oy - s * gy
+    local c = info.crop
+    local cx, cy = (mx - c[1]) * 384 / c[3], (my - c[2]) * 384 / c[3]
+    local col, row = math.floor(cx / 8), math.floor(cy / 8)
+    if col < 0 or row < 0 or col > 47 or row > 47 then return false end
+    local hex = rows[row + 1]
+    local nib = tonumber(hex:sub(math.floor(col / 4) + 1, math.floor(col / 4) + 1), 16)
+    return math.floor(nib / 2 ^ (3 - col % 4)) % 2 == 1
+end
+
 local function auto_key()
     local z = zone_name()
     if demo then return 'TN2' end
-    return key_from_name(ctx.floor_name(), z)
+    local named = key_from_name(ctx.floor_name(), z)
+    if z ~= 'Temenos' then return named end
+    local me = windower.ffxi.get_mob_by_target('me')
+    if not me then return named end
+    local hits = {}
+    for _, k in ipairs(DATA.order[z]) do
+        if on_floor(k, me.x, me.y) then
+            if k == named then return named end            -- the game's name agrees with where you stand
+            hits[#hits + 1] = k
+        end
+    end
+    if #hits == 1 then return hits[1] end
+    return named or hits[1]
 end
 
 local function d() return ctx.data() end
 local function size() return math.max(160, math.min(800, tonumber(d().size) or 300)) end
 local function zoom_n() return ZOOM[math.max(1, math.min(#ZOOM, tonumber(d().zoom) or 1))] end
 
-local function group(k)
+group = function(k)
     if k == 'TENT' then return 'TENT' end
     if k:find('^TC') then return 'TC' end
     if k:find('^T') then return 'T' end
@@ -151,6 +185,7 @@ end
 -- a game position -> crop px, if this floor is lined up
 local function game_to_crop(x, y)
     local a, s = cal.at[key], cal.s[group(key)]
+    if a and a.borrowed and not s then s = cal.s.T end
     if not (a and s) then return nil end
     return to_crop(a.ox + s * x, a.oy - s * y)
 end
@@ -485,6 +520,9 @@ end
 
 function M.is_open() return is_open end
 
+-- the floor you're on (map key, e.g. 'TN2' or 'TENT'), from the game's floor name or where you stand
+function M.where() return auto_key() end
+
 local function step(dir)
     local z = DATA[key].zone
     local order = DATA.order[z]
@@ -520,12 +558,15 @@ local function add_point(k, mx, my, gx, gy)
     for _, p in ipairs(list) do if math.abs(p.gx - gx) < 3 and math.abs(p.gy - gy) < 3 then return end end
     list[#list + 1] = {mx = mx, my = my, gx = gx, gy = gy}
     local s = cal.s[g]
+    local measured = false
     -- two points on one floor: its scale (map pixels per yalm), if it makes sense
     if #list >= 2 then
         local a, b = list[1], list[#list]
         local dg = math.sqrt((a.gx - b.gx) ^ 2 + (a.gy - b.gy) ^ 2)
         local dp = math.sqrt((a.mx - b.mx) ^ 2 + (a.my - b.my) ^ 2)
-        if dg > 15 and dp / dg > 0.2 and dp / dg < 8 and not s then s = dp / dg end
+        if dg > 15 and dp / dg > 0.2 and dp / dg < 8 and (not s or cal.borrowed and cal.borrowed[g]) then
+            s, measured = dp / dg, true
+        end
     end
     -- no scale for this kind yet: borrow the towers' (the maps are drawn alike) for Central and the entrance
     local borrowed = false
@@ -536,8 +577,11 @@ local function add_point(k, mx, my, gx, gy)
     for _, p in ipairs(list) do ox = ox + (p.mx - s * p.gx); oy = oy + (p.my + s * p.gy) end
     ox, oy = ox / #list, oy / #list
     change(function(c)
-        if not c.s[g] then c.s[g] = s end
-        c.at[k] = {ox = ox, oy = oy, auto = true}
+        if measured or (not c.s[g] and not borrowed) then
+            c.s[g] = s
+            if c.borrowed then c.borrowed[g] = nil end
+        end
+        c.at[k] = {ox = ox, oy = oy, auto = true, borrowed = borrowed or nil}
     end)
     AUTO.told = AUTO.told or {}
     if not AUTO.told[k] then
@@ -561,7 +605,8 @@ local function watch(now)
         if jump > 25 then
             -- teleported: where you stood is the old floor's pad
             local info = last.key and DATA[last.key]
-            if info and #info.tp == 1 then add_point(last.key, info.tp[1][1], info.tp[1][2], last.x, last.y) end
+            local tp = info and (#info.tp > 0 and info.tp or cal.pads[last.key]) or {}
+            if #tp == 1 then add_point(last.key, tp[1][1], tp[1][2], last.x, last.y) end
             AUTO.arrive = {x = me.x, y = me.y, t = now, from = last.key}
         end
     end
@@ -589,7 +634,16 @@ end
 local MINI = {on = false, tiles = {}, rings = {}, dots = {}, key = nil}
 local MINI_N = 3
 
-function M.mini(x, y, size)
+function M.mini(x, y, size, gen)
+    -- the bar made new pieces (drawn after, so on top of ours): make ours again so they're on top
+    if gen and gen ~= MINI.gen then
+        MINI.gen = gen
+        for _, list in ipairs({MINI.tiles, MINI.rings, MINI.dots}) do
+            for k, o in pairs(list) do o:destroy(); list[k] = nil end
+        end
+        if MINI.back then MINI.back:destroy(); MINI.back = nil end
+        if MINI.label then MINI.label:destroy(); MINI.label = nil end
+    end
     MINI.on, MINI.x, MINI.y, MINI.s = true, math.floor(x), math.floor(y), math.floor(size)
     MINI.key, MINI.tx = nil, nil                          -- place everything again on the next frame
 end
@@ -906,6 +960,8 @@ function M.init(c)
     ctx = c
     DIR = windower.addon_path .. 'images/maps/'
     DATA = dofile(windower.addon_path .. 'lsmapdata.lua')
+    local ok, m = pcall(dofile, windower.addon_path .. 'lsmapmask.lua')
+    MASK = ok and type(m) == 'table' and m or {}
     load_cal()
 end
 

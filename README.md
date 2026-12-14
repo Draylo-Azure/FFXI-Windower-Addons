@@ -54,9 +54,9 @@ The wyvern pictures are included and work straight away. To use your own, replac
 *Based on SMN-HUD by Nalfey (BSD 3-Clause).* [Download](downloads/WyvHUD.zip)
 
 ## LimbusScout — Limbus data cards, progress bars and the ???
-![LimbusScout](previews/limbusscout_bar.gif)
+![LimbusScout](previews/limbusscout_bar3.gif)
 
-A compact bar for Temenos and Apollyon: how many more times you may collect data this week (3/5), one square per floor data card (solid green once every character has it, yellow while only some do; point at one to see who's missing it), a gold frame around the tower or sector you're in, and each character's card count and live data bar from the game's own bar. Double-click it for the full grid with the card icons and a mini map of your floor. Once everyone has every card, or while you hold an unused Code, it pulses gold and the coffer appears.
+A compact bar for Temenos and Apollyon: how many more times you may collect data this week (3/5), one square per floor data card (solid green once every character has it, yellow while only some do; point at one to see who's missing it), a gold frame around the tower or sector you're in, each character's card count, live data bar and matter, and your Units. Double-click it for the full grid with the card icons and a mini map of your floor. Once everyone has every card, or while you hold an unused Code, it pulses gold and the coffer appears.
 
 - `//ls map`: a map of the floor you're on (Remapster's maps from BG Wiki) that follows you between floors, with the teleports pulsing gold, you and your party by name, scroll to zoom and hold the right button to move around
 - `//ls disengage`: stop attacking on every character the moment the last one gets this floor's card (off by default)
@@ -66,7 +66,7 @@ A compact bar for Temenos and Apollyon: how many more times you may collect data
 - Animated Aern, Ultima, Spheroid and Omega in the corners, rendered from the game's models; 31 themes; drag anytime, Ctrl + mouse wheel to resize
 - Load it on every character: each window reports its own cards, Code and data bar to the others. `//ls main` shows it on one character only. Settings are saved per character
 
-![The map](previews/limbusscout_map.gif) ![The ??? card](previews/limbusscout_qqq.gif)
+![The map](previews/limbusscout_map2.gif) ![The ??? card](previews/limbusscout_qqq.gif)
 
 Commands: `//ls map` · `//ls disengage` · `//ls go` · `//ls target` · `//ls code` · `//ls bar` · `//ls theme <name>|next|prev` · `//ls floors <part> <n>` · `//ls demo` · the full list is in the [addon README](addons/LimbusScout/README.md). [Download](downloads/LimbusScout.zip)
 

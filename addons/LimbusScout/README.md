@@ -11,25 +11,26 @@ A compact two-line bar shows up in Temenos and Apollyon.
 - **Top line:** how many more times you may collect data this week (like 3/5, from the Operator's "You may collect data 3 more times" after a chest; 5/5 again after the weekly reset), the zone, how many cards everyone has (like 5/15), and one small square per card, grouped by tower or sector (N W E C in Temenos, NW SW NE SE in Apollyon). Solid green means everyone has it, yellow means most, dim yellow means some, and grey means nobody yet.
 - **The part you're in** (the tower or sector) gets a gold frame around its letter and squares, and it moves as you go from tower to tower. In the full grid its name turns gold.
 - **Point at a square** to see who's missing it ("West F2: missing Cairn, Faro"), or at a character for their full name, cards held, data bar and the cards they still need.
-- **Bottom line:** each character's short name, how many cards they hold, and their data bar for the floor they're on, read from the game's own bar (about an eighth per kill; it empties again when the card drops).
-- **Double-click** the bar, or click [+] / [-], to switch to the full grid and back. The full grid has the card icons, a row per character, bigger monsters, the coffer when there's a chest to open, and a zoomed-in map of your floor down the left side (`//ls minimap` turns it off). It opens centred where the compact bar was.
+- **Bottom line:** your Units on the left (Temenos or Apollyon Units), then each character's short name, how many cards they hold, their data bar for the floor they're on and how much of the zone's matter they have (Alabaster in Temenos, Murky in Apollyon, counted across all their bags), and your own matter on the right. The data bar is read from the game's own bar (about an eighth per kill; it empties again when the card drops).
+- **Double-click** the bar, or click [+] / [-], to switch to the full grid and back. The full grid has the card icons, a row per character with their matter, your Units and matter under the title, bigger monsters, the coffer when there's a chest to open, and a zoomed-in map of your floor down the left side (`//ls minimap` turns it off). It opens centred where the compact bar was.
 - The bar stays up through menus, so you can still see it while picking a floor at a teleport.
 - **Chest time:** once every character has every card, or while you hold an unused Temenos / Apollyon Code, the bar pulses gold and the Temenos Coffer appears next to the Central squares, rumbling, with "All cards", "Code" or "Code + cards" above it. When you open the real chest its lid swings open ("Opened!") (`//ls demo full` / `demo code` / `demo open` show it).
 - An animated Aern and Ultima in the Temenos corners, a Spheroid and Omega in Apollyon, rendered from the game's own models (`//ls monsters` turns them off).
 
 Card counts: Temenos North, West and East F1-4, Central F1-3; Apollyon NW 1-5, SW 1-4, NE 1-5, SE 1-4. `//ls floors <part> <n>` changes them.
 
-![The full grid](../../previews/limbusscout_fullgrid.gif)
+![The full grid](../../previews/limbusscout_fullgrid2.gif)
 
 ## The floor map (`//ls map`)
 
-![The map](../../previews/limbusscout_map.gif)
+![The map](../../previews/limbusscout_map2.gif)
 
 `//ls map` opens a map of the floor you're on, using the community maps by Remapster from BG Wiki. It follows you as you move between floors (every Temenos tower floor, Central F1-3 and B1, the entrance, and each Apollyon sector and entrance).
 
-- **Teleports** pulse in gold: that's the one to use. Grey rings mark the teleport you arrived on, which you can't use again. **[+ Teleport]** lets you add your own marker (click it again to remove it).
+- **Teleports** pulse in gold: that's the one to use. Grey rings mark where you arrive, which you can't use again. On Central, where the map doesn't draw the teleports, the ones found in game come marked. **[+ Teleport]** lets you add your own marker (click it again to remove it).
 - **Zoom:** scroll over the map, or click [-] / [+]. **Hold the right button** and drag to move around it (on a map showing the whole floor this zooms in first). A zoomed map keeps you in view.
-- **You and your party** show as dots with your names once a floor is lined up. Some floors come lined up already, and tower floors line themselves up as you go through them (each teleport up gives the pad you left from and the spot you landed on). For any other floor, click Set my spot, then click where you're standing (standing on a teleport pad and clicking the pad lines it up exactly) (the first floor of each kind needs two spots 20+ yalms apart). Line-ups are saved in `data/map_cal.lua` and shared by all your windows.
+- **You and your party** show as dots with your names once a floor is lined up. Every Temenos floor comes lined up already. Tower floors also line themselves up as you go through them (each teleport up gives the pad you left from and the spot you landed on). For any other floor, click Set my spot, then click where you're standing (standing on a teleport pad and clicking the pad lines it up exactly) (the first floor of each kind needs two spots 20+ yalms apart). Line-ups are saved in `data/map_cal.lua` and shared by all your windows.
+- The map knows which floor you're on from the game and from where you stand (in the lobby the game stops naming the floor, so it goes by your position).
 - **[<] [>]** look at another floor. If the game names a floor the map doesn't know yet, pick it once with [<] [>] and it's remembered.
 - Drag it anywhere, Ctrl + scroll to resize, Esc closes it while the mouse is over it. `//ls map demo` shows it with made-up party members.
 
@@ -78,7 +79,7 @@ Drag the bar and the card anytime; hold Ctrl and scroll over them to resize.
 
 ## Safety
 
-It only reads what the game already sends you: your bags, the things loaded around you, and the Limbus data bar. The bar and the card are display only. Auto-target and `//ls target` only move your cursor inside your own game client, like clicking the ??? yourself. `//ls go` is Windower's normal run command, the same as holding a direction key, and only runs when you type it. Auto-disengage (off unless you turn it on) types `/attack off` for you, the same as typing it yourself. As with any Windower addon, third-party tools are against SE's terms in general.
+It only reads what the game already sends you: your bags, the things loaded around you, and the Limbus data bar. For Units, the window showing the bar asks the game for your second currency page once a minute in Limbus, the same request the game makes when you open Currencies 2. The bar and the card are display only. Auto-target and `//ls target` only move your cursor inside your own game client, like clicking the ??? yourself. `//ls go` is Windower's normal run command, the same as holding a direction key, and only runs when you type it. Auto-disengage (off unless you turn it on) types `/attack off` for you, the same as typing it yourself. As with any Windower addon, third-party tools are against SE's terms in general.
 
 Settings are saved per character (`data/settings_<name>.xml`), and the windows talk only through Windower's own messages on your PC.
 

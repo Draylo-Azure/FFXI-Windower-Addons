@@ -82,7 +82,7 @@ LimbusScout on every character for their rows to show.
 
 _addon.name     = 'LimbusScout'
 _addon.author   = 'Draylo'
-_addon.version  = '1.15'
+_addon.version  = '1.16'
 _addon.commands = {'limbusscout', 'ls'}
 
 local config  = require('config')
@@ -435,6 +435,38 @@ local function send_mine(force)
 end
 
 -- icons: taken from the game's files once and kept in icons/items/<id>.bmp
+-- Units (Temenos / Apollyon) come with the game's second currency page (0x118), which it sends when
+-- asked (0x115, the same as opening Currencies 2). Matter: Alabaster (Temenos), Murky (Apollyon),
+-- counted across all of this character's bags.
+local MATTER = {Temenos = 9999, Apollyon = 10000}
+local MATTER_BAGS = {0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}
+B.units, B.matter, B.units_t, B.matter_t = {}, {}, -100, -100
+local function commas(n)
+    local s = tostring(math.floor(n))
+    local out = s:reverse():gsub('(%d%d%d)', '%1,'):reverse()
+    return (out:gsub('^,', ''))
+end
+local function count_matter(set_name)
+    local id = MATTER[set_name]
+    if not id then return nil end
+    local n = 0
+    for _, b in ipairs(MATTER_BAGS) do
+        local bag = windower.ffxi.get_items(b)
+        if type(bag) == 'table' then
+            for _, it in ipairs(bag) do
+                if type(it) == 'table' and it.id == id then n = n + (it.count or 0) end
+            end
+        end
+    end
+    return n
+end
+local function ask_units()
+    local ok = pcall(function() packets.inject(packets.new('outgoing', 0x115, {})) end)
+    if not ok then
+        windower.packets.inject_outgoing(0x115, string.char(0x15, 0x03, 0, 0))
+    end
+end
+
 local function icon_for(id)
     if B.icons[id] ~= nil then return B.icons[id] or nil end
     local p = ICON_DIR .. id .. '.bmp'
@@ -490,7 +522,7 @@ local function current()
         for i, n in ipairs(DEMO_NAMES) do
             local ids = {}
             for id = 9956, 9998 do if B.demo == 'full' or id % 3 == 0 or (id * 7 + i * 13) % 10 < 6 then ids[id] = true end end
-            chars[#chars + 1] = {name = n, ids = ids, pct = math.floor((os.clock() * 6 + i * 23) % 101)}
+            chars[#chars + 1] = {name = n, ids = ids, pct = math.floor((os.clock() * 6 + i * 23) % 101), mat = (i * 7) % 23}
         end
     else
         local me, zone, now = my_name(), my_zone(), os.clock()
@@ -501,8 +533,11 @@ local function current()
         end
         table.sort(chars, function(a, b) return a.name < b.name end)
         for _, c in ipairs(chars) do
-            if c.name == me then c.pct = B.my_pct
-            else local pg = B.prog[c.name]; c.pct = pg and now - pg.t < 120 and pg.pct or nil end
+            if c.name == me then c.pct = B.my_pct; c.mat = B.matter[set_name]
+            else
+                local pg = B.prog[c.name]; c.pct = pg and now - pg.t < 120 and pg.pct or nil
+                local pm = B.peer_mat and B.peer_mat[c.name]; c.mat = pm and pm[set_name]
+            end
         end
     end
     short_names(chars)
@@ -558,6 +593,9 @@ local function build(set_name, chars)
     for k, list in ipairs(MONSTERS[set_name]) do ui.spr[k] = {names = list, img = keep(picture())} end
     ui.title = keep(label(math.max(7, fs + 2)))
     ui.sub = keep(label(math.max(6, fs - 1)))
+    ui.uf = keep(label(math.max(6, fs - 1)))                -- full grid: "Temenos Units: 12,345"
+    ui.mf_img = keep(picture())                               -- and the matter icon with "Alabaster Matter: 37"
+    ui.mf = keep(label(math.max(6, fs - 1)))
     ui.btn = keep(label(math.max(6, fs)))
     for gi, g in ipairs(DATA_SETS[set_name]) do
         ui.groups[gi] = {t = keep(label(fs)), line = keep(rect(255, 255, 255, 180))}
@@ -571,15 +609,15 @@ local function build(set_name, chars)
         for ri = 1, #chars do c.cells[ri] = keep(rect(50, 54, 66, 255)) end
         ui.cols[#ui.cols + 1] = c
     end
-    for ri = 1, #chars do local pe = keep(rect(255, 255, 255, 120)); ui.rows[ri] = {t = keep(label(fs)), pe = pe, pb = keep(rect(30, 30, 40, 255)), pf = keep(rect(80, 200, 110, 255))} end
+    for ri = 1, #chars do local pe = keep(rect(255, 255, 255, 120)); ui.rows[ri] = {t = keep(label(fs)), pe = pe, pb = keep(rect(30, 30, 40, 255)), pf = keep(rect(80, 200, 110, 255)), mi = keep(picture()), mn = keep(label(math.max(6, fs - 1)))} end
     -- which pieces belong to the full grid only (the frame, monsters and button are shared)
-    ui.full_objs = {ui.hband, ui.title, ui.sub}
+    ui.full_objs = {ui.hband, ui.title, ui.sub, ui.uf, ui.mf_img, ui.mf}
     for _, gr in ipairs(ui.groups) do ui.full_objs[#ui.full_objs + 1] = gr.t; ui.full_objs[#ui.full_objs + 1] = gr.line end
     for _, c in ipairs(ui.cols) do
         for _, o in ipairs({c.glow, c.back, c.img, c.num}) do ui.full_objs[#ui.full_objs + 1] = o end
         for _, o in ipairs(c.cells) do ui.full_objs[#ui.full_objs + 1] = o end
     end
-    for _, rw in ipairs(ui.rows) do for _, o in ipairs({rw.t, rw.pe, rw.pb, rw.pf}) do ui.full_objs[#ui.full_objs + 1] = o end end
+    for _, rw in ipairs(ui.rows) do for _, o in ipairs({rw.t, rw.pe, rw.pb, rw.pf, rw.mi, rw.mn}) do ui.full_objs[#ui.full_objs + 1] = o end end
     -- the compact bar's own pieces
     local C = {objs = {}, letters = {}, pips = {}, chars = {}}
     local function keepc(o) keep(o); C.objs[#C.objs + 1] = o; return o end
@@ -588,13 +626,17 @@ local function build(set_name, chars)
     C.count = keepc(label(math.max(6, fs)))
     C.hl = keepc(rect(255, 255, 255, 255))
     C.div = keepc(rect(255, 255, 255, 70))
+    C.units = keepc(label(math.max(6, fs - 1)))              -- "Units: 12,345", bottom left
+    C.mat_img = keepc(picture())                               -- the zone's matter and how many you have, bottom right
+    C.mat_n = keepc(label(math.max(6, fs - 1)))
     C.selbg = keepc(rect(255, 210, 90, 40))                   -- the part you're in: a faint fill and a gold frame
     C.sel = {keepc(rect(255, 210, 90)), keepc(rect(255, 210, 90)), keepc(rect(255, 210, 90)), keepc(rect(255, 210, 90))}
     for gi = 1, #DATA_SETS[set_name] do C.letters[gi] = keepc(label(math.max(6, fs - 1))) end
     for ci = 1, #ui.cols do C.pips[ci] = keepc(rect(50, 54, 66, 255)) end
     for ri = 1, #chars do
         C.chars[ri] = {t = keepc(label(fs)), pe = keepc(rect(255, 255, 255, 140)), pb = keepc(rect(18, 18, 26, 255)),
-                       pf = keepc(rect(80, 200, 110, 255)), n = keepc(label(math.max(6, fs - 1)))}
+                       pf = keepc(rect(80, 200, 110, 255)), n = keepc(label(math.max(6, fs - 1))),
+                       mi = keepc(picture()), mn = keepc(label(math.max(6, fs - 1)))}
     end
     -- the "who's missing it" popup: text with its own background, so nothing shows through it
     C.tip = keepc(texts.new('', {pos = {x = 0, y = 0}, text = {font = 'Arial', size = math.max(7, fs),
@@ -603,6 +645,7 @@ local function build(set_name, chars)
     C.tip:hide()
     ui.c = ui.c or C
     B.ui, B.frame = ui, -1
+    B.ui_gen = (B.ui_gen or 0) + 1                            -- the mini map redraws itself on top of new pieces
 end
 
 local function place(o, x, y, w, h) o:pos(math.floor(x), math.floor(y)); if w then o:size(math.max(1, math.floor(w)), math.max(1, math.floor(h))) end; o:show() end
@@ -611,6 +654,15 @@ local function place(o, x, y, w, h) o:pos(math.floor(x), math.floor(y)); if w th
 -- (e.g. "North_Tower_F2"); the demo pretends you're in the first part
 local function current_part(set_name)
     if B.demo then return 1 end
+    -- Temenos: the map knows the floor from where you stand too (the game stops naming it in the lobby)
+    if set_name == 'Temenos' and MAP and MAP.where then
+        local k = MAP.where()
+        local part = k and k ~= 'TENT' and ({TN = 'north', TW = 'west', TE = 'east', TC = 'central'})[k:sub(1, 2)]
+        if k then
+            for gi, g in ipairs(DATA_SETS[set_name]) do if g[2] == part then return gi end end
+            return nil                                     -- the entrance: no part
+        end
+    end
     local n = (B.floor_name or ''):lower()
     if n == '' then return nil end
     local key
@@ -696,9 +748,24 @@ local function draw_compact(set_name, chars)
     local prog = false
     if settings.bar.progress then for _, c in ipairs(chars) do if c.pct then prog = true; break end end end
     local name_w, bar_w, cnt_w = math.floor(nfs * 2.2), prog and math.floor(s * 1.5) or 0, math.floor(nfs * 1.5)
-    local ew = name_w + (prog and bar_w + 4 or 0) + cnt_w + math.floor(s * 0.7)
+    local any_mat = false
+    for _, c in ipairs(chars) do if c.mat then any_mat = true; break end end
+    local mat_w = any_mat and math.floor(nfs * 3.4) or 0          -- each character's matter: icon + number
+    local ew = name_w + (prog and bar_w + 4 or 0) + cnt_w + mat_w + math.floor(s * 0.7)
     local line2_w = math.max(0, nchar * ew - math.floor(s * 0.7))
-    local content_w = math.max(line1_w, line2_w)
+    -- the corners of line 2: Units on the left, the zone's matter on the right; the names sit
+    -- centred between them
+    local units_n, mat_n = B.units[set_name], B.matter[set_name]
+    if B.demo then units_n, mat_n = units_n or 12450, mat_n or 37 end
+    local units_txt = units_n and ('Units: ' .. commas(units_n)) or nil
+    local mat_txt = mat_n and commas(mat_n) or nil
+    local mi = math.floor(nfs * 1.6)                            -- matter icon size
+    local uw = units_txt and measured(C.units, units_txt, math.floor(#units_txt * nfs * 0.72)) or 0
+    local mw = mat_txt and (mi + 3 + measured(C.mat_n, mat_txt, math.floor(#mat_txt * nfs * 0.75))) or 0
+    local cgap = math.floor(s * 0.9)
+    local side = math.max(uw, mw)                               -- same room both sides keeps the names centred
+    local line2_full = (side > 0) and (side * 2 + cgap * 2 + line2_w) or line2_w
+    local content_w = math.max(line1_w, line2_full)
     local btn_w = math.floor(fs * 1.6)
     -- the chest: once every card is in, or while this character holds an unused Code
     local has_code = QB.holding_code(set_name)
@@ -805,6 +872,17 @@ local function draw_compact(set_name, chars)
     C.div:color(acc[1], acc[2], acc[3]); C.div:alpha(70)
     place(C.div, x0, y2 - 1, content_w, 1)
     local ex = x0 + math.floor((content_w - line2_w) / 2)
+    if units_txt then
+        C.units:text(units_txt); C.units:color(200, 215, 235)
+        place(C.units, x0, y2 + (l2 - (nfs - 1) * 1.35) / 2 + 1)
+    else C.units:hide() end
+    if mat_txt then
+        local p = icon_for(MATTER[set_name])
+        local mx = x0 + content_w - mw
+        if p then C.mat_img:path(p); place(C.mat_img, mx, y2 + math.floor((l2 - mi) / 2), mi, mi) else C.mat_img:hide() end
+        C.mat_n:text(mat_txt); C.mat_n:color(235, 225, 200)
+        place(C.mat_n, mx + mi + 3, y2 + (l2 - (nfs - 1) * 1.35) / 2 + 1)
+    else C.mat_img:hide(); C.mat_n:hide() end
     local bh = math.max(4, math.floor(s * 0.38))
     for ri, c in ipairs(chars) do
         local e = C.chars[ri]
@@ -827,6 +905,14 @@ local function draw_compact(set_name, chars)
         else
             e.pe:hide(); e.pb:hide(); e.pf:hide()
         end
+        if c.mat then
+            local mx2 = bx + (prog and bar_w + 4 or 0)
+            local mis = math.floor(nfs * 1.3)
+            local mp = icon_for(MATTER[set_name])
+            if mp then e.mi:path(mp); place(e.mi, mx2, y2 + math.floor((l2 - mis) / 2), mis, mis) else e.mi:hide() end
+            e.mn:text(tostring(c.mat)); e.mn:color(235, 225, 200)
+            place(e.mn, mx2 + mis + 2, y2 + (l2 - (nfs - 1) * 1.35) / 2 + 1)
+        else e.mi:hide(); e.mn:hide() end
         hit[#hit + 1] = {x = ex - 2, y = y2, w = ew - math.floor(s * 0.3), h = l2, char = ri, idx = #hit + 1}
         ex = ex + ew
     end
@@ -912,7 +998,9 @@ local function draw(set_name, chars)
     local folded = false
     local pad, cg, gg = math.max(3, math.floor(s * 0.25)), math.max(1, math.floor(s * 0.1)), math.max(4, math.floor(s * 0.45))
     local prog = settings.bar.progress
-    local name_w = math.floor(s * (prog and 3.5 or 1.5))
+    local fmat = false
+    for _, c in ipairs(chars) do if c.mat then fmat = true; break end end
+    local name_w = math.floor(s * (prog and 3.5 or 1.5)) + (fmat and math.floor(s * 2.0) or 0)
     local mon = settings.bar.monsters
     local hh = mon and math.floor(s * 3.4) or math.floor(s * 1.6)       -- the title band (monsters fit its height)
     local grp_h, num_h = math.floor(s * 0.7), math.floor(s * 0.6)
@@ -948,7 +1036,20 @@ local function draw(set_name, chars)
     local lfs = math.max(6, math.floor(s * 0.36))
     local lbl_h = math.floor(lfs * 1.35)
     local cs = math.floor(hh - lbl_h)
-    local head_w = math.max(title_w, sub_w) + (mon and hh * 2 or 0) + (can_open and cs + pad or 0) + btn_w * 2 + pad * 2
+    -- the third line of the title band: this zone's Units and matter
+    local un, mn = B.units[set_name], B.matter[set_name]
+    if B.demo then un, mn = un or 12450, mn or 37 end
+    local MNAME = {Temenos = 'Alabaster Matter', Apollyon = 'Murky Matter'}
+    local ut = un and (set_name .. ' Units: ' .. commas(un)) or nil
+    local mt = mn and (MNAME[set_name] .. ': ' .. commas(mn)) or nil
+    local lfs3 = fs - 1
+    local function tw3(o, t) local e = o:text() == t and o:extents(); return (e and e > 0) and e or #t * lfs3 * 0.62 end
+    local ico = math.floor(lfs3 * 1.7)
+    local gap3 = math.floor(fs * 1.5)
+    local uw3 = ut and tw3(ui.uf, ut) or 0
+    local mw3 = mt and (ico + 4 + tw3(ui.mf, mt)) or 0
+    local total3 = uw3 + mw3 + ((ut and mt) and gap3 or 0)
+    local head_w = math.max(title_w, sub_w, total3 + pad * 2) + (mon and hh * 2 or 0) + (can_open and cs + pad or 0) + btn_w * 2 + pad * 2
     local w = folded and head_w or math.max(grid_w, head_w)
     local h = pad * 2 + hh + (folded and 0 or (grp_h + s + num_h + #chars * (row_h + cg)))
     -- a zoomed-in map of your floor down the left side
@@ -975,7 +1076,7 @@ local function draw(set_name, chars)
         place(ui.edge[1], X0, y, W, bw); place(ui.edge[2], X0, y + h - bw, W, bw)
         place(ui.edge[3], X0, y, bw, h); place(ui.edge[4], X0 + W - bw, y, bw, h)
     end
-    if mini then MAP.mini(X0 + pad, y + pad, mm) else MAP.mini_off() end
+    if mini then MAP.mini(X0 + pad, y + pad, mm, B.ui_gen) else MAP.mini_off() end
     local acc = bd or {200, 210, 235}                         -- accent: the border colour
     local cel = T.cells
 
@@ -999,12 +1100,21 @@ local function draw(set_name, chars)
     local le = x + pad + (mon and hh or 0)
     local re = x + w - pad - btn_w - (mon and hh + pad or 0) - (can_open and cs + pad or 0)
     local tcx = (le + re) / 2
-    place(ui.title, tcx - title_w / 2 + pad, y + pad + hh / 2 - fs * 1.05)
+    place(ui.title, tcx - title_w / 2 + pad, y + pad + hh / 2 - fs * 1.75)
     local sub = ('%d/%d cards everyone has'):format(full, ncols)
     if #chars == 1 and not B.demo then sub = sub .. ' - only this window reports' end
     ui.sub:text(sub)
     if done then ui.sub:color(140, 235, 140) else ui.sub:color(190, 190, 200) end
-    place(ui.sub, tcx - #sub * (fs - 1) * 0.26, y + pad + hh / 2 + fs * 0.25)
+    place(ui.sub, tcx - #sub * (fs - 1) * 0.26, y + pad + hh / 2 - fs * 0.45)
+    local lx = tcx - total3 / 2
+    local ly = y + pad + hh / 2 + fs * 0.85
+    if ut then ui.uf:text(ut); ui.uf:color(200, 215, 235); place(ui.uf, lx, ly); lx = lx + uw3 + gap3 else ui.uf:hide() end
+    if mt then
+        local p = icon_for(MATTER[set_name])
+        if p then ui.mf_img:path(p); place(ui.mf_img, lx, ly + (lfs3 * 1.35 - ico) / 2, ico, ico) else ui.mf_img:hide() end
+        ui.mf:text(mt); ui.mf:color(235, 225, 200); place(ui.mf, lx + ico + 4, ly)
+    else ui.mf_img:hide(); ui.mf:hide() end
+    if (ut and ui.uf:text() ~= ut) or (mt and ui.mf:text() ~= mt) then B.dirty_again = true end
     ui.btn:text('[-]'); ui.btn:color(acc[1], acc[2], acc[3])
     local bx, by = x + w - pad - btn_w + 2, y + pad
     place(ui.btn, bx, by)
@@ -1093,6 +1203,14 @@ local function draw(set_name, chars)
         else
             rw.pb:hide(); rw.pf:hide(); rw.pe:hide()
         end
+        if c.mat then                                        -- this character's matter
+            local mx2 = nx + math.floor(s * (prog and 3.35 or 1.4))
+            local mis = math.max(8, math.floor(row_h * 1.3))
+            local mp = icon_for(MATTER[set_name])
+            if mp then rw.mi:path(mp); place(rw.mi, mx2, ry + (row_h - mis) / 2, mis, mis) else rw.mi:hide() end
+            rw.mn:text(tostring(c.mat)); rw.mn:color(235, 225, 200)
+            place(rw.mn, mx2 + mis + 2, ry - math.floor(s * 0.08))
+        else rw.mi:hide(); rw.mn:hide() end
     end
 end
 
@@ -1599,6 +1717,42 @@ windower.register_event('incoming chunk', function(id, data)
     end
 end)
 
+---------------------------------------------------------------- Units and matter
+-- Only the window that shows the bar asks for Units (once a minute in Limbus), so they don't all ask.
+windower.register_event('prerender', function()
+    local now = os.clock()
+    local z = ZONE_SET[my_zone()]
+    if not z or not settings or B.demo then return end
+    -- every window counts its own character's matter and tells the others
+    if now - B.matter_t > 3 then
+        B.matter_t = now
+        local n = count_matter(z)
+        local me = my_name()
+        if n ~= B.matter[z] or now - (B.mat_sent or 0) > 30 then
+            if n ~= B.matter[z] then B.dirty = true end
+            B.matter[z] = n
+            B.mat_sent = now
+            if me then windower.send_ipc_message(('ls|mat|%s|%s|%d'):format(me, z, n)) end
+        end
+    end
+    if not QB.shown_here() then return end
+    if now - B.units_t > 60 then B.units_t = now; ask_units() end
+end)
+
+windower.register_event('incoming chunk', function(id, data)
+    if id ~= 0x118 or #data < 0xA0 then return end
+    local function int(at)
+        local v = data:byte(at) + data:byte(at + 1) * 256 + data:byte(at + 2) * 65536 + data:byte(at + 3) * 16777216
+        if v >= 2147483648 then v = v - 4294967296 end
+        return v
+    end
+    local t, a = int(0x98 + 1), int(0x9C + 1)
+    if t ~= B.units.Temenos or a ~= B.units.Apollyon then
+        B.units.Temenos, B.units.Apollyon = math.max(0, t), math.max(0, a)
+        B.dirty = true
+    end
+end)
+
 ---------------------------------------------------------------- auto-disengage
 -- //ls disengage: when the last of your characters gets this floor's card, each window stops
 -- attacking (/attack off) - only at that moment, so you can still fight a floor everyone has done.
@@ -1687,13 +1841,21 @@ windower.register_event('ipc message', function(msg)
     end
     local cn, ct, ca = msg:match('^ls|code|(%a+)|(%d)|(%d)$')
     if cn then Q.codes[cn] = {Temenos = ct == '1', Apollyon = ca == '1', t = os.clock()}; return end
-    if msg == 'ls|who' then send_mine(); send_codes(); return end
+    local mname, mz, mcount = msg:match('^ls|mat|(%a+)|(%a+)|(%d+)$')
+    if mname then
+        B.peer_mat = B.peer_mat or {}
+        B.peer_mat[mname] = B.peer_mat[mname] or {}
+        if B.peer_mat[mname][mz] ~= tonumber(mcount) then B.peer_mat[mname][mz] = tonumber(mcount); B.dirty = true end
+        return
+    end
+    if msg == 'ls|who' then send_mine(); send_codes(); B.mat_sent = 0; return end
     local kind, id = msg:match('^ls|(%a+)|(%d+)$')
     if kind == 'seen' then announced[tonumber(id)] = true end
 end)
 
 windower.register_event('zone change', function()
     B.dirty = true; B.floor_name = nil
+    B.units_t = os.clock() - 50                        -- ask for Units about 10 seconds after arriving
     coroutine.schedule(function() send_mine(); windower.send_ipc_message('ls|who') end, 6)
     stop_going()
     announced, targeted, gauge_mob, logged = {}, {}, nil, {}
