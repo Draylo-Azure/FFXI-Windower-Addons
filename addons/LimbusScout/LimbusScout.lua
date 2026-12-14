@@ -90,7 +90,7 @@ LimbusScout on every character for their rows to show.
 
 _addon.name     = 'LimbusScout'
 _addon.author   = 'Draylo'
-_addon.version  = '1.17'
+_addon.version  = '1.18'
 _addon.commands = {'limbusscout', 'ls'}
 
 local config  = require('config')
@@ -1941,6 +1941,20 @@ end)
 ---------------------------------------------------------------- auto-disengage
 -- //ls disengage: when the last of your characters gets this floor's card, each window stops
 -- attacking (/attack off) - only at that moment, so you can still fight a floor everyone has done.
+-- A card landing in this character's bags is sent to the other windows at once. (A window in the
+-- background draws only a few frames a second, so waiting for the next frame made it look missing.)
+local function card_changed(bag, index, id)
+    if bag ~= 3 or not id or id < 9956 or id > 9998 or B.demo then return end
+    local function push()
+        local m, sig = read_mine()
+        if sig ~= B.mine_sig then B.mine, B.mine_sig = m, sig; B.dirty = true end
+        send_mine()
+    end
+    push()
+    coroutine.schedule(push, 0.3)          -- again a moment later, once the game has filed it in the bag
+end
+windower.register_event('add item', card_changed)
+windower.register_event('remove item', card_changed)
 local DIS = {all = {}, t = 0}
 windower.register_event('prerender', function()
     local now = os.clock()
@@ -1972,9 +1986,17 @@ windower.register_event('prerender', function()
     for _, c in ipairs(chars) do if not (c.ids and c.ids[id]) then all = false; break end end
     local was = DIS.all[id]
     DIS.all[id] = all
+    -- someone has been missing this card for a while (not just a blink while the game resends
+    -- everyone's key items, as it does when you arrive on a floor)
+    DIS.missing = DIS.missing or {}
+    if not all then DIS.missing[id] = DIS.missing[id] or now end
+    local missing_since = DIS.missing[id]
+    if all then DIS.missing[id] = nil end
     -- the last card just came in: for the next 30 seconds, stop attacking whenever this character
     -- is engaged (the game can ignore one /attack off, and the next monster may already be pulled)
-    if all and was == false then DIS.until_t, DIS.sent, DIS.told = now + 30, 0, false end
+    if all and was == false and missing_since and now - missing_since >= 5 then
+        DIS.until_t, DIS.sent, DIS.told = now + 30, 0, false
+    end
     if DIS.until_t and now < DIS.until_t then
         local p = windower.ffxi.get_player()
         if p and p.status == 1 and now - (DIS.sent or 0) >= 1.5 then

@@ -294,7 +294,7 @@ end
 
 local function build()
     destroy()
-    ui = {frame = {}, tiles = {}, glows = {}, rings = {}, tpl = {}, dead = {}, chest = {}, qq = {}, qline = {}, arr = {}, dots = {}, labels = {}, btn = {}, misc = {}}
+    ui = {frame = {}, tiles = {}, glows = {}, rings = {}, tpl = {}, dead = {}, chest = {}, qq = {}, qline = {}, arr = {}, arrows = {}, dots = {}, labels = {}, btn = {}, misc = {}}
     ui.frame.bg = rect()
     for i = 1, 4 do ui.frame['b' .. i] = rect() end
     ui.frame.mapbg = rect()
@@ -460,10 +460,10 @@ end
 local function demo_party()
     local t = os.clock()
     return {
-        {name = 'Adventurer', cx = 205 + math.sin(t * 0.7) * 18, cy = 300 - (t * 9) % 60, me = true},
-        {name = 'Arcturus', cx = 190, cy = 318},
-        {name = 'Beryl', cx = 222, cy = 330},
-        {name = 'Corvina', cx = 176, cy = 262},
+        {name = 'Adventurer', cx = 205 + math.sin(t * 0.7) * 18, cy = 300 - (t * 9) % 60, me = true, dir = -math.pi / 2 + math.cos(t * 0.7) * 0.6},
+        {name = 'Arcturus', cx = 190, cy = 318, dir = 0.4},
+        {name = 'Beryl', cx = 222, cy = 330, dir = 2.6},
+        {name = 'Corvina', cx = 176, cy = 262, dir = -2.2},
     }
 end
 
@@ -596,7 +596,15 @@ function M.draw_marks(now)
             local m = party[slot]
             if m and m.mob and m.mob.x then
                 local cx, cy = game_to_crop(m.mob.x, m.mob.y)
-                if cx then people[#people + 1] = {name = m.name, cx = cx, cy = cy, me = slot == 'p0'} end
+                -- which way they face, on the screen: the game's facing (0 = east, turning clockwise as seen
+                -- from above), plus the turn of this map's drawing (Apollyon's islands)
+                local a = cal.at[key]
+                local dir = m.mob.facing and (m.mob.facing + (a and a.r or 0)) or nil
+                -- party members on another floor (still on the one below, say) aren't drawn on this one
+                local p0 = party.p0 and party.p0.mob
+                local near = p0 and p0.x and math.sqrt((m.mob.x - p0.x) ^ 2 + (m.mob.y - p0.y) ^ 2) < 60
+                local here = slot == 'p0' or near or not MASK[key] or on_floor(key, m.mob.x, m.mob.y)
+                if cx and here then people[#people + 1] = {name = m.name, cx = cx, cy = cy, me = slot == 'p0', dir = dir} end
             end
         end
     end
@@ -618,9 +626,20 @@ function M.draw_marks(now)
         local inside = px >= geo.mx and py >= geo.my and px <= geo.mx + geo.ms and py <= geo.my + geo.ms
         if shown(p.cx, p.cy) and inside then
             di = di + 1
-            local o = pool(ui.dots, di, function() return pic(DIR .. 'dot.png') end)
             local r = p.me and math.max(6, geo.fs * 0.6) or math.max(5, geo.fs * 0.45)
             local sx, sy = crop_to_screen(p.cx, p.cy)
+            -- an arrowhead just ahead of the dot, pointing where they face (36 pictures, one per 10 degrees)
+            local ar = pool(ui.arrows, di, function() return pic(DIR .. 'arrow/00.png') end)
+            if p.dir then
+                local n = math.floor(p.dir / (2 * math.pi) * 36 + 0.5) % 36
+                ui.arrow_n = ui.arrow_n or {}
+                if ui.arrow_n[di] ~= n then ui.arrow_n[di] = n; ar:path(DIR .. ('arrow/%02d.png'):format(n)) end
+                local R = math.floor(r * 3.4)
+                ar:pos(math.floor(sx - R), math.floor(sy - R)); ar:size(R * 2, R * 2)
+                if p.me then ar:color(255, 255, 255) else ar:color(150, 200, 255) end
+                ar:show()
+            else ar:hide() end
+            local o = pool(ui.dots, di, function() return pic(DIR .. 'dot.png') end)
             o:pos(math.floor(sx - r), math.floor(sy - r)); o:size(math.floor(r * 2), math.floor(r * 2))
             if p.me then o:color(255, 255, 255) else o:color(90, 170, 255) end
             o:show()
@@ -631,6 +650,7 @@ function M.draw_marks(now)
         end
     end
     for i = di + 1, #ui.dots do ui.dots[i]:hide(); ui.labels[i]:hide() end
+    for i = di + 1, #ui.arrows do ui.arrows[i]:hide() end
 
     -- a line from you to the nearest ??? while it's close (within 60 yalms), dots marching toward it
     local li = 0
