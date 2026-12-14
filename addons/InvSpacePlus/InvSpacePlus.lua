@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.32.2'
+_addon.version = '1.34.0'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -203,6 +203,9 @@ local defaults = {
     others_show = 'free',       -- free | used
     anon = false,               -- show made-up names for characters (for videos and screenshots)
     wardrobes = false,          -- the bag window also shows a "Wardrobes" tab (view, move, drop, toss junk)
+    item_tips = true,           -- hovering an item in the bag window shows its description
+    ffxiah = true,              -- the right-click list shows the last FFXIAH sale prices (your server)
+    ah_names = true,            -- ...with who sold and who bought each one
     game_order = true,          -- the bag window lists items like the game's Auto sort (else as the owner tracked them)
     move_fx = 'combo',          -- the effect when an item is moved from the bag window: combo (whoosh, fly, warp), whoosh, warp, fly or off
     fx_v = 0,                   -- (settings version for the move effect)
@@ -1284,6 +1287,9 @@ local function menu_entries()
     opt(2, 'Other characters\' inventory (above)', 'others')
     opt(2, 'Hide names (for videos)', 'anon')
     opt(2, 'Wardrobes tab in the bag window', 'wardrobes')
+    opt(2, 'Item descriptions on hover (bag window)', 'item_tips')
+    opt(2, 'FFXIAH prices in the right-click list', 'ffxiah')
+    opt(2, 'FFXIAH: seller and buyer names', 'ah_names')
     add(2, {kind = 'check', text = "Bag window in the game's Auto sort order", on = function() return st.game_order end,
         act = function() st.game_order = not st.game_order; save(); if hooks.refresh_order then hooks.refresh_order() end end})
     do
@@ -1922,6 +1928,97 @@ local pv = {};
             res_items = ok and r and r.items or {}
         end
         return res_items[id]
+    end
+    local res_desc = nil
+    local function item_desc(id)                    -- the game's description (Windower's resources; loaded once)
+        if res_desc == nil then
+            local ok, r = pcall(require, 'resources')
+            local okd, d = pcall(function() return ok and r and r.item_descriptions end)
+            res_desc = okd and d or false
+        end
+        local d = res_desc and res_desc[id]
+        return d and d.en or nil
+    end
+
+    -- FFXIAH: the last few sale prices of an item on your server, read from its page on ffxiah.com.
+    -- Only when you right-click an item (never in the background), once an hour at most per item, and only
+    -- from the window you clicked in. Windower waits for the answer, so the game pauses for a moment.
+    local ah_cache = {}
+    local https_lib = nil
+    local function ah_lookup(id, stack)
+        local ck = id .. (stack and ':s' or '')
+        local c = ah_cache[ck]
+        if c and os.time() - c.t < 3600 then return c end
+        if https_lib == nil then
+            local ok, h = pcall(require, 'ssl.https')
+            https_lib = ok and h or false
+        end
+        if not https_lib then c = {t = os.time(), err = 'no HTTPS library'}; ah_cache[ck] = c; return c end
+        local ltn = require('ltn12')
+        local info = windower.ffxi.get_info()
+        local url = ('https://www.ffxiah.com/item/%d?sid=%d%s'):format(id, info and info.server or 0, stack and '&stack=1' or '')
+        local chunks = {}
+        https_lib.TIMEOUT = 4
+        local ok, _, code = pcall(https_lib.request, {url = url, sink = ltn.sink.table(chunks),
+            headers = {['User-Agent'] = 'Mozilla/5.0 (Windower; InvSpacePlus)', ['Accept'] = 'text/html'}})
+        local body = table.concat(chunks)
+        c = {t = os.time(), prices = {}}
+        if not ok or code ~= 200 then
+            c.err = 'no answer (' .. tostring(code) .. ')'
+        else
+            -- the page lists its sales as JavaScript data: {"saleon":..., "price":..., ...}
+            local sales = body:match('Item%.sales%s*=%s*(%b[])') or body:match('"sales"%s*:%s*(%b[])')
+            if sales then
+                for entry in sales:gmatch('%b{}') do
+                    local price = tonumber(entry:match('"price"%s*:%s*"?(%d+)'))
+                    local when = tonumber(entry:match('"saleon"%s*:%s*"?(%d+)'))
+                    local function who(k)               -- "seller_name":"Name" (or "seller":"Name")
+                        local n = entry:match('"' .. k .. '_name"%s*:%s*"([^"]*)"') or entry:match('"' .. k .. '"%s*:%s*"([^"]*)"')
+                        return n and n:match('^%a[%a%d]*$') and n or nil
+                    end
+                    if price then c.prices[#c.prices + 1] = {price = price, when = when or 0, seller = who('seller'), buyer = who('buyer')} end
+                end
+                table.sort(c.prices, function(a, b) return a.when > b.when end)
+            else
+                c.err = "couldn't read the page"
+                local f = io.open(windower.addon_path .. 'data/_ffxiah_page.html', 'w')    -- (kept for checking)
+                if f then f:write(body); f:close() end
+            end
+        end
+        ah_cache[ck] = c
+        return c
+    end
+    local AH_N = 7                                  -- how many sales are shown
+    local NAME_COL = {130, 175, 215}
+    -- the lines for one kind (singles or stacks): one line of prices, or with names on, a heading
+    -- and a line per sale:   1,000  Seller > Buyer   (prices lined up on the right, names in a column)
+    local function ah_rows(c, stack)
+        local lead = stack and 'Stack' or 'FFXIAH'
+        local function one(txt) return {{text = txt, note = true}} end
+        if not c then return one(lead .. ': looking up...' .. string.rep(' ', 24)) end
+        if c.err then return one(lead .. ': ' .. c.err) end
+        if #c.prices == 0 then return one(lead .. ': no sales yet') end
+        local n = math.min(AH_N, #c.prices)
+        local named = st.ah_names and c.prices[1].seller ~= nil
+        if not named then
+            local t = {}
+            for i = 1, n do t[#t + 1] = comma(c.prices[i].price) end
+            return one(lead .. ' last ' .. n .. ': ' .. table.concat(t, ' '))
+        end
+        local rows = {{text = lead .. ' last ' .. n .. ':', note = true}}
+        local pw, sw = 0, 0
+        local list = {}
+        for i = 1, n do
+            local s = c.prices[i]
+            local e = {p = comma(s.price), s = shown_name(s.seller) or '?', b = shown_name(s.buyer) or '?'}
+            pw, sw = math.max(pw, #e.p), math.max(sw, #e.s)
+            list[i] = e
+        end
+        for _, e in ipairs(list) do
+            rows[#rows + 1] = {note = true, text = '  ' .. string.rep(' ', pw - #e.p) .. e.p .. '  ' .. cs(NAME_COL) .. e.s
+                .. string.rep(' ', sw - #e.s) .. ' > ' .. e.b .. '\\cr'}
+        end
+        return rows
     end
     local function item_name(id) local r = item(id); return r and r.en or ('Item ' .. tostring(id)) end
     -- The game's Auto sort order (the order its menu shows with Sort Auto): usable items and crystals first,
@@ -3252,6 +3349,8 @@ local pv = {};
         U.fx_tag = k(label()); U.fx_tag:show()
         U.fx_tag:bg_visible(true); U.fx_tag:bg_alpha(0); U.fx_tag:pad(3)
         U.fx_plus = k(label()); U.fx_plus:show()
+        U.itip = k(label()); U.itip:show()              -- an item's description, on hover
+        U.itip:bg_visible(true); U.itip:bg_alpha(0); U.itip:pad(6)
         U.fx_dots = {}                                  -- the little swirl at the tab (text too, so it shows there)
         for i = 1, 9 do U.fx_dots[i] = k(slab()) end
         U.refresh:text(cs(TEAL) .. 'Refresh' .. '\\cr')
@@ -3341,7 +3440,7 @@ local pv = {};
         if not slab_m and not (U and U.probe) then P.probe = probe_make(k) end
         local pw = math.floor(z.ms * 9)
         local longest = 0
-        for _, en in ipairs(pop.entries) do if en.text then longest = math.max(longest, #en.text) end end
+        for _, en in ipairs(pop.entries) do if en.text then longest = math.max(longest, #(en.text:gsub('\\cs%b()', ''):gsub('\\cr', ''))) end end
         pw = math.max(pw, math.floor(longest * (text_cw[fs] or fs * 0.62) + p * 2 + 4))
         local sh = math.max(4, math.floor(mh / 2))       -- a separator line's row
         local ph = p
@@ -3504,6 +3603,7 @@ local pv = {};
             if U.cols[c] and U.cols[c].area2 then U.cols[c].area2:hide() end
         end
         if w.fx and U then pv.fx_tick() end              -- a move effect
+        if U and U.itip then pv.tip_tick() end           -- an item's description on hover
         if U and U.veiled then pv.align_frames = math.max(pv.align_frames or 0, 1) end   -- measure until it can be shown
         retire_tick()
         if U and U.fresh then                           -- never holds the pictures back for more than ~1.5 s
@@ -3678,6 +3778,44 @@ local pv = {};
         if not span or t < span[1] or t > span[2] then return nil end
         return (t - span[1]) / (span[2] - span[1])
     end
+    -- an item's description: shown after the mouse rests on it a moment, hidden as soon as it moves off
+    function pv.tip_tick()
+        local slot = w.open and st.item_tips and not pop and not wdrag and not w.fx and not w.poof and w.view == 'bag'
+            and w.hover and w.mx and geo_w and w.mx >= geo_w.x and w.mx < geo_w.x + geo_w.w and w.my >= geo_w.y and w.my < geo_w.y + geo_w.h and w.hover or nil
+        if slot ~= w.tip_slot then
+            w.tip_slot, w.tip_at, w.tip_on = slot, os.clock() + 0.35, false
+            U.itip:text(''); U.itip:bg_alpha(0)
+            return
+        end
+        if not slot or w.tip_on or os.clock() < (w.tip_at or 0) then
+            if w.tip_on and slot then             -- follows the mouse
+                local tw, th = U.itip:extents()
+                local ws = windower.get_windower_settings()
+                local px, py = w.mx + 18, w.my + 22
+                if tw and px + tw > ws.ui_x_res then px = w.mx - tw - 12 end
+                if th and py + th > ws.ui_y_res then py = w.my - th - 12 end
+                U.itip:pos(math.max(0, px), math.max(0, py))
+            end
+            return
+        end
+        local it
+        for _, i2 in ipairs(w.items or {}) do if i2.slot == slot then it = i2 end end
+        if not it then return end
+        w.tip_on = true
+        local lines = {cs(GOLD) .. item_name(it.id) .. '\\cr'}
+        local d = item_desc(it.id)
+        if d then
+            for para in (d .. '\n'):gmatch('([^\n]*)\n') do
+                for _, l in ipairs(wrap(para, 44)) do lines[#lines + 1] = l end
+            end
+        end
+        local z = sizes()
+        U.itip:font(st.font); U.itip:size(math.max(8, z.fs - 1))
+        U.itip:text(table.concat(lines, '\n'))
+        U.itip:bg_color(st.bg.red, st.bg.green, st.bg.blue); U.itip:bg_alpha(235)
+        U.itip:pos(w.mx + 18, w.my + 22)
+    end
+
     function pv.fx_tick()
         local fx = w.fx
         local plan = fx.plan
@@ -3853,6 +3991,45 @@ local pv = {};
             end},
         }}
         if sp then table.insert(pop.entries, 2, {text = ('NPC: ~%sg each'):format(comma(sp)), note = true}) end   -- what a shop pays
+        -- FFXIAH's last sales (not for items that can't go on the auction house)
+        local ri = item(it.id)
+        local fl = ri and ri.flags
+        local no_ah = type(fl) == 'table' and (fl['No Auction'] or fl['Rare'] or fl['Exclusive'])
+        if st.ffxiah and not demo and not no_ah then
+            -- singles, and stacks too for items that stack: the last seven sales of each
+            local kinds = {false}
+            if ri and (ri.stack or 1) > 1 then kinds[2] = true end
+            local at = sp and 3 or 2
+            local todo = {}
+            local function put(rows, stack, i)          -- tag the rows so they can be swapped when the prices come
+                for k, r in ipairs(rows) do r.ah, r.ah_stack = it.id, stack; table.insert(pop.entries, i + k - 1, r) end
+                return i + #rows
+            end
+            for _, stack in ipairs(kinds) do
+                local cached = ah_cache[it.id .. (stack and ':s' or '')]
+                local fresh = cached and os.time() - cached.t < 3600
+                at = put(ah_rows(fresh and cached or nil, stack), stack, at)
+                if not fresh then todo[#todo + 1] = stack end
+            end
+            local mine = pop
+            if #todo > 0 then                           -- after the list is on screen, one page at a time
+                local function next_one(i)
+                    local stack = todo[i]
+                    if stack == nil then return end
+                    local c = ah_lookup(it.id, stack)
+                    if pop ~= mine then return end      -- closed, or another list opened meanwhile
+                    local first
+                    for k = #pop.entries, 1, -1 do
+                        local e = pop.entries[k]
+                        if e.ah == it.id and e.ah_stack == stack then table.remove(pop.entries, k); first = k end
+                    end
+                    if first then put(ah_rows(c, stack), stack, first) end
+                    if P then pv.pop_build() end
+                    if todo[i + 1] ~= nil then coroutine.schedule(function() next_one(i + 1) end, 0.05) end
+                end
+                coroutine.schedule(function() next_one(1) end, 0.15)
+            end
+        end
         if w.bag == 'recycle' and w.view == 'bag' then   -- items only come out of the Recycle Bin
             local e = pop.entries
             e[#e + 1] = {sep = true}
@@ -4067,6 +4244,7 @@ local pv = {};
 
     -- the mouse: returns true when the window or a pop-up used it
     function pv.mouse(t, x, y, delta, ctrl)
+        if t == 0 then w.mx, w.my = x, y end
         if not w.open and not pop then return false end
         if wdrag then
             if t == 0 then
