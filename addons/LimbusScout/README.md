@@ -9,9 +9,10 @@ Load it on every character you bring in. Each window reports its own cards, Code
 A compact two-line bar shows up in Temenos and Apollyon.
 
 - **Top line:** the zone, how many cards everyone has (like 5/15), and one small square per card, grouped by tower or sector (N W E C in Temenos, NW SW NE SE in Apollyon). Gold means everyone has it, green means most, dark green means some, and dim means nobody yet.
-- **Point at a square** to see who's missing it ("West F2: missing Ca, Fa").
+- **Point at a square** to see who's missing it ("West F2: missing Cairn, Faro"), or at a character for their full name, cards held, data bar and the cards they still need.
 - **Bottom line:** each character's short name, how many cards they hold, and their data bar for the floor they're on, read from the game's own bar (about an eighth per kill; it empties again when the card drops).
 - **Double-click** the bar, or click [+] / [-], to switch to the full grid with the card icons and a row per character, and back.
+- **Every card in:** once every character has every card, the bar pulses gold and the Temenos Coffer appears next to the Central squares, opening and closing (`//ls demo full` shows it).
 - An animated Aern and Ultima in the Temenos corners, a Spheroid and Omega in Apollyon, rendered from the game's own models (`//ls monsters` turns them off).
 
 Card counts: Temenos North, West and East F1-4, Central F1-3; Apollyon NW 1-5, SW 1-4, NE 1-5, SE 1-4. `//ls floors <part> <n>` changes them.
@@ -47,7 +48,7 @@ It only sees a ??? once the game has loaded it near you. It doesn't scan the zon
 | `//ls floors <part> <n>` | cards per part: north west east central nw sw ne se |
 | `//ls monsters` | corner monsters on/off |
 | `//ls progress` | progress bars on/off |
-| `//ls demo` | made-up characters and cards, for testing and screenshots |
+| `//ls demo` / `demo full` | made-up characters and cards (or everyone complete), for testing and screenshots |
 | `//ls scan` / `debug` / `record` | troubleshooting: list nearby objects, log `?` names, record game messages |
 
 Drag the bar and the card anytime; hold Ctrl and scroll over them to resize.

@@ -49,7 +49,8 @@ LimbusScout on every character for their rows to show.
   //ls progress     show/hide each character's floor progress bar beside their name
   //ls record       records what the game sends while you fight, to
                    data/record_<name>.txt (for working out new game messages)
-  //ls demo         made-up characters and cards (for testing and screenshots)
+  //ls demo         made-up characters and cards (for testing and screenshots);
+                   //ls demo full = everyone has every card (the bar pulses, the chest opens)
   //ls main         only this character shows the bar, the ??? card and alerts
                    (the others keep reporting); //ls main <name>, //ls main all
   //ls code         who has this week's Temenos / Apollyon Code (from the ???);
@@ -62,7 +63,7 @@ LimbusScout on every character for their rows to show.
 
 _addon.name     = 'LimbusScout'
 _addon.author   = 'Draylo'
-_addon.version  = '1.8'
+_addon.version  = '1.10'
 _addon.commands = {'limbusscout', 'ls'}
 
 local config  = require('config')
@@ -322,6 +323,8 @@ local ZONE_SET = {[37] = 'Temenos', [38] = 'Apollyon'}
 -- left corner, right corner: each corner takes turns through its list (12 s each)
 local MONSTERS = {Temenos = {{'aern'}, {'ultima'}}, Apollyon = {{'spheroid'}, {'omega'}}}
 local SPRITE_FRAMES, SPRITE_FPS = 12, 8
+local CHEST_SEQ = {0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11,
+                   10, 9, 8, 7, 6, 5, 4, 3, 2, 1}
 local DEMO_NAMES = {'Aldric', 'Brienne', 'Cairn', 'Dovra', 'Eshe', 'Faro'}
 
 local themes = {
@@ -460,7 +463,7 @@ local function current()
     if B.demo then
         for i, n in ipairs(DEMO_NAMES) do
             local ids = {}
-            for id = 9956, 9998 do if id % 3 == 0 or (id * 7 + i * 13) % 10 < 6 then ids[id] = true end end
+            for id = 9956, 9998 do if B.demo == 'full' or id % 3 == 0 or (id * 7 + i * 13) % 10 < 6 then ids[id] = true end end
             chars[#chars + 1] = {name = n, ids = ids, pct = math.floor((os.clock() * 6 + i * 23) % 101)}
         end
     else
@@ -519,8 +522,11 @@ local function build(set_name, chars)
     local function keep(o) ui.all[#ui.all + 1] = o; return o end
     local fs = math.max(6, math.floor(settings.bar.size * 0.42))
     local first_full = #ui.all
+    ui.glow = keep(rect(255, 205, 80, 0))                    -- the gold pulse once every card is in
+    ui.glow:hide()
     ui.bg = keep(rect(0, 0, 0, 200))
     ui.edge = {keep(rect(255, 255, 255)), keep(rect(255, 255, 255)), keep(rect(255, 255, 255)), keep(rect(255, 255, 255))}
+    ui.chest = keep(picture())
     ui.hband = keep(rect(255, 255, 255, 18))                  -- a faint band behind the title
     for k, list in ipairs(MONSTERS[set_name]) do ui.spr[k] = {names = list, img = keep(picture())} end
     ui.title = keep(label(math.max(7, fs + 2)))
@@ -638,7 +644,8 @@ local function draw_compact(set_name, chars)
     local line2_w = math.max(0, nchar * ew - math.floor(s * 0.7))
     local content_w = math.max(line1_w, line2_w)
     local btn_w = math.floor(fs * 1.6)
-    local W = pad + (mon and ms + pad or 0) + content_w + pad + (mon and ms + pad or 0) + btn_w
+    local cs = math.floor(H - 6)                                -- the chest, once every card is in
+    local W = pad + (mon and ms + pad or 0) + content_w + pad + (done and cs + pad or 0) + (mon and ms + pad or 0) + btn_w
 
     local ws = windower.get_windower_settings()
     if settings.bar.x < 0 then settings.bar.x, settings.bar.y = math.floor((ws.ui_x_res - W) / 2), math.floor(ws.ui_y_res * 0.12) end
@@ -700,7 +707,7 @@ local function draw_compact(set_name, chars)
             else pip:color(empty[1], empty[2], empty[3]) end
             if hov == ci then place(C.hl, px - 1, py - 1, ps + 2, ps + 2) end
             place(pip, px, py, ps, ps)
-            hit[#hit + 1] = {x = px - 1, y = py - 2, w = ps + pg + 1, h = ps + 4, ci = ci, part = g[1], n = k}
+            hit[#hit + 1] = {x = px - 1, y = py - 2, w = ps + pg + 1, h = ps + 4, ci = ci, part = g[1], n = k, idx = #hit + 1}
             px = px + ps + pg
         end
         px = px + gg
@@ -733,6 +740,7 @@ local function draw_compact(set_name, chars)
         else
             e.pe:hide(); e.pb:hide(); e.pf:hide()
         end
+        hit[#hit + 1] = {x = ex - 2, y = y2, w = ew - math.floor(s * 0.3), h = l2, char = ri, idx = #hit + 1}
         ex = ex + ew
     end
 
@@ -743,18 +751,34 @@ local function draw_compact(set_name, chars)
 
     -- who's missing the card under the mouse
     if hov and hit[hov] then
-        local h, col = hit[hov], ui.cols[hov]
-        local miss = {}
-        for _, c in ipairs(chars) do if not c.ids[col.id] then miss[#miss + 1] = c.short end end
-        local where = (#h.part <= 2) and (h.part .. ' #' .. h.n) or (h.part .. ' F' .. h.n)
+        local h = hit[hov]
         local txt
-        if nchar == 0 then txt = where
-        elseif #miss == 0 then txt = where .. ': everyone has it'
-        elseif #miss == nchar then txt = where .. ': nobody has it yet'
-        else txt = where .. ': missing ' .. table.concat(miss, ', ') end
+        if h.char then
+            -- a character: full name, cards held, and the floor's data bar
+            local c = chars[h.char]
+            txt = ('%s: %d/%d cards'):format(c.name, held[h.char], ncols)
+            if c.pct then txt = txt .. (', data bar %d%%'):format(c.pct) end
+            local missing = {}
+            for _, col in ipairs(ui.cols) do
+                if not c.ids[col.id] then
+                    local g = DATA_SETS[set_name][col.group][1]
+                    missing[#missing + 1] = ((#g <= 2) and (g .. '-#') or (g:sub(1, 1) .. '-F')) .. col.n
+                end
+            end
+            if #missing > 0 and #missing <= 8 then txt = txt .. ' - needs ' .. table.concat(missing, ' ') end
+        else
+            local col = ui.cols[h.ci]
+            local miss = {}
+            for _, c in ipairs(chars) do if not c.ids[col.id] then miss[#miss + 1] = c.name end end
+            local where = (#h.part <= 2) and (h.part .. ' #' .. h.n) or (h.part .. ' F' .. h.n)
+            if nchar == 0 then txt = where
+            elseif #miss == 0 then txt = where .. ': everyone has it'
+            elseif #miss == nchar then txt = where .. ': nobody has it yet'
+            else txt = where .. ': missing ' .. table.concat(miss, ', ') end
+        end
         C.tip:text(' ' .. txt .. ' ')
         C.tip:color(255, 235, 190)
-        local ty = y - math.floor(fs * 2.1)
+        local ty = h.char and (y + H + 2) or (y - math.floor(fs * 2.1))
         if ty < 0 then ty = y + H + 2 end
         place(C.tip, h.x, ty)
     else
@@ -762,6 +786,12 @@ local function draw_compact(set_name, chars)
     end
 
     B.geo = {x = x, y = y, w = W, h = H, btn = {x = bx - 3, y = by - 2, w = btn_w + 4, h = fs * 1.6}, pips = hit}
+    if done then
+        ui.done = {chest = {x = x0 + content_w + pad, y = y + 3, s = cs}}
+    else
+        ui.done = nil; ui.chest:hide(); ui.glow:hide()
+    end
+    B.frame = -1
 end
 
 local function draw(set_name, chars)
@@ -850,6 +880,8 @@ local function draw(set_name, chars)
     local bx, by = x + w - pad - btn_w + 2, y + pad
     place(ui.btn, bx, by)
     B.geo = {x = x, y = y, w = w, h = h, btn = {x = bx - 3, y = by - 2, w = btn_w + 4, h = fs * 1.6}}
+    ui.chest:hide()
+    if done and #chars > 0 then ui.done = {} else ui.done = nil; ui.glow:hide() end
 
     if folded then
         for _, gr in ipairs(ui.groups) do gr.t:hide(); gr.line:hide() end
@@ -928,6 +960,23 @@ end
 bar_tick = function(now)
     if not settings then return end
     if #B.icon_queue > 0 and extract_one() then end
+    local u = B.ui
+    if u and B.geo and u.done then                             -- every card in: pulse gold, chest opens
+        local g, p = B.geo, (math.sin(now * 2 * math.pi / 1.3) + 1) / 2
+        local k = math.floor(3 + 6 * p)
+        u.glow:alpha(math.floor(50 + 130 * p)); place(u.glow, g.x - k, g.y - k, g.w + k * 2, g.h + k * 2)
+        local bd = theme().border or {150, 160, 180}
+        for _, e in ipairs(u.edge) do
+            e:color(math.floor(bd[1] + (255 - bd[1]) * p), math.floor(bd[2] + (205 - bd[2]) * p), math.floor(bd[3] + (80 - bd[3]) * p))
+            e:alpha(255)
+        end
+        local c = u.done.chest
+        if c then
+            local f = CHEST_SEQ[math.floor(now * 10) % #CHEST_SEQ + 1]
+            if f ~= u.chest_f then u.chest_f = f; u.chest:path(sprite_path('chest', f)) end
+            place(u.chest, c.x, c.y, c.s, c.s)
+        end
+    end
     if B.ui and B.geo and settings.bar.monsters then           -- the corner monsters move all the time
         local f = math.floor(now * SPRITE_FPS) % SPRITE_FRAMES
         if f ~= B.frame then
@@ -986,7 +1035,7 @@ windower.register_event('mouse', function(t, x, y, delta, blocked)
         local hv
         if inside and g.pips and not blocked then
             for _, h in ipairs(g.pips) do
-                if x >= h.x and x < h.x + h.w and y >= h.y and y < h.y + h.h then hv = h.ci; break end
+                if x >= h.x and x < h.x + h.w and y >= h.y and y < h.y + h.h then hv = h.idx; break end
             end
         end
         if hv ~= B.hover then B.hover = hv; B.dirty = true end
@@ -1503,7 +1552,9 @@ windower.register_event('addon command', function(cmd, arg, arg2)
         settings.bar.monsters = not settings.bar.monsters; settings:save(); B.dirty = true
         chat('Corner monsters ' .. (settings.bar.monsters and 'on' or 'off') .. '.')
     elseif cmd == 'demo' then
-        B.demo = not B.demo; B.sig = ''; B.dirty = true
+        if (arg or ''):lower() == 'full' then B.demo = (B.demo ~= 'full') and 'full' or false
+        else B.demo = not B.demo end
+        B.sig = ''; B.dirty = true
         if B.demo then test_until = os.clock() + 15 end
         chat(B.demo and 'Demo on: made-up characters and cards, shown anywhere (Temenos unless you are in Apollyon). //ls demo again to stop.' or 'Demo off.')
     elseif cmd == 'test' then
