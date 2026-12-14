@@ -216,15 +216,19 @@ The completion sound is `snd/complete.wav`; swap it for any WAV you like. Full d
 
 ---
 
-## XivParty — draggable party list with party actions
-![XivParty](previews/xivparty.png)
+## XivParty — a party list that replaces the game's own
+![XivParty covering the game's party list](previews/xivparty_cover.gif)
 
-Tylas's XivParty with a few changes. Drag the party list anywhere at any time (a quick click still targets). Each member's current action shows over their MP bar, starting at the same spot on every row: white while a spell or item is in progress, gold when a spell, ability or weapon skill finishes, red if it was interrupted. A name too long to fit is shortened for a moment while that person acts, then comes back in full. HP, MP and TP bars are salmon, green and blue, and settings are saved per character so multiboxed windows don't overwrite each other.
+Tylas's XivParty, reworked so it can sit right on top of the game's party list and take its place. `//xp cover` drops it into the lower right corner on a solid box that hides the original menu completely: the list grows upward like the game's does, buff icons fan out to the left, and the zone name of anyone in another area stays on screen. The box comes in 31 colour themes.
 
-- Drag to move · CTRL while dragging for grid snap · CTRL + mouse wheel to resize
-- `//xp showcase` a sample party for screenshots · `//xp setup` the original setup mode
-- Job icons are animated moogles wearing each job's Artifact hat, for all 22 jobs (rendered from the game's own models) · `//xp moogles off` switches back to job helmets
-- With moogles off, job icons are random Artifact, Relic or Empyrean helmets each zone, pulled from your own game files (delete `afhelmets.lua` to turn that off too)
+What you get over the game's menu: HP, MP and TP as bars and numbers, every member's buffs and debuffs, distance, an animated moogle in each job's Artifact hat, and what each person is doing right now. Spells and items in progress show in white over the MP bar, finished spells, abilities and weapon skills in gold, interruptions in red. The party leader's picture has a pulsing gold border.
+
+- `//xp cover` put it over the game's party list in one go · `//xp solid on|off` the solid box on its own
+- `//xp theme <name>|next|prev` box colours (also on AddonManager's `//adm theme`) · `//xp buffs left|right` which side the buffs go
+- Drag to move at any time (a quick click still targets) · CTRL while dragging for grid snap · CTRL + mouse wheel to resize
+- `//xp moogles off` job helmets instead of moogles: random Artifact, Relic or Empyrean ones each zone, from your own game files
+- `//xp anon` shows everyone as Player1, Player2... for videos · `//xp showcase` a sample party for screenshots
+- Settings are saved per character, so multiboxed windows never overwrite each other, and AddonManager's sync copies one character's look to the rest
 
 All of the original commands still work, see the addon's [README](addons/XivParty/README.md). Party actions were inspired by Bars by Key (Keylesta@Valefor).
 
