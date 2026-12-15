@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.34.0'
+_addon.version = '1.34.1'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -1956,12 +1956,27 @@ local pv = {};
         if not https_lib then c = {t = os.time(), err = 'no HTTPS library'}; ah_cache[ck] = c; return c end
         local ltn = require('ltn12')
         local info = windower.ffxi.get_info()
-        local url = ('https://www.ffxiah.com/item/%d?sid=%d%s'):format(id, info and info.server or 0, stack and '&stack=1' or '')
-        local chunks = {}
-        https_lib.TIMEOUT = 4
-        local ok, _, code = pcall(https_lib.request, {url = url, sink = ltn.sink.table(chunks),
-            headers = {['User-Agent'] = 'Mozilla/5.0 (Windower; InvSpacePlus)', ['Accept'] = 'text/html'}})
-        local body = table.concat(chunks)
+        -- FFXIAH numbers the servers its own way (the game's 31 is Asura; FFXIAH's 31 is Hades, closed in 2010)
+        local sid = info and ({[4] = 1, [5] = 2, [8] = 5, [9] = 6, [10] = 7, [11] = 8, [12] = 9, [14] = 11, [15] = 12, [19] = 16,
+            [20] = 17, [23] = 20, [26] = 23, [28] = 25, [30] = 27, [31] = 28})[info.server]
+        if not sid then c = {t = os.time(), err = 'no page for this server'}; ah_cache[ck] = c; return c end
+        local tail = ('?sid=%d%s'):format(sid, stack and '&stack=1' or '')
+        local function page(path)
+            local chunks = {}
+            https_lib.TIMEOUT = 4
+            local ok, _, code, head = pcall(https_lib.request, {url = 'https://www.ffxiah.com' .. path .. tail, sink = ltn.sink.table(chunks),
+                redirect = false, headers = {['User-Agent'] = 'Mozilla/5.0 (Windower; InvSpacePlus)', ['Accept'] = 'text/html'}})
+            return ok, code, table.concat(chunks), type(head) == 'table' and head.location or ''
+        end
+        -- FFXIAH sends /item/818 on to /item/818/cotton-thread and loses the server on the way (it then shows
+        -- Asura's sales), so the longer address is asked for here with the server in it, and remembered
+        ah_cache.path = ah_cache.path or {}
+        local ok, code, body, to = page(ah_cache.path[id] or '/item/' .. id)
+        local long = ok and tostring(code):match('^30%d$') and to:match('(/item/' .. id .. '/[%w%-_%%%.]+)')
+        if long then
+            ah_cache.path[id] = long
+            ok, code, body = page(long)
+        end
         c = {t = os.time(), prices = {}}
         if not ok or code ~= 200 then
             c.err = 'no answer (' .. tostring(code) .. ')'
@@ -1985,6 +2000,7 @@ local pv = {};
                 if f then f:write(body); f:close() end
             end
         end
+        if c.err then c.t = c.t - 3570 end              -- a failed look is tried again after half a minute, not an hour
         ah_cache[ck] = c
         return c
     end
@@ -3994,7 +4010,7 @@ local pv = {};
         -- FFXIAH's last sales (not for items that can't go on the auction house)
         local ri = item(it.id)
         local fl = ri and ri.flags
-        local no_ah = type(fl) == 'table' and (fl['No Auction'] or fl['Rare'] or fl['Exclusive'])
+        local no_ah = type(fl) == 'table' and (fl['No Auction'] or fl['Exclusive'])
         if st.ffxiah and not demo and not no_ah then
             -- singles, and stacks too for items that stack: the last seven sales of each
             local kinds = {false}
