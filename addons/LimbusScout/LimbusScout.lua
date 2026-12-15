@@ -95,7 +95,7 @@ LimbusScout on every character for their rows to show.
 
 _addon.name     = 'LimbusScout'
 _addon.author   = 'Draylo'
-_addon.version  = '1.21'
+_addon.version  = '1.22'
 _addon.commands = {'limbusscout', 'ls'}
 
 local config  = require('config')
@@ -1943,10 +1943,15 @@ windower.register_event('incoming text', function(original)
     local set_name = ZONE_SET[my_zone()]
     if not set_name then return end
     local t = (original or ''):gsub('[%z\1-\31]', ' ')
-    if not t:lower():find('unit') then return end
+    local low = t:lower()
+    if not low:find('unit') then return end
+    -- never our own chat lines (they mention Units too and would set this off again and again),
+    -- and never Units being spent (the Furnace: "Fusing your ... with 15000 Apollyon Units")
+    if low:find('limbusscout', 1, true) or low:find('fusing', 1, true) or low:find('furnace', 1, true)
+        or low:find(' with ', 1, true) then return end
     local num = t:match('(%d[%d,]*)%s*%a*%s*[Uu]nits?')
     local n = num and tonumber((num:gsub(',', '')))
-    if not n or n < 1000 then return end
+    if not n or n < 1000 or n > 5000 then return end                -- a chest gives 3,000 or 5,000 at most
     -- only our own chest (a party member's line would name them)
     for name in pairs(B.peers) do if name ~= my_name() and t:find(name, 1, true) then return end end
     local gi = current_part(set_name)
