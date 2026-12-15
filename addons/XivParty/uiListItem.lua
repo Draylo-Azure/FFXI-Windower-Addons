@@ -75,7 +75,8 @@ function uiListItem:init(layout, player, isUiLocked, itemWidth, itemHeight)
 		local R = LEADER_RING
 		if layout.jobIcon and layout.jobIcon.pos then         -- follows the job picture when rows are taller
 			local jp = utils:coord(layout.jobIcon.pos)
-			R = { x = jp.x, y = jp.y, w = LEADER_RING.w, h = LEADER_RING.h, t = LEADER_RING.t }
+			local js = layout.jobIcon.scale and utils:coord(layout.jobIcon.scale) or { x = 1, y = 1 }   -- doubled when solo
+			R = { x = jp.x, y = jp.y, w = LEADER_RING.w * js.x, h = LEADER_RING.h * js.y, t = LEADER_RING.t }
 		end
 		for ring = 1, 2 do
 			local o = R.t * ring          -- inner ring hugs the picture, the outer one sits just outside it
@@ -323,12 +324,14 @@ function uiListItem:updateCursor()
 	self.cursor:opacity(opacity)
 end
 
+local covered = require('covered') -- true where another addon's window is over the party list
+
 -- handle mouse interaction
 function uiListItem:handleWindowerMouse(type, x, y, delta, blocked)
     if blocked then return end
 
     if self.isUiLocked and Settings.mouseTargeting then
-		if self.imgMouse:hover(x, y) and not self.player.isOutsideZone and self.player.isInTargetingRange then
+		if self.imgMouse:hover(x, y) and not self.player.isOutsideZone and self.player.isInTargetingRange and not covered(type, x, y) then
 			-- mouse move
 			if type == 0 then
 				self.hover:show(const.visFeature)

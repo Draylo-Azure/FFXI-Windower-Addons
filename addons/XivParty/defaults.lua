@@ -49,6 +49,10 @@ local defaults = {
 	buffTimerMode = 'all', -- 'all' = every buff, 'list' = only the buffs in buffTimerList (//xp timers all|only)
 	buffTimerList = '', -- buff IDs that get a timer in 'list' mode, separated by ; (//xp timers add|remove <name>)
 	actionSpace = 'normal', -- room for party actions with the buffs on the left: normal | line | wide (//xp actions)
+	coverTarget = false, -- the solid box also hides the game's target box above its party list (//xp cover target on|off)
+	coverTargetHeight = 40, -- how far up it reaches for that (//xp cover target <height>)
+	soloCard = true, -- when solo: a taller box with a bigger job picture and your target's name and HP (//xp solo on|off)
+	menuRoom = false, -- solo / two in party: the box steps aside while a game menu is open (//xp menuroom on|off)
 	buffsLeft = false, -- buff icons left of the job picture, growing leftwards (for a list in the lower right corner)
 	swapSingleAlliance = false, -- when only one alliance party exists, show the members in the 2nd alliance list
 

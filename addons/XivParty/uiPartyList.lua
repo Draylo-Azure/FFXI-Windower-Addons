@@ -35,6 +35,7 @@ local uiImage = require('uiImage')
 local const = require('const')
 local utils = require('utils')
 local solidThemes = require('solidthemes')
+local uiText = require('uiText')
 
 -- create the class
 local uiPartyList = classes.class(uiContainer)
@@ -44,6 +45,28 @@ local uiPartyList = classes.class(uiContainer)
 -- Box edges in the list's own (unscaled) units: from just left of the job picture to just past the TP bar.
 local SOLID_LEFT, SOLID_RIGHT, SOLID_TOP, SOLID_BOTTOM = -16, 402, -12, 14
 uiPartyList.SOLID_LEFT, uiPartyList.SOLID_RIGHT, uiPartyList.SOLID_BOTTOM = SOLID_LEFT, SOLID_RIGHT, SOLID_BOTTOM
+
+-- solo card (added by Draylo, //xp solo on|off): with only you in the party the list becomes taller, so the box
+-- always hides the game's target box above its party list; the job picture is doubled and your target's name and
+-- HP fill the space. uiView sets uiPartyList.soloOn (and the layout changes) when it builds the list.
+uiPartyList.SOLO_TOP = 40           -- how much taller the box is when solo
+uiPartyList.soloOn = false
+uiPartyList.PAIR_TOP = 16           -- how much taller the box is with two in the party
+uiPartyList.SOLO_NOTCH = 82         -- solo with a menu open: how wide the raised part beside the picture stays
+
+-- is one of the game's menus open (its spell list, for example, puts an MP cost box just above its party list)
+local function gameMenuOpen()
+	-- off unless asked for (//xp menuroom on): the game also reports its target window as an open menu, so
+	-- this fires whenever you are engaged too
+	if not Settings.menuRoom then return false end
+	local ok, info = pcall(windower.ffxi.get_info)
+	if not (ok and info and info.menu_open) then return false end
+	-- picking a target for a spell or ability also counts as a menu to the game, but then the game shows its
+	-- target box right here (which should stay covered), not a menu's info box
+	if windower.ffxi.get_mob_by_target('st') then return false end
+	return true
+end
+uiPartyList.gameMenuOpen = gameMenuOpen
 
 local isDebug = false
 
@@ -107,12 +130,32 @@ function uiPartyList:init(layout, partyIndex, model, isUiLocked)
 
 		-- solid box: made before the background and the rows, so everything else draws on top of it
 		self.solidFill = self:addChild(uiImage.create())
+		self.solidNotch = self:addChild(uiImage.create())     -- the raised part beside the picture (solo, menu open)
 		self.solidEdges = {}
-		for i = 1, 4 do self.solidEdges[i] = self:addChild(uiImage.create()) end
+		for i = 1, 6 do self.solidEdges[i] = self:addChild(uiImage.create()) end
 		self.solidSig = nil
 
 		self.background = self:addChild(uiBackground.new(layout.background))
 		self.bgPos = utils:coord(layout.background.pos)
+
+		-- solo card: your target's name, HP % and an HP bar in the extra space at the top (main list only)
+		if partyIndex == 0 and uiPartyList.soloOn then
+			self.soloBarBg = self:addChild(uiImage.create())
+			self.soloBarBg:color(0, 0, 0)
+			self.soloBarBg:alpha(150)
+			self.soloBar = self:addChild(uiImage.create())
+			self.soloName = self:addChild(uiText.new({ enabled = true, pos = L{ 0, 0 }, font = 'Arial', size = 13,
+				color = '#FFFFFFFF', stroke = '#000000C0', strokeWidth = 2 }))
+			self.soloHpp = self:addChild(uiText.new({ enabled = true, alignRight = true, pos = L{ 0, 0 }, font = 'Arial', size = 13,
+				color = '#FFFFFFFF', stroke = '#000000C0', strokeWidth = 2 }))
+			-- distance on the left of the name, the target's ID (its index, in hex like the game's own tools) on its right
+			self.soloDist = self:addChild(uiText.new({ enabled = true, alignRight = true, pos = L{ 0, 0 }, font = 'Arial', size = 10,
+				color = '#C8CDD8FF', stroke = '#000000C0', strokeWidth = 2 }))
+			self.soloId = self:addChild(uiText.new({ enabled = true, pos = L{ 0, 0 }, font = 'Arial', size = 10,
+				color = '#9AA3B5FF', stroke = '#000000C0', strokeWidth = 2 }))
+			for _, e in ipairs({ self.soloBarBg, self.soloBar, self.soloName, self.soloHpp, self.soloDist, self.soloId }) do e:hide(const.visFeature) end
+		end
+		self.soloSince, self.soloSeen = nil, nil
 
 		self.imgMouse = self:addChild(uiImage.create())
 		self.imgMouse:alpha(isDebug and 32 or 0)
@@ -210,7 +253,10 @@ function uiPartyList:update()
 	self.background:pos(self.bgPos.x, self.bgPos.y + alignBottomAdjustY)
 	self.imgMouse:pos(0, alignBottomAdjustY)
 
+	self.rowsShown = count
 	self:updateSolid(count > 0, alignBottomAdjustY, contentHeight)
+	self:updateSoloTarget(alignBottomAdjustY)
+	self:checkSolo(count)
 
 	-- update the grid
 	for i = 0, 5 do
@@ -229,37 +275,169 @@ function uiPartyList:update()
 	self.super:update()
 end
 
+-- solo card: rebuild the list (once it has been steady for a moment) when you go from solo to a party or back
+function uiPartyList:checkSolo(count)
+	if self.partyIndex ~= 0 then return end
+	local solo = (count == 1) and Settings.soloCard ~= false
+	if solo == uiPartyList.soloOn then self.soloSince = nil return end
+	if self.soloSeen ~= solo then self.soloSeen, self.soloSince = solo, os.clock() return end
+	if self.soloSince and os.clock() - self.soloSince > 1.5 then
+		self.soloSince = nil
+		windower.send_command('xp solorefresh')
+	end
+end
+
+-- solo card: the target's name (coloured like the game's: yellow unclaimed, red yours or your party's, purple
+-- someone else's, white anything that isn't a monster), its HP % and a bar, in the space above your row
+function uiPartyList:updateSoloTarget(adjustY)
+	if not self.soloName then return end
+	-- what to show: the target you're picking with the cursor right now, else your target unless that's yourself,
+	-- else the monster you're fighting
+	local mob = windower.ffxi.get_mob_by_target('st')
+	if not mob then
+		local tgt = windower.ffxi.get_mob_by_target('t')
+		local me = windower.ffxi.get_mob_by_target('me')
+		if tgt and not (me and tgt.id == me.id) then mob = tgt
+		else mob = windower.ffxi.get_mob_by_target('bt') or tgt end
+	end
+	-- steps aside while one of the game's menus is open (its info box sits right here)
+	local show = mob ~= nil and Settings.solid and not gameMenuOpen()
+	for _, e in ipairs({ self.soloBarBg, self.soloBar, self.soloName, self.soloHpp, self.soloDist, self.soloId }) do e:visible(show, const.visFeature) end
+	if not show then self.soloSig = nil return end
+
+	local x0 = uiPartyList.soloTextX or 131
+	local right = SOLID_RIGHT + (uiPartyList.extraRight or 0) - 10
+	local y = adjustY + SOLID_TOP - uiPartyList.SOLO_TOP + 6
+	local hpp = mob.hpp or 0
+
+	local dist = mob.distance and math.sqrt(mob.distance) or 0
+	local distText = ('%.1f'):format(dist)
+	-- where the name ends, so the ID can follow it (the width is known once the name has been drawn)
+	local nameW = 0
+	if self.soloName.wrappedText then
+		local w = self.soloName.wrappedText:extents()
+		local sx = self.absoluteScale and self.absoluteScale.x or 1
+		if w and sx > 0 then nameW = math.floor(w / sx + 0.5) end
+	end
+	local sig = table.concat({ tostring(mob.id), tostring(mob.name), hpp, tostring(mob.claim_id), tostring(mob.spawn_type), x0, right, y, distText, nameW }, ',')
+	if sig == self.soloSig then return end
+	self.soloSig = sig
+
+	local r, g, b = 255, 255, 255
+	if mob.spawn_type == 16 then
+		if not mob.claim_id or mob.claim_id == 0 then r, g, b = 255, 240, 140
+		else
+			local mine = false
+			local party = windower.ffxi.get_party()
+			for _, k in ipairs({'p0', 'p1', 'p2', 'p3', 'p4', 'p5', 'a10', 'a11', 'a12', 'a13', 'a14', 'a15', 'a20', 'a21', 'a22', 'a23', 'a24', 'a25'}) do
+				local m = party and party[k]
+				if m and (m.id or (m.mob and m.mob.id)) == mob.claim_id then mine = true end
+			end
+			if mine then r, g, b = 255, 120, 110 else r, g, b = 220, 140, 255 end
+		end
+	end
+
+	self.soloName:update(mob.name or '')
+	self.soloName:color(r, g, b)
+	self.soloName:pos(x0, y)
+	self.soloHpp:update(hpp .. '%')
+	self.soloHpp:pos(right, y)
+	self.soloDist:update(distText)
+	-- white within melee reach (its size plus a little), soft grey within spell range, dim grey beyond
+	local reach = (tonumber(mob.model_size) or 2) + 3
+	if dist <= reach then self.soloDist:color(255, 255, 255)
+	elseif dist <= 21 then self.soloDist:color(160, 168, 182)
+	else self.soloDist:color(95, 100, 112) end
+	self.soloDist:pos(x0 - 6, y + 3)
+	self.soloId:update(mob.index and ('%03X'):format(mob.index) or '')
+	self.soloId:pos(x0 + nameW + 6, y + 3)
+	self.soloId:visible(nameW > 0, const.visFeature)
+
+	local w = right - x0
+	self.soloBarBg:pos(x0, y + 22)
+	self.soloBarBg:size(w, 7)
+	self.soloBar:pos(x0, y + 22)
+	self.soloBar:size(math.max(0, math.floor(w * hpp / 100)), 7)
+	-- green, then yellow under 50 %, red under 25 %
+	if hpp < 25 then self.soloBar:color(235, 80, 70) elseif hpp < 50 then self.soloBar:color(240, 200, 70) else self.soloBar:color(110, 210, 110) end
+end
+
 -- the solid box: on with Settings.solid, coloured by Settings.solidTheme, sized to the rows shown
 function uiPartyList:updateSolid(hasRows, adjustY, contentHeight)
 	local on = Settings.solid and hasRows
 	local theme = solidThemes[Settings.solidTheme or ''] or solidThemes.ffwindow
-	local top, bottom = adjustY + SOLID_TOP, adjustY + contentHeight + SOLID_BOTTOM
+	local base, bottom = adjustY + SOLID_TOP, adjustY + contentHeight + SOLID_BOTTOM
+	local top = base
+	local main = self.partyIndex == 0
+	-- while one of the game's menus is open, its info box (MP cost, recast...) sits just above its party list:
+	-- the extra height steps aside for it
+	local menu = main and (uiPartyList.soloOn or self.rowsShown == 2) and gameMenuOpen()
+	local notch = nil
+	if main and uiPartyList.soloOn then
+		top = base - uiPartyList.SOLO_TOP
+		-- solo: only the part beside the bigger picture stays raised
+		if menu then notch = SOLID_LEFT + uiPartyList.SOLO_NOTCH end
+	elseif main and self.rowsShown == 2 and not menu then
+		-- two in the party: the game's target box peeks out just above, so the box reaches a little higher
+		-- (from three members on, the list is tall enough to cover it anyway)
+		top = base - uiPartyList.PAIR_TOP
+	end
+	-- //xp cover target: while something is targeted, grow upward to hide the game's target box too
+	if on and main and not uiPartyList.soloOn and not menu and Settings.coverTarget and windower.ffxi.get_mob_by_target('t') then
+		top = math.min(top, base - (tonumber(Settings.coverTargetHeight) or 40))
+	end
 	local right = SOLID_RIGHT + (uiPartyList.extraRight or 0)   -- wider with //xp actions wide
-	local sig = tostring(on) .. ',' .. tostring(Settings.solidTheme) .. ',' .. top .. ',' .. bottom .. ',' .. right
+	local sig = table.concat({ tostring(on), tostring(Settings.solidTheme), top, base, bottom, right, tostring(notch) }, ',')
 	if sig == self.solidSig then return end
 	self.solidSig = sig
 
+	local fillTop = notch and base or top
 	self.solidFill:visible(on, const.visFeature)
+	self.solidNotch:visible(on and notch ~= nil, const.visFeature)
 	if on then
-		local w, h = SOLID_RIGHT + (uiPartyList.extraRight or 0) - SOLID_LEFT, bottom - top
 		self.solidFill:color(theme.bg[1], theme.bg[2], theme.bg[3])
 		self.solidFill:alpha(255)
-		self.solidFill:pos(SOLID_LEFT, top)
-		self.solidFill:size(w, h)
+		self.solidFill:pos(SOLID_LEFT, fillTop)
+		self.solidFill:size(right - SOLID_LEFT, bottom - fillTop)
+		if notch then
+			self.solidNotch:color(theme.bg[1], theme.bg[2], theme.bg[3])
+			self.solidNotch:alpha(255)
+			self.solidNotch:pos(SOLID_LEFT, top)
+			self.solidNotch:size(notch - SOLID_LEFT, base - top + 1)
+		end
 	end
 
+	-- the border: a plain rectangle, or with a notch, an L shape (six lines)
 	local b = theme.border
-	for i = 1, 4 do
-		local e = self.solidEdges[i]
-		e:visible(on and b and true or false, const.visFeature)
-		if on and b then
-			local t = b[5]
+	local rects = {}
+	if on and b then
+		local t = b[5]
+		if notch then
+			rects = {
+				{ SOLID_LEFT, top, notch - SOLID_LEFT, t },               -- top of the raised part
+				{ notch - t, top, t, base - top + t },                    -- its right side, down to the step
+				{ notch - t, base, right - notch + t, t },                -- the step, along the lower top
+				{ SOLID_LEFT, bottom - t, right - SOLID_LEFT, t },        -- bottom
+				{ SOLID_LEFT, top, t, bottom - top },                     -- left
+				{ right - t, base, t, bottom - base },                    -- right
+			}
+		else
+			rects = {
+				{ SOLID_LEFT, top, right - SOLID_LEFT, t },
+				{ SOLID_LEFT, bottom - t, right - SOLID_LEFT, t },
+				{ SOLID_LEFT, top, t, bottom - top },
+				{ right - t, top, t, bottom - top },
+			}
+		end
+	end
+	for i = 1, #self.solidEdges do
+		local e, r = self.solidEdges[i], rects[i]
+		e:visible(r ~= nil, const.visFeature)
+		if r then
 			e:color(b[1], b[2], b[3])
 			e:alpha(b[4])
-			if i == 1 then e:pos(SOLID_LEFT, top); e:size(right - SOLID_LEFT, t)
-			elseif i == 2 then e:pos(SOLID_LEFT, bottom - t); e:size(right - SOLID_LEFT, t)
-			elseif i == 3 then e:pos(SOLID_LEFT, top); e:size(t, bottom - top)
-			else e:pos(right - t, top); e:size(t, bottom - top) end
+			e:pos(r[1], r[2])
+			e:size(r[3], r[4])
 		end
 	end
 end
@@ -274,6 +452,7 @@ end
 -- Always draggable: press on the party list and move the mouse a few pixels to drag it.
 -- A plain click (no movement) still goes through to the party member, so click-targeting keeps working.
 -- Mouse wheel scales the UI while in setup mode, or anytime while holding CTRL.
+local covered = require('covered')
 local dragThreshold = 4 -- pixels the mouse must move before a press becomes a drag
 
 function uiPartyList:moveTo(x, y)
@@ -294,6 +473,8 @@ end
 
 function uiPartyList:handleWindowerMouse(type, x, y, delta, blocked)
 	if blocked then return end
+	-- another addon's window is over the list here: its click, not ours
+	if not self.dragged and not self.pressed and self.imgMouse:hover(x, y) and covered(type, x, y) then return false end
 
 	-- mouse move
 	if type == 0 then

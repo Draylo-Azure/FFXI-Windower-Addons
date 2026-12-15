@@ -28,7 +28,7 @@
 
 _addon.name = 'XivParty'
 _addon.author = 'Tylas'
-_addon.version = '2.1.0-draylo.1' -- XivParty 2.1.0 by Tylas, with Draylo's changes
+_addon.version = '2.1.0-draylo.2' -- XivParty 2.1.0 by Tylas, with Draylo's changes
 _addon.commands = {'xp', 'xivparty'}
 
 -- windower library imports
@@ -248,6 +248,8 @@ local function showHelp()
 	log('anon - shows party names as Player1, Player2 ... for videos and screenshots (until the addon reloads)')
 	log('solid - toggles a solid background box that can cover the game\'s own party list')
 	log('cover - solid box on, buffs on the left, list snapped over the game\'s party list (lower right)')
+	log('solo on|off - when you are on your own: a taller box with a bigger job picture and your target\'s name and HP')
+	log('cover target on|off|<height> - the box also hides the game\'s target box while you have a target')
 	log('theme <name> | next | prev - colour of the solid box (same themes as your other addons)')
 	log('timers on|off | above | corner | all | only | add <name> | remove <name> | clear | list - countdowns on the buff icons (all buffs, or only the ones you pick)')
 	log('buffbox - toggles a see-through box round each member\'s buff icons; buffbox <0-100> sets its opacity; buffbox attach joins it onto the solid box; buffbox theme <name>|next|prev|same gives it its own colours')
@@ -482,6 +484,31 @@ windower.register_event('addon command', function(...)
 		else
 			log('Usage: //xp buffs left | right (now: ' .. (Settings.buffsLeft and 'left' or 'right') .. ')')
 		end
+	elseif command == 'solorefresh' then   -- sent by the list itself when you go from solo to a party or back
+		view:reload()
+	elseif command == 'menuroom' then
+		local v = args[2] and args[2]:lower()
+		Settings.menuRoom = (v == 'on') or (v == nil and not Settings.menuRoom)
+		Settings:save()
+		log('Make room for game menus: ' .. (Settings.menuRoom and 'on (note: the game also counts its target window as a menu)' or 'off'))
+	elseif command == 'solo' then
+		local v = args[2] and args[2]:lower()
+		Settings.soloCard = (v == 'on') or (v == nil and Settings.soloCard == false)
+		Settings:save()
+		view:reload()
+		log('Solo card: ' .. (Settings.soloCard and 'on (bigger picture and your target when you are on your own)' or 'off'))
+	elseif command == 'cover' and args[2] and args[2]:lower() == 'target' then
+		-- //xp cover target on|off|<height>: also hide the game's target box while something is targeted
+		local v = args[3] and args[3]:lower()
+		local n = tonumber(v)
+		if n then
+			Settings.coverTargetHeight = math.max(0, math.floor(n))
+			Settings.coverTarget = true
+		else
+			Settings.coverTarget = (v == 'on') or (v == nil and not Settings.coverTarget)
+		end
+		Settings:save()
+		log('Cover the game\'s target box: ' .. (Settings.coverTarget and ('on, reaching ' .. tostring(Settings.coverTargetHeight or 40) .. ' up (//xp cover target <height> to adjust)') or 'off'))
 	elseif command == 'cover' then
 		-- solid box on, buffs on the left, bottom alignment, and the list's lower right corner in the screen's lower right
 		local ws = windower.get_windower_settings()

@@ -1476,7 +1476,7 @@ local SYNC_EXACT = {x = true, y = true, bg = true, text = true, texts = true, fl
     window = true, background = true, ui = true, gui = true, hud = true, icon = true, icons = true, bar = true,
     bars = true, stroke = true,
     solid = true, buffsleft = true, buffbox = true, buffboxattach = true,
-    bufftimers = true, bufftimermode = true, bufftimerlist = true, bufftimerpos = true}   -- XivParty: the solid cover box and buffs on the left
+    bufftimers = true, bufftimermode = true, bufftimerlist = true, bufftimerpos = true, covertarget = true, covertargetheight = true, solocard = true, menuroom = true}   -- XivParty: the solid cover box and buffs on the left
 local SYNC_PART = {'pos', 'scale', 'size', 'font', 'color', 'colour', 'alpha', 'opacity', 'width', 'height', 'offset',
     'padding', 'anchor', 'align', 'layout', 'theme', 'style', 'zoom', 'spacing', 'margin', '_text', 'text_', '_bg', 'bg_'}
 -- groups of on/off choices, not looks: never looked into (InfobarPlus <show><position>)

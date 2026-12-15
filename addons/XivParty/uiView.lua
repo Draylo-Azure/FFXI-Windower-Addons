@@ -190,6 +190,62 @@ local function applySpacing(layout)
 end
 
 local TIMER_ICON_GAP = 0   -- the timers fit inside their icons, so no extra room is needed
+-- solo card (//xp solo on|off): only you in the party. The job picture is doubled and reaches up into the box's
+-- extra height; everything else on your row is squeezed a little (positions and size) to fit beside it, so the
+-- box keeps its usual width.
+local SOLO_SHIFT = 36
+local SOLO_LEFT = -16                -- the solid box's left edge
+local soloOriginals = setmetatable({}, {__mode = 'k'})
+local SOLO_KEYS = {'txtJob', 'txtSubJob', 'txtName', 'hp', 'mp', 'tp', 'range', 'txtAction', 'txtZone', 'leader', 'hover', 'cursor', 'buffIcons'}
+
+-- returns the factor the row was squeezed by (1 = not solo) and where your name now starts
+local function applySolo(layout, on, boxRight)
+	local li = layout and layout.listItem
+	if not li then return 1, 95 end
+	if not soloOriginals[layout] then
+		local o = { jobPos = li.jobIcon and li.jobIcon.pos, jobScale = li.jobIcon and li.jobIcon.scale, pos = {}, scale = {} }
+		for _, k in ipairs(SOLO_KEYS) do
+			if li[k] then o.pos[k] = li[k].pos; o.scale[k] = li[k].scale end
+		end
+		soloOriginals[layout] = o
+	end
+	local o = soloOriginals[layout]
+	if li.jobIcon then li.jobIcon.pos, li.jobIcon.scale = o.jobPos, o.jobScale end
+	-- txtAction, txtZone and buffIcons positions were already reset by applyBuffSide / applyActionColumn
+	for _, k in ipairs({'txtJob', 'txtSubJob', 'txtName', 'hp', 'mp', 'tp', 'range', 'leader', 'hover', 'cursor'}) do
+		if li[k] then li[k].pos = o.pos[k] end
+	end
+	for k, v in pairs(o.scale) do li[k].scale = v end
+
+	local nameX = li.txtName and utils:coord(li.txtName.pos).x or 95
+	if not on then return 1, nameX end
+
+	if li.jobIcon then
+		local jp = utils:coord(o.jobPos)
+		li.jobIcon.pos = L{ jp.x, jp.y - 38 }
+		li.jobIcon.scale = L{ 2, 2 }
+	end
+	local newLeft = SOLO_LEFT + SOLO_SHIFT
+	local k = (boxRight - newLeft) / (boxRight - SOLO_LEFT)
+	local function squeeze(x) return newLeft + (x - SOLO_LEFT) * k end
+	for _, key in ipairs(SOLO_KEYS) do
+		local el = li[key]
+		local skipLeftBuffs = (key == 'buffIcons' and Settings.buffsLeft)   -- buffs on the left sit outside the box
+		if el and el.pos and not skipLeftBuffs then
+			local p = utils:coord(el.pos)
+			el.pos = L{ squeeze(p.x), p.y }
+			local sc = el.scale and utils:coord(el.scale) or { x = 1, y = 1 }
+			el.scale = L{ sc.x * k, sc.y * k }
+		end
+	end
+	if li.txtAction and li.txtAction.startX then li.txtAction.startX = squeeze(li.txtAction.startX) end
+	-- the smaller row brings the job text close to the HP bar: lift it a little
+	for _, key in ipairs({'txtJob', 'txtSubJob'}) do
+		if li[key] and li[key].pos then local p = utils:coord(li[key].pos); li[key].pos = L{ p.x, p.y - 3 } end
+	end
+	return k, squeeze(nameX)
+end
+
 local function applyBuffSide(layout)
 	local b = layout and layout.listItem and layout.listItem.buffIcons
 	if not b then return end
@@ -244,6 +300,16 @@ function uiView:reload()
 	applyActionColumn(self.layout.partyList)
 	uiPartyList.extraRight = applySpacing(self.layout.partyList)   -- the solid box grows with a wider list
 		+ (Settings.buffsLeft and ACTION_BOX_EXTRA or 0)            -- ...and with room for long actions
+	-- solo card: decided from the main party's size right now (the list rebuilds itself when that changes)
+	local soloNow = false
+	if Settings.soloCard ~= false and self.model and self.model.parties and self.model.parties[0] then
+		local n = 0
+		for i = 0, 5 do if self.model.parties[0][i] then n = n + 1 end end
+		soloNow = (n == 1)
+	end
+	uiPartyList.soloOn = soloNow
+	local _, soloNameX = applySolo(self.layout.partyList, soloNow, 402 + uiPartyList.extraRight)
+	uiPartyList.soloTextX = soloNameX           -- the target's name lines up with your name
 	if self.layoutAlliance ~= self.layout then
 		applyBuffSide(self.layoutAlliance.partyList)
 		applyActionColumn(self.layoutAlliance.partyList)
