@@ -52,6 +52,7 @@ uiPartyList.SOLID_LEFT, uiPartyList.SOLID_RIGHT, uiPartyList.SOLID_BOTTOM = SOLI
 uiPartyList.SOLO_TOP = 40           -- how much taller the box is when solo
 uiPartyList.soloOn = false
 uiPartyList.PAIR_TOP = 16           -- how much taller the box is with two in the party
+uiPartyList.TAB_W, uiPartyList.TAB_H = 230, 28   -- the target tab above the box in a party
 uiPartyList.SOLO_NOTCH = 82         -- solo with a menu open: how wide the raised part beside the picture stays
 
 -- is one of the game's menus open (its spell list, for example, puts an MP cost box just above its party list)
@@ -138,20 +139,30 @@ function uiPartyList:init(layout, partyIndex, model, isUiLocked)
 		self.background = self:addChild(uiBackground.new(layout.background))
 		self.bgPos = utils:coord(layout.background.pos)
 
-		-- solo card: your target's name, HP % and an HP bar in the extra space at the top (main list only)
-		if partyIndex == 0 and uiPartyList.soloOn then
+		-- your target's name, HP % and an HP bar (main list only): solo, in the extra space at the top; in a party,
+		-- smaller, on a little tab sitting on the box's top border at the right
+		if partyIndex == 0 then
+			local big = uiPartyList.soloOn
+			local nameSize, smallSize = big and 13 or 11, big and 10 or 9
+			if not big then
+				self.tabFill = self:addChild(uiImage.create())
+				self.tabEdges = {}
+				for i = 1, 3 do self.tabEdges[i] = self:addChild(uiImage.create()) end
+				self.tabFill:hide(const.visFeature)
+				for i = 1, 3 do self.tabEdges[i]:hide(const.visFeature) end
+			end
 			self.soloBarBg = self:addChild(uiImage.create())
 			self.soloBarBg:color(0, 0, 0)
 			self.soloBarBg:alpha(150)
 			self.soloBar = self:addChild(uiImage.create())
-			self.soloName = self:addChild(uiText.new({ enabled = true, pos = L{ 0, 0 }, font = 'Arial', size = 13,
+			self.soloName = self:addChild(uiText.new({ enabled = true, pos = L{ 0, 0 }, font = 'Arial', size = nameSize,
 				color = '#FFFFFFFF', stroke = '#000000C0', strokeWidth = 2 }))
-			self.soloHpp = self:addChild(uiText.new({ enabled = true, alignRight = true, pos = L{ 0, 0 }, font = 'Arial', size = 13,
+			self.soloHpp = self:addChild(uiText.new({ enabled = true, alignRight = true, pos = L{ 0, 0 }, font = 'Arial', size = nameSize,
 				color = '#FFFFFFFF', stroke = '#000000C0', strokeWidth = 2 }))
 			-- distance on the left of the name, the target's ID (its index, in hex like the game's own tools) on its right
-			self.soloDist = self:addChild(uiText.new({ enabled = true, alignRight = true, pos = L{ 0, 0 }, font = 'Arial', size = 10,
+			self.soloDist = self:addChild(uiText.new({ enabled = true, alignRight = true, pos = L{ 0, 0 }, font = 'Arial', size = smallSize,
 				color = '#C8CDD8FF', stroke = '#000000C0', strokeWidth = 2 }))
-			self.soloId = self:addChild(uiText.new({ enabled = true, pos = L{ 0, 0 }, font = 'Arial', size = 10,
+			self.soloId = self:addChild(uiText.new({ enabled = true, pos = L{ 0, 0 }, font = 'Arial', size = smallSize,
 				color = '#9AA3B5FF', stroke = '#000000C0', strokeWidth = 2 }))
 			for _, e in ipairs({ self.soloBarBg, self.soloBar, self.soloName, self.soloHpp, self.soloDist, self.soloId }) do e:hide(const.visFeature) end
 		end
@@ -301,13 +312,29 @@ function uiPartyList:updateSoloTarget(adjustY)
 		else mob = windower.ffxi.get_mob_by_target('bt') or tgt end
 	end
 	-- steps aside while one of the game's menus is open (its info box sits right here)
-	local show = mob ~= nil and Settings.solid and not gameMenuOpen()
+	local show = mob ~= nil and Settings.solid and self.solidTopNow ~= nil and not gameMenuOpen()
 	for _, e in ipairs({ self.soloBarBg, self.soloBar, self.soloName, self.soloHpp, self.soloDist, self.soloId }) do e:visible(show, const.visFeature) end
+	if self.tabFill then
+		self.tabFill:visible(show, const.visFeature)
+		for i = 1, 3 do self.tabEdges[i]:visible(show and self.tabBorder == true, const.visFeature) end
+	end
 	if not show then self.soloSig = nil return end
 
-	local x0 = uiPartyList.soloTextX or 131
-	local right = SOLID_RIGHT + (uiPartyList.extraRight or 0) - 10
-	local y = adjustY + SOLID_TOP - uiPartyList.SOLO_TOP + 6
+	local boxRight = SOLID_RIGHT + (uiPartyList.extraRight or 0)
+	local x0, right, y, barY, barH
+	if self.tabFill then
+		-- party: the tab sits on top of the box's border, at its right end
+		local TW, TH = uiPartyList.TAB_W, uiPartyList.TAB_H
+		local tabX, tabY = boxRight - TW, self.solidTopNow - TH
+		x0, right, y = tabX + 36, boxRight - 8, tabY + 2
+		barY, barH = tabY + TH - 7, 4
+		self:drawTab(tabX, tabY, TW, TH)
+	else
+		x0 = uiPartyList.soloTextX or 131
+		right = boxRight - 10
+		y = adjustY + SOLID_TOP - uiPartyList.SOLO_TOP + 6
+		barY, barH = y + 22, 7
+	end
 	local hpp = mob.hpp or 0
 
 	local dist = mob.distance and math.sqrt(mob.distance) or 0
@@ -319,7 +346,7 @@ function uiPartyList:updateSoloTarget(adjustY)
 		local sx = self.absoluteScale and self.absoluteScale.x or 1
 		if w and sx > 0 then nameW = math.floor(w / sx + 0.5) end
 	end
-	local sig = table.concat({ tostring(mob.id), tostring(mob.name), hpp, tostring(mob.claim_id), tostring(mob.spawn_type), x0, right, y, distText, nameW }, ',')
+	local sig = table.concat({ tostring(mob.id), tostring(mob.name), hpp, tostring(mob.claim_id), tostring(mob.spawn_type), x0, right, y, distText, nameW, tostring(Settings.solidTheme) }, ',')
 	if sig == self.soloSig then return end
 	self.soloSig = sig
 
@@ -348,18 +375,45 @@ function uiPartyList:updateSoloTarget(adjustY)
 	if dist <= reach then self.soloDist:color(255, 255, 255)
 	elseif dist <= 21 then self.soloDist:color(160, 168, 182)
 	else self.soloDist:color(95, 100, 112) end
-	self.soloDist:pos(x0 - 6, y + 3)
+	local smallDy = self.tabFill and 2 or 3
+	self.soloDist:pos(x0 - 6, y + smallDy)
 	self.soloId:update(mob.index and ('%03X'):format(mob.index) or '')
-	self.soloId:pos(x0 + nameW + 6, y + 3)
+	self.soloId:pos(x0 + nameW + 6, y + smallDy)
 	self.soloId:visible(nameW > 0, const.visFeature)
 
 	local w = right - x0
-	self.soloBarBg:pos(x0, y + 22)
-	self.soloBarBg:size(w, 7)
-	self.soloBar:pos(x0, y + 22)
-	self.soloBar:size(math.max(0, math.floor(w * hpp / 100)), 7)
+	self.soloBarBg:pos(x0, barY)
+	self.soloBarBg:size(w, barH)
+	self.soloBar:pos(x0, barY)
+	self.soloBar:size(math.max(0, math.floor(w * hpp / 100)), barH)
 	-- green, then yellow under 50 %, red under 25 %
 	if hpp < 25 then self.soloBar:color(235, 80, 70) elseif hpp < 50 then self.soloBar:color(240, 200, 70) else self.soloBar:color(110, 210, 110) end
+end
+
+-- the target tab's background and border (party), in the solid box's theme; no line along its bottom, where it
+-- sits on the box's own border
+function uiPartyList:drawTab(x, y, w, h)
+	local theme = solidThemes[Settings.solidTheme or ''] or solidThemes.ffwindow
+	local sig = table.concat({ x, y, w, h, tostring(Settings.solidTheme) }, ',')
+	if sig == self.tabSig then return end
+	self.tabSig = sig
+	self.tabFill:color(theme.bg[1], theme.bg[2], theme.bg[3])
+	self.tabFill:alpha(255)
+	self.tabFill:pos(x, y)
+	self.tabFill:size(w, h + 1)
+	local b = theme.border
+	self.tabBorder = b and true or false
+	if b then
+		local t = b[5]
+		local rects = { { x, y, w, t }, { x, y, t, h + t }, { x + w - t, y, t, h + t } }
+		for i = 1, 3 do
+			local e, r = self.tabEdges[i], rects[i]
+			e:color(b[1], b[2], b[3]); e:alpha(b[4]); e:pos(r[1], r[2]); e:size(r[3], r[4])
+			e:visible(true, const.visFeature)
+		end
+	else
+		for i = 1, 3 do self.tabEdges[i]:visible(false, const.visFeature) end
+	end
 end
 
 -- the solid box: on with Settings.solid, coloured by Settings.solidTheme, sized to the rows shown
@@ -387,6 +441,7 @@ function uiPartyList:updateSolid(hasRows, adjustY, contentHeight)
 		top = math.min(top, base - (tonumber(Settings.coverTargetHeight) or 40))
 	end
 	local right = SOLID_RIGHT + (uiPartyList.extraRight or 0)   -- wider with //xp actions wide
+	self.solidTopNow = on and top or nil                         -- where the target tab sits (party)
 	local sig = table.concat({ tostring(on), tostring(Settings.solidTheme), top, base, bottom, right, tostring(notch) }, ',')
 	if sig == self.solidSig then return end
 	self.solidSig = sig
