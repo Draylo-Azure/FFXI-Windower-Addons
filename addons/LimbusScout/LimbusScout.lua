@@ -95,7 +95,7 @@ LimbusScout on every character for their rows to show.
 
 _addon.name     = 'LimbusScout'
 _addon.author   = 'Draylo'
-_addon.version  = '1.22'
+_addon.version  = '1.23'
 _addon.commands = {'limbusscout', 'ls'}
 
 local config  = require('config')
@@ -176,6 +176,12 @@ local test_until = 0
 local logged = {}       -- ids already shown by debug mode
 
 local function chat(t) windower.add_to_chat(207, '[LimbusScout] ' .. t) end
+-- lines typed by players (say, shout, tell, party, linkshells, emotes, yell, unity...), never game
+-- messages: someone typing "3000 units" or "obtained Temenos code" in party must not count
+local function said_by_player(mode)
+    mode = tonumber(mode) or 0
+    return mode <= 15 or (mode >= 204 and mode <= 222)
+end
 
 local function in_limbus()
     local info = windower.ffxi.get_info()
@@ -1569,7 +1575,8 @@ QB.holding_code = function(zone)
     return Q.hold[zone] or false
 end
 -- backup: the chat line "Obtained temporary item: Temenos code."
-windower.register_event('incoming text', function(original)
+windower.register_event('incoming text', function(original, modified, mode)
+    if said_by_player(mode) then return end
     if not original or not original:find('Obtained', 1, true) then return end
     local low = original:lower()
     for zone, key in pairs(CODE_KEY) do
@@ -1643,8 +1650,8 @@ QB.left_text = function(zone)
     return (n and tostring(n) or '?') .. '/' .. LEFT_MAX, n
 end
 -- "Temenos Operator : You may collect data 3 more times."
-windower.register_event('incoming text', function(original)
-    if not original then return end
+windower.register_event('incoming text', function(original, modified, mode)
+    if not original or said_by_player(mode) then return end
     local n = original:match('may collect data (%d+) more time')
     if not n then return end
     local zone = original:find('Apollyon', 1, true) and 'Apollyon' or (original:find('Temenos', 1, true) and 'Temenos') or ZONE_SET[my_zone()]
@@ -1938,8 +1945,8 @@ local function set_misses(set_name, set)
 end
 
 -- "... 3,000 ... units" / "... 5,000 ... units" when a chest opens (kills give a few hundred)
-windower.register_event('incoming text', function(original)
-    if not settings then return end
+windower.register_event('incoming text', function(original, modified, mode)
+    if not settings or said_by_player(mode) or mode == 207 then return end
     local set_name = ZONE_SET[my_zone()]
     if not set_name then return end
     local t = (original or ''):gsub('[%z\1-\31]', ' ')
@@ -1949,7 +1956,8 @@ windower.register_event('incoming text', function(original)
     -- and never Units being spent (the Furnace: "Fusing your ... with 15000 Apollyon Units")
     if low:find('limbusscout', 1, true) or low:find('fusing', 1, true) or low:find('furnace', 1, true)
         or low:find(' with ', 1, true) then return end
-    local num = t:match('(%d[%d,]*)%s*%a*%s*[Uu]nits?')
+    -- the game's own line: "Acquired Temenos Units: 3000. Remaining Temenos Units: ..."
+    local num = t:match('[Aa]cquired %a+ [Uu]nits: ([%d,]+)') or t:match('(%d[%d,]*)%s*%a*%s*[Uu]nits?')
     local n = num and tonumber((num:gsub(',', '')))
     if not n or n < 1000 or n > 5000 then return end                -- a chest gives 3,000 or 5,000 at most
     -- only our own chest (a party member's line would name them)
