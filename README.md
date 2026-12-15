@@ -249,6 +249,22 @@ All of the original commands still work, see the addon's [README](addons/XivPart
 
 ---
 
+## FFXI Sound Browser — find and save the game's sound effects
+![FFXI Sound Browser](previews/ffxi_sound_browser.png)
+
+**A Windows program, not a Windower addon.** It plays FFXI's sound effects from your own game folder, sorted by what they belong to, and saves the ones you like as WAV, which is the format addons need. About 9,000 sounds have names.
+
+- **Categories:** menus, spells, abilities, weapon skills, monster voices (idle, attack, hurt, death) and moves, character voices, footsteps and zones, with a search box and a length filter
+- **Quick listening:** ↑ / ↓ to move through the list, S to star a sound, or let it play through by itself
+- **No game files included:** it needs FFXI installed, only reads the game folder and doesn't use the internet
+- It finds the game by itself, or use Browse, and remembers your stars
+
+Unzip it anywhere and open `FFXI Sound Browser.exe` (Windows 10 or 11). Windows may show "Windows protected your PC" because the program isn't signed with a paid certificate; the full source is in the zip if you'd rather build it yourself. The sounds belong to Square Enix.
+
+*By Draylo. Names from the [AltanaViewer](https://github.com/voliathon/AltanaViewer) lists (voliathon and many contributors); format details from vgmstream; ATRAC3 decoder from FFmpeg (LGPL 2.1), via PPSSPP.* [Download](downloads/FFXI-Sound-Browser.zip)
+
+---
+
 ## Notes
 
 - **Terms of service:** like all Windower addons, these are against Square Enix's terms of service in principle. LimbusTarget changes your target and can disengage on its own, Hoxne equips and uses the Ampulla on its own, PeculiarFoes sets and removes Records of Eminence objectives (the same request the RoE menu sends), and InvSpacePlus drops, moves and sorts items when you ask it to (the same requests the item menus send). Use them at your own risk.
