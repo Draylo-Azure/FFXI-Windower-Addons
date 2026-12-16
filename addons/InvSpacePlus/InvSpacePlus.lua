@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.42.3'
+_addon.version = '1.42.5'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -1443,8 +1443,16 @@ local function cpop_entries()
     return {col}
 end
 
-local function menu_destroy()
-    if menu.objs then for _, o in ipairs(menu.objs) do o:destroy() end end
+local function menu_destroy(keep)
+    -- keep: hidden, and used again next time (making texts is what makes the screen flash)
+    if keep and menu.objs and menu.fit then
+        for _, o in ipairs(menu.objs) do o:hide() end
+        menu.kept = {menu.objs, menu.pool, menu.labels}
+    else
+        if menu.objs then for _, o in ipairs(menu.objs) do o:destroy() end end
+        if menu.kept then for _, o in ipairs(menu.kept[1]) do o:destroy() end end
+        menu.kept = nil
+    end
     menu.objs, menu.cols, menu.hover, menu.press, menu.mdrag, menu.pool = nil, nil, nil, nil, nil, nil
     menu.typing = false
 end
@@ -1550,6 +1558,7 @@ local function menu_layout()
 
     local b = st.border
     local bcol = {b.red, b.green, b.blue}
+    menu.fit = slab_m ~= nil                         -- (its sizes are known, so the pieces can be kept for next time)
     local va = menu.revealed and 1 or 0              -- see-through until its text has been drawn and measured
     slab_put(menu.frame, x, y, w, h, bcol, 255 * va)                                -- border
     slab_put(menu.inner, x + bw, y + bw, w - bw * 2, h - bw * 2, {st.bg.red, st.bg.green, st.bg.blue}, 245 * va)
@@ -1621,8 +1630,16 @@ local function menu_build()
         menu.labels[#menu.labels + 1] = t
         return t
     end
+    if not menu.objs and menu.kept then          -- the pieces from last time, unless another text may be above them by now
+        if menu.gen == ui_gen and not menu.covered and os.clock() - menu.made_at < 900 and not require('ontop').newer(menu.made_at) then
+            menu.objs, menu.pool, menu.labels = menu.kept[1], menu.kept[2], menu.kept[3]
+            menu.kept, menu.revealed, menu.reveal_at = nil, false, os.clock() + 1.5
+            for _, t in ipairs(menu.labels) do t:alpha(0); t:stroke_alpha(0) end
+        else menu_destroy() end
+    end
     if not menu.objs then
         ui_gen = ui_gen + 1
+        menu.gen, menu.made_at, menu.covered = ui_gen, os.clock(), nil
         menu.objs, menu.pool, menu.labels, menu.revealed = {}, {}, {}, false
         menu.reveal_at = os.clock() + 1.5
         -- made in this order, so each is drawn over the one before
@@ -1708,7 +1725,7 @@ end
 local function menu_close()
     if not menu.open then return end
     menu.open = false
-    menu_destroy()
+    menu_destroy(true)
     redraw()
 end
 local function menu_open(mode, target, mx, my)
@@ -3563,6 +3580,7 @@ local pv = {};
     -- then bars, then text, so each sits on the one before.
     local POOF_FRAMES, POOF_STEP = 10, 0.05       -- frames of the drop animation, seconds each
     local function build(cap)
+        menu.covered = true                      -- (the menu has to be made again to be above this)
         U = {all = {}, rows = {}, tabs = {}, cols = {}, pool_rows = {}, pool_cols = {}, cap = cap, align_left = 300}
         local function k(o) U.all[#U.all + 1] = o; return o end
         if not slab_m then U.probe = probe_make(k) end  -- measure slab text once (shared with the menu)
@@ -3642,6 +3660,21 @@ local pv = {};
             for _, it in ipairs(items) do if not is_gone(it) then kept[#kept + 1] = it end end
             items = kept
         end
+        -- a list longer than the window (all the wardrobes at once, a long junk list): 80 at a time, laid out
+        -- row by row (4 across), and the mouse wheel scrolls it down and up a row at a time
+        local SHOW, ACROSS = ROWS * 4, 4
+        w.scroll_total = #items
+        if #items > SHOW then
+            local top = math.ceil((#items - SHOW) / ACROSS) * ACROSS
+            w.scroll = math.max(0, math.min(w.scroll or 0, top))
+            w.scroll_top = top
+            local vis = {}
+            for i = w.scroll + 1, math.min(#items, w.scroll + SHOW) do vis[#vis + 1] = items[i] end
+            items = vis
+        else
+            w.scroll, w.scroll_top = 0, nil
+        end
+        local by_rows = w.scroll_top ~= nil
         if not U or (U.cap or 0) < #items then            -- opening (or a junk list longer than a bag)
             destroy_U(true)
             build(math.max(80, #items))
@@ -3658,6 +3691,10 @@ local pv = {};
         else
             U.title:text(cs(GOLD) .. shown_name(w.target) .. '\\cr' .. cs(GREY) .. '  ' .. BAG_LABEL[w.bag]
                 .. (w.max and ('  %d/%d'):format(w.count or 0, w.max) or '') .. '\\cr')
+        end
+        if by_rows then                                 -- which part of a long list is showing
+            U.title:text(U.title:text() .. cs(TEAL) .. ('   %d-%d of %d (mouse wheel to scroll)'):format(w.scroll + 1,
+                w.scroll + #items, w.scroll_total) .. '\\cr')
         end
         for _, tb in ipairs(U.tabs) do
             tb.off = MH_BAG[tb.bag] and not (mh_of[w.target] or {})[tb.bag]   -- Mog House bags: only where usable
@@ -3683,7 +3720,8 @@ local pv = {};
             local it = items[i]
             r.last, r.has_icon = nil, false
             if it then
-                r.it, r.col, r.row = it, math.floor((i - 1) / ROWS) + 1, (i - 1) % ROWS + 1
+                if by_rows then r.it, r.col, r.row = it, (i - 1) % 4 + 1, math.floor((i - 1) / 4) + 1
+                else r.it, r.col, r.row = it, math.floor((i - 1) / ROWS) + 1, (i - 1) % ROWS + 1 end
                 local ip = not it.add and not it.toggle and icon_path(it.id)
                 if ip then r.icon:path(ip); r.has_icon = true
                 elseif not it.add and not it.toggle and not icon_queued[it.id] then icon_queued[it.id] = true; icon_queue[#icon_queue + 1] = it.id end
@@ -3968,6 +4006,7 @@ local pv = {};
             end
         end
         w.view, w.input = 'bag', nil
+        if bagkey ~= w.bag or name ~= w.target then w.scroll = 0 end
         w.late_drawn = false
         if name ~= w.target then cw_seen = {} end
         w.status = nil
@@ -3978,6 +4017,11 @@ local pv = {};
     function pv.ward_pick(x, y)
         local name = w.target
         pop = {x = x, y = y, entries = {{text = 'Wardrobes', head = true}}}
+        local tc, tm = 0, 0
+        for _, wd in ipairs(wd_of[name] or {}) do tc, tm = tc + wd[2], tm + wd[3] end
+        pop.entries[#pop.entries + 1] = {text = ('%sAll wardrobes  %d/%d'):format(w.bag == 'wardrobes' and '> ' or '', tc, tm),
+            act = function() pv.open(name, 'wardrobes') end}
+        pop.entries[#pop.entries + 1] = {sep = true}
         for _, wd in ipairs(wd_of[name] or {}) do
             local bk = wd[1]
             pop.entries[#pop.entries + 1] = {text = ('%s%s  %d/%d'):format(bk == w.bag and '> ' or '', BAG_LABEL[bk], wd[2], wd[3]),
@@ -4736,7 +4780,7 @@ local pv = {};
                         send(w.target, ('isp un %s %s'):format(me, w.target))
                     end
                     pv.decorate()
-                elseif e.kind == 'tab' and e.bag == 'wardrobes' then pv.open(w.target, 'wardrobes')   -- all the wardrobes in one list
+                elseif e.kind == 'tab' and e.bag == 'wardrobes' then pv.ward_pick(x, y)   -- all of them, or one of 1-8
                 elseif e.kind == 'tab' then if e.bag ~= w.bag or w.view ~= 'bag' then pv.open(w.target, e.bag) end
                 elseif e.kind == 'sort' then
                     -- the inventory is sorted in that character's own game, by pressing its keys: a second click
@@ -4774,6 +4818,9 @@ local pv = {};
             local e = el_at(x, y, els, {item = true})
             if e and w.view == 'bag' and is_marked(e.r.it) then pv.marked_pop(x, y)   -- a marked item: act on all the marked
             elseif e and w.view == 'bag' then item_pop(e.r.it, x, y) end
+        elseif t == 10 and not ctrl and w.scroll_top then  -- the wheel: a long list up or down a row
+            local n = math.max(0, math.min(w.scroll_top, (w.scroll or 0) + (delta > 0 and -4 or 4)))
+            if n ~= w.scroll then w.scroll = n; pv.render() end
         elseif t == 10 and ctrl then
             local n = math.max(0.6, math.min(1.8, st.peerwin.scale + (delta > 0 and 0.05 or -0.05)))
             if n ~= st.peerwin.scale then st.peerwin.scale = n; cw_seen = {}; text_h = {}; save(); layout() end

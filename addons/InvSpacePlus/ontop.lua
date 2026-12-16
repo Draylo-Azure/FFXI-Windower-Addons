@@ -103,6 +103,15 @@ function M.last_raise()                          -- (asking means you stay on to
     local name, t = (l or ''):match('^(%S+) ([%d%.]+)')
     return name, tonumber(t)
 end
+function M.newer(t)                              -- has another addon's window come up since then?
+    local p = rfile()
+    local f = p and io.open(p, 'r')
+    local l = f and f:read('*l')
+    if f then f:close() end
+    local name, at = (l or ''):match('^(%S+) ([%d%.]+)')
+    at = tonumber(at)
+    return at ~= nil and name ~= NAME and at > t
+end
 function M.note() return read() end              -- the window the mouse is on (another addon's or ours), or nil
 function M.release()
     if not S.on then return end
