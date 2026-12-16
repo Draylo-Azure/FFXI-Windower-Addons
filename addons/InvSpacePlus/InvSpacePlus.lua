@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.40.0'
+_addon.version = '1.40.1'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -3924,9 +3924,16 @@ local pv = {};
         return (t - span[1]) / (span[2] - span[1])
     end
     -- an item's description: shown after the mouse rests on it a moment, hidden as soon as it moves off
+    -- what the inventory's Sort does: the same words as its first click, shown while the mouse rests on it
+    local function sort_help()
+        return ("Click Sort again to sort %s's inventory in their game's own menu. "
+            .. "It presses the keys for you, so leave that window's keyboard alone for a few seconds."):format(shown_name(w.target))
+    end
+    pv.sort_help = sort_help
     function pv.tip_tick()
-        local slot = w.open and st.item_tips and not pop and not wdrag and not w.fx and not w.poof and w.view == 'bag'
-            and w.hover and w.mx and geo_w and w.mx >= geo_w.x and w.mx < geo_w.x + geo_w.w and w.my >= geo_w.y and w.my < geo_w.y + geo_w.h and w.hover or nil
+        local on_sort = w.open and w.hover_sort and w.bag == 'inventory' and w.view == 'bag' and not pop and not wdrag
+        local slot = on_sort and 'sort' or (w.open and st.item_tips and not pop and not wdrag and not w.fx and not w.poof and w.view == 'bag'
+            and w.hover and w.mx and geo_w and w.mx >= geo_w.x and w.mx < geo_w.x + geo_w.w and w.my >= geo_w.y and w.my < geo_w.y + geo_w.h and w.hover or nil)
         if slot ~= w.tip_slot then
             w.tip_slot, w.tip_at, w.tip_on = slot, os.clock() + 0.35, false
             U.itip:text(''); U.itip:bg_alpha(0)
@@ -3941,6 +3948,17 @@ local pv = {};
                 if th and py + th > ws.ui_y_res then py = w.my - th - 12 end
                 U.itip:pos(math.max(0, px), math.max(0, py))
             end
+            return
+        end
+        if slot == 'sort' then                          -- the Sort button: what it does
+            w.tip_on = true
+            local lines = {cs(GOLD) .. 'Sort (click twice)' .. '\\cr'}
+            for _, l in ipairs(wrap((sort_help():gsub('^Click Sort again', 'Click Sort twice')), 44)) do lines[#lines + 1] = l end
+            local z = sizes()
+            U.itip:font(st.font); U.itip:size(math.max(8, z.fs - 1))
+            U.itip:text(table.concat(lines, '\n'))
+            U.itip:bg_color(st.bg.red, st.bg.green, st.bg.blue); U.itip:bg_alpha(235)
+            U.itip:pos(w.mx + 18, w.my + 22)
             return
         end
         local it
@@ -4465,6 +4483,7 @@ local pv = {};
         if t == 0 then
             local e = el_at(x, y, els, {item = true})
             local hv = e and e.r.it.slot or nil
+            w.hover_sort = el_at(x, y, els, {sort = true}) ~= nil          -- (the inventory's Sort explains itself)
             local hx = el_at(x, y, els, {x = true}) ~= nil
             if hv ~= w.hover or hx ~= w.hover_x then w.hover, w.hover_x = hv, hx; pv.decorate() end
         elseif t == 1 then
@@ -4493,8 +4512,7 @@ local pv = {};
                     local armed = w.sort_armed and w.sort_armed.bag == w.bag and w.sort_armed.who == w.target and now_c - w.sort_armed.t < 4
                     if w.bag == 'inventory' and not armed then
                         w.sort_armed = {bag = w.bag, who = w.target, t = now_c}
-                        set_status(true, ("Click Sort again to sort %s's inventory in their game's own menu. "
-                            .. "It presses the keys for you, so leave that window's keyboard alone for a few seconds."):format(shown_name(w.target)))
+                        set_status(true, pv.sort_help())
                         pv.decorate()
                     elseif demo then w.sort_armed = nil; set_status(true, 'Demo: nothing is sorted.'); pv.decorate()
                     else
