@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.42.5'
+_addon.version = '1.42.6'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -1893,7 +1893,7 @@ local pv = {};
     for i, bk in ipairs(WARD_ORDER) do
         WARD_BAG[bk] = true
         BAG_ID[bk] = ({8, 10, 11, 12, 13, 14, 15, 16})[i]
-        BAG_LABEL[bk] = i == 1 and 'Wardrobe' or ('Wardrobe ' .. i)
+        BAG_LABEL[bk] = 'Wardrobe ' .. i
     end
     local wd_of = {}                -- each character's unlocked wardrobes: {key, count, max} (it tells the window asking it)
     local function my_wardrobes()   -- this character's unlocked wardrobes, in order
@@ -3706,8 +3706,10 @@ local pv = {};
                 local n = #(wd_of[w.target] or {})
                 tb.off = n == 0
                 lab, on = ('Wardrobe (%d)'):format(n), (w.bag == 'wardrobes' or WARD_BAG[w.bag]) and not listing
+                if on then lab = w.bag == 'wardrobes' and 'All wardrobes' or BAG_LABEL[w.bag] end   -- which one is open
             end
-            local f = tb.bag ~= 'wardrobes' and bag_fill(w.target, tb.bag)
+            local f = (tb.bag ~= 'wardrobes' and bag_fill(w.target, tb.bag))
+                or (tb.bag == 'wardrobes' and on and WARD_BAG[w.bag] and bag_fill(w.target, w.bag)) or nil
             local cnt = f and (' ' .. cs(fill_col(f)) .. ('%d/%d'):format(f[1], f[2]) .. '\\cr') or ''
             local lit = w.fx and w.fx.flash and (w.fx.bag == tb.bag or (tb.bag == 'wardrobes' and WARD_BAG[w.fx.bag]))
             local want = tb.off and '' or (cs((on or lit) and GOLD or TEAL) .. (on and ('[' .. lab .. ']') or lab) .. '\\cr' .. cnt)
