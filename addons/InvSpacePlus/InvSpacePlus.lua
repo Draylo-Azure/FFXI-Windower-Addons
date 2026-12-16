@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.38.1'
+_addon.version = '1.40.0'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -2330,6 +2330,57 @@ local pv = {};
             msg('Seen how the game takes an item out of the Recycle Bin: "Take out" in the bag window works from now on.')
         end
     end)
+    -- what was just dropped or tossed for each window that asked, so its Undo can take it all back out of the
+    -- Recycle Bin. A drop more than 15 seconds after the last starts a new batch; a junk toss is a batch of its own.
+    local dropped = {}                              -- viewer -> {t = os.clock(), list = {{id, count}, ...}}
+    local function note_dropped(to, id, count, fresh)
+        local d = dropped[to]
+        if fresh or not d or os.clock() - d.t > 15 then d = {list = {}}; dropped[to] = d end
+        d.t = os.clock()
+        d.list[#d.list + 1] = {id, count}
+    end
+    local function handle_undrop(to)
+        local d = dropped[to]
+        if not d or #d.list == 0 then return reply(to, false, 'Nothing to put back.') end
+        if not recycle_ok() then
+            return reply(to, false, 'Take out isn\'t enabled yet: take any item out of the Recycle Bin once from the game\'s own menu (Items, Switch, Recycle Bin), so InvSpacePlus can see how the game does it.')
+        end
+        if busy then return reply(to, false, 'Still busy with the last request.') end
+        dropped[to] = nil
+        busy = true
+        local back, missing, i = {}, {}, 0
+        local function step()
+            i = i + 1
+            local e = d.list[i]
+            if not e then
+                busy = false
+                local text = #back > 0 and ('Put back ' .. table.concat(back, ', ') .. '.') or 'Nothing put back.'
+                if #missing > 0 then text = text .. ' Not in the Recycle Bin any more: ' .. table.concat(missing, ', ') .. '.' end
+                return reply(to, #missing == 0, text)
+            end
+            local inv = (windower.ffxi.get_bag_info() or {}).inventory or {}
+            if (inv.count or 0) >= (inv.max or 0) then
+                missing[#missing + 1] = item_name(e[1]) .. ' (inventory full)'
+                return coroutine.schedule(step, 0.1)
+            end
+            local bin = windower.ffxi.get_items(17) or {}
+            local at = nil
+            for sl = 1, bin.max or 10 do                    -- the same stack if it's there, else any of that item
+                local it = bin[sl]
+                if type(it) == 'table' and it.id == e[1] then
+                    if (it.count or 1) == e[2] then at = sl; break end
+                    at = at or sl
+                end
+            end
+            if not at then missing[#missing + 1] = item_name(e[1]); return coroutine.schedule(step, 0.1) end
+            local c = bin[at].count or 1
+            packets.inject(packets.new('outgoing', 0x029, {['Count'] = c, ['Bag'] = 17, ['Target Bag'] = 0,
+                ['Current Index'] = at, ['Target Index'] = 0x52}))
+            back[#back + 1] = ('%s x%d'):format(item_name(e[1]), c)
+            coroutine.schedule(step, 0.8)
+        end
+        step()
+    end
     local function handle_takeout(to, slot, id, count)
         if not recycle_ok() then
             return reply(to, false, 'Take out isn\'t enabled yet: take any item out of the Recycle Bin once from the game\'s own menu (Items, Switch, Recycle Bin), so InvSpacePlus can see how the game does it.')
@@ -2386,7 +2437,11 @@ local pv = {};
         if mh_only(to, bagkey) then return end
         if busy then return reply(to, false, 'Still busy with the last request.') end
         busy = true
-        drop_one(bagkey, slot, id, count, function(ok, text) busy = false; reply(to, ok, text) end)
+        drop_one(bagkey, slot, id, count, function(ok, text)
+            busy = false
+            if ok then note_dropped(to, id, tonumber(text:match(' x(%d+)%.$')) or count) end
+            reply(to, ok, text)
+        end)
     end
 
     -- move one stack to another bag. The game only moves items in and out of the inventory, so a move
@@ -2770,7 +2825,8 @@ local pv = {};
                 return reply(to, #fails == 0, text)
             end
             drop_one(q[1], q[2], q[3], q[4], function(ok, text)
-                if ok then done_n = done_n + 1; got[q[3]] = (got[q[3]] or 0) + q[4] else fails[#fails + 1] = text end
+                if ok then done_n = done_n + 1; got[q[3]] = (got[q[3]] or 0) + q[4]; note_dropped(to, q[3], q[4], done_n == 1)
+                else fails[#fails + 1] = text end
                 coroutine.schedule(step, 0.6)
             end)
         end
@@ -2869,7 +2925,10 @@ local pv = {};
         local body = (can and txt or (cs(GREY) .. txt .. '\\cr')) .. (#tags > 0 and (' ' .. table.concat(tags, ' ')) or '')
         return body, can, why
     end
-    local function is_marked(it) return w.marked and w.marked.slot == it.slot and w.marked.id == it.id end
+    -- items marked to drop: any number of them (double-click each), kept until dropped, unmarked or a minute idle
+    local function mark_key(it) return it.slot .. ':' .. it.id end
+    local function is_marked(it) return w.marked and w.marked[mark_key(it)] ~= nil end
+    local function mark_count() local n = 0; for _ in pairs(w.marked or {}) do n = n + 1 end; return n end
     local LIST_LABEL = {junk = 'Junk list', protect = 'Protected'}
     local function plain(str) return (str:gsub('\\cs%b()', ''):gsub('\\cr', '')) end
     local function row_text(r)                          -- a marked row shows by its red bar (and the status line)
@@ -3254,6 +3313,9 @@ local pv = {};
         place_text(U.undo, ix + p + sw0 + p, fy + mh * 2, mh, fs)
         U.undo_el = {kind = 'undo', x = ix + p + sw0 + p - 2, y = fy + mh * 2, w = math.ceil(6 * (text_cw[fs] or fs * 0.6)) + 4, h = mh}
         els[#els + 1] = U.undo_el
+        U.undrop:font(st.font); U.undrop:size(fs); place_text(U.undrop, ix + p, fy + mh, mh, fs)
+        U.undrop_el = {kind = 'undrop', x = ix + p - 2, y = fy + mh, w = 0, h = mh}
+        els[#els + 1] = U.undrop_el
         U.help:font(st.font); U.help:size(hfs); place_text(U.help, ix, fy + mh * 3, mh, hfs, iw); U.help:show()   -- centred
         U.inner = {x = ix, w = iw}
         U.fy = fy
@@ -3270,13 +3332,28 @@ local pv = {};
         if not U then return end
         U.x:text(cs(w.hover_x and RED or GREY) .. 'X' .. '\\cr')
         local hr, mr = nil, nil
+        local mrs = {}
         for _, r in ipairs(U.rows) do
             if w.hover == r.it.slot then hr = r end
-            if is_marked(r.it) then mr = r end
+            if is_marked(r.it) then
+                mrs[#mrs + 1] = r
+                if not mr or mark_key(r.it) == w.marked_last then mr = r end
+            end
             local t = is_gone(r.it) and '' or row_text(r)
             if t ~= r.last then r.t:text(t); r.last = t; r.changed = pv.frame or 0 end
         end
         if mr then slab_put(U.mark, mr.x + mh_icon(mr), mr.y, mr.w - mh_icon(mr), mr.h, RED, 95) else U.mark:hide() end
+        -- the other marked lines get their own red bars
+        U.marks = U.marks or {}
+        local k2 = 0
+        for _, r in ipairs(mrs) do
+            if r ~= mr then
+                k2 = k2 + 1
+                if not U.marks[k2] then U.marks[k2] = slab(); U.all[#U.all + 1] = U.marks[k2] end
+                slab_put(U.marks[k2], r.x + mh_icon(r), r.y, r.w - mh_icon(r), r.h, RED, 95)
+            end
+        end
+        for i = k2 + 1, #U.marks do U.marks[i]:hide() end
         -- "x2 to drop" at the right end of the marked line
         if mr and U.hint then
             local z = sizes()
@@ -3320,6 +3397,14 @@ local pv = {};
             U.status:text(cs(w.status_ok and GREEN or RED) .. w.status .. '\\cr'); U.status:show()
         else
             U.status:hide()
+        end
+        if w.undrop and w.undrop.target == w.target and U.undrop_el then           -- "Undo" for what was just dropped
+            U.undrop:text(cs({110, 175, 255}) .. 'Undo' .. '\\cr'); U.undrop:show()
+            local z3 = sizes()
+            U.undrop_el.w = math.ceil(4 * (text_cw[z3.fs] or z3.fs * 0.6)) + 6
+        elseif U.undrop then
+            U.undrop:hide()
+            if U.undrop_el then U.undrop_el.w = 0 end
         end
         if w.status and w.undo then                     -- after the status text, by its measured width
             local z2 = sizes()
@@ -3383,6 +3468,7 @@ local pv = {};
         U.hint:text(cs({255, 215, 215}) .. 'x2 to drop' .. '\\cr')
         U.junk, U.refresh, U.status, U.help = k(label()), k(label()), k(label()), k(label())
         U.undo = k(label())                             -- "(Undo)" after the status line, when something was taken off a list
+        U.undrop = k(label())                           -- blue "Undo" above the status line, after a drop or junk toss
         U.undo:text(cs(TEAL) .. '(Undo)' .. '\\cr')
         U.ljunk, U.lprot, U.lfind = k(label()), k(label()), k(label())
         -- the poof when an item is dropped: pictures, made last so they sit over the icons. Pictures are
@@ -3687,7 +3773,7 @@ local pv = {};
         if w.open then
             local now = os.clock()
             if U and U.anon ~= (st.anon == true) then pv.render() end      -- names hidden or shown from the menu
-            if w.marked and now - w.marked.t > MARK_TIME then w.marked = nil; pv.decorate() end
+            if w.marked and now - (w.marked_t or 0) > 60 then w.marked = nil; pv.decorate() end
             if w.junk_mark and now - w.junk_mark > MARK_TIME then w.junk_mark = nil; pv.decorate() end
             if w.cw_probe then                          -- the font measuring line (first opening)
                 local tw = w.cw_probe:extents()
@@ -4157,6 +4243,25 @@ local pv = {};
         pv.decorate()
     end
 
+    -- drop every marked item, one at a time: the next is asked for when the owner answers the last
+    function pv.drop_marked()
+        local list = {}
+        for _, it in ipairs(w.items or {}) do if is_marked(it) then list[#list + 1] = it end end
+        w.marked, w.marked_last = nil, nil
+        if #list == 0 then return pv.decorate() end
+        w.drop_queue = {target = w.target, bag = w.bag, list = list, n = #list}
+        local first = table.remove(list, 1)
+        ask_drop(first)
+        if #list > 0 then set_status(true, ('Dropping %d items: %s first...'):format(w.drop_queue.n, item_name(first.id))) end
+        pv.decorate()
+    end
+    function pv.drop_next()
+        local q = w.drop_queue
+        if not q or not w.open or w.target ~= q.target or w.bag ~= q.bag or #q.list == 0 then w.drop_queue = nil; return end
+        local it = table.remove(q.list, 1)
+        if #q.list == 0 then w.drop_queue = nil end
+        ask_drop(it)
+    end
     local function click_item(r)
         local it = r.it
         if not double('item' .. it.slot .. ':' .. it.id) then return end
@@ -4165,12 +4270,20 @@ local pv = {};
         if not can then
             set_status(false, item_name(it.id) .. ' can\'t be dropped: ' .. why .. '.')
         elseif is_marked(it) then
-            return ask_drop(it)
+            return pv.drop_marked()
         else
-            w.marked = {slot = it.slot, id = it.id, t = os.clock()}
+            w.marked = w.marked or {}
+            w.marked[mark_key(it)] = {slot = it.slot, id = it.id, t = os.clock()}
+            w.marked_last, w.marked_t = mark_key(it), os.clock()
+            local n = mark_count()
             local rex = rex_label(it.id)
-            set_status(not rex, rex and (item_name(it.id) .. ' is ' .. rex .. ': double-click again only if you\'re sure (the Recycle Bin keeps it until you zone).')
-                or ('Double-click ' .. item_name(it.id) .. ' again to drop it.'))
+            if rex then
+                set_status(false, item_name(it.id) .. ' is ' .. rex .. ': marked anyway. Only drop it if you\'re sure (the Recycle Bin keeps it until you zone).')
+            elseif n == 1 then
+                set_status(true, 'Double-click ' .. item_name(it.id) .. ' again to drop it, double-click others to mark them too, right-click a marked one to unmark it.')
+            else
+                set_status(true, ('%d items marked: double-click any marked item to drop them all, right-click one to unmark it.'):format(n))
+            end
         end
         pv.decorate()
     end
@@ -4356,13 +4469,21 @@ local pv = {};
             if hv ~= w.hover or hx ~= w.hover_x then w.hover, w.hover_x = hv, hx; pv.decorate() end
         elseif t == 1 then
             if w.input and not el_at(x, y, els, {item = true}) then w.input = nil; pv.decorate() end
-            if not el_at(x, y, els, {item = true, tab = true, x = true, junk = true, refresh = true, ljunk = true, lprot = true, lfind = true, sort = true, undo = true}) then
+            if not el_at(x, y, els, {item = true, tab = true, x = true, junk = true, refresh = true, ljunk = true, lprot = true, lfind = true, sort = true, undo = true, undrop = true}) then
                 wdrag = {dx = x - geo_w.x, dy = y - geo_w.y}           -- not on anything: move the window
             end
         elseif t == 2 then
-            local e = el_at(x, y, els, {item = true, tab = true, x = true, junk = true, refresh = true, ljunk = true, lprot = true, lfind = true, sort = true, undo = true})
+            local e = el_at(x, y, els, {item = true, tab = true, x = true, junk = true, refresh = true, ljunk = true, lprot = true, lfind = true, sort = true, undo = true, undrop = true})
             if e then
                 if e.kind == 'x' then pv.close()
+                elseif e.kind == 'undrop' and w.undrop and w.undrop.target == w.target then     -- take back what was just dropped
+                    w.undrop = nil
+                    if demo then set_status(true, 'Demo: nothing is put back.')
+                    else
+                        set_status(true, ('Asking %s to put it back from the Recycle Bin...'):format(shown_name(w.target)))
+                        send(w.target, ('isp un %s %s'):format(me, w.target))
+                    end
+                    pv.decorate()
                 elseif e.kind == 'tab' and e.bag == 'wardrobes' then pv.ward_pick(x, y)   -- pick which wardrobe
                 elseif e.kind == 'tab' then if e.bag ~= w.bag or w.view ~= 'bag' then pv.open(w.target, e.bag) end
                 elseif e.kind == 'sort' then
@@ -4400,7 +4521,16 @@ local pv = {};
             end
         elseif t == 4 then
             local e = el_at(x, y, els, {item = true})
-            if e and w.view == 'bag' then item_pop(e.r.it, x, y) end
+            if e and w.view == 'bag' and is_marked(e.r.it) then           -- a marked item: unmark it
+                w.marked[mark_key(e.r.it)] = nil
+                if w.marked_last == mark_key(e.r.it) then w.marked_last = nil end
+                local n = mark_count()
+                if n == 0 then w.marked = nil end
+                w.marked_t = os.clock()
+                set_status(true, n == 0 and (item_name(e.r.it.id) .. ' unmarked.')
+                    or ('%s unmarked; %d still marked.'):format(item_name(e.r.it.id), n))
+                pv.decorate()
+            elseif e and w.view == 'bag' then item_pop(e.r.it, x, y) end
         elseif t == 10 and ctrl then
             local n = math.max(0.6, math.min(1.8, st.peerwin.scale + (delta > 0 and 0.05 or -0.05)))
             if n ~= st.peerwin.scale then st.peerwin.scale = n; cw_seen = {}; text_h = {}; save(); layout() end
@@ -4563,6 +4693,11 @@ local pv = {};
             if dfrom == me and BAG_ID[dbk] then handle_drop(dto, dbk, tonumber(slot), tonumber(id), tonumber(c)) end
             return true
         end
+        local uto, ufrom = m:match('^isp un (%S+) (%S+)$')                    -- put back what was just dropped
+        if uto then
+            if ufrom == me then handle_undrop(uto) end
+            return true
+        end
         local tto, tfrom, tslot, tid, tc = m:match('^isp t (%S+) (%S+) (%d+) (%d+) (%d+)$')
         if tto then                                                              -- viewer asks owner to take an item out of its Recycle Bin
             if tfrom == me then handle_takeout(tto, tonumber(tslot), tonumber(tid), tonumber(tc)) end
@@ -4596,6 +4731,9 @@ local pv = {};
                 if w.open and afrom == w.target then
                     if ok ~= 'ok' and w.gone then w.gone = nil; pv.render() end   -- it wasn't dropped after all
                     set_status(ok == 'ok', text)
+                    if ok == 'ok' and (text:match('^Dropped') or text:match('^Tossed')) then w.undrop = {target = afrom}
+                    elseif text:match('^Put back') or text:match('^Nothing put back') then w.undrop = nil end
+                    if w.drop_queue then coroutine.schedule(function() pv.drop_next() end, 0.4) end   -- the next marked item
                     local tgt, bag = w.target, w.bag
                     coroutine.schedule(function() if w.open and w.target == tgt and w.bag == bag then
                         local keep_status, keep_ok = w.status, w.status_ok

@@ -112,7 +112,7 @@ A draggable treasure pool with item icons, a timer bar for each item, and the cu
 A reworked InvSpace. A bordered panel shows how full each bag is, your gil and any currencies you pick, with 31 themes. Drag it anywhere, Ctrl + mouse wheel to resize it, right-click it for every option.
 
 - A strip above the panel shows each logged-in character's free inventory space. Click a box to open that character's bags in a window (inventory, satchel, sack, case; Mog House bags in the Mog House or next to a Nomad Moogle; wardrobes if you turn them on)
-- In that window: double-click twice to drop, right-click an item for junk, protect or **Move to:** another bag (type an amount for stacks), **Toss junk**, and the game's own **Sort**
+- In that window: double-click twice to drop (mark as many items as you like and drop them together, right-click a marked one to unmark it), a blue **Undo** that takes back what was just dropped, right-click an item for junk, protect or **Move to:** another bag (type an amount for stacks), **Toss junk**, and the game's own **Sort**
 - Only the character who owns an item ever touches it, using the same requests the game's menus send. Protected and equipped items are never dropped, and dropped items wait in the Recycle Bin until you zone
 - "Carried" total, full-bag alert and pulse, auto-hide, gil +/- and currency boxes
 - **Find** searches every character's bags for an item, **Gather here** has every character move its copies into the same bag, and junk shows roughly what an NPC would pay
