@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.34.1'
+_addon.version = '1.38.1'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -204,9 +204,11 @@ local defaults = {
     anon = false,               -- show made-up names for characters (for videos and screenshots)
     wardrobes = false,          -- the bag window also shows a "Wardrobes" tab (view, move, drop, toss junk)
     item_tips = true,           -- hovering an item in the bag window shows its description
+    hover = {on = true, x = -1, y = -1, scale = 1},  -- the game's item menu: who has the item under its cursor (-1 = above the panel)
     ffxiah = true,              -- the right-click list shows the last FFXIAH sale prices (your server)
     ah_names = true,            -- ...with who sold and who bought each one
     game_order = true,          -- the bag window lists items like the game's Auto sort (else as the owner tracked them)
+    sort_at_auto = true,        -- the game's sort choices cursor was left on Auto (Sort from the bag window starts there)
     move_fx = 'combo',          -- the effect when an item is moved from the bag window: combo (whoosh, fly, warp), whoosh, warp, fly or off
     fx_v = 0,                   -- (settings version for the move effect)
     autotoss = false,           -- junk that arrives is dropped by itself (never protected or Rare/Ex items)
@@ -1859,6 +1861,7 @@ end
 -- with the same requests the game's own menus send (0x029 move to inventory, 0x028 drop). Dropped items
 -- go to the game's Recycle Bin, where they can be taken back until you zone or log out.
 -- Everything lives in this block, behind the one name pv, to keep the file under Lua's 200-local limit.
+local HV                    -- the game's item under its cursor (made further down, used by the mouse and frame code)
 local pv = {};
 (function()      -- its own function: it has its own allowance of local names
     local BAG_ID = {inventory = 0, satchel = 5, sack = 6, case = 7, safe = 1, safe2 = 9, storage = 2, locker = 4}
@@ -2038,8 +2041,9 @@ local pv = {};
     end
     local function item_name(id) local r = item(id); return r and r.en or ('Item ' .. tostring(id)) end
     -- The game's Auto sort order (the order its menu shows with Sort Auto): usable items and crystals first,
-    -- then equipment by slot (weapons, shields, ranged, ammo, head, body, hands, legs, feet, neck, waist,
-    -- ears, rings, back), then everything else; inside each group by item number.
+    -- then Maze Tabulae, then equipment by slot (weapons, shields, ranged, ammo, head, body, hands, legs, feet,
+    -- neck, waist, ears, rings, back), then other Maze items (Storage Slips...), then everything else; inside
+    -- each group by item number. (Checked against the game's own list, read from its memory.)
     local ORDER_RANK = {Usable = 1, Weapon = 2, Armor = 2, Automaton = 3, Maze = 4, Instinct = 5, General = 6}
     local function low_slot(n)                      -- the item's first equipment slot (0 = main ... 15 = back)
         if type(n) == 'table' then                  -- Windower's resources give the slots as a set of slot numbers
@@ -2060,11 +2064,13 @@ local pv = {};
         for _, it in ipairs(items) do
             local r = item(it.id)
             local rank = r and ORDER_RANK[r.category] or 6
-            key[it] = {rank, rank == 2 and low_slot(r.slots) or 0, it.id, it.slot}
+            if r and r.category == 'Maze' and (r.type == 22 or r.type == 23) then rank = 1.5 end   -- Maze Tabulae: before gear (seen in the game's list)
+            -- gear: by slot, then higher level first (Herald's Gaiters, level 50, comes after level 99 feet), then number
+            key[it] = {rank, rank == 2 and low_slot(r.slots) or 0, rank == 2 and -(tonumber(r.level) or 0) or 0, it.id, it.slot}
         end
         table.sort(items, function(a, b)
             local x, y = key[a], key[b]
-            for i = 1, 4 do if x[i] ~= y[i] then return x[i] < y[i] end end
+            for i = 1, 5 do if x[i] ~= y[i] then return x[i] < y[i] end end
             return false
         end)
         return items
@@ -2126,8 +2132,13 @@ local pv = {};
         local changed = 0
         if o and not fresh then for sl, id in pairs(cur) do if o.id[sl] ~= id then changed = changed + 1 end end end
         if fresh or changed >= 8 then                           -- new, just sorted, or so much moved that it was a sort
+            -- the game's menu: the Auto sort as it was at the last sort (when that's the order shown), then
+            -- whatever arrived since, at the bottom
+            local its = {}
+            for sl = 1, 80 do if cur[sl] then its[#its + 1] = {slot = sl, id = cur[sl]} end end
+            game_order(its)
             local slots = {}
-            for sl = 1, 80 do if cur[sl] then slots[#slots + 1] = sl end end
+            for _, it in ipairs(its) do slots[#slots + 1] = it.slot end
             order[bagkey] = {slots = slots, id = cur, reset_until = o and o.reset_until}
             return
         end
@@ -2137,6 +2148,26 @@ local pv = {};
         end
         for sl = 1, 80 do if cur[sl] and not kept[sl] then keep[#keep + 1] = sl end end   -- arrived or changed: at the bottom
         o.slots, o.id = keep, cur
+    end
+    -- the bag's slots in the Auto sort order (the rules), to tell the game's real list from look-alikes
+    function pv.rule_slots(bagkey)
+        local cur = current(bagkey)
+        if not cur then return nil end
+        local its = {}
+        for sl = 1, 80 do if cur[sl] then its[#its + 1] = {slot = sl, id = cur[sl]} end end
+        local saved = st.game_order; st.game_order = true
+        game_order(its)
+        st.game_order = saved
+        local out = {}
+        for _, it in ipairs(its) do out[#out + 1] = it.slot end
+        return out
+    end
+    -- the game's own list, read from its memory while that bag's menu is open: exact, so it's taken as it is
+    function pv.exact_order(bagkey, slots)
+        local cur = current(bagkey)
+        if not cur then return end
+        for _, sl in ipairs(slots) do if not cur[sl] then return end end      -- out of date already
+        order[bagkey] = {slots = slots, id = cur, exact = true}
     end
     local function sorted_bag(bag_id)                            -- a sort was sent: follow the slots again for a moment
         for bk, id in pairs(BAG_ID) do
@@ -2335,6 +2366,18 @@ local pv = {};
         local now = os.clock()
         if now - last_sort < 2 then return reply(to, false, 'Sorted a moment ago.') end
         last_sort = now
+        -- the inventory: this character's game does a real Sort through its own menu (so its menu order changes
+        -- too), checked step by step; if a step doesn't work it stops and only combines split stacks
+        if bagkey == 'inventory' and HV and HV.mem and HV.game_sort then
+            busy = true
+            reply(to, true, 'Sorting the inventory in the game\'s menu...')
+            return HV.game_sort(function(ok, why)
+                busy = false
+                if ok then return reply(to, true, 'Sorted the inventory (the game\'s Auto sort).') end
+                packets.inject(packets.new('outgoing', 0x03A, {['Bag'] = BAG_ID[bagkey]}))
+                reply(to, false, 'Couldn\'t sort in the game\'s menu (' .. why .. '): split stacks combined only.')
+            end)
+        end
         packets.inject(packets.new('outgoing', 0x03A, {['Bag'] = BAG_ID[bagkey]}))
         reply(to, true, ('Sorted the %s (split stacks combined).'):format(BAG_LABEL[bagkey]:lower()))
     end
@@ -4259,6 +4302,14 @@ local pv = {};
     end
 
     -- the mouse: returns true when the window or a pop-up used it
+    function pv.dragging() return wdrag ~= nil end
+    function pv.rects()                             -- the windows open now, the top one first (for ontop.lua)
+        local r = {}
+        if pop and pop.geo then r[#r + 1] = pop.geo end
+        if menu.open and menu.geo then r[#r + 1] = menu.geo end
+        if w.open and geo_w then r[#r + 1] = geo_w end
+        return r
+    end
     function pv.mouse(t, x, y, delta, ctrl)
         if t == 0 then w.mx, w.my = x, y end
         if not w.open and not pop then return false end
@@ -4315,8 +4366,18 @@ local pv = {};
                 elseif e.kind == 'tab' and e.bag == 'wardrobes' then pv.ward_pick(x, y)   -- pick which wardrobe
                 elseif e.kind == 'tab' then if e.bag ~= w.bag or w.view ~= 'bag' then pv.open(w.target, e.bag) end
                 elseif e.kind == 'sort' then
-                    if demo then set_status(true, 'Demo: nothing is sorted.'); pv.decorate()
+                    -- the inventory is sorted in that character's own game, by pressing its keys: a second click
+                    -- confirms, so it never starts by accident
+                    local now_c = os.clock()
+                    local armed = w.sort_armed and w.sort_armed.bag == w.bag and w.sort_armed.who == w.target and now_c - w.sort_armed.t < 4
+                    if w.bag == 'inventory' and not armed then
+                        w.sort_armed = {bag = w.bag, who = w.target, t = now_c}
+                        set_status(true, ("Click Sort again to sort %s's inventory in their game's own menu. "
+                            .. "It presses the keys for you, so leave that window's keyboard alone for a few seconds."):format(shown_name(w.target)))
+                        pv.decorate()
+                    elseif demo then w.sort_armed = nil; set_status(true, 'Demo: nothing is sorted.'); pv.decorate()
                     else
+                        w.sort_armed = nil
                         set_status(true, ('Asking %s to sort the %s...'):format(shown_name(w.target), BAG_LABEL[w.bag]:lower()))
                         send(w.target, ('isp s %s %s %s'):format(me, w.target, w.bag))
                         pv.decorate()
@@ -4433,8 +4494,9 @@ local pv = {};
                             if sl then items[#items + 1] = {slot = tonumber(sl), id = tonumber(id), count = tonumber(c), status = tonumber(stt)} end
                         end
                     end
-                    -- the game's Auto sort order, or else as the owner sent them (the order it tracked)
-                    w.items = game_order(items)
+                    -- as the owner sent them: its game's menu order (the Auto sort at its last sort, arrivals at the
+                    -- bottom; exact whenever that bag's menu was opened there)
+                    w.items = items
                     if not w.cw_probe then pv.render_soon() end      -- (else shown once the font is measured)
                 end
             end
@@ -4616,8 +4678,9 @@ local function tip_update(x, y)
     tip_show(l, x, y)
 end
 
-windower.register_event('mouse', function(t, x, y, delta, blocked)
+windower.register_event('mouse', require('ontop').wrap(function(t, x, y, delta, blocked)
     if t == 0 then tip_update(x, y) elseif t == 1 or t == 4 then tip_hide() end
+    if st and HV.mouse(t, x, y, delta) then return true end                -- the game's item: who has it
     if st and pv.mouse(t, x, y, delta, ctrl_down) then return true end     -- another character's bag window
     if not st or not ui then return end
     if menu.open then
@@ -4764,7 +4827,11 @@ windower.register_event('mouse', function(t, x, y, delta, blocked)
             return true
         end
     end
-end)
+end, {   -- ontop.lua: clicks stay with the window in use, not whatever is under it
+    windows = function() return st and pv.rects() or nil end,
+    panel = function(x, y) return st and ui and (on_panel(x, y) or own_at(x, y)) and true or false end,
+    busy = function() return press or drag or opress or odrag or pv.dragging() or (menu.open and (menu.mdrag or menu.press)) end,
+}))
 
 -- Ctrl held? (left 29 / right 157) - each game window only hears its own keyboard
 windower.register_event('keyboard', function(dik, down)
@@ -4780,6 +4847,7 @@ end)
 windower.register_event('prerender', function()
     if not st then return end
     pv.tick()
+    HV.tick()
     local now = os.clock()
     if now - last_poll >= 0.5 then last_poll = now; refresh(); if not (odrag or opress) then cur_share_tick() end end
     if not ui then return end
@@ -4803,6 +4871,388 @@ windower.register_event('prerender', function()
         end
     end
 end)
+
+
+----------------------------------------------------------------------------- the item under the game's cursor
+-- When the game's item menu is open, a small box shows who has the item its cursor is on, and in which bags,
+-- across all your characters (each window counts its own bags and answers). A small helper reads the game:
+-- libs/_ISPMenu.dll gives the open menu's name and the item under the cursor ([FFXiMain+0x579398]+0x5A4).
+HV = {box = nil, id = nil, req = nil, rows = {}, t = 0, last_check = 0}
+do
+    package.cpath = package.cpath .. ';' .. windower.addon_path .. 'libs/?.dll'
+    for _, n in ipairs({'_ISPMenu5', '_ISPMenu4', '_ISPMenu3', '_ISPMenu2', '_ISPMenu'}) do            -- newest first (the game keeps a loaded one locked)
+        local ok, m = pcall(require, n)
+        if ok and type(m) == 'table' and m.name then HV.mem = m; break end
+    end
+end
+local res_items_any = nil                   -- the item list, loaded the first time it's needed
+local function hv_item(id)
+    if not res_items_any then
+        local ok, r = pcall(require, 'resources')
+        res_items_any = ok and r and r.items or {}
+    end
+    return res_items_any[id]
+end
+local HV_DEMO = {{'Aldric', {inventory = 12, satchel = 3}}, {'Brienne', {safe = 40}}, {'Cairn', {sack = 1}}}
+
+function HV.counts(id)                      -- this character's bags: bag key -> how many of the item
+    local out, any = {}, false
+    local all = windower.ffxi.get_items() or {}
+    for _, b in ipairs(BAGS) do
+        local bag = all[b.key]
+        if type(bag) == 'table' then
+            for i = 1, bag.max or 80 do
+                local it = bag[i]
+                if type(it) == 'table' and it.id == id then out[b.key] = (out[b.key] or 0) + (it.count or 1); any = true end
+            end
+        end
+    end
+    return out, any
+end
+local function hv_scale() return (st.hover and st.hover.scale) or 1 end
+function HV.destroy()
+    if HV.box then for _, o in ipairs(HV.box.all) do o:destroy() end end
+    HV.box = nil
+end
+function HV.hide()
+    if HV.box then for _, o in ipairs(HV.box.all) do o:hide() end end
+    HV.shown = false
+end
+function HV.lines()
+    local lines = {}
+    local list = {}
+    for who, c in pairs(HV.rows) do list[#list + 1] = {who = who, c = c} end
+    table.sort(list, function(a, b) if a.who == me then return true elseif b.who == me then return false end return a.who < b.who end)
+    local total = 0
+    for _, e in ipairs(list) do
+        local parts = {}
+        for _, b in ipairs(BAGS) do
+            local n = e.c[b.key]
+            if n then parts[#parts + 1] = ('%s: %s'):format(b.label, comma(n)); total = total + n end
+        end
+        if #parts > 0 then lines[#lines + 1] = {shown_name(e.who), table.concat(parts, '  ')} end
+    end
+    return lines, total
+end
+function HV.draw()
+    if not HV.id or not st or not st.hover or not st.hover.on then return HV.hide() end
+    local lines, total = HV.lines()
+    local sc = hv_scale()
+    local fs = math.max(7, math.floor(10 * sc + 0.5))
+    local cw, lh, pad = fs * 0.62, math.floor(fs * 1.7), math.floor(6 * sc)
+    local name = (hv_item(HV.id) and hv_item(HV.id).en) or ('Item ' .. HV.id)
+    local title = name .. (total > 0 and ('  (%s in all)'):format(comma(total)) or '')
+    if #lines == 0 then lines = {{'', os.clock() - HV.t < 1 and 'asking...' or 'none of your characters has one'}} end
+    local namew = 0
+    for _, l in ipairs(lines) do namew = math.max(namew, #l[1]) end
+    local maxw = #title
+    for _, l in ipairs(lines) do maxw = math.max(maxw, namew + 2 + #l[2]) end
+    local w = math.floor(maxw * cw) + pad * 2
+    if HV.fit and HV.fit.fs == fs and HV.fit.sig == title .. #lines then w = math.max(w, HV.fit.w + pad * 2) end   -- measured
+    local h = lh * (#lines + 1) + pad * 2
+    local x, y = st.hover.x, st.hover.y
+    if x < 0 or y < 0 then x, y = (geo.x or 500), math.max(0, (geo.y or 400) - h - 6) end
+    local need = #lines + 1
+    if not HV.box or HV.box.n < need then
+        HV.destroy()
+        local b = {all = {}, edge = {}, t = {}, n = need}
+        local function keep(o) b.all[#b.all + 1] = o; return o end
+        b.bg = keep(rect())
+        for i = 1, 4 do b.edge[i] = keep(rect()) end
+        for i = 1, need do b.t[i] = keep(label()) end
+        HV.box = b
+    end
+    local b = HV.box
+    b.x, b.y, b.w, b.h = x, y, w, h
+    local bg = st.bg
+    b.bg:color(bg.red, bg.green, bg.blue); b.bg:alpha(math.max(bg.alpha, 200)); b.bg:pos(x, y); b.bg:size(w, h); b.bg:show()
+    local bw = (st.border.on and st.border.width) or 0
+    local ed = {{x, y, w, bw}, {x, y + h - bw, w, bw}, {x, y, bw, h}, {x + w - bw, y, bw, h}}
+    for i = 1, 4 do
+        local e = b.edge[i]
+        if bw > 0 then e:color(st.border.red, st.border.green, st.border.blue); e:alpha(st.border.alpha); e:pos(ed[i][1], ed[i][2]); e:size(ed[i][3], ed[i][4]); e:show()
+        else e:hide() end
+    end
+    local function put(o, text, ty)
+        o:font(st.font); o:size(fs); o:text(text); o:pos(x + pad, ty); o:show()
+    end
+    put(b.t[1], cs(GOLD) .. title .. '\\cr', y + pad)
+    for i, l in ipairs(lines) do
+        put(b.t[i + 1], cs(TEAL) .. l[1] .. string.rep(' ', namew - #l[1] + 2) .. '\\cr' .. cs({235, 235, 235}) .. l[2] .. '\\cr', y + pad + lh * i)
+    end
+    for i = need + 1, b.n do b.t[i]:hide() end
+    HV.shown = true
+    HV.measure = {fs = fs, sig = title .. #lines, n = need, tries = 0}   -- the text's real width shows up a frame later
+end
+function HV.ask(id)
+    HV.id, HV.rows, HV.t = id, {}, os.clock()
+    HV.req = tostring(math.random(100000, 999999))
+    if demo then
+        for _, d in ipairs(HV_DEMO) do HV.rows[d[1]] = d[2] end
+    else
+        local mine, any = HV.counts(id)
+        if any then HV.rows[me] = mine end
+        windower.send_ipc_message(('isp hv %s %s %d'):format(me, HV.req, id))
+    end
+    HV.draw()
+    coroutine.schedule(function() if HV.id == id then HV.draw() end end, 1.1)   -- "asking..." -> the answer
+end
+function HV.tick()
+    -- fit the box to the text once it has been drawn (the font is wider than a guess)
+    if HV.measure and HV.box and HV.shown then
+        local m, mw = HV.measure, 0
+        m.tries = m.tries + 1
+        for i = 1, m.n do
+            local ew = HV.box.t[i]:extents()
+            if ew and ew > mw then mw = ew end
+        end
+        if mw > 0 then
+            HV.measure = nil
+            local pad = math.floor(6 * hv_scale())
+            if mw + pad * 2 > HV.box.w then HV.fit = {fs = m.fs, sig = m.sig, w = mw + 4}; HV.draw(); HV.measure = nil end
+        elseif m.tries > 30 then HV.measure = nil end
+    end
+    if not st or not HV.mem then return end
+    local now = os.clock()
+    if now - HV.last_check < 0.1 then return end
+    HV.last_check = now
+    local name = HV.mem.name()
+    local open = name and name ~= ''
+    if open then HV.read_order(name, now) end                        -- (the bag order is read even with the box off)
+    if not st.hover or not st.hover.on then if HV.shown then HV.hide() end return end
+    if not open then
+        if HV.shown or HV.id then HV.id = nil; HV.hide() end
+        HV.menu, HV.start = nil, nil
+        return
+    end
+    local id = HV.mem.chain(0x579398, 0x5A4)
+    if name ~= HV.menu then                                          -- the cursor keeps its last item: wait until it moves...
+        HV.menu, HV.start = name, id
+        if HV.id then HV.id = nil; HV.hide() end
+    end
+    local item_menu = name:find('invent') or name:find('item')       -- ...unless it's the item menu itself
+    if id ~= HV.start then HV.moved = true end
+    if not (item_menu or id ~= HV.start) then return end
+    HV.start = -1                                                    -- from here on, follow it
+    if id and id > 0 and id ~= 0xFFFF and hv_item(id) then
+        if id ~= HV.id then HV.ask(id) end
+    elseif HV.id then HV.id = nil; HV.hide() end
+end
+-- While a bag's menu is open the game keeps that bag's menu order in memory: read it, so this character's bag
+-- window order is exact (the helper finds it by the bag's slot numbers). Tried once a second, and for a menu
+-- where it wasn't found, not again until the menu or the bag changes.
+local ORDER_BAGS = {'inventory', 'satchel', 'sack', 'case', 'safe', 'safe2', 'storage', 'locker'}
+-- The menu's memory holds several lists of the bag's slots; the one the menu shows is the Auto sort as it was at
+-- the last sort, with what arrived since at the bottom, so it agrees with the sort rules more than any other.
+-- Each candidate gets a point for every place it matches the rules' order; the best wins if it matches enough.
+function HV.best_order(bagkey, csv)
+    if not HV.mem.orders then
+        local one = HV.mem.order and HV.mem.order(csv)
+        if not one then return nil end
+        local t = {}; for v in one:gmatch('%d+') do t[#t + 1] = tonumber(v) end
+        return t
+    end
+    local all = HV.mem.orders(csv)
+    local rule = pv.rule_slots and pv.rule_slots(bagkey)
+    if not all or not rule then return nil end
+    local best, best_score = nil, -1
+    for list in all:gmatch('[^;]+') do
+        local t = {}; for v in list:gmatch('%d+') do t[#t + 1] = tonumber(v) end
+        local score = 0
+        for i = 1, #t do if t[i] == rule[i] then score = score + 1 end end
+        if score > best_score then best, best_score = t, score end
+    end
+    if best and best_score >= math.max(3, math.floor(#rule * 0.3)) then return best end
+    return nil
+end
+local NOT_BAG_MENUS = {magic = true, mgcmenu = true, ability = true, bluequip = true, blusortw = true}
+function HV.read_order(name, now)
+    if not HV.mem.order or NOT_BAG_MENUS[name] or now - (HV.ord_t or 0) < 1 then return end
+    HV.ord_t = now
+    local all = windower.ffxi.get_items() or {}
+    local lists, sig = {}, {name}
+    for _, bk in ipairs(ORDER_BAGS) do
+        local bag = all[bk]
+        if type(bag) == 'table' then
+            local sl = {}
+            for i = 1, bag.max or 80 do local it = bag[i]; if type(it) == 'table' and (it.id or 0) > 0 then sl[#sl + 1] = i end end
+            if #sl >= 4 then lists[#lists + 1] = {bk, table.concat(sl, ',')}; sig[#sig + 1] = lists[#lists][2] end
+        end
+    end
+    sig = table.concat(sig, '|')
+    if HV.ord_none == sig then return end                            -- looked already: no list for this menu
+    for _, l in ipairs(lists) do
+        local slots = HV.best_order(l[1], l[2])
+        if slots then
+            if pv.exact_order then pv.exact_order(l[1], slots) end
+            HV.ord_none = nil
+            return
+        end
+    end
+    HV.ord_none = sig
+end
+
+-- A real Sort of the inventory, done in this character's own game the way you'd do it by hand: close any menu,
+-- open the item menu, numpad + (the sort choices), Auto, Up to Yes, Enter, then close the menu.
+-- Every step waits for the game's menu to be the one expected (by its name); if it isn't within a moment, it
+-- closes what it opened and stops (never tries again by itself).
+function HV.game_sort(done)
+    if HV.sorting then return done(false, 'already sorting') end
+    local p = windower.ffxi.get_player()
+    if not p or p.status == 4 then return done(false, 'in a cutscene') end
+    HV.sorting = true
+    coroutine.schedule(function()
+        local function name() return HV.mem.name() or '' end
+        local function key(k)
+            windower.send_command('setkey ' .. k .. ' down'); coroutine.sleep(0.07)
+            windower.send_command('setkey ' .. k .. ' up'); coroutine.sleep(0.08)
+        end
+        local function wait(want, t)
+            local ends = os.clock() + (t or 1.5)
+            while os.clock() < ends do
+                if name() == want then return true end
+                coroutine.sleep(0.05)
+            end
+            return false
+        end
+        local function close_all(n)
+            for _ = 1, n do
+                if name() == '' then return true end
+                key('escape'); coroutine.sleep(0.25)
+            end
+            return name() == ''
+        end
+        local function finish(ok, why)
+            close_all(6)
+            HV.sorting = false
+            done(ok, why)
+        end
+        if not close_all(8) then HV.sorting = false; return done(false, 'a menu wouldn\'t close') end
+        -- the item menu: Ctrl+I, or else the main menu (numpad -) and its Items line
+        windower.send_command('setkey ctrl down'); coroutine.sleep(0.05)
+        key('i')
+        windower.send_command('setkey ctrl up'); coroutine.sleep(0.05)
+        if not wait('inventor', 1.2) then
+            close_all(4)
+            key('numpad-')
+            if not wait('menuwind', 1.2) then return finish(false, 'the main menu didn\'t open') end
+            -- the main menu remembers the line you last used (normally Items, from sorting by hand): one Enter
+            -- there; anything else opens, it's closed and this stops (no searching through the main menu)
+            key('enter')
+            if not wait('inventor', 1.0) then return finish(false, 'the item menu didn\'t open (Ctrl+I, or the main menu\'s last line)') end
+        end
+        -- numpad + : the sort choices (Auto / Manual / Recycle Bin). The cursor starts where it was last time,
+        -- so: move it, Enter, and only Auto brings up the yes/no. Anything else opened is closed back to the item
+        -- menu and the next try moves the cursor differently (Up once, not at all, Up twice) - 3 tries at most.
+        local chose = false
+        -- The cursor starts on the line picked last time (the game remembers it), and that is remembered here
+        -- too, in this character's settings: after a sort it's on Auto, so no move. If something else opens,
+        -- the cursor is now on that line (Manual or Recycle Bin, both below Auto), so each next try is one Up:
+        -- Recycle Bin -> Manual -> Auto. Four tries at most.
+        local chose = false
+        for t = 1, 4 do
+            local ups = (t == 1 and st.sort_at_auto ~= false) and 0 or 1
+            coroutine.sleep(0.25)
+            key('numpad+')
+            if not wait('itmsort2') then return finish(false, 'the sort choices didn\'t open') end
+            coroutine.sleep(0.15)
+            for _ = 1, ups do key('up'); coroutine.sleep(0.05) end
+            key('enter')
+            if wait('sortyn', 1.0) then chose = true; break end
+            st.sort_at_auto = false
+            -- Manual or the Recycle Bin opened: back to the item menu
+            for _ = 1, 4 do
+                if name() == 'inventor' then break end
+                key('escape'); coroutine.sleep(0.3)
+            end
+            if name() ~= 'inventor' then save(); return finish(false, 'couldn\'t get back to the item menu') end
+        end
+        if chose then st.sort_at_auto = true end
+        save()
+        if not chose then return finish(false, 'couldn\'t pick Auto') end
+        coroutine.sleep(0.15)
+        key('up'); coroutine.sleep(0.1)                          -- Yes
+        key('enter')
+        if not wait('inventor') then return finish(false, 'the sort wasn\'t confirmed') end
+        -- still in the item menu: read the game's new order (once the server's answer has settled the slots, so
+        -- the same list twice in a row) and take it as this bag's exact order
+        local last, got = nil, nil
+        for _ = 1, 12 do
+            coroutine.sleep(0.3)
+            local all = windower.ffxi.get_items(0) or {}
+            local sl = {}
+            for i = 1, all.max or 80 do local it = all[i]; if type(it) == 'table' and (it.id or 0) > 0 then sl[#sl + 1] = i end end
+            local t = #sl >= 4 and HV.best_order('inventory', table.concat(sl, ',')) or nil
+            local now_list = t and table.concat(t, ',') or nil
+            if now_list and now_list == last then got = t; break end
+            last = now_list
+        end
+        if got then
+            if pv.exact_order then pv.exact_order('inventory', got) end
+            HV.log_sort(got)
+        end
+        finish(true)
+    end, 0)
+end
+
+-- the inventory right after a real Auto sort, item by item, to check InvSpacePlus's copy of the sort rules
+function HV.log_sort(slots)
+    local items = windower.ffxi.get_items(0) or {}
+    local out = {'== the game\'s Auto sort, ' .. os.date('%Y-%m-%d %H:%M')}
+    for i, sl in ipairs(slots) do
+        local it = items[sl]
+        local r = type(it) == 'table' and hv_item(it.id)
+        local eq = {}
+        if r and type(r.slots) == 'table' then for k in pairs(r.slots) do eq[#eq + 1] = tostring(k) end end
+        table.sort(eq)
+        out[#out + 1] = ('%2d. slot %2d  id %5d  %-28s %-10s type %-3s lv %-3s ilv %-3s slots %s'):format(i, sl, it and it.id or 0,
+            r and r.en or '?', r and r.category or '?', r and tostring(r.type) or '-', r and tostring(r.level or '-') or '-',
+            r and tostring(r.item_level or '-') or '-', table.concat(eq, ','))
+    end
+    local f = io.open(windower.addon_path .. 'data/' .. me .. '_lastsort.txt', 'w')
+    if f then f:write(table.concat(out, '\n'), '\n'); f:close() end
+end
+-- another window asks: how many of this item do you have?
+function HV.ipc(m)
+    local from, req, id = m:match('^isp hv (%S+) (%S+) (%d+)$')
+    if from then
+        if from ~= me then
+            local c, any = HV.counts(tonumber(id))
+            if any then
+                local parts = {}
+                for k, n in pairs(c) do parts[#parts + 1] = k .. ':' .. n end
+                windower.send_ipc_message(('isp hvr %s %s %s %s'):format(from, req, me, table.concat(parts, ',')))
+            end
+        end
+        return true
+    end
+    local to, rq, who, data = m:match('^isp hvr (%S+) (%S+) (%S+) (%S+)$')
+    if to then
+        if to == me and rq == HV.req then
+            local c = {}
+            for k, n in data:gmatch('(%w+):(%d+)') do c[k] = tonumber(n) end
+            HV.rows[who] = c
+            HV.draw()
+        end
+        return true
+    end
+    return false
+end
+-- drag to move, Ctrl + wheel to resize; clicks never go through it
+function HV.mouse(t, x, y, delta)
+    local b = HV.box
+    if HV.drag then
+        if t == 0 then st.hover.x, st.hover.y = math.max(0, x - HV.drag.dx), math.max(0, y - HV.drag.dy); HV.draw(); return true end
+        if t == 2 then HV.drag = nil; save(); return true end
+    end
+    if not HV.shown or not b or not (x >= b.x and x < b.x + b.w and y >= b.y and y < b.y + b.h) then return false end
+    if t == 1 then HV.drag = {dx = x - b.x, dy = y - b.y}; return true end
+    if t == 10 and ctrl_down then
+        st.hover.scale = math.max(0.6, math.min(2, hv_scale() + (delta > 0 and 0.05 or -0.05)))
+        save(); HV.draw(); return true
+    end
+    return t ~= 0
+end
 
 ----------------------------------------------------------------------------- start / stop
 -- The stock InvSpace draws its own text over the same spot, so it is unloaded as this addon starts,
@@ -4839,6 +5289,7 @@ local function stop()
     press, drag, opress, odrag = nil, nil, nil, nil
     if tip.o then tip.o:destroy(); tip.o = nil end
     tip.l = nil
+    HV.destroy(); HV.id = nil
     menu.open = false
     menu_destroy()
     save()
@@ -4879,6 +5330,7 @@ end)
 windower.register_event('ipc message', function(m)
     if not st then return end
     if pv.ipc(m) then return end                                -- bag window requests and answers
+    if HV.ipc(m) then return end                                -- who has the item under the game's cursor
     local name, c, mx = m:match('^isp inv (%S+) (%d+) (%d+)$')
     if name then
         if name ~= me then peers[name] = {count = tonumber(c), max = tonumber(mx), t = os.clock()} end
@@ -5144,6 +5596,13 @@ windower.register_event('addon command', function(cmd, ...)
             .. (st.autotoss and '. Only junk that arrives from now on; protected and Rare/Ex items are never tossed.' or ''))
         return
 
+    elseif cmd == 'hover' then
+        -- //isp hover [on|off|reset]: the box showing who has the item under the game's item menu cursor
+        st.hover = st.hover or {on = true, x = -1, y = -1, scale = 1}
+        if v == 'reset' then st.hover.x, st.hover.y, st.hover.scale = -1, -1, 1
+        else st.hover.on = toggle(st.hover.on, v) end
+        save(); HV.hide(); HV.id = nil
+        msg('Item under the game\'s cursor: ' .. onoff(st.hover.on) .. (HV.mem and '' or ' (the helper libs/_ISPMenu.dll did not load)'))
     elseif cmd == 'order' then
         if v == 'game' or v == 'auto' or v == 'on' then st.game_order = true elseif v == 'tracked' or v == 'off' then st.game_order = false
         else st.game_order = not st.game_order end

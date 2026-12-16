@@ -117,6 +117,8 @@ A reworked InvSpace. A bordered panel shows how full each bag is, your gil and a
 - "Carried" total, full-bag alert and pulse, auto-hide, gil +/- and currency boxes
 - **Find** searches every character's bags for an item, **Gather here** has every character move its copies into the same bag, and junk shows roughly what an NPC would pay
 - Optional **auto-toss**: junk that arrives is dropped by itself (never protected or Rare/Ex items, never what you already hold)
+- The bag window lists each character's bags **in the same order as their game menu** (read from the game while that bag's menu is open), and **Sort** on the inventory (click twice) does a real sort through that character's own item menu
+- While the game's item menu is open, a small box shows **who has the item under the cursor**, and in which bags
 - `//isp anon` hides every character name for videos; `//isp demo` makes up the items too
 - Settings are saved per character, so several windows never write to the same file
 
@@ -268,7 +270,7 @@ Unzip it anywhere and open `FFXI Sound Browser.exe` (Windows 10 or 11). Windows 
 
 ## Notes
 
-- **Terms of service:** like all Windower addons, these are against Square Enix's terms of service in principle. LimbusTarget changes your target and can disengage on its own, Hoxne equips and uses the Ampulla on its own, PeculiarFoes sets and removes Records of Eminence objectives (the same request the RoE menu sends), and InvSpacePlus drops, moves and sorts items when you ask it to (the same requests the item menus send). Use them at your own risk.
+- **Terms of service:** like all Windower addons, these are against Square Enix's terms of service in principle. LimbusTarget changes your target and can disengage on its own, Hoxne equips and uses the Ampulla on its own, PeculiarFoes sets and removes Records of Eminence objectives (the same request the RoE menu sends), and InvSpacePlus drops, moves and sorts items when you ask it to (the same requests the item menus send; its inventory Sort presses that character's own menu keys). InvSpacePlus' small helper (`libs/_ISPMenu5.dll`, source in `src/`) only reads the game's memory, never writes to it. Use them at your own risk.
 - **Built with AI help:** written with Claude and tested on my own multibox setup. Bug reports are welcome in the Issues tab.
 - **Licence:** LimbusTarget and Draylo's additions are BSD 3-Clause (see [`LICENSE`](LICENSE)). AddonManager (Byrth's plugin_manager), WyvHUD (Nalfey), Reraise (DTR), TreasurePool and InvSpacePlus (Kenshi), Skillchains (Ivaar) and XivParty (Tylas) keep their original authors' licences, which are in their files.
 - **Credits:** thanks to Byrth (plugin_manager), Nalfey, DTR, Kenshi, Ivaar and Nsane (Skillchains), Tylas (XivParty), Key (Bars, the idea for party actions), Rubenator (icon_extractor), LandSandBoat and BG-Wiki (PeculiarFoes' footprint positions, objective names and routes; InvSpacePlus' sell prices), Remapster (LimbusScout's floor maps, via BG Wiki), MogSafe and Broguypal (TargetLines and SceneHook, LimbusScout's in-game line to the ???) and the Windower team.
