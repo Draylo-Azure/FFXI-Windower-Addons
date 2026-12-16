@@ -142,7 +142,7 @@ position and options are saved per character in data/gui.xml. Tabs and notes
 you change are saved in data/catalog.txt (shared by all characters).
 ]]
 
-_addon.version = '3.0'
+_addon.version = '3.0.2'
 _addon.author = 'Byrth (GUI: Draylo)'
 _addon.name = 'AddonManager'
 _addon.commands = {'adm', 'pm', 'addonmanager'}   -- not 'am': Windower's AnsweringMachine uses that
@@ -626,7 +626,7 @@ local function refresh_info()
     for _, e in ipairs(addon_list) do e.cat, e.desc = info(e.name) end
 end
 
-local function scan_addons()
+local function scan_addons(noinfo)
     local seen, list = {}, {}
     local dir = windower.windower_path .. 'addons\\'
     for _, n in ipairs(windower.get_dir(dir) or {}) do
@@ -644,8 +644,15 @@ local function scan_addons()
         end
     end
     table.sort(list, function(a, b) return a.lname < b.lname end)
+    -- keep what's already known about each addon (notes, dates), so a rescan costs nothing more
+    local old = {}
+    for _, e in ipairs(addon_list or {}) do old[e.lname] = e end
+    for _, e in ipairs(list) do
+        local o = old[e.lname]
+        if o then e.cat, e.desc, e.t_added, e.t_code, e.t_set = o.cat, o.desc, o.t_added, o.t_code, o.t_set end
+    end
     addon_list = list
-    refresh_info()
+    if not noinfo then refresh_info() end
 end
 
 local function build_cols()
@@ -688,7 +695,7 @@ local function addon_sizes(name)
     return code, fsize(dir .. 'data\\settings.xml')
 end
 
-local function update_seen(list)
+local function update_seen(list, step)
     local now = os.time()
     local rec, first_run = {}, true
     local s = read_all(SEEN_PATH)
@@ -700,7 +707,8 @@ local function update_seen(list)
         end
     end
     local dirty = first_run
-    for _, e in ipairs(list) do
+    for i, e in ipairs(list) do
+        if step then step(i) end                    -- the background pass: a few at a time, so the game never stalls
         if not e.missing then
             local code, set = addon_sizes(e.name)
             local r = rec[e.lname]
@@ -830,6 +838,9 @@ local function filtered()
     if gs.only_used and not gui.demo then
         used = {}
         for n in pairs(outside_of) do used['addon:' .. n] = true end   -- loaded by Windower itself counts as in use
+        for _, e in ipairs(addon_list) do                                -- and so does one added in the last 30 days
+            if (e.t_added or 0) > 0 and os.time() - e.t_added <= RECENT then used['addon:' .. e.lname] = true end
+        end
         for _, key in ipairs(model.order) do
             for k in pairs(model.profiles[key].has) do used[k] = true end
         end
@@ -848,7 +859,7 @@ local function filtered()
         if ok and letter then                       -- A-Z row: one letter, from every tab
             ok = (first == letter)
         elseif ok and q ~= '' then
-            ok = e.lname:find(q, 1, true) or e.desc:lower():find(q, 1, true)
+            ok = e.lname:find(q, 1, true) or (e.desc or ''):lower():find(q, 1, true)
         elseif ok and special == TAB_ADDED then
             ok = (e.t_added or 0) > 0 and now - e.t_added <= RECENT
         elseif ok and special == TAB_ADJUSTED then
@@ -2112,26 +2123,52 @@ refresh_outside = function()
     n_init = count_loads(INIT_PATH, 'init.txt')
 end
 
--- Measuring every addon's files is slow (many file reads, OneDrive may sync them), so the results are
--- kept in gui and only refreshed every 10 minutes, not on every open.
+-- Measuring every addon's files is slow (many file reads, OneDrive may sync them), so it's done in the
+-- background, a few addons per frame, a little after loading and again every 10 minutes. Opening the window
+-- only uses what's known; an addon the background pass hasn't seen yet is measured on its own.
 gui.seen = {cache = {}, at = 0, every = 600}
-function gui.refresh_seen()
-    local now, c = os.time(), gui.seen
-    if now - c.at >= c.every then
-        pcall(update_seen, addon_list)
-        c.at = now
-        for _, e in ipairs(addon_list) do c.cache[e.lname] = {e.t_added, e.t_code, e.t_set} end
-    else
-        for _, e in ipairs(addon_list) do
-            local k = c.cache[e.lname]
-            if k then e.t_added, e.t_code, e.t_set = k[1], k[2], k[3] end
-        end
+function gui.apply_seen()
+    local c, new = gui.seen, {}
+    for _, e in ipairs(addon_list) do
+        local k = c.cache[e.lname]
+        if k then e.t_added, e.t_code, e.t_set = k[1], k[2], k[3]
+        elseif not e.missing and c.at > 0 then new[#new + 1] = e end
     end
+    if #new > 0 and #new <= 10 then                  -- just added: measure those few now
+        pcall(update_seen, new)
+        for _, e in ipairs(new) do c.cache[e.lname] = {e.t_added, e.t_code, e.t_set} end
+    end
+end
+function gui.warm()                                  -- in a coroutine: notes and file sizes, bit by bit
+    if gui.warming then return end
+    gui.warming = true
+    local ok, err = pcall(function()
+        load_model(); load_user(); scan_addons(true)
+        local list = {}
+        for i, e in ipairs(addon_list) do
+            list[i] = e
+            if not e.desc then e.cat, e.desc = info(e.name) end   -- a readme may be read here
+            if i % 4 == 0 then coroutine.sleep(0.03) end
+        end
+        update_seen(list, function(i) if i % 3 == 0 then coroutine.sleep(0.03) end end)
+        local c = gui.seen
+        for _, e in ipairs(list) do c.cache[e.lname] = {e.t_added, e.t_code, e.t_set} end
+        c.at = os.time()
+    end)
+    gui.warming = false
+    if not ok then windower.add_to_chat(167, '[adm] background scan: ' .. tostring(err)) end
+    if gui.open then gui.apply_seen(); draw() end
+end
+function gui.refresh_seen()
+    gui.apply_seen()
+    if os.time() - gui.seen.at >= gui.seen.every and not gui.warming then coroutine.schedule(gui.warm, 0) end
 end
 
 local function open_window()
     refresh_outside()
-    load_model(); load_user(); scan_addons(); gui.refresh_seen(); make_window(); build_cols()
+    load_model(); load_user(); scan_addons(true)
+    for _, e in ipairs(addon_list) do if not e.desc then e.cat, e.desc = info(e.name) end end   -- (known ones cost nothing)
+    gui.refresh_seen(); make_window(); build_cols()
     gui.open = true; gui.top = 1; gui.moving = nil; gui.focus = false
     draw()
 end
@@ -2667,6 +2704,7 @@ end)
 ---------------------------------------------------------------- loading (as the original)
 windower.register_event('load', function()
     windower.send_command('lua unload plugin_manager; lua unload PluginManager')   -- never run two of these
+    coroutine.schedule(gui.warm, 8)                  -- notes and dates for the window, quietly in the background
     load_model()
     load_user()
     read_blacklist()
