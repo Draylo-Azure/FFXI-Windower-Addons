@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.40.1'
+_addon.version = '1.42.3'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -1856,7 +1856,8 @@ end
 
 ----------------------------------------------------------------------------- another character's bags
 -- Click a box in the other-characters strip to see that character's bag; right-click it to pick the bag
--- (inventory, satchel, sack or case). Double-click an item to mark it, double-click it again to drop it.
+-- (inventory, satchel, sack or case). Double-click an item to mark it to move (blue), double right-click to mark it
+-- to drop (red); marks stay while you switch bags, and the Drop N / Move N buttons act on them all.
 -- Only the owner's game window ever touches its own items: this window asks, the owner checks and acts,
 -- with the same requests the game's own menus send (0x029 move to inventory, 0x028 drop). Dropped items
 -- go to the game's Recycle Bin, where they can be taken back until you zone or log out.
@@ -1886,6 +1887,7 @@ local pv = {};
         end
         return t
     end
+    BAG_LABEL.wardrobes = 'Wardrobes'   -- all of a character's wardrobes in one list (each item knows its own wardrobe)
     BAG_ID.recycle, BAG_LABEL.recycle = 17, 'Recycle Bin'    -- what you dropped, until you zone (items can only come out)
     local mh_of = {}                -- which Mog House bags each character can use now (each tells the window asking it)
     local bc_of = {}             -- character -> bag -> {count, max}, sent with each list
@@ -1915,7 +1917,7 @@ local pv = {};
         for _, bk in ipairs(BAG_ORDER) do t[#t + 1] = bk end
         local ok = mh_of[name] or {}
         for _, bk in ipairs(MH_ORDER) do if ok[bk] then t[#t + 1] = bk end end
-        if st.wardrobes then for _, wd in ipairs(wd_of[name] or {}) do t[#t + 1] = wd[1] end end
+        for _, wd in ipairs(wd_of[name] or {}) do t[#t + 1] = wd[1] end
         return t
     end
     local PART = 20                 -- items per message between windows
@@ -2188,7 +2190,35 @@ local pv = {};
         if id == 0x03A and data and #data >= 5 and not injected then sorted_bag(data:byte(5)) end
     end)
 
-    local function send_list(to, bagkey, reqid)
+    local send_list
+    local function send_wardrobes(to, reqid)
+        local list, cnt, mx = {}, 0, 0
+        for _, wd in ipairs(my_wardrobes()) do
+            local bk = wd[1]
+            local _, items = current(bk)
+            items = items or {}
+            cnt, mx = cnt + (wd[2] or 0), mx + (wd[3] or 0)
+            local done = {}
+            local function add(slot)
+                local it = items[slot]
+                if not done[slot] and type(it) == 'table' and it.id and it.id ~= 0 then
+                    done[slot] = true
+                    list[#list + 1] = ('%d,%d,%d,%d,%s'):format(slot, it.id, it.count or 1, it.status or 0, bk)
+                end
+            end
+            for _, slot in ipairs(order[bk] and order[bk].slots or {}) do add(slot) end
+            for slot = 1, items.max or wd[3] or 80 do add(slot) end
+        end
+        local parts = math.max(1, math.ceil(#list / PART))
+        for p = 1, parts do
+            local chunk = {}
+            for i = (p - 1) * PART + 1, math.min(#list, p * PART) do chunk[#chunk + 1] = list[i] end
+            send(to, ('isp l %s %s %s %s %d %d %d %d %s'):format(to, me, 'wardrobes', reqid, p, parts, cnt, mx,
+                #chunk > 0 and table.concat(chunk, ';') or '-'))
+        end
+    end
+    send_list = function(to, bagkey, reqid)
+        if bagkey == 'wardrobes' then return send_wardrobes(to, reqid) end
         local bag = BAG_ID[bagkey]
         local _, items = current(bagkey)
         items = items or {}
@@ -2234,7 +2264,13 @@ local pv = {};
     -- second and sent again when anything in it changes (an item arrives, is dropped, moved or used), so
     -- the window stays up to date by itself. A watch ends when that window closes, or after 10 minutes.
     local watchers = {}
-    local function bag_sig(bagkey)
+    local bag_sig
+    bag_sig = function(bagkey)
+        if bagkey == 'wardrobes' then
+            local t = {}
+            for _, wd in ipairs(WARD_ORDER) do t[#t + 1] = bag_sig(wd) end
+            return table.concat(t, '|')
+        end
         local items = windower.ffxi.get_items(BAG_ID[bagkey])
         if type(items) ~= 'table' then return '' end
         local t = {}
@@ -2839,6 +2875,8 @@ local pv = {};
     -- except each list's icon strip: item icons are pictures, and Windower draws pictures under all text,
     -- so the strip is a picture background with the icons on it.
     local w = {open = false}        -- target, bag, req, items, max, count, marked, junk_mark, status
+    local function ibag(it) return it and it.bag or w.bag end              -- the bag an item in the window is really in
+    local function here(bag) return bag == w.bag or (w.bag == 'wardrobes' and WARD_BAG[bag]) end   -- shown in the window now?
     function pv.render_if_open() if w.open then pv.render() end end
     -- a new list while a drop or move effect plays waits for the effect to end (else the lines below
     -- would move up under it); the effect's end redraws the window anyway
@@ -2922,13 +2960,65 @@ local pv = {};
         end
         local rex = rex_label(it.id)
         if rex then tags[#tags + 1] = cs(RED) .. rex .. '\\cr' end
+        if it.bag and w.bag == 'wardrobes' then          -- the combined list: which wardrobe it's in
+            local wn = it.bag:match('(%d)$') or '1'
+            tags[#tags + 1] = cs(GREY) .. '(W' .. wn .. ')' .. '\\cr'
+        end
         local body = (can and txt or (cs(GREY) .. txt .. '\\cr')) .. (#tags > 0 and (' ' .. table.concat(tags, ' ')) or '')
         return body, can, why
     end
-    -- items marked to drop: any number of them (double-click each), kept until dropped, unmarked or a minute idle
-    local function mark_key(it) return it.slot .. ':' .. it.id end
-    local function is_marked(it) return w.marked and w.marked[mark_key(it)] ~= nil end
-    local function mark_count() local n = 0; for _ in pairs(w.marked or {}) do n = n + 1 end; return n end
+    -- items marked to drop: any number, in any of that character's bags (switching bags keeps them), kept until
+    -- dropped, unmarked, another character is opened, or three minutes without a click
+    local function mark_key(it, bag) return (bag or ibag(it)) .. ':' .. it.slot .. ':' .. it.id end
+    local function marks()
+        if w.marked and w.marked_who ~= w.target then w.marked = nil end
+        return w.marked
+    end
+    local function is_marked(it) local m = marks(); return m and m[mark_key(it)] ~= nil end
+    local function mark_kind(it) local m = marks(); local e = m and m[mark_key(it)]; return e and e.kind end
+    local function count_kind()
+        local n, bags = 0, {}
+        for _, e in pairs(marks() or {}) do n = n + 1; bags[e.bag] = true end
+        local nb = 0; for _ in pairs(bags) do nb = nb + 1 end
+        return n, nb
+    end
+    local BLUE = {90, 150, 255}
+    -- mark or unmark an item: double left-click = to move (blue), double right-click = to drop (red)
+    local function toggle_mark(it)
+        local k = mark_key(it)
+        local m = marks()
+        if m and m[k] then
+            m[k] = nil
+            if w.marked_last == k then w.marked_last = nil end
+            if not next(m) then w.marked = nil end
+            local n = count_kind()
+            set_status(true, n == 0 and (item_name(it.id) .. ' unmarked.') or ('%s unmarked; %d still marked.'):format(item_name(it.id), n))
+        else
+            local _, can, why = row_info(it)
+            w.marked = m or {}
+            w.marked_who = w.target
+            w.marked[k] = {bag = ibag(it), slot = it.slot, id = it.id, count = it.count, can = can, why = why, t = os.clock()}
+            w.marked_last = k
+            local n, nb = count_kind()
+            local where = nb > 1 and (' in ' .. nb .. ' bags') or ''
+            local rex = rex_label(it.id)
+            if rex then
+                set_status(false, item_name(it.id) .. ' is ' .. rex .. ': marked. Fine to move; only drop it if you\'re sure (the Recycle Bin keeps it until you zone).')
+            elseif not can then
+                set_status(false, ('%s marked (it can\'t be dropped: %s, but it can be moved). %d marked%s.'):format(item_name(it.id), why, n, where))
+            else
+                set_status(true, ('%d marked%s. Press Drop or Move at the bottom left; double-click one again to unmark it. Other bags keep their marks.'):format(n, where))
+            end
+        end
+        w.marked_t = os.clock()
+        pv.decorate()
+    end
+    local function mark_count()
+        local n, bags = 0, {}
+        for _, e in pairs(marks() or {}) do n = n + 1; bags[e.bag] = true end
+        local nb = 0; for _ in pairs(bags) do nb = nb + 1 end
+        return n, nb
+    end
     local LIST_LABEL = {junk = 'Junk list', protect = 'Protected'}
     local function plain(str) return (str:gsub('\\cs%b()', ''):gsub('\\cr', '')) end
     local function row_text(r)                          -- a marked row shows by its red bar (and the status line)
@@ -3113,7 +3203,7 @@ local pv = {};
     -- an item just dropped from this window: kept out of sight until the owner's next list (or 4 s)
     local function is_gone(it)
         local g = w.gone
-        if not g or not it or g.target ~= w.target or g.bag ~= w.bag then return false end
+        if not g or not it or g.target ~= w.target or g.bag ~= ibag(it) then return false end
         if os.clock() > g.ends then w.gone = nil; return false end
         return it.slot == g.slot and it.id == g.id
     end
@@ -3263,7 +3353,7 @@ local pv = {};
         local tw0 = U.title:extents()
         local sx = ix + p + ((tw0 and tw0 > 0) and tw0 or math.ceil(#plain(U.title:text()) * (text_cw[fs] or fs * 0.75))) + p * 2
         U.sort:font(st.font); U.sort:size(fs); place_text(U.sort, sx, iy, th, fs)
-        if w.view == 'bag' and w.items and w.bag ~= 'recycle' then        -- (the Recycle Bin can't be sorted)
+        if w.view == 'bag' and w.items and w.bag ~= 'recycle' and w.bag ~= 'wardrobes' then        -- (the Recycle Bin can't be sorted)
             U.sort:show()
             U.sort_el = {kind = 'sort', x = sx - 4, y = iy, w = math.ceil(4 * (text_cw[fs] or fs * 0.75)) + 8, h = th}
             els[#els + 1] = U.sort_el
@@ -3316,6 +3406,16 @@ local pv = {};
         U.undrop:font(st.font); U.undrop:size(fs); place_text(U.undrop, ix + p, fy + mh, mh, fs)
         U.undrop_el = {kind = 'undrop', x = ix + p - 2, y = fy + mh, w = 0, h = mh}
         els[#els + 1] = U.undrop_el
+        U.mdrop:font(st.font); U.mdrop:size(fs); U.mmove:font(st.font); U.mmove:size(fs)
+        U.mbtn_y, U.mbtn_x0, U.mbtn_h, U.mbtn_fs = fy + mh, ix + p, mh, fs
+        U.mdrop_el = {kind = 'mdrop', x = 0, y = fy + mh, w = 0, h = mh}
+        U.mmove_el = {kind = 'mmove', x = 0, y = fy + mh, w = 0, h = mh}
+        els[#els + 1] = U.mdrop_el; els[#els + 1] = U.mmove_el
+        U.mdrop2:font(st.font); U.mdrop2:size(fs); U.mmove2:font(st.font); U.mmove2:size(fs)
+        U.mbtn_xr = ix + iw - p
+        U.mdrop2_el = {kind = 'mdrop', x = 0, y = fy + mh, w = 0, h = mh}
+        U.mmove2_el = {kind = 'mmove', x = 0, y = fy + mh, w = 0, h = mh}
+        els[#els + 1] = U.mdrop2_el; els[#els + 1] = U.mmove2_el
         U.help:font(st.font); U.help:size(hfs); place_text(U.help, ix, fy + mh * 3, mh, hfs, iw); U.help:show()   -- centred
         U.inner = {x = ix, w = iw}
         U.fy = fy
@@ -3342,20 +3442,20 @@ local pv = {};
             local t = is_gone(r.it) and '' or row_text(r)
             if t ~= r.last then r.t:text(t); r.last = t; r.changed = pv.frame or 0 end
         end
-        if mr then slab_put(U.mark, mr.x + mh_icon(mr), mr.y, mr.w - mh_icon(mr), mr.h, RED, 95) else U.mark:hide() end
-        -- the other marked lines get their own red bars
+        if mr then slab_put(U.mark, mr.x + mh_icon(mr), mr.y, mr.w - mh_icon(mr), mr.h, BLUE, 95) else U.mark:hide() end
+        -- the other marked lines get their own bars (red to drop, blue to move)
         U.marks = U.marks or {}
         local k2 = 0
         for _, r in ipairs(mrs) do
             if r ~= mr then
                 k2 = k2 + 1
                 if not U.marks[k2] then U.marks[k2] = slab(); U.all[#U.all + 1] = U.marks[k2] end
-                slab_put(U.marks[k2], r.x + mh_icon(r), r.y, r.w - mh_icon(r), r.h, RED, 95)
+                slab_put(U.marks[k2], r.x + mh_icon(r), r.y, r.w - mh_icon(r), r.h, BLUE, 95)
             end
         end
         for i = k2 + 1, #U.marks do U.marks[i]:hide() end
         -- "x2 to drop" at the right end of the marked line
-        if mr and U.hint then
+        if false and mr and U.hint then                 -- (marks are acted on with the Drop / Move buttons now)
             local z = sizes()
             local col = U.cols[mr.col]
             local hw = U.hint:extents()
@@ -3405,6 +3505,33 @@ local pv = {};
         elseif U.undrop then
             U.undrop:hide()
             if U.undrop_el then U.undrop_el.w = 0 end
+        end
+        -- "Drop N" and "Move N" after it, while items are marked (in any of this character's bags)
+        if U.mdrop_el and U.mbtn_y then
+            local cw2 = text_cw[U.mbtn_fs] or U.mbtn_fs * 0.6
+            local bx = U.mbtn_x0 + ((U.undrop_el and U.undrop_el.w > 0) and (U.undrop_el.w + math.ceil(cw2 * 2)) or 0)
+            local nd = count_kind(); local nm = nd
+            local function btn(o, el, n, txt, col)
+                if n > 0 and w.view == 'bag' then
+                    local t = ('[%s %d]'):format(txt, n)
+                    o:text(cs(col) .. t .. '\\cr')
+                    place_text(o, bx, U.mbtn_y, U.mbtn_h, U.mbtn_fs); o:show()
+                    el.x, el.w = bx - 2, math.ceil(#t * cw2) + 4
+                    bx = bx + el.w + math.ceil(cw2 * 2)
+                else
+                    o:hide(); el.w = 0
+                end
+            end
+            btn(U.mdrop, U.mdrop_el, nd, 'Drop', RED)
+            btn(U.mmove, U.mmove_el, nm, 'Move', BLUE)
+            -- and at the bottom right, ending at the window's right edge
+            if U.mdrop2_el and U.mbtn_xr then
+                local td, tm = ('[Drop %d]'):format(nd), ('[Move %d]'):format(nm)
+                local wd, wm = math.ceil(#td * cw2) + 4, math.ceil(#tm * cw2) + 4
+                bx = U.mbtn_xr - wm - math.ceil(cw2 * 2) - wd
+                btn(U.mdrop2, U.mdrop2_el, nd, 'Drop', RED)
+                btn(U.mmove2, U.mmove2_el, nm, 'Move', BLUE)
+            end
         end
         if w.status and w.undo then                     -- after the status text, by its measured width
             local z2 = sizes()
@@ -3469,6 +3596,10 @@ local pv = {};
         U.junk, U.refresh, U.status, U.help = k(label()), k(label()), k(label()), k(label())
         U.undo = k(label())                             -- "(Undo)" after the status line, when something was taken off a list
         U.undrop = k(label())                           -- blue "Undo" above the status line, after a drop or junk toss
+        U.mdrop = k(label())                            -- "Drop N" (red) and "Move N" (blue): act on the marked items
+        U.mmove = k(label())
+        U.mdrop2 = k(label())                           -- the same two at the bottom right
+        U.mmove2 = k(label())
         U.undo:text(cs(TEAL) .. '(Undo)' .. '\\cr')
         U.ljunk, U.lprot, U.lfind = k(label()), k(label()), k(label())
         -- the poof when an item is dropped: pictures, made last so they sit over the icons. Pictures are
@@ -3533,10 +3664,11 @@ local pv = {};
             local lab = BAG_LABEL[tb.bag]
             local on = tb.bag == w.bag and not listing
             if tb.bag == 'recycle' then tb.off = false end
-            if tb.bag == 'wardrobes' then                -- only with the setting on and wardrobes known
+            if tb.bag == 'wardrobes' and w.bag == 'wardrobes' then on = not listing end
+            if tb.bag == 'wardrobes' then                -- before the Recycle Bin; a click lists that character's wardrobes
                 local n = #(wd_of[w.target] or {})
-                tb.off = not st.wardrobes or n == 0
-                lab, on = ('Wardrobes (%d)'):format(n), WARD_BAG[w.bag] and not listing
+                tb.off = n == 0
+                lab, on = ('Wardrobe (%d)'):format(n), (w.bag == 'wardrobes' or WARD_BAG[w.bag]) and not listing
             end
             local f = tb.bag ~= 'wardrobes' and bag_fill(w.target, tb.bag)
             local cnt = f and (' ' .. cs(fill_col(f)) .. ('%d/%d'):format(f[1], f[2]) .. '\\cr') or ''
@@ -3566,7 +3698,7 @@ local pv = {};
             and 'Click "Find", type part of a name, press Enter: every character searches all its bags.  Click a result to open that bag.'
             or (w.bag == 'recycle' and not listing) and 'Double-click an item (or right-click: Take out) to put it back in the inventory.  The Recycle Bin empties when you zone or log out.'
             or listing and 'Double-click an item to take it off the list.  "+ Add item...": click it, type a name, press Enter.  A bag tab goes back.'
-            or 'Double-click: mark, again: drop.  Right-click an item: junk / protect.  Dropped items wait in the Recycle Bin until you zone.') .. '\\cr')
+            or 'Double-click items to mark them (any bags), then right-click a marked one: Toss or Move.  Double-click empty space: unmark all.') .. '\\cr')
         U.age, U.ready, U.align_left = 0, nil, 300
         layout()
         if pop then pv.pop_build() end                  -- a pop-up stays over the window
@@ -3773,7 +3905,7 @@ local pv = {};
         if w.open then
             local now = os.clock()
             if U and U.anon ~= (st.anon == true) then pv.render() end      -- names hidden or shown from the menu
-            if w.marked and now - (w.marked_t or 0) > 60 then w.marked = nil; pv.decorate() end
+            if w.marked and now - (w.marked_t or 0) > 180 then w.marked = nil; pv.decorate() end
             if w.junk_mark and now - w.junk_mark > MARK_TIME then w.junk_mark = nil; pv.decorate() end
             if w.cw_probe then                          -- the font measuring line (first opening)
                 local tw = w.cw_probe:extents()
@@ -3791,9 +3923,10 @@ local pv = {};
 
     local function request(name, bagkey)
         reqn = reqn + 1
+        if w.target ~= name then w.marked = nil end          -- (another bag of the same character keeps its marks)
         w.open, w.target, w.bag, w.req = true, name, bagkey, tostring(reqn)
         w.items, w.got, w.parts, w.asked, w.max, w.count = nil, {}, nil, os.clock(), nil, nil
-        w.marked, w.junk_mark, w.hover = nil, nil, nil
+        w.junk_mark, w.hover = nil, nil
         if demo then
             w.items, w.count, w.max = {}, #DEMO_ITEMS, 80
             for _, d in ipairs(DEMO_ITEMS) do w.items[#w.items + 1] = {slot = d[1], id = d[2], count = d[3], status = d[4]} end
@@ -3885,7 +4018,7 @@ local pv = {};
         local kind = st.move_fx or 'combo'
         if not U or not U.fx_name or not FX_PLAN[kind] then return end
         for _, r in ipairs(U.rows) do
-            if r.it and r.it.slot == it.slot and r.it.id == it.id and r.x then
+            if r.it and r.it.slot == it.slot and r.it.id == it.id and r.x and ibag(r.it) == ibag(it) then
                 local tab
                 for _, e in ipairs(els) do
                     if e.kind == 'tab' and (e.bag == bk or (e.bag == 'wardrobes' and WARD_BAG[bk])) then tab = e end
@@ -3895,7 +4028,7 @@ local pv = {};
                 w.fx = {kind = kind, plan = FX_PLAN[kind], t0 = os.clock(), x0 = U.cols[r.col].tx, y0 = r.y, h = r.h, col = r.col, row = r.row,
                     name = (item_name(it.id) or '?') .. (n > 1 and (' x' .. n) or ''), n = n, bag = bk, tab = tab, full = full}
                 if full then
-                    w.gone = {target = w.target, bag = w.bag, slot = it.slot, id = it.id, ends = os.clock() + 4}
+                    w.gone = {target = w.target, bag = ibag(it), slot = it.slot, id = it.id, ends = os.clock() + 4}
                     r.t:text(''); r.last = ''; r.icon:hide()
                 end
                 if kind == 'warp' then                      -- the swirl: pictures, in a gap like the poof's
@@ -4085,17 +4218,15 @@ local pv = {};
     end
 
     local function ask_move(it, bk, n)
-        w.marked = nil
         n = math.max(1, math.min(n or it.count, it.count))
         fx_start(it, bk, n)
         if demo then set_status(true, 'Demo: nothing is moved.'); return pv.decorate() end
         set_status(true, ('Asking %s to move %s x%d to the %s...'):format(shown_name(w.target), item_name(it.id), n, BAG_LABEL[bk]:lower()))
-        send(w.target, ('isp m %s %s %s %d %d %d %s %d'):format(me, w.target, w.bag, it.slot, it.id, it.count, bk, n))
+        send(w.target, ('isp m %s %s %s %d %d %d %s %d'):format(me, w.target, ibag(it), it.slot, it.id, it.count, bk, n))
         pv.decorate()
     end
 
     local function ask_takeout(it)
-        w.marked = nil
         if demo then set_status(true, 'Demo: nothing is taken out.'); return pv.decorate() end
         set_status(true, ('Asking %s to take %s out of the Recycle Bin...'):format(shown_name(w.target), item_name(it.id)))
         send(w.target, ('isp t %s %s %d %d %d'):format(me, w.target, it.slot, it.id, it.count))
@@ -4104,7 +4235,6 @@ local pv = {};
     pv.ask_takeout = ask_takeout
 
     function pv.ask_gather(id, bk)
-        w.marked = nil
         if demo then set_status(true, 'Demo: nothing is moved.'); return pv.decorate() end
         set_status(true, ('Asking every character to gather %s into their %s...'):format(item_name(id), BAG_LABEL[bk]:lower()))
         local m = ('isp g * %s %d %s %s'):format(me, id, bk, st.wardrobes and 'w' or '-')
@@ -4197,7 +4327,7 @@ local pv = {};
             local e = pop.entries
             e[#e + 1] = {sep = true}
             e[#e + 1] = {text = 'Take out (to the inventory)', act = function() pv.ask_takeout(it) end}
-        elseif w.view ~= 'junk' and w.view ~= 'protect' and BAG_ID[w.bag] then   -- move it to another of that character's bags
+        elseif w.view ~= 'junk' and w.view ~= 'protect' and BAG_ID[ibag(it)] then   -- move it to another of that character's bags
             local e = pop.entries
             e[#e + 1] = {sep = true}
             e[#e + 1] = {text = 'Move to:', head = true}
@@ -4209,14 +4339,14 @@ local pv = {};
                 end}
             end
             for _, bk in ipairs(bags_for(w.target)) do
-                if bk ~= w.bag then
+                if bk ~= ibag(it) then
                     local f = bag_fill(w.target, bk)
                     local room = f and (f[1] >= f[2] and ('  %d/%d  full'):format(f[1], f[2]) or ('  %d/%d  (%d free)'):format(f[1], f[2], f[2] - f[1])) or ''
                     e[#e + 1] = {text = '  ' .. BAG_LABEL[bk] .. room, act = function(n) ask_move(it, bk, n) end}
                 end
             end
             e[#e + 1] = {sep = true}                    -- every character moves its copies into this kind of bag
-            e[#e + 1] = {text = 'Gather here (everyone)', act = function() pv.ask_gather(it.id, w.bag) end}
+            e[#e + 1] = {text = 'Gather here (everyone)', act = function() pv.ask_gather(it.id, ibag(it)) end}
         end
         pv.pop_build()
     end
@@ -4240,11 +4370,11 @@ local pv = {};
     local function poof_start(it)
         if not U or not U.poof then return end
         for _, r in ipairs(U.rows) do
-            if r.it and r.it.slot == it.slot and r.it.id == it.id then
+            if r.it and r.it.slot == it.slot and r.it.id == it.id and ibag(r.it) == ibag(it) then
                 if w.poof_tail and U.cols[w.poof_tail.col] then U.cols[w.poof_tail.col].area2:hide() end
                 w.poof_tail = nil
                 w.poof = {col = r.col, row = r.row, t0 = os.clock()}
-                w.gone = {target = w.target, bag = w.bag, slot = it.slot, id = it.id, ends = os.clock() + 4}
+                w.gone = {target = w.target, bag = ibag(it), slot = it.slot, id = it.id, ends = os.clock() + 4}
                 r.t:text(''); r.icon:hide()                  -- gone in a puff (the list catches up a moment later)
                 layout()
                 if pv.fx_drop then pv.fx_drop(it, r) end     -- ...and on into the Recycle Bin
@@ -4252,55 +4382,145 @@ local pv = {};
             end
         end
     end
-    local function ask_drop(it)
-        w.marked = nil
-        poof_start(it)
+    local function ask_drop(it, bag)
+        bag = bag or ibag(it)
+        if here(bag) then poof_start({slot = it.slot, id = it.id, bag = bag}) end          -- (the poof only where you can see it)
         if demo then set_status(true, 'Demo: nothing is dropped.'); return pv.decorate() end
         set_status(true, ('Asking %s to drop %s...'):format(shown_name(w.target), item_name(it.id)))
-        send(w.target, ('isp d %s %s %s %d %d %d'):format(me, w.target, w.bag, it.slot, it.id, it.count))
+        send(w.target, ('isp d %s %s %s %d %d %d'):format(me, w.target, bag, it.slot, it.id, it.count))
         pv.decorate()
     end
 
     -- drop every marked item, one at a time: the next is asked for when the owner answers the last
     function pv.drop_marked()
         local list = {}
-        for _, it in ipairs(w.items or {}) do if is_marked(it) then list[#list + 1] = it end end
-        w.marked, w.marked_last = nil, nil
+        local m = marks() or {}
+        local kept = 0
+        for k, e in pairs(m) do
+            if e.can == false then kept = kept + 1 else list[#list + 1] = e; m[k] = nil end
+        end
+        if kept > 0 and #list == 0 then set_status(false, 'None of the marked items can be dropped (equipped, in use or protected). They can still be moved.'); return pv.decorate() end
+        table.sort(list, function(a, b) if a.bag ~= b.bag then return a.bag < b.bag end return a.slot > b.slot end)
+        if not next(m) then w.marked = nil end
+        w.marked_last = nil
         if #list == 0 then return pv.decorate() end
-        w.drop_queue = {target = w.target, bag = w.bag, list = list, n = #list}
+        w.drop_queue = {target = w.target, list = list, n = #list}
         local first = table.remove(list, 1)
-        ask_drop(first)
-        if #list > 0 then set_status(true, ('Dropping %d items: %s first...'):format(w.drop_queue.n, item_name(first.id))) end
+        ask_drop(first, first.bag)
+        if #list > 0 or kept > 0 then set_status(true, ('Dropping %d items: %s first...%s'):format(w.drop_queue.n, item_name(first.id),
+            kept > 0 and (' (%d can\'t be dropped and stay marked)'):format(kept) or '')) end
         pv.decorate()
+    end
+    -- move the items marked to move: pick a bag (with its free spaces); if it can't take them all, offer to move
+    -- as many as fit. They go one at a time, the next when the owner answers the last.
+    local function ask_move_mark(e, bk)
+        if here(e.bag) then fx_start({slot = e.slot, id = e.id, count = e.count, bag = e.bag}, bk, e.count) end
+        if demo then set_status(true, 'Demo: nothing is moved.'); return pv.decorate() end
+        set_status(true, ('Asking %s to move %s x%d to the %s...'):format(shown_name(w.target), item_name(e.id), e.count, BAG_LABEL[bk]:lower()))
+        send(w.target, ('isp m %s %s %s %d %d %d %s %d'):format(me, w.target, e.bag, e.slot, e.id, e.count, bk, e.count))
+        pv.decorate()
+    end
+    local function move_list(bk)
+        local list = {}
+        for _, e in pairs(marks() or {}) do if e.bag ~= bk then list[#list + 1] = e end end
+        table.sort(list, function(a, b) if a.bag ~= b.bag then return a.bag < b.bag end return a.slot < b.slot end)
+        return list
+    end
+    function pv.move_start(bk, list)
+        local m = marks() or {}
+        for _, e in ipairs(list) do m[mark_key(e, e.bag)] = nil end
+        if not next(m) then w.marked = nil end
+        w.marked_last = nil
+        if #list == 0 then return pv.decorate() end
+        w.move_queue = {target = w.target, bk = bk, list = list, n = #list}
+        local first = table.remove(list, 1)
+        ask_move_mark(first, bk)
+        if #list > 0 then set_status(true, ('Moving %d items to the %s: %s first...'):format(w.move_queue.n, BAG_LABEL[bk]:lower(), item_name(first.id))) end
+    end
+    function pv.move_marked(bk, x, y)
+        local list = move_list(bk)
+        if #list == 0 then set_status(true, 'Those are already in the ' .. BAG_LABEL[bk]:lower() .. '.'); return pv.decorate() end
+        local f = bag_fill(w.target, bk)
+        local free = f and math.max(0, f[2] - f[1]) or #list
+        if free == 0 then set_status(false, ('The %s is full.'):format(BAG_LABEL[bk]:lower())); return pv.decorate() end
+        if free < #list then
+            pop = {x = x, y = y, entries = {{text = ('Only %d free in the %s (%d marked)'):format(free, BAG_LABEL[bk]:lower(), #list), head = true},
+                {text = ('Move %d (as many as fit)'):format(free), act = function()
+                    local some = {}
+                    for i = 1, free do some[i] = list[i] end
+                    pv.move_start(bk, some)
+                end},
+                {text = 'Cancel', act = function() end}}}
+            return pv.pop_build()
+        end
+        pv.move_start(bk, list)
+    end
+    function pv.move_pick(x, y)
+        local n = count_kind()
+        if n == 0 then return end
+        pop = {x = x, y = y, entries = {{text = ('Move %d marked to'):format(n), head = true}}}
+        for _, bk in ipairs(bags_for(w.target)) do
+            local f = bag_fill(w.target, bk)
+            local free = f and (f[2] - f[1])
+            pop.entries[#pop.entries + 1] = {text = ('%s%s'):format(BAG_LABEL[bk], free and ('  ' .. free .. ' free') or ''),
+                act = function() pv.move_marked(bk, x, y) end}
+        end
+        pv.pop_build()
+    end
+    -- right-click on a marked item: toss them all, or move them all to a bag (with its free spaces)
+    function pv.marked_pop(x, y)
+        local n, nb = count_kind()
+        if n == 0 then return end
+        pop = {x = x, y = y, entries = {{text = ('%d marked%s'):format(n, nb > 1 and (' in ' .. nb .. ' bags') or ''), head = true},
+            {text = cs(RED) .. ('Toss %d'):format(n) .. '\\cr', act = function() pv.drop_marked() end},
+            {sep = true}, {text = 'Move to:', head = true}}}
+        for _, bk in ipairs(bags_for(w.target)) do
+            local f = bag_fill(w.target, bk)
+            local room = f and (f[1] >= f[2] and '  full' or ('  (%d free)'):format(f[2] - f[1])) or ''
+            pop.entries[#pop.entries + 1] = {text = '  ' .. BAG_LABEL[bk] .. room, act = function() pv.move_marked(bk, x, y) end}
+        end
+        pop.entries[#pop.entries + 1] = {sep = true}
+        pop.entries[#pop.entries + 1] = {text = 'Unmark all', act = function() w.marked, w.marked_last = nil, nil; set_status(true, 'Marks cleared.'); pv.decorate() end}
+        pv.pop_build()
+    end
+    function pv.move_next()
+        local q = w.move_queue
+        if not q or not w.open or w.target ~= q.target or #q.list == 0 then w.move_queue = nil; return end
+        local e = table.remove(q.list, 1)
+        if #q.list == 0 then w.move_queue = nil end
+        ask_move_mark(e, q.bk)
     end
     function pv.drop_next()
         local q = w.drop_queue
-        if not q or not w.open or w.target ~= q.target or w.bag ~= q.bag or #q.list == 0 then w.drop_queue = nil; return end
+        if not q or not w.open or w.target ~= q.target or #q.list == 0 then w.drop_queue = nil; return end
         local it = table.remove(q.list, 1)
         if #q.list == 0 then w.drop_queue = nil end
-        ask_drop(it)
+        ask_drop(it, it.bag)
     end
     local function click_item(r)
         local it = r.it
         if not double('item' .. it.slot .. ':' .. it.id) then return end
         if w.bag == 'recycle' then return pv.ask_takeout(it) end   -- the Recycle Bin: double-click takes it out
+        if true then return toggle_mark(it) end                    -- double-click: mark it (then Drop or Move)
         local _, can, why = row_info(it)
         if not can then
             set_status(false, item_name(it.id) .. ' can\'t be dropped: ' .. why .. '.')
         elseif is_marked(it) then
             return pv.drop_marked()
         else
-            w.marked = w.marked or {}
-            w.marked[mark_key(it)] = {slot = it.slot, id = it.id, t = os.clock()}
+            w.marked = marks() or {}
+            w.marked_who = w.target
+            w.marked[mark_key(it)] = {bag = w.bag, slot = it.slot, id = it.id, count = it.count, t = os.clock()}
             w.marked_last, w.marked_t = mark_key(it), os.clock()
-            local n = mark_count()
+            local n, nb = mark_count()
             local rex = rex_label(it.id)
             if rex then
                 set_status(false, item_name(it.id) .. ' is ' .. rex .. ': marked anyway. Only drop it if you\'re sure (the Recycle Bin keeps it until you zone).')
             elseif n == 1 then
                 set_status(true, 'Double-click ' .. item_name(it.id) .. ' again to drop it, double-click others to mark them too, right-click a marked one to unmark it.')
             else
-                set_status(true, ('%d items marked: double-click any marked item to drop them all, right-click one to unmark it.'):format(n))
+                set_status(true, ('%d items marked%s: double-click any marked item to drop them all, right-click one to unmark it. Other bags keep their marks.')
+                    :format(n, nb > 1 and (' in ' .. nb .. ' bags') or ''))
             end
         end
         pv.decorate()
@@ -4449,10 +4669,21 @@ local pv = {};
                 -- moving: only remember where it should go. The mouse can report hundreds of moves a
                 -- second, so the pieces are shifted once per frame (pv.tick), not once per move
                 local ws = windower.get_windower_settings()
+                if wdrag.sx and (math.abs(x - wdrag.sx) > 3 or math.abs(y - wdrag.sy) > 3) then wdrag.moved = true end
                 wdrag.nx = math.max(0, math.min(x - wdrag.dx, ws.ui_x_res - geo_w.w))
                 wdrag.ny = math.max(0, math.min(y - wdrag.dy, ws.ui_y_res - geo_w.h))
                 return true
             elseif t == 2 then
+                if wdrag.sx and not wdrag.moved then     -- a click on empty space, not a drag
+                    wdrag = nil
+                    if double('empty') and marks() then  -- double-clicked: unmark everything
+                        local n = count_kind()
+                        w.marked, w.marked_last = nil, nil
+                        set_status(true, ('Unmarked %d item%s.'):format(n, n == 1 and '' or 's'))
+                        pv.decorate()
+                    end
+                    return true
+                end
                 pv.drag_step()
                 wdrag = nil; pv.align_frames = math.max(pv.align_frames or 0, 2)
                 if geo_w then st.peerwin.x, st.peerwin.y = geo_w.x, geo_w.y end
@@ -4488,13 +4719,15 @@ local pv = {};
             if hv ~= w.hover or hx ~= w.hover_x then w.hover, w.hover_x = hv, hx; pv.decorate() end
         elseif t == 1 then
             if w.input and not el_at(x, y, els, {item = true}) then w.input = nil; pv.decorate() end
-            if not el_at(x, y, els, {item = true, tab = true, x = true, junk = true, refresh = true, ljunk = true, lprot = true, lfind = true, sort = true, undo = true, undrop = true}) then
-                wdrag = {dx = x - geo_w.x, dy = y - geo_w.y}           -- not on anything: move the window
+            if not el_at(x, y, els, {item = true, tab = true, x = true, junk = true, refresh = true, ljunk = true, lprot = true, lfind = true, sort = true, undo = true, undrop = true, mdrop = true, mmove = true}) then
+                wdrag = {dx = x - geo_w.x, dy = y - geo_w.y, sx = x, sy = y}   -- not on anything: move the window
             end
         elseif t == 2 then
-            local e = el_at(x, y, els, {item = true, tab = true, x = true, junk = true, refresh = true, ljunk = true, lprot = true, lfind = true, sort = true, undo = true, undrop = true})
+            local e = el_at(x, y, els, {item = true, tab = true, x = true, junk = true, refresh = true, ljunk = true, lprot = true, lfind = true, sort = true, undo = true, undrop = true, mdrop = true, mmove = true})
             if e then
                 if e.kind == 'x' then pv.close()
+                elseif e.kind == 'mdrop' then pv.drop_marked()
+                elseif e.kind == 'mmove' then pv.move_pick(x, y)
                 elseif e.kind == 'undrop' and w.undrop and w.undrop.target == w.target then     -- take back what was just dropped
                     w.undrop = nil
                     if demo then set_status(true, 'Demo: nothing is put back.')
@@ -4503,7 +4736,7 @@ local pv = {};
                         send(w.target, ('isp un %s %s'):format(me, w.target))
                     end
                     pv.decorate()
-                elseif e.kind == 'tab' and e.bag == 'wardrobes' then pv.ward_pick(x, y)   -- pick which wardrobe
+                elseif e.kind == 'tab' and e.bag == 'wardrobes' then pv.open(w.target, 'wardrobes')   -- all the wardrobes in one list
                 elseif e.kind == 'tab' then if e.bag ~= w.bag or w.view ~= 'bag' then pv.open(w.target, e.bag) end
                 elseif e.kind == 'sort' then
                     -- the inventory is sorted in that character's own game, by pressing its keys: a second click
@@ -4539,15 +4772,7 @@ local pv = {};
             end
         elseif t == 4 then
             local e = el_at(x, y, els, {item = true})
-            if e and w.view == 'bag' and is_marked(e.r.it) then           -- a marked item: unmark it
-                w.marked[mark_key(e.r.it)] = nil
-                if w.marked_last == mark_key(e.r.it) then w.marked_last = nil end
-                local n = mark_count()
-                if n == 0 then w.marked = nil end
-                w.marked_t = os.clock()
-                set_status(true, n == 0 and (item_name(e.r.it.id) .. ' unmarked.')
-                    or ('%s unmarked; %d still marked.'):format(item_name(e.r.it.id), n))
-                pv.decorate()
+            if e and w.view == 'bag' and is_marked(e.r.it) then pv.marked_pop(x, y)   -- a marked item: act on all the marked
             elseif e and w.view == 'bag' then item_pop(e.r.it, x, y) end
         elseif t == 10 and ctrl then
             local n = math.max(0.6, math.min(1.8, st.peerwin.scale + (delta > 0 and 0.05 or -0.05)))
@@ -4612,7 +4837,7 @@ local pv = {};
         if not st or not me then return false end
         local to, from, bk, req = m:match('^isp q (%S+) (%S+) (%w+) (%S+)$')       -- viewer asks owner for a bag
         if to then
-            if from == me and BAG_ID[bk] then
+            if from == me and (BAG_ID[bk] or bk == 'wardrobes') then
                 local here = {}
                 for _, b in ipairs(MH_ORDER) do if mh_here()[b] then here[#here + 1] = b end end
                 send(to, ('isp mh %s %s %s'):format(to, me, #here > 0 and table.concat(here, ',') or '-'))   -- its Mog House tabs
@@ -4638,8 +4863,9 @@ local pv = {};
                     local items = {}
                     for i = 1, w.parts do
                         for e in w.got[i]:gmatch('[^;]+') do
-                            local sl, id, c, stt = e:match('^(%d+),(%d+),(%d+),(%d+)$')
-                            if sl then items[#items + 1] = {slot = tonumber(sl), id = tonumber(id), count = tonumber(c), status = tonumber(stt)} end
+                            local sl, id, c, stt, ibk = e:match('^(%d+),(%d+),(%d+),(%d+),?(%w*)$')
+                            if sl then items[#items + 1] = {slot = tonumber(sl), id = tonumber(id), count = tonumber(c), status = tonumber(stt),
+                                bag = (ibk ~= '' and WARD_BAG[ibk]) and ibk or nil} end
                         end
                     end
                     -- as the owner sent them: its game's menu order (the Auto sort at its last sort, arrivals at the
@@ -4752,6 +4978,7 @@ local pv = {};
                     if ok == 'ok' and (text:match('^Dropped') or text:match('^Tossed')) then w.undrop = {target = afrom}
                     elseif text:match('^Put back') or text:match('^Nothing put back') then w.undrop = nil end
                     if w.drop_queue then coroutine.schedule(function() pv.drop_next() end, 0.4) end   -- the next marked item
+                    if w.move_queue then coroutine.schedule(function() pv.move_next() end, 0.4) end
                     local tgt, bag = w.target, w.bag
                     coroutine.schedule(function() if w.open and w.target == tgt and w.bag == bag then
                         local keep_status, keep_ok = w.status, w.status_ok
