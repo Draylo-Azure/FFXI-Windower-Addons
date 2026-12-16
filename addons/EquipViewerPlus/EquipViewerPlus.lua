@@ -38,7 +38,7 @@
       * //evp demo fills the panel with a made-up set for testing and screenshots
 ]]
 _addon.name = 'EquipViewerPlus'
-_addon.version = '1.3.0'
+_addon.version = '1.3.16'
 _addon.author = 'Draylo (EquipViewer by Tako, Rubenator)'
 _addon.commands = { 'equipviewerplus', 'evp' }
 
@@ -131,6 +131,7 @@ local defaults = {
     cells = {on = true, red = 255, green = 255, blue = 255, alpha = 18},
     icon_alpha = 255,
     tooltip = true,
+    colormode = false,          -- tooltip colours and grouping on/off (off = the plain text tooltip)
     flash_style = 'glow',       -- off | glow | fade | dot | tint | full
     flash_delay = 1.5,          -- seconds an item must stay on before its change is marked (0 = at once)
     flash_slots = 'all',        -- all | weapons
@@ -527,6 +528,15 @@ local function demo_off()
 end
 
 ----------------------------------------------------------------------------- tooltip
+-- weapons carry a skill, damage and delay; armour carries slots. Other items keep the plain layout.
+local function is_gear(item, text)
+    if item.type == 'Weapon' or item.type == 'Armor' or item.skill ~= nil
+        or item.damage ~= nil or item.slots ~= nil then return true end
+    -- any item whose text lists stats (DMG, or a number with + or -) gets the same grouped layout
+    text = text or ''
+    return text:find('DMG', 1, true) ~= nil or text:find('[%+%-]%d') ~= nil
+end
+
 local function tip_text(d)
     local item = res.items[d.item_id]
     if not item then return nil end
@@ -545,7 +555,129 @@ local function tip_text(d)
         end
     end
     local desc = res.item_descriptions[d.item_id]
-    if desc and desc.en and desc.en ~= '' then lines[#lines + 1] = desc.en end
+    if not (desc and desc.en and desc.en ~= '') then return table.concat(lines, '\n') end
+
+    -- weapons and armour: stats first, then a blank line and the effect text in a dimmer colour
+    local body = {}
+    for l in (desc.en .. '\n'):gmatch('(.-)\r?\n') do
+        if l ~= '' then body[#body + 1] = l end
+    end
+    -- spacing: HP+100 -> HP +100, DEF:138 -> DEF: 138, Haste10% -> Haste 10%, "Regen"+3 -> "Regen" +3
+    local function space_stats(l)
+        l = l:gsub('([%a"%)])([%+%-]%d)', '%1 %2')
+        l = l:gsub('(%a):(%d)', '%1: %2')
+        l = l:gsub('(%a)(%d)', '%1 %2')
+        return l
+    end
+
+    local cut = #body + 1                       -- effect text starts at the first line with no number, or with a "quoted" name
+    for i, l in ipairs(body) do
+        if not l:find('%d') or l:find('"', 1, true) then cut = i; break end
+    end
+    -- colours taken from the in-game Gain icons (XivParty buff icons 119-125), brightened for the dark tooltip
+    local ICON = {STR = 'e8604a', DEX = 'd070e0', VIT = 'e0b050', AGI = '9ee05a', INT = '60dcc8', MND = '5a8ef0',
+        CHR = 'd8d890', HP = 'ff966e', MP = '6ee86e', DEF = '8fd3ff', ATK = 'ff8a8a', DT = 'd9b85c',
+        MATK = 'b8f0ff', MACC = 'c08cf0', MEVA = '5ee8a8'}  -- magic attack: ice blue; magic accuracy: purple; magic evasion: minty green
+    local function cs(hex, text)
+        return string.format('\\cs(%d,%d,%d)%s\\cr', tonumber(hex:sub(1, 2), 16), tonumber(hex:sub(3, 4), 16),
+            tonumber(hex:sub(5, 6), 16), text)
+    end
+    -- reopen: the colour to return to after each coloured word (grey in the effect block, '' elsewhere)
+    local function colour_stats(l, reopen)
+        reopen = reopen or ''
+        local function ccs(hex, text) return cs(hex, text) .. reopen end
+        if l:find('Magic Damage') or l:find('Magic Attack') then return ccs(ICON.MATK, l) end
+        if l:match('^Magic Accuracy %+%d+$') then return ccs(ICON.MACC, l) end   -- a plain 'Magic Accuracy +40' line: whole line purple, like Magic Damage
+        -- 'Magic Accuracy' is set aside with a placeholder, so the word 'Accuracy' below does not split it
+        l = l:gsub('%f[%w]Magic Accuracy%f[^%w]', '\1')
+        l = l:gsub('%f[%w]Magic Evasion%f[^%w]', '\2')
+        -- 'Ranged Accuracy' and 'Ranged Attack' are set aside too, so 'Ranged' takes the colour of its stat
+        l = l:gsub('%f[%w]Ranged Accuracy%f[^%w]', '\4')
+        l = l:gsub('%f[%w]Ranged Attack%f[^%w]', '\5')
+        -- 'Damage taken -6%' is set aside the same way, so only that phrase turns yellow
+        local dt_text = {}
+        l = l:gsub('%f[%w]Damage taken %-%d+%%', function(m) dt_text[#dt_text + 1] = m; return '\3' end)
+        -- a stat word is coloured on its own, so 'STR +28' shows only STR in red
+        local tokens = {STR = ICON.STR, DEX = ICON.DEX, VIT = ICON.VIT, AGI = ICON.AGI, INT = ICON.INT,
+            MND = ICON.MND, CHR = ICON.CHR, HP = ICON.HP, MP = ICON.MP, DEF = ICON.DEF, DMG = ICON.ATK,
+            MATK = ICON.MATK, MAB = ICON.MATK, Attack = ICON.ATK, Accuracy = ICON.MACC,
+            Evasion = '96e664', MACC = ICON.MACC}       -- Accuracy purple, Evasion green
+        for word, hex in pairs(tokens) do
+            l = l:gsub('%f[%w]' .. word .. '%f[^%w]', function(w) return ccs(hex, w) end)
+        end
+        l = l:gsub('\1', function() return ccs(ICON.MACC, 'Magic Accuracy') end)
+        l = l:gsub('\2', function() return ccs(ICON.MEVA, 'Magic Evasion') end)
+        l = l:gsub('\4', function() return ccs(ICON.MACC, 'Ranged Accuracy') end)
+        l = l:gsub('\5', function() return ccs(ICON.ATK, 'Ranged Attack') end)
+        l = l:gsub('\3', function() return ccs(ICON.DT, table.remove(dt_text, 1)) end)
+        return l
+    end
+
+    if not st.colormode then                    -- colour mode off: the plain text tooltip
+        for _, l in ipairs(body) do lines[#lines + 1] = l end
+        return table.concat(lines, '\n')
+    end
+    if not is_gear(item, desc.en) then          -- plain items (text only): same stat colours, no grouping
+        for _, l in ipairs(body) do lines[#lines + 1] = colour_stats(space_stats(l)) end
+        return table.concat(lines, '\n')
+    end
+
+    local main, stats, skills, out = {}, {}, {}, {}
+    -- the core stats (STR..CHR) are pulled out of whatever line they are on and put on one row of their own,
+    -- right after the main line (DEF, HP, MP), so the main line and the core row read as one block
+    local CORE = {'STR', 'DEX', 'VIT', 'AGI', 'INT', 'MND', 'CHR'}
+    local core_parts = {}
+    for i = 1, cut - 1 do
+        local l = space_stats(body[i])
+        local pos
+        for _, w in ipairs(CORE) do
+            local s = l:find('%f[%w]' .. w .. '%f[^%w]')
+            if s and (not pos or s < pos) then pos = s end
+        end
+        if pos then
+            core_parts[#core_parts + 1] = l:sub(pos)
+            l = l:sub(1, pos - 1):gsub('%s+$', '')
+        end
+        if l ~= '' then
+            if l:find('DMG') or l:find('DEF') then main[#main + 1] = colour_stats(l)
+            elseif l:lower():find('skill') then skills[#skills + 1] = colour_stats(l)
+            else stats[#stats + 1] = colour_stats(l) end
+        end
+    end
+    if #core_parts > 0 then
+        main[#main + 1] = colour_stats(table.concat(core_parts, ' '))
+    end
+    local function add_group(g)
+        if #g == 0 then return end
+        if #out > 0 then out[#out + 1] = '' end
+        for _, l in ipairs(g) do out[#out + 1] = l end
+    end
+    add_group(main); add_group(stats); add_group(skills)
+
+    -- effect text: a gap before the first effect, before each quoted name, and before each line with a number
+    for i = cut, #body do
+        local l = body[i]
+        if i == cut or l:sub(1, 1) == '"' or l:find('%d') then
+            if #out > 0 and out[#out] ~= '' then out[#out + 1] = '' end
+        end
+        -- effect text is grey, but named effects take the colour of their buff icon (XivParty buffIcons 33, 42, 43, 44)
+        local txt = colour_stats(space_stats(l), '\\cs(165,170,185)')
+        for _, e in ipairs({
+            {'"Refresh"', '96e664'},    -- buff 43, green
+            {'"Regen"', 'f5843c'},      -- buff 42, orange
+            {'"Regain"', '8fd8ff'},     -- buff 44, light blue (was red)
+            {'Haste', 'ff7a7c'},        -- buff 33, red-pink
+            {'"Magic Def. Bonus"', '8fd3ff'}, -- defence, light blue (no buff icon)
+            {'"Magic Atk. Bonus"', 'b8f0ff'}, -- magic attack, ice blue
+        }) do
+            local hex = e[2]
+            txt = txt:gsub(e[1], string.format('\\cs(%d,%d,%d)%s\\cr\\cs(165,170,185)',
+                tonumber(hex:sub(1, 2), 16), tonumber(hex:sub(3, 4), 16), tonumber(hex:sub(5, 6), 16), e[1]))
+        end
+        out[#out + 1] = '\\cs(165,170,185)' .. txt .. '\\cr'
+    end
+    if #out > 0 then lines[#lines + 1] = '' end
+    for _, l in ipairs(out) do lines[#lines + 1] = l end
     return table.concat(lines, '\n')
 end
 
@@ -581,7 +713,7 @@ local function on_panel(x, y)
     return shown() and geo.x ~= nil and x >= geo.x and x < geo.x + geo.w and y >= geo.y and y < geo.y + geo.h
 end
 
-windower.register_event('mouse', function(t, x, y, delta, blocked)
+windower.register_event('mouse', require('ontop').wrap(function(t, x, y, delta, blocked)
     if not st or not ui then return end
     if t == 2 and press then                        -- left up: finish a drag whatever else is going on
         local was_drag = drag
@@ -610,7 +742,11 @@ windower.register_event('mouse', function(t, x, y, delta, blocked)
             return true
         end
     end
-end)
+end, {   -- ontop.lua: clicks stay with the window in use, not whatever is under it
+    windows = function() return nil end,
+    panel = function(x, y) return st and ui and on_panel(x, y) end,
+    busy = function() return press ~= nil end,
+}))
 
 -- Ctrl held? (left 29 / right 157) - each game window only hears its own keyboard
 windower.register_event('keyboard', function(dik, down)
@@ -673,13 +809,6 @@ windower.register_event('prerender', function()
 end)
 
 ----------------------------------------------------------------------------- start / stop
--- The stock EquipViewer draws over this one and both read the same gear, so retire it: it is unloaded
--- as this addon starts, and again a few seconds later in case Windower's autoload comes after us.
-local STOCK = 'equipviewer'
-local function retire_stock()
-    windower.send_command('lua u ' .. STOCK)
-end
-
 local function start(name)
     local p = windower.ffxi.get_player()
     me = name or (p and p.name)
@@ -691,8 +820,6 @@ local function start(name)
     end
     load_settings()
     adopt_pending()
-    retire_stock()
-    coroutine.schedule(retire_stock, 5)
     zoning, cutscene, demo = false, (p and p.status == 4 and st.hide_on_cutscene) or false, false
 
     local last = windower.packets.last_incoming(0x01B)      -- encumbrance as of the last job info
@@ -796,7 +923,7 @@ local function help()
     msg('//evp bg <r> <g> <b> [a] | bg <a>      cells [on|off] | cells <r> <g> <b> [a]')
     msg('//evp pad <0-16> | gap <0-16> | size <16-96> | scale <0.5-3> | alpha <0-255> | pos <x> <y>')
     msg('//evp flash <' .. table.concat(FX_NAMES, '|') .. '> | flash delay <0-5> | flash slots <all|weapons> | flash combat <on|off> | flash test')
-    msg('//evp tooltip | lock | ammocount | encumbrance | justify | hideonzone | hideoncutscene')
+    msg('//evp tooltip | colormode | lock |ammocount | encumbrance | justify | hideonzone | hideoncutscene')
     msg('//evp show | hide | demo | reset | sync (copy this panel to your other characters)')
 end
 
@@ -858,6 +985,11 @@ windower.register_event('addon command', function(cmd, ...)
             msg('Themes: ' .. table.concat(theme_names, ', ') .. '   (now: ' .. st.theme .. ')'); return
         end
         msg('Theme: ' .. v)
+    elseif cmd == 'colormode' or cmd == 'colour' or cmd == 'color' then
+        if a[2] == 'on' or a[2] == 'off' then st.colormode = a[2] == 'on'
+        else st.colormode = not st.colormode end
+        hover = nil
+        msg('Tooltip colours ' .. onoff(st.colormode))
     elseif cmd == 'tooltip' or cmd == 'tip' then
         st.tooltip = not st.tooltip; hover = nil
         msg('Tooltips ' .. onoff(st.tooltip))

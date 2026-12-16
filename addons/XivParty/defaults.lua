@@ -54,6 +54,7 @@ local defaults = {
 	soloCard = true, -- when solo: a taller box with a bigger job picture and your target's name and HP (//xp solo on|off)
 	menuRoom = false, -- solo / two in party: the box steps aside while a game menu is open (//xp menuroom on|off)
 	buffsLeft = false, -- buff icons left of the job picture, growing leftwards (for a list in the lower right corner)
+	buffsAlignRight = false, -- '//xp buffs right' was asked for: also moves them right on layouts made with buffs on the left (ffxi2)
 	swapSingleAlliance = false, -- when only one alliance party exists, show the members in the 2nd alliance list
 
 	rangeNumeric = false, -- enables numeric display of party member distances

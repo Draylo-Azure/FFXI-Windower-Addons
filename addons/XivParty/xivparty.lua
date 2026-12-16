@@ -478,11 +478,12 @@ windower.register_event('addon command', function(...)
 		local side = args[2] and args[2]:lower()
 		if side == 'left' or side == 'right' then
 			Settings.buffsLeft = side == 'left'
+			Settings.buffsAlignRight = side == 'right'
 			Settings:save()
 			view:reload()
 			log('Buff icons: ' .. side)
 		else
-			log('Usage: //xp buffs left | right (now: ' .. (Settings.buffsLeft and 'left' or 'right') .. ')')
+			log('Usage: //xp buffs left | right (now: ' .. (Settings.buffsLeft and 'left' or Settings.buffsAlignRight and 'right' or 'the layout\'s own side') .. ')')
 		end
 	elseif command == 'solorefresh' then   -- sent by the list itself when you go from solo to a party or back
 		view:reload()
@@ -519,6 +520,7 @@ windower.register_event('addon command', function(...)
 		local y = math.floor(ws.ui_y_res - list.SOLID_BOTTOM * scale - 2)
 		Settings.solid = true
 		Settings.buffsLeft = true
+		Settings.buffsAlignRight = false
 		Settings.party.alignBottom = true
 		Settings:setUiPosition(x, y, 0)
 		Settings:save()

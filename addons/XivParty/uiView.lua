@@ -79,6 +79,7 @@ end
 -- The layout file is never changed; its own values are kept aside and put back for 'right'.
 local buffOriginals = setmetatable({}, {__mode = 'k'})
 local BUFFS_LEFT_EDGE, BUFFS_PER_ROW = -27, 16  -- right edge of the icons (left of the job picture), icons per row
+local BUFFS_RIGHT_GAP = 8  -- '//xp buffs right' on a layout made with them on the left: this far past the list's right edge
 -- with the icons gone from the right, party actions move right to a clean column of their own: starting over
 -- the end of the MP bar, so names have room, with the whole TP bar area free for long spell names
 -- on the name's line, in the free space above the TP bar. The longest spell, ability or weapon skill in the game
@@ -90,12 +91,20 @@ local ACTION_BOX_EXTRA = 282 + 128 - 402 + 3
 local ZONE_RIGHT_BUFFS_LEFT = 396 -- right edge of the zone name (the end of the TP bar)
 local actionOriginals = setmetatable({}, {__mode = 'k'})
 
+-- true for a layout made with the buffs on the left (ffxi2)
+local function madeBuffsLeft(layout)
+	local b = layout and layout.listItem and layout.listItem.buffIcons
+	local o = b and buffOriginals[b] or b
+	return o and o.alignRight and true or false
+end
+
 local function applyActionColumn(layout)
 	local a = layout and layout.listItem and layout.listItem.txtAction
 	if not a or a.alignRight then return end
 	if not actionOriginals[a] then actionOriginals[a] = {startX = a.startX, pos = a.pos, size = a.size, maxChars = a.maxChars} end
 	local o = actionOriginals[a]
-	if Settings.buffsLeft then
+	local moveColumn = Settings.buffsLeft and not madeBuffsLeft(layout)   -- a layout made that way keeps its own places
+	if moveColumn then
 		a.startX = ACTION_START_BUFFS_LEFT
 		a.pos = L{ ACTION_START_BUFFS_LEFT, ACTION_Y_BUFFS_LEFT }
 		a.size = ACTION_SIZE_BUFFS_LEFT
@@ -110,7 +119,7 @@ local function applyActionColumn(layout)
 	if z then
 		if not actionOriginals[z] then actionOriginals[z] = {alignRight = z.alignRight, pos = z.pos} end
 		local oz = actionOriginals[z]
-		if Settings.buffsLeft then
+		if moveColumn then
 			z.alignRight = true
 			z.pos = L{ ZONE_RIGHT_BUFFS_LEFT, utils:coord(oz.pos).y }
 		else
@@ -196,7 +205,7 @@ local TIMER_ICON_GAP = 0   -- the timers fit inside their icons, so no extra roo
 local SOLO_SHIFT = 36
 local SOLO_LEFT = -16                -- the solid box's left edge
 local soloOriginals = setmetatable({}, {__mode = 'k'})
-local SOLO_KEYS = {'txtJob', 'txtSubJob', 'txtName', 'hp', 'mp', 'tp', 'range', 'txtAction', 'txtZone', 'leader', 'hover', 'cursor', 'buffIcons'}
+local SOLO_KEYS = {'txtJob', 'txtSubJob', 'txtName', 'hp', 'mp', 'tp', 'range', 'txtAction', 'txtZone', 'hover', 'cursor', 'buffIcons'}
 
 -- returns the factor the row was squeezed by (1 = not solo) and where your name now starts
 local function applySolo(layout, on, boxRight)
@@ -207,6 +216,7 @@ local function applySolo(layout, on, boxRight)
 		for _, k in ipairs(SOLO_KEYS) do
 			if li[k] then o.pos[k] = li[k].pos; o.scale[k] = li[k].scale end
 		end
+		if li.leader then o.pos.leader = li.leader.pos end
 		soloOriginals[layout] = o
 	end
 	local o = soloOriginals[layout]
@@ -225,12 +235,17 @@ local function applySolo(layout, on, boxRight)
 		li.jobIcon.pos = L{ jp.x, jp.y - 38 }
 		li.jobIcon.scale = L{ 2, 2 }
 	end
+	-- the leader mark keeps to the picture's top left corner (it moves up with the bigger picture)
+	if li.leader and o.pos.leader then
+		local lp = utils:coord(o.pos.leader)
+		li.leader.pos = L{ lp.x, lp.y - 38 }
+	end
 	local newLeft = SOLO_LEFT + SOLO_SHIFT
 	local k = (boxRight - newLeft) / (boxRight - SOLO_LEFT)
 	local function squeeze(x) return newLeft + (x - SOLO_LEFT) * k end
 	for _, key in ipairs(SOLO_KEYS) do
 		local el = li[key]
-		local skipLeftBuffs = (key == 'buffIcons' and Settings.buffsLeft)   -- buffs on the left sit outside the box
+		local skipLeftBuffs = (key == 'buffIcons' and (Settings.buffsLeft or el and el.alignRight))   -- buffs on the left sit outside the box
 		if el and el.pos and not skipLeftBuffs then
 			local p = utils:coord(el.pos)
 			el.pos = L{ squeeze(p.x), p.y }
@@ -268,6 +283,9 @@ local function applyBuffSide(layout)
 		b.numIconsByRow = L{ BUFFS_PER_ROW, BUFFS_PER_ROW }
 		b.offsetByRow = L{ 0, 0 }
 		b.pos = L{ BUFFS_LEFT_EDGE + (maxIcons - BUFFS_PER_ROW) * (size.x + spacing.x), utils:coord(o.pos).y }
+	elseif Settings.buffsAlignRight and o.alignRight then
+		b.alignRight, b.numIconsByRow, b.offsetByRow = false, o.numIconsByRow, o.offsetByRow
+		b.pos = L{ (tonumber(layout.columnWidth) or 0) + BUFFS_RIGHT_GAP, utils:coord(o.pos).y }
 	else
 		b.alignRight, b.pos, b.numIconsByRow, b.offsetByRow = o.alignRight, o.pos, o.numIconsByRow, o.offsetByRow
 	end

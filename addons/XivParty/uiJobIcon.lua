@@ -124,4 +124,4 @@ function uiJobIcon:update()
 	self.super:update()
 end
 
-return uiJobIcon
+return uiJobIcon

@@ -5,7 +5,7 @@
 **Command:** `//evp`
 
 Shows your current equipment as a grid of icons, with ammo count and encumbrance marks, like EquipViewer.
-It is a separate addon, so Windower's updater never overwrites it. The stock `equipviewer` is unloaded automatically when this one loads. If it still comes back on startup, it is being loaded by Windower's `scripts/autoload/autoload.txt`; untick it in Windower's plugin manager.
+It is a separate addon, so Windower's updater never overwrites it. If you use the stock `equipviewer`, unload it first (`//lua unload equipviewer`), or you will see two panels. If it comes back on startup, untick it in Windower's plugin manager.
 
 ## What is new
 
@@ -41,7 +41,7 @@ It is a separate addon, so Windower's updater never overwrites it. The stock `eq
 //evp pos <x> <y>
 //evp flash <off|glow|fade|dot|tint|full>       //evp flash delay <0-5>
 //evp flash slots <all|weapons>                 //evp flash combat <on|off>          //evp flash test
-//evp tooltip | lock | ammocount | encumbrance | justify | hideonzone | hideoncutscene
+//evp tooltip | colormode | lock | ammocount | encumbrance | justify | hideonzone | hideoncutscene
 //evp show | hide | demo | reset | sync | help
 ```
 
