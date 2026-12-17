@@ -9,6 +9,7 @@ A Summoner window for Windower 4: your avatar, moving, with its HP, TP and blood
 - **Favorite pacts:** a Rage and a Ward for each avatar next to its name (two of each if you like, `//avh layout a|b`). Click to use one, right-click to pick another pact, who it goes on (your target, the battle target, the party member with the lowest HP...) and whether it goes off at once or waits for the timer. Point at one for what it does.
 - **Avatar's Favor** button in the corner of the picture: point at it for what it gives at your skill, click to use it. To turn it off, double-click it, then double-click again when it asks "Sure?".
 - **Release button** in the upper left corner of the picture: click it, then click again when it asks "Sure?".
+- **Window layout:** right-click the picture and pick where the avatar sits: left, right, on top (downward) or at the bottom with the buttons on top (upward). Or `//avh window left|right|down|up`.
 - **Change avatar:** right-click the picture for a list of everything you can summon. Odin and Alexander (they use your 1HR) and Atomos need two clicks, so you never use one by accident.
 - **Looks:** a banner round its name and a glowing frame round the window in its element (fire for Ifrit, ice for Shiva, darkness for Odin...), and a moving background for each avatar and spirit: notes for Siren, embers for Ifrit, snow for Shiva, bubbles for Leviathan, lightning for Ramuh, wind for Garuda, rocks for Titan, sword slashes for Odin, light for Alexander, a void for Atomos, bats for Diabolos, a moon for Fenrir, dice for Cait Sith (the real ones from Level ? Holy) and a ruby for Carbuncle. Each can be turned off.
 - **DressUpPlus:** if you use it to show your avatar as a monster, the window shows that monster and its name, drawn from the game's files as it moves.
@@ -26,7 +27,7 @@ The gear-mode buttons (pet gear, caster/melee, DT, accuracy, weapon lock, 1HR) a
 ## Commands
 `//avh` followed by:
 - `theme <name>|next|prev` · `size <0.5-3>` (or Ctrl + mouse wheel over it) · `always` (stay on screen with no avatar)
-- `animated` · `zoom <1-4>|off` · `banner` · `glow` · `back` · `monsters` · `favorites` · `layout a|b` · `buttons`
+- `animated` · `zoom <1-4>|off` · `banner` · `glow` · `back` · `monsters` · `favorites` · `layout a|b` · `window left|right|down|up` · `buttons`
 - `row` (show or hide the row) · `row <layout>`, for example `row 2` or `row circle`
 - `summon <avatar>` · `release` · `favor` · `rage|rage2|ward|ward2 <pact>|none`
 - `demo` (made-up numbers, for screenshots) · `reset` · `updates`

@@ -79,7 +79,7 @@ With no avatar out, a row of icons takes its place: click one to summon it, and 
 ![The row](previews/avatarhud_row.gif)
 ![Some of the layouts](previews/avatarhud_layouts.png)
 
-Commands: `//avh` · `theme <name>` · `size <n>` · `animated` · `zoom <1-4>|off` · `row <layout>` · `banner` · `glow` · `back` · `monsters` · `layout a|b` · `summon <avatar>` · `release` · `demo` · `reset`. The full list is in the addon's [README](addons/AvatarHUD/README.md). Drag it anywhere, Ctrl + mouse wheel resizes it, settings are per character.
+Commands: `//avh` · `theme <name>` · `size <n>` · `animated` · `zoom <1-4>|off` · `row <layout>` · `banner` · `glow` · `back` · `monsters` · `layout a|b` · `window left|right|down|up` · `summon <avatar>` · `release` · `demo` · `reset`. The full list is in the addon's [README](addons/AvatarHUD/README.md). Drag it anywhere, Ctrl + mouse wheel resizes it, settings are per character.
 
 The gear-mode buttons and the Elemental Siphon button work with my SMN gearswap, which isn't public yet; without it they don't show. **It's big:** about 127 MB, nearly all of it animation frames, and it can unpack up to about 100 MB more into its `frames` folder as you use it.
 

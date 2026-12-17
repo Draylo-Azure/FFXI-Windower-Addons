@@ -23,7 +23,7 @@
 
     //avh theme <name>|next|prev     //avh size <0.5-3>    //avh always     (stay on screen without an avatar)
     //avh animated  (moving avatar or still picture; a click on the avatar does the same)
-    //avh favorites (show/hide them)  //avh layout a|b (two of each: half-height buttons, or full size and a taller panel)
+    //avh favorites (show/hide them)  //avh layout a|b (two of each: half-height buttons, or full size and a taller panel)  //avh window right|left|down|up (where the avatar sits)
     //avh row (show/hide the row of icons)  //avh row <layout>, e.g. 2 or 3 for that many rows  (right-click an icon: turn the line there)  //avh favor
     //avh banner (show/hide it)  //avh glow (the glowing frame round the panel)  //avh back (bats, moon, dice or ruby behind some avatars)
     //avh zoom <1-4>|off  (the picture of the one that is out; or scroll over it, without Ctrl: closer to where the mouse is)
@@ -34,7 +34,7 @@
     //avh updates  (look for a new version now; //avh updates off: don't tell me)
 ]]
 _addon.name = 'AvatarHUD'
-_addon.version = '1.19.0'
+_addon.version = '1.20.0'
 _addon.author = 'Draylo (parts from SMN-HUD by Nalfey)'
 _addon.commands = {'avatarhud', 'avh'}
 
@@ -54,7 +54,7 @@ local ICONS = windower.addon_path .. 'icons/'            -- the game's pact icon
 local RAGE, WARD = 173, 174                             -- recast numbers
 local CONDUIT = 504                                     -- buff
 
-local defaults = {zoom = '', row_gap = 'normal', row_fade = 1, row_at = 0.5, row_round = false, row_frame = '', x = 400, y = 300, size = 1, theme = 'slate', font = 'Consolas', always = false, buttons = true, warn = 25, animated = true, favorites = true, auto = true, layout = 'b', monsters = true, banner = true, back = true, glow = true, row = true, row_x = -1, row_y = -1, row_size = 1, row_shape = 'row', row_bends = '', row_pulse = true, row_reverse = false}
+local defaults = {zoom = '', row_gap = 'normal', row_fade = 1, row_at = 0.5, row_round = false, row_frame = '', x = 400, y = 300, size = 1, theme = 'slate', font = 'Consolas', always = false, buttons = true, warn = 25, animated = true, favorites = true, auto = true, layout = 'b', monsters = true, banner = true, back = true, glow = true, row = true, row_x = -1, row_y = -1, row_size = 1, row_shape = 'row', row_bends = '', row_pulse = true, row_reverse = false, shape = 'right'}
 -- favorite pacts to begin with (Rage, Ward, second Rage, second Ward); each avatar's own are kept as rage_<avatar>, ward2_<avatar>...
 for avatar, l in pairs{Carbuncle = {'Holy Mist', 'Healing Ruby II', 'Meteorite', 'Pacifying Ruby'}, Fenrir = {'Eclipse Bite', 'Ecliptic Growl', 'Impact', 'Heavenward Howl'}, Ifrit = {'Flaming Crush', 'Crimson Howl', 'Conflag Strike', 'Inferno Howl'},
     Titan = {'Crag Throw', 'Earthen Armor', 'Mountain Buster', 'Earthen Ward'}, Leviathan = {'Spinning Dive', 'Soothing Current', 'Grand Fall', 'Spring Water'}, Garuda = {'Predator Claws', 'Hastega II', 'Wind Blade', 'Whispering Wind'},
@@ -1109,9 +1109,12 @@ local function menu_cells()                             -- two columns: the pact
     end
     if L.kind == 'spam' then                            -- right-clicked the 1HR button
         local a, left = L.spam_for, {}
-        left[1] = {'head', a .. ': 1HR Pact Spam'}
-        for _, q in ipairs(PACTS[a] or {}) do
-            if q[4] == 'rage' and q[3] > 0 then left[#left + 1] = {Z.spam_of(a) == q[2] and 'on' or 'off', ('%-17s%4s'):format(q[2], q[3]), 'spampact', q[2]} end
+        left[1] = {'head', a .. ': Conduit'}
+        for _, kind in ipairs{'rage', 'ward'} do
+            if kind == 'ward' then left[#left + 1] = {'head', 'Wards'} end
+            for _, q in ipairs(PACTS[a] or {}) do
+                if q[4] == kind and q[3] > 0 then left[#left + 1] = {Z.spam_of(a) == q[2] and 'on' or 'off', ('%-17s%4s'):format(q[2], q[3]), 'spampact', q[2]} end
+            end
         end
         local list = {}
         for _, s_ in ipairs(SUMMONS) do list[#list + 1] = {s_[1], s_[1]} end
@@ -1124,6 +1127,7 @@ local function menu_cells()                             -- two columns: the pact
         local known = windower.ffxi.get_spells() or {}
         local left, right = {{'head', 'Change to'}}, {}
         if S.name then right = {{'head', (S.name:gsub('(%l)Spirit', '%1 Spirit'))}, {'turn', 'Release', 'release'}, {'turn', ('Zoom: %d%%'):format((Z.view(Z.key()) or {1})[1] * 100 + 0.5), 'zoom', pick = {{1, '100% (off)'}, {1.5, '150%'}, {2, '200%'}, {3, '300%'}, {4, '400%'}}, now = (Z.view(Z.key()) or {1})[1]}} end
+        right[#right + 1] = {'turn', 'Window layout: ' .. Z.shape_short(st.shape), 'shape', pick = Z.SHAPES, now = st.shape}
         right[#right + 1] = {'turn', 'Glowing frame: ' .. (st.glow and 'on' or 'off'), 'glow'}
         right[#right + 1] = {'turn', 'Behind it: ' .. (st.back and 'on' or 'off'), 'back'}
         right[#right + 1] = {'turn', 'Name banner: ' .. (st.banner and 'on' or 'off'), 'banner'}
@@ -1169,6 +1173,10 @@ local function menu_cells()                             -- two columns: the pact
 end
 local MENU_LINES = 24                                   -- room for the longest one (made once, so nothing flashes when you choose)
 function Z.tp_list() local l = {}; for _, v in ipairs(TPS) do l[#l + 1] = {v, v > 0 and v .. ' or more' or 'any'} end return l end
+-- How the window is laid out while an avatar is out
+Z.SHAPES = {{'right', 'Avatar left'}, {'left', 'Avatar right'}, {'down', 'Downward: avatar on top'}, {'up', 'Upward: avatar below'}}
+Z.SHAPE_OF = {}; for _, v in ipairs(Z.SHAPES) do Z.SHAPE_OF[v[1]] = v[2] end
+function Z.shape_short(v) return ({right = 'Avatar left', left = 'Avatar right', down = 'Downward', up = 'Upward'})[v] or 'Avatar left' end
 -- Every word with a capital letter: 'Glowing Frame: On'
 function Z.title(t) return ((' ' .. t):gsub('([%s(])(%l)', function(a, b) return a .. b:upper() end)):sub(2) end
 -- A setting with several choices: a click opens them under it, a click on one picks it
@@ -1301,6 +1309,7 @@ local function choose(r)                                -- a click in the menu; 
         if r.of == 'row_gap' then st.row_gap = v
         elseif r.of == 'row_fade' then st.row_fade = v
         elseif r.of == 'zoom' then Z.zoom_to(v)
+        elseif r.of == 'shape' then st.shape = v
         elseif r.of == 'spamfor' then L.spam_for = v
         elseif r.of == 'tp' or r.of == 'hp' then st[fav_key(kind, r.of)] = v end
         L.open, dirty = nil, true
@@ -1415,7 +1424,7 @@ local function tip_text(kind, p, full, row)
         if q then add(GOLD, ('%s: %d MP'):format(q[2], q[3])); add(WHITE, TIPS[q[1]] or ''); add({130, 200, 255}, 'Click: use this one over and over while Astral Conduit lasts.')
         elseif row and row.what == 'spamdefault' then add(GOLD, 'Back to the default'); add(WHITE, 'The one the gearswap starts with.')
         elseif row and row.what == 'spamtoggle' then add(GOLD, 'Spam by itself'); add(WHITE, 'On: the spam starts whenever Astral Conduit is up. A left-click on 1HR does the same.')
-        else add(GOLD, '1HR: Astral Conduit'); add(WHITE, 'Pick the rage pact your avatar uses over and over while Astral Conduit lasts. Saved for each avatar.') end
+        else add(GOLD, '1HR: Astral Conduit'); add(WHITE, 'Pick the pact your avatar uses over and over while Astral Conduit lasts: a rage, or a ward like Mewing Lullaby. Saved for each avatar.') end
     elseif kind == 'row' then
         local a
         for _, q in ipairs(R.SHAPES) do if q[1] == (row and row.what == 'shape' and row.value or st.row_shape) then a = q end end
@@ -1456,6 +1465,7 @@ local function tip_text(kind, p, full, row)
         elseif row and row.what == 'release' then add(GOLD, 'Release'); add(WHITE, 'Sends it away.')
         elseif row and row.what == 'zoom' then add(GOLD, 'Zoom'); add(WHITE, 'Click: 150%, 200%, 300%, and back. Or scroll over the picture: it goes closer to where the mouse is. Hold the right button and drag to move it. Remembered for each one.')
         elseif row and row.what == 'back' then add(GOLD, 'Behind it'); add(WHITE, 'Each one has its own: embers for Ifrit, snow for Shiva, notes for Siren, bats for Diabolos, a moon for Fenrir, dice for Cait Sith...')
+        elseif row and (row.what == 'shape' or row.of == 'shape') then add(GOLD, 'Window layout'); add(WHITE, 'Where the avatar sits in the window: left, right, on top (downward), or at the bottom with the buttons on top (upward). Also //avh window left|right|down|up.')
         elseif row and row.what == 'glow' then add(GOLD, 'Glowing frame'); add(WHITE, 'Fire, ice, darkness... round the whole panel, to suit the avatar that is out.')
         elseif row and row.what == 'banner' then add(GOLD, 'Name banner'); add(WHITE, 'The one round its name.')
         else
@@ -1557,10 +1567,13 @@ local function draw(now)
     local pad, art = z(6) + bw, z(112)
     local right_w = z(268)
     local with_buttons = st.buttons and S.gs
-    local w = pad * 2 + art + z(8) + right_w
+    local shape = Z.SHAPE_OF[st.shape] and st.shape or 'right'
+    local tall_ = shape == 'down' or shape == 'up'                                  -- the avatar above or below the rest
     local doubled = st.favorites and (in_use('rage2') or in_use('ward2'))
     local extra = doubled and st.layout ~= 'a' and z(35) or 0                      -- a second row of favorites
-    local h = pad * 2 + art + extra + (with_buttons and z(28) or 0)
+    local ah = tall_ and art or art + extra                                         -- how high the avatar's patch is
+    local w = tall_ and pad * 2 + right_w or pad * 2 + art + z(8) + right_w
+    local h = (tall_ and pad * 2 + art + z(8) + art + extra or pad * 2 + art + extra) + (with_buttons and z(28) or 0)
     local ws = windower.get_windower_settings()
     st.x = clamp(st.x, 0, math.max(0, ws.ui_x_res - w))
     st.y = clamp(st.y, 0, math.max(0, ws.ui_y_res - h))                            -- its upper edge stays put when the height changes
@@ -1578,13 +1591,17 @@ local function draw(now)
 
     -- the avatar, on a faint patch of its own colour
     local colour = ELEMENT[S.name or ''] or BLUE
-    local ax, ay = x + pad, y + pad
-    box(ui.glow, ax, ay, art, art + extra, colour, gs('pact') ~= '-' and 60 or 26)
+    local ax, ay, rx, ry, btn_y                                                       -- where the avatar, the rest and the buttons go
+    if shape == 'right' then ax, ay, rx, ry = x + pad, y + pad, x + pad + art + z(8), y + pad; btn_y = y + pad + art + extra + z(7)
+    elseif shape == 'left' then rx, ry, ax, ay = x + pad, y + pad, x + pad + right_w + z(8), y + pad; btn_y = y + pad + art + extra + z(7)
+    elseif shape == 'down' then ax, ay, rx, ry = x + pad + math.floor((right_w - art) / 2), y + pad, x + pad, y + pad + art + z(8); btn_y = ry + art + extra + z(7)
+    else btn_y = y + pad; rx, ry = x + pad, y + pad + (with_buttons and z(28) or 0); ax, ay = x + pad + math.floor((right_w - art) / 2), ry + art + extra + z(8) end
+    box(ui.glow, ax, ay, art, ah, colour, gs('pact') ~= '-' and 60 or 26)
     local key = S.name and (S.look and 'm' .. S.look or S.name:gsub(' ', ''))
     local still = (S.look and (not st.animated or Z.bad == key) or S.name and not S.look and Z.view(key) and not M.shown and not M.blank) and Z.picture(key) or nil      -- (moving: its frames are there at once)
     local file = still or not S.look and S.name and ART .. key .. '.png' or nil
-    local arty = ay + math.floor(extra / 2)
-    geo.frame = {x = ax, y = ay, w = art, h = art + extra}
+    local arty = ay + math.floor((ah - art) / 2)
+    geo.frame = {x = ax, y = ay, w = art, h = ah}
     geo.art = {x = ax, y = arty, w = art, h = art, all = geo.frame}
     local about_to = S.arrived and st.animated and S.name and not S.look and FRAMES[key]     -- its summoning starts next
     if not M.shown and not M.blank and not about_to and file and (S.art_name == S.name or still or windower.file_exists(file)) then
@@ -1604,10 +1621,9 @@ local function draw(now)
     local behind = st.back and not BACK.bad and S.name and BACK.what(S.look and like(Z.name(S.look)) or S.name) or S.name and st.back and BACK.what(S.name)
     if behind then geo.back = {key = 'back_' .. behind, x = ax, y = arty, w = art, h = art} end
     local low = S.name and st.warn > 0 and S.hpp > 0 and S.hpp <= st.warn
-    if low then box(ui.tint, ax, ay, art, art + extra, {255, 0, 0}, math.floor(50 + 50 * math.sin(now * 7))) else ui.tint.show(false) end
+    if low then box(ui.tint, ax, ay, art, ah, {255, 0, 0}, math.floor(50 + 50 * math.sin(now * 7))) else ui.tint.show(false) end
 
     -- the name, and next to it the two favorites
-    local rx = ax + art + z(8)
     local name_w = 13 * k * 0.735 * (st.banner and 10.4 or 9)          -- room for the longest name
     local title = S.look and Z.name(S.look) or S.name and S.name:gsub('(%l)Spirit', '%1 Spirit') or 'No avatar'
     local beside = st.favorites and S.name and (has_kind('rage') or has_kind('ward'))      -- favorites next to it: in the middle of the space left of them
@@ -1641,10 +1657,10 @@ local function draw(now)
     if theme then
         local bw_ = beside and space + z(6) or z(150)
         local bh_ = extra > 0 and math.min(tall + z(4), math.floor(bw_ / (b and 1.7 or 2.0))) or z(43)
-        local cx, cy = beside and rx - z(4) + math.floor(space / 2) or rx + math.floor(bw_ / 2), ay + math.floor(tall / 2) - (extra > 0 and 0 or z(1))
+        local cx, cy = beside and rx - z(4) + math.floor(space / 2) or rx + math.floor(bw_ / 2), ry + math.floor(tall / 2) - (extra > 0 and 0 or z(1))
         geo.banner = {key = 'banner_' .. theme, x = cx - math.floor(bw_ / 2), y = cy - math.floor(bh_ / 2), w = bw_, h = bh_}
     end
-    local nx, ny, how = theme and geo.banner.x + math.floor(geo.banner.w / 2) or beside and rx - z(4) + math.floor(space / 2) or rx, ay + math.floor((tall - line * (b and 2 or 1)) / 2), (beside or theme) and 'mid' or nil
+    local nx, ny, how = theme and geo.banner.x + math.floor(geo.banner.w / 2) or beside and rx - z(4) + math.floor(space / 2) or rx, ry + math.floor((tall - line * (b and 2 or 1)) / 2), (beside or theme) and 'mid' or nil
     write(ui.name, a, size, nx, ny, tc, how)
     if b then write(ui.name2, b, size, nx, ny + line, tc, how) else ui.name2.show(false) end
     geo.tiles = {}
@@ -1656,7 +1672,7 @@ local function draw(now)
             local fam, second = family(n), #n > 4
             local half = st.layout == 'a' and in_use(fam .. '2')                    -- layout A: two in the height of one
             local th_ = half and z(15) or z(31)
-            local tx, ty = rx + right_w - (i % 2 == 1 and 2 or 1) * tw - (i % 2 == 1 and gap or 0), ay + (second and (half and z(16) or z(35)) or 0)
+            local tx, ty = rx + right_w - (i % 2 == 1 and 2 or 1) * tw - (i % 2 == 1 and gap or 0), ry + (second and (half and z(16) or z(35)) or 0)
             local s, p = S[fam], favorite(n)
             local c, line = fam == 'rage' and {190, 90, 40} or {50, 130, 110}, math.max(1, z(1))
             local auto = p and by_itself(when_of(n, p))
@@ -1701,7 +1717,7 @@ local function draw(now)
     if S.gs or S.demo then
         local iw, b, left = z(20), math.max(1, z(1)), S.siph or 0
         local busy = (S.siphon or '-') ~= '-'
-        local sx, sy = ax + z(2), ay + art + extra - iw - z(2)
+        local sx, sy = ax + z(2), ay + ah - iw - z(2)
         box(u.edge, sx, sy, iw, iw, busy and GOLD or hover == 'siphon' and WHITE or {70, 80, 95}, 255)
         u.icon.set('path', ICONS .. 'Siphon.png')
         u.icon.set('pos', sx + b, sy + b)
@@ -1751,7 +1767,7 @@ local function draw(now)
     local bh = z(16)
     local function bar(n, row, frac, c, left, right, rc)
         local b = ui.bars[n]
-        local by = ay + extra + z(35) + row * z(20)
+        local by = ry + extra + z(35) + row * z(20)
         if math.abs(frac - b.cur) > 0.004 then b.cur = b.cur + (frac - b.cur) * 0.35; S.moving = true else b.cur = frac end
         box(b.back, rx, by, right_w, bh, {0, 0, 0}, 130)
         if b.cur > 0.003 then box(b.fill, rx, by, math.floor(right_w * b.cur), bh, c, 215) else b.fill.show(false) end
@@ -1776,7 +1792,7 @@ local function draw(now)
     -- buttons
     local list, total = with_buttons and button_list() or {}, 0
     for i = 1, #list do total = total + SPAN[i] end
-    local bx, by, space = ax, ay + art + extra + z(7), z(4)
+    local bx, by, space = x + pad, btn_y, z(4)
     local room = w - pad * 2 - space * (#list - 1)
     for i, b in ipairs(ui.buttons) do
         local it = list[i]
@@ -2061,7 +2077,13 @@ end, {
     panel = function(x, y) return st ~= nil and (on_us(x, y) or R.hit(x, y) ~= nil) end,
     busy = function() return press ~= nil or Z.pan ~= nil or R.press ~= nil or R.frame_ ~= nil end,
 })))
-windower.register_event('keyboard', function(key, down) if key == 29 or key == 157 then ctrl = down end end)
+windower.register_event('keyboard', function(key, down)
+    if key == 29 or key == 157 then ctrl = down end
+    if key == 1 and L.rect then                         -- Esc: closes the menu (and only that)
+        if down then close_menu(); dirty = true end
+        return true
+    end
+end)
 
 ----------------------------------------------------------------------------- the row of icons, while nothing is out
 -- Like the icons of AzureBook, Reraise and JobChangePlus: no box, a little faint, and lit when you point at one. The banner of the one you
@@ -2860,6 +2882,11 @@ function cmds.row(words)
     end
     st.row = not st.row; save(); msg('Row of avatars ' .. (st.row and 'shown while none is out.' or 'hidden.')) end
 function cmds.back() st.back, BACK.bad, dirty = not st.back, nil, true; save(); msg('What floats behind some avatars: ' .. (st.back and 'shown.' or 'hidden.')) end
+function cmds.window(words)
+    local want = (words[1] or ''):lower()
+    if not Z.SHAPE_OF[want] then local i = 1; for n, v in ipairs(Z.SHAPES) do if v[1] == st.shape then i = n end end; want = Z.SHAPES[i % #Z.SHAPES + 1][1] end
+    st.shape, dirty = want, true; save(); msg('Window layout: ' .. Z.SHAPE_OF[want] .. '.')
+end
 function cmds.glow() st.glow, G.bad, dirty = not st.glow, nil, true; save(); msg('Glowing frame round the panel ' .. (st.glow and 'shown.' or 'hidden.')) end
 function cmds.banner() st.banner, B.bad, dirty = not st.banner, nil, true; save(); msg('Banner round the name ' .. (st.banner and 'shown.' or 'hidden.')) end
 function cmds.look()
@@ -2898,7 +2925,7 @@ function cmds.demo()
     msg('Demo ' .. (S.demo and 'on: made-up numbers. //avh demo again to end it.' or 'off.'))
 end
 function cmds.reset() st.x, st.y, st.size, dirty = defaults.x, defaults.y, defaults.size, true; st.row_x, st.row_y, st.row_size, st.row_shape, st.row_bends, st.row_reverse, st.row_gap, st.row_fade, st.row_at, st.row_round, st.row_frame = -1, -1, 1, 'row', '', false, 'normal', 1, 0.5, false, ''; save() end
-function cmds.help() msg('//avh theme <name>|next|prev | size <n> | always | animated | siphon | summon <avatar> | release | favorites | layout a|b | monsters | banner | glow | row [layout] | favor | zoom <n> | buttons | warn <n> | demo | reset.  Drag it any time; click the avatar to swap moving/still, right-click it to change or release it; right-click a favorite to change it; Ctrl + wheel resizes it.') end
+function cmds.help() msg('//avh theme <name>|next|prev | size <n> | always | animated | siphon | summon <avatar> | release | favorites | layout a|b | window left|right|down|up | monsters | banner | glow | row [layout] | favor | zoom <n> | buttons | warn <n> | demo | reset.  Drag it any time; click the avatar to swap moving/still, right-click it to change or release it; right-click a favorite to change it; Ctrl + wheel resizes it.') end
 
 windower.register_event('addon command', function(cmd, ...)
     if require('updatecheck').command(cmd, ...) then return end
