@@ -34,7 +34,7 @@
     //avh updates  (look for a new version now; //avh updates off: don't tell me)
 ]]
 _addon.name = 'AvatarHUD'
-_addon.version = '1.18.0'
+_addon.version = '1.18.1'
 _addon.author = 'Draylo (parts from SMN-HUD by Nalfey)'
 _addon.commands = {'avatarhud', 'avh'}
 
