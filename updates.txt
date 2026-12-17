@@ -1,0 +1,44 @@
+# Draylo addon updates
+#
+# The addons read this file to tell players about a newer version (updatecheck.lua in each addon folder).
+# With every release, add a line at the top of the addon's part:   version | what changed, in a sentence or two
+# The version is the _addon.version in its lua file. Plain letters only, 300 at most. Then run: python3 tools/check_updates.py
+
+[AddonManager]
+3.0.3 | Tells you in chat when a newer version is out and what changed. //adm updates off turns that off.
+
+[EquipViewerPlus]
+1.3.17 | Tells you in chat when a newer version is out and what changed. //evp updates off turns that off.
+
+[Hoxne]
+1.8.1 | Tells you in chat when a newer version is out and what changed. //hoxne updates off turns that off.
+
+[InvSpacePlus]
+1.59.2 | Tells you in chat when a newer version is out and what changed. //isp updates off turns that off.
+
+[LimbusScout]
+1.23.1 | Tells you in chat when a newer version is out and what changed. //ls updates off turns that off.
+
+[LimbusTarget]
+1.0.1 | Tells you in chat when a newer version is out and what changed. //lt updates off turns that off.
+
+[PeculiarFoes]
+1.0.3.1 | Tells you in chat when a newer version is out and what changed. //pfoes updates off turns that off.
+
+[Reraise]
+1.1.1 | Tells you in chat when a newer version is out and what changed. //rr updates off turns that off.
+
+[Segments]
+3.2.1 | Tells you in chat when a newer version is out and what changed. //seg updates off turns that off.
+
+[Skillchains]
+2026.12.17 | Tells you in chat when a newer version is out and what changed. //sc updates off turns that off.
+
+[TreasurePool]
+3.5.1 | Tells you in chat when a newer version is out and what changed. //tpool updates off turns that off.
+
+[WyvHUD]
+1.9.1 | Tells you in chat when a newer version is out and what changed. //wyv updates off turns that off.
+
+[XivParty]
+2.1.0-draylo.2.1 | Sharper trust pictures, in full color from the front. Tells you in chat when a newer version is out and what changed. //xp updates off turns that off.

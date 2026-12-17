@@ -95,8 +95,9 @@ LimbusScout on every character for their rows to show.
 
 _addon.name     = 'LimbusScout'
 _addon.author   = 'Draylo'
-_addon.version  = '1.23'
+_addon.version  = '1.23.1'
 _addon.commands = {'limbusscout', 'ls'}
+require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
 
 local config  = require('config')
 local texts   = require('texts')
@@ -2252,6 +2253,7 @@ windower.send_ipc_message('ls|who')
 
 ---------------------------------------------------------------- commands
 windower.register_event('addon command', function(cmd, arg, arg2)
+    if require('updatecheck').command(cmd, arg) then return end
     cmd = (cmd or ''):lower()
     if cmd == 'on' or cmd == 'off' then
         settings.enabled = (cmd == 'on'); settings:save()

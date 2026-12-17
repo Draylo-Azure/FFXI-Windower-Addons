@@ -27,8 +27,9 @@ Settings are per character: data/<name>.xml
 
 _addon.name     = 'LimbusTarget'
 _addon.author   = 'Draylo'
-_addon.version  = '1.0'
+_addon.version  = '1.0.1'
 _addon.commands = {'lt', 'limbustarget'}
+require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
 
 local packets = require('packets')
 local config  = require('config')
@@ -232,6 +233,7 @@ windower.register_event('load', function() if windower.ffxi.get_info().logged_in
 windower.register_event('login', function() coroutine.schedule(init, 2) end)
 
 windower.register_event('addon command', function(cmd, arg)
+    if require('updatecheck').command(cmd, arg) then return end
     if not settings then return end
     cmd = (cmd or 'status'):lower()
     if cmd == 'on' or cmd == 'off' then

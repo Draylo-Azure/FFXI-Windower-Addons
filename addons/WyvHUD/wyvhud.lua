@@ -27,8 +27,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 _addon.name     = 'WyvHUD'
 _addon.author   = 'Draylo (based on SMN-HUD by Nalfey)'
-_addon.version  = '1.9'
+_addon.version  = '1.9.1'
 _addon.commands = {'wyvhud', 'wyv'}
+require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
 
 --[[
   Dragoon wyvern HUD: a picture of your wyvern with large HP and TP bars.
@@ -400,6 +401,7 @@ windower.register_event('logout', save)
 windower.register_event('unload', save)
 
 windower.register_event('addon command', function(cmd, arg, ...)
+    if require('updatecheck').command(cmd, arg) then return end
     cmd = (cmd or 'help'):lower()
     if cmd == 'test' then
         testing = not testing

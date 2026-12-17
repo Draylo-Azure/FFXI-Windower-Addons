@@ -30,8 +30,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.]]
 
 _addon.name     = 'TreasurePool'
 _addon.author   = 'Kenshi (3.0+ UI rework by Draylo)'
-_addon.version  = '3.5'
+_addon.version  = '3.5.1'
 _addon.commands = {'treasurepool', 'tpool'}
+require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
 
 require('luau')
 texts   = require('texts')
@@ -374,6 +375,7 @@ windower.register_event('login', function() coroutine.schedule(init, 3) end)
 windower.register_event('logout', function() items = T{}; settings = nil; hide_all() end)
 
 windower.register_event('addon command', function(cmd, arg)
+    if require('updatecheck').command(cmd, arg) then return end
     cmd = (cmd or ''):lower()
     if not settings then return end
     if cmd == 'size' and tonumber(arg) then

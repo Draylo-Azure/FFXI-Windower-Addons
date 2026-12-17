@@ -1,7 +1,8 @@
 _addon.name     = 'Hoxne'
 _addon.author   = 'Draylo'
-_addon.version  = '1.8'
+_addon.version  = '1.8.1'
 _addon.commands = {'hoxne'}
+require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
 
 local res     = require('resources')
 local extdata = require('extdata')
@@ -546,6 +547,7 @@ windower.register_event('logout', function()
 end)
 
 windower.register_event('addon command', function(cmd, ...)
+    if require('updatecheck').command(cmd, ...) then return end
     cmd = cmd and cmd:lower() or ''
     if cmd == 'stop' then
         if running then finish('Cancelled.') else msg('Not running.') end

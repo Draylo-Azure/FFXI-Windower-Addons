@@ -38,9 +38,10 @@
       * //evp demo fills the panel with a made-up set for testing and screenshots
 ]]
 _addon.name = 'EquipViewerPlus'
-_addon.version = '1.3.16'
+_addon.version = '1.3.17'
 _addon.author = 'Draylo (EquipViewer by Tako, Rubenator)'
 _addon.commands = { 'equipviewerplus', 'evp' }
+require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
 
 require('luau')
 local bit = require('bit')
@@ -928,6 +929,7 @@ local function help()
 end
 
 windower.register_event('addon command', function(cmd, ...)
+    if require('updatecheck').command(cmd, ...) then return end
     if not st then msg('Log in to a character first.'); return end
     cmd = (cmd or ''):lower()
     local a = {...}

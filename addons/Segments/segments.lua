@@ -1,7 +1,8 @@
 _addon.name     = 'Segments'
 _addon.author   = 'Draylo'
-_addon.version  = '3.2'
+_addon.version  = '3.2.1'
 _addon.commands = {'segments', 'seg'}
+require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
 
 --[[
   Counts Moogle Segments in Odyssey (Sheol A, B, C).
@@ -1222,6 +1223,7 @@ windower.register_event('mouse', function(type, x, y, delta, blocked)
 end)
 
 windower.register_event('addon command', function(cmd, arg)
+    if require('updatecheck').command(cmd, arg) then return end
     cmd = (cmd or ''):lower()
     if not load_char() then return msg('Not logged in.') end
     if cmd == 'reset' then

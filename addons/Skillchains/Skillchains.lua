@@ -32,7 +32,8 @@ per-character settings by Draylo.
 _addon.author  = 'Ivaar, additional features by Nsane, UI and effects by Draylo'
 _addon.command = 'sc'
 _addon.name    = 'Skillchains'
-_addon.version = '2026.12.14'
+_addon.version = '2026.12.17'
+require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
 
 -- Dependencies (Windower environment)
 require('luau')
@@ -1416,6 +1417,7 @@ windower.register_event('mouse', function(type, x, y, delta, blocked)
 end)
 
 windower.register_event('addon command', function(cmd, ...)
+    if require('updatecheck').command(cmd, ...) then return end
     cmd = cmd and cmd:lower()
     local args = {...}
 

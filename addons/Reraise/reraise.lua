@@ -30,8 +30,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 _addon.name = 'Reraise'
 _addon.author = 'DTR (icon display by Draylo)'
-_addon.version = '1.1.0'   -- 1.1.0: icon display (rrhud.lua)
+_addon.version = '1.1.1'   -- 1.1.0: icon display (rrhud.lua)
 _addon.commands = {'rr'}
+require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
 
 require('tables')
 require('sets')
@@ -500,6 +501,7 @@ function use_reraise()
 end
 
 windower.register_event('addon command', function(command, ...)
+    if require('updatecheck').command(command, ...) then return end
     local args = {...}
     command = command and command:lower() or ''
     

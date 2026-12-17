@@ -1,7 +1,8 @@
 _addon.name     = 'PeculiarFoes'
 _addon.author   = 'Draylo'
-_addon.version  = '1.0.3'
+_addon.version  = '1.0.3.1'
 _addon.commands = {'peculiarfoes', 'pfoes'}
+require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
 
 --[[
   Peculiar Foes helper (Records of Eminence > Other > RoE Quests 4).
@@ -2349,6 +2350,7 @@ windower.register_event('unload', function()
 end)
 
 windower.register_event('addon command', function(cmd, arg)
+    if require('updatecheck').command(cmd, arg) then return end
     if not st then return end
     cmd = (cmd or ''):lower()
     local n = tonumber(arg)

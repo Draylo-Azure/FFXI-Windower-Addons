@@ -28,8 +28,9 @@
 
 _addon.name = 'XivParty'
 _addon.author = 'Tylas'
-_addon.version = '2.1.0-draylo.2' -- XivParty 2.1.0 by Tylas, with Draylo's changes
+_addon.version = '2.1.0-draylo.2.1' -- XivParty 2.1.0 by Tylas, with Draylo's changes
 _addon.commands = {'xp', 'xivparty'}
+require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
 
 -- windower library imports
 local packets = require('packets')
@@ -372,6 +373,7 @@ local function setSetupEnabled(enabled)
 end
 
 windower.register_event('addon command', function(...)
+	if require('updatecheck').command(...) then return end
 	local args = T{...}
 	local command
 	if args[1] then
