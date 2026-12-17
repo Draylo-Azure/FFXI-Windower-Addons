@@ -32,6 +32,9 @@ The gear-mode buttons (pet gear, caster/melee, DT, accuracy, weapon lock, 1HR) a
 
 Drag it anywhere at any time. Settings are saved per character in `data/`, so several game windows never overwrite each other, and only the window you click acts.
 
+## Install
+Download both `AvatarHUD.zip` and `AvatarHUD_part2.zip` and unzip both into `Windower/addons/`: they fill the same AvatarHUD folder (GitHub takes no file over 100 MB). Without part 2, Leviathan, Odin, Ramuh, Shiva, Siren and Titan show a still picture, and it tells you in chat. Then `//lua load AvatarHUD`.
+
 ## Size
 About 127 MB, almost all of it the avatars' animations, packed into a few files in `anim/`. Frames are unpacked into `frames/` the first time they're needed, which can add up to about 100 MB more over time. You can delete that folder whenever the game is closed.
 

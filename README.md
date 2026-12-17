@@ -60,6 +60,33 @@ The wyvern pictures are included and work straight away. To use your own, replac
 
 *Based on SMN-HUD by Nalfey (BSD 3-Clause).* [Download](downloads/WyvHUD.zip)
 
+## AvatarHUD — your avatar, moving, with its timers and favorite pacts
+![AvatarHUD](previews/avatarhud_panels.png)
+
+A Summoner window in the spirit of WyvHUD, grown a lot bigger. Your avatar moves as your real one does, from the game's own models: standing, fighting, every blood pact, and the long summoning from the cutscenes. Around it: its HP, TP, Rage and Ward timers, and a favorite Rage and Ward you can use with one click.
+
+- **Favorite pacts:** click to use, right-click to pick the pact, who it goes on (your target, the battle target, the party member with the lowest HP...) and whether it goes at once or waits for the timer. Point at one for what it does
+- **Change avatar** from a right-click on the picture; Odin, Alexander and Atomos need two clicks so you never use your 1HR by accident
+- **Avatar's Favor** button: point at it for what it gives at your skill
+- **Zoom:** scroll over the picture to zoom in, right-drag to move it; remembered for each avatar
+- **Looks:** a banner and a glowing frame in each avatar's element, bats behind Diabolos, a moon behind Fenrir, Cait Sith's own dice and a ruby behind Carbuncle. All can be turned off
+- **DressUpPlus:** if your avatar is shown as a monster, the window shows that monster, moving, with its name
+
+![The monster DressUpPlus shows](previews/avatarhud_monster.png) ![Menus](previews/avatarhud_menus.png)
+
+With no avatar out, a row of icons takes its place: click one to summon it, and it grows over a summoning circle until it's out. The last icon is the spirit with the most MP for today's day and weather. Right-click it for 26 layouts, or let the icons stand along the edge of the MiniMap or EquipViewerPlus window, or a frame you draw round anything else.
+
+![The row](previews/avatarhud_row.gif)
+![Some of the layouts](previews/avatarhud_layouts.png)
+
+Commands: `//avh` · `theme <name>` · `size <n>` · `animated` · `zoom <1-4>|off` · `row <layout>` · `banner` · `glow` · `back` · `monsters` · `layout a|b` · `summon <avatar>` · `release` · `demo` · `reset`. The full list is in the addon's [README](addons/AvatarHUD/README.md). Drag it anywhere, Ctrl + mouse wheel resizes it, settings are per character.
+
+The gear-mode buttons and the Elemental Siphon button work with my SMN gearswap, which isn't public yet; without it they don't show. **It's big:** about 127 MB, nearly all of it animation frames, and it can unpack up to about 100 MB more into its `frames` folder as you use it.
+
+**Two downloads** (GitHub takes no file over 100 MB): unzip both into `Windower/addons/`, they fill the same AvatarHUD folder. Without part 2, Leviathan, Odin, Ramuh, Shiva, Siren and Titan show a still picture and it tells you in chat.
+
+*Pet packet handling and avatar pictures from SMN-HUD by Nalfey (BSD 3-Clause); everything else by Draylo.* [Download](downloads/AvatarHUD.zip) · [Download part 2](downloads/AvatarHUD_part2.zip)
+
 ## LimbusScout — Limbus data cards, progress bars and the ???
 ![LimbusScout](previews/limbusscout_bar3.gif)
 
@@ -277,8 +304,8 @@ Unzip it anywhere and open `FFXI Sound Browser.exe` (Windows 10 or 11). Windows 
 
 ## Notes
 
-- **Terms of service:** like all Windower addons, these are against Square Enix's terms of service in principle. LimbusTarget changes your target and can disengage on its own, Hoxne equips and uses the Ampulla on its own, PeculiarFoes sets and removes Records of Eminence objectives (the same request the RoE menu sends), and InvSpacePlus drops, moves and sorts items when you ask it to (the same requests the item menus send; its inventory Sort presses that character's own menu keys). InvSpacePlus' small helper (`libs/_ISPMenu5.dll`, source in `src/`) only reads the game's memory, never writes to it. Use them at your own risk.
+- **Terms of service:** like all Windower addons, these are against Square Enix's terms of service in principle. LimbusTarget changes your target and can disengage on its own, Hoxne equips and uses the Ampulla on its own, PeculiarFoes sets and removes Records of Eminence objectives (the same request the RoE menu sends), AvatarHUD uses blood pacts, Avatar's Favor and summons when you click them, and InvSpacePlus drops, moves and sorts items when you ask it to (the same requests the item menus send; its inventory Sort presses that character's own menu keys). InvSpacePlus' small helper (`libs/_ISPMenu5.dll`, source in `src/`) only reads the game's memory, never writes to it. AvatarHUD's helper (`libs/_AvatarLook4.dll`, source in `src/`) only reads the game's model files. Use them at your own risk.
 - **Built with AI help:** written with Claude and tested on my own multibox setup. Bug reports are welcome in the Issues tab.
-- **Licence:** LimbusTarget and Draylo's additions are BSD 3-Clause (see [`LICENSE`](LICENSE)). AddonManager (Byrth's plugin_manager), WyvHUD (Nalfey), Reraise (DTR), TreasurePool and InvSpacePlus (Kenshi), Skillchains (Ivaar) and XivParty (Tylas) keep their original authors' licences, which are in their files.
-- **Credits:** thanks to Byrth (plugin_manager), Nalfey, DTR, Kenshi, Ivaar and Nsane (Skillchains), Tylas (XivParty), Key (Bars, the idea for party actions), Rubenator (icon_extractor), LandSandBoat and BG-Wiki (PeculiarFoes' footprint positions, objective names and routes; InvSpacePlus' sell prices), Remapster (LimbusScout's floor maps, via BG Wiki), MogSafe and Broguypal (TargetLines and SceneHook, LimbusScout's in-game line to the ???) and the Windower team.
+- **Licence:** LimbusTarget and Draylo's additions are BSD 3-Clause (see [`LICENSE`](LICENSE)). AddonManager (Byrth's plugin_manager), WyvHUD (Nalfey), Reraise (DTR), TreasurePool and InvSpacePlus (Kenshi), Skillchains (Ivaar), XivParty (Tylas) and AvatarHUD's SMN-HUD parts (Nalfey) keep their original authors' licences, which are in their files.
+- **Credits:** thanks to Byrth (plugin_manager), Nalfey, DTR, Kenshi, Ivaar and Nsane (Skillchains), Tylas (XivParty), Key (Bars, the idea for party actions), Rubenator (icon_extractor), LandSandBoat and BG-Wiki (PeculiarFoes' footprint positions, objective names and routes; InvSpacePlus' sell prices), Remapster (LimbusScout's floor maps, via BG Wiki), Soverance Studios (Vanalytics, which AvatarHUD's model reader learned from), MogSafe and Broguypal (TargetLines and SceneHook, LimbusScout's in-game line to the ???) and the Windower team.
 - **Item icons:** Reraise and TreasurePool pull icons from your own game files the first time they're needed. Skillchains is the exception: it includes weapon skill icons and effect frames rendered from the game files.

@@ -431,6 +431,12 @@ function M.load(set, now)                               -- two frames a refresh,
         local q, fresh = M.make(set, #l + 1)
         if not q and Z.no_zoom then return end
         if not q and monster() then M.sets[set] = nil; Z.bad = M.key; return end
+        if not q and FRAMES[M.key].pack and not windower.file_exists(windower.addon_path .. 'anim/anim' .. FRAMES[M.key].pack .. '.pack') then
+            M.missing = M.missing or {}
+            M.missing[M.key] = true                     -- that one stands still; the others still move
+            if not M.told then M.told = true; msg('Some moving avatars are in a second download, AvatarHUD_part2.zip: unzip it into your addons folder too. Until then they show a still picture.') end
+            return
+        end
         if not q then M.broken = true; return msg('Animation files missing or damaged (anim folder): showing still pictures.') end
         l[#l + 1] = q
         if fresh then return end
@@ -447,7 +453,7 @@ function M.tick(now, name, place)                       -- place = where the pic
     end
     Z.sweep(now)
     local key = st.animated and not M.broken and name and (S.look and 'm' .. S.look or name:gsub(' ', '')) or nil
-    if key and key == Z.bad then key = nil end
+    if key and (key == Z.bad or M.missing and M.missing[key]) then key = nil end
     if key and not FRAMES[key] then key = nil end       -- spirits have no model to move: still picture
     if name then M.seen = now end                       -- released: kept for a minute, in case it comes back
     if key ~= M.key and (key or name or not st.animated or now - (M.seen or 0) > 60) then M.drop(); M.key = key end
