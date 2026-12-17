@@ -1,0 +1,39 @@
+# AvatarHUD
+
+A Summoner window for Windower 4: your avatar, moving, with its HP, TP and blood pact timers, your favorite pacts one click away, and a row of icons to summon one when none is out.
+
+## The window
+- **Your avatar, moving:** its own animations from the game's models (standing, fighting, running, every blood pact, the long summoning from the cutscenes). It does what your real avatar does. Click the picture for a still picture instead.
+- **Zoom:** scroll over the picture to zoom in on the spot under the mouse, hold the right button and drag to move it. Remembered for each avatar.
+- **HP, TP, Rage and Ward timers,** with a red flash when its HP gets low (`//avh warn <0-99>`).
+- **Favorite pacts:** a Rage and a Ward for each avatar next to its name (two of each if you like, `//avh layout a|b`). Click to use one, right-click to pick another pact, who it goes on (your target, the battle target, the party member with the lowest HP...) and whether it goes off at once or waits for the timer. Point at one for what it does.
+- **Avatar's Favor** button in the corner of the picture: point at it for what it gives at your skill, click to use it. To turn it off, double-click it, then double-click again when it asks "Sure?".
+- **Change avatar:** right-click the picture for a list of everything you can summon. Odin and Alexander (they use your 1HR) and Atomos need two clicks, so you never use one by accident.
+- **Looks:** a banner round its name and a glowing frame round the window in its element (fire for Ifrit, ice for Shiva, darkness for Odin...), bats behind Diabolos, a moon behind Fenrir, dice behind Cait Sith (the real ones from Level ? Holy) and a ruby behind Carbuncle. Each can be turned off.
+- **DressUpPlus:** if you use it to show your avatar as a monster, the window shows that monster and its name, drawn from the game's files as it moves.
+
+## The row of icons
+With no avatar out, a small row of icons takes the window's place: click one to summon it. The last icon is the spirit that gives the most MP for today's day and weather.
+- The one you point at lights up and its banner shows above it; the one you click grows over a summoning circle until it's out.
+- Right-click an icon for 26 layouts: one, two or three rows, columns, half circles, a circle, a spiral, a heart, squares, a diamond, a pyramid, a wave, a turning summoning circle, two rings, a carousel, and "Part here" to turn the line at any icon.
+- **Around another addon:** the icons can stand along the edge of the MiniMap or EquipViewerPlus window and follow it when you move it, or along a frame you draw round anything else.
+- Its own size and place, apart from the window.
+
+## With a gearswap
+The gear-mode buttons (pet gear, caster/melee, DT, accuracy, weapon lock, 1HR) and the Elemental Siphon button work together with my SMN gearswap, which isn't public yet. Without it they simply don't show, and everything else works.
+
+## Commands
+`//avh` followed by:
+- `theme <name>|next|prev` · `size <0.5-3>` (or Ctrl + mouse wheel over it) · `always` (stay on screen with no avatar)
+- `animated` · `zoom <1-4>|off` · `banner` · `glow` · `back` · `monsters` · `favorites` · `layout a|b` · `buttons`
+- `row` (show or hide the row) · `row <layout>`, for example `row 2` or `row circle`
+- `summon <avatar>` · `release` · `favor` · `rage|rage2|ward|ward2 <pact>|none`
+- `demo` (made-up numbers, for screenshots) · `reset` · `updates`
+
+Drag it anywhere at any time. Settings are saved per character in `data/`, so several game windows never overwrite each other, and only the window you click acts.
+
+## Size
+About 127 MB, almost all of it the avatars' animations, packed into a few files in `anim/`. Frames are unpacked into `frames/` the first time they're needed, which can add up to about 100 MB more over time. You can delete that folder whenever the game is closed.
+
+## Credits and licence
+By Draylo. The pet packet handling and the avatar pictures in `images/` come from SMN-HUD by Nalfey (BSD 3-Clause). The model reader in `libs/_AvatarLook4.dll` (source in `src/`) uses what was learned from Vanalytics by Soverance Studios (MIT); it only reads the game's files and never touches the running game. Blood pact icons are the game's own. See `LICENSE.txt`.
