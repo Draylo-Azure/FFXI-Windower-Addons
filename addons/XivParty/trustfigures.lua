@@ -2,8 +2,8 @@
 	Animated trust figures for XivParty (added by Draylo).
 
 	A trust in the party shows its own figure, moving in its idle pose, instead of a job moogle or helmet: just its
-	head and chest, so it reads at the size of the job picture. They come from the figures Hunter made from the
-	game's models (12 idle frames per trust), each cropped round the trust's head, packed in assets/trustheads.bin.
+	head and chest, so it reads at the size of the job picture. They are rendered from the game's own models, seen
+	from the front (12 idle frames per trust, framed on the head), packed in assets/trustheads.bin.
 	Without that file, Hunter's own whole-body frames are used if Hunter is installed; otherwise trusts keep the
 	job moogle.
 
