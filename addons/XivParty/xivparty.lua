@@ -244,6 +244,7 @@ local function showHelp()
 	log('hideAlliance - hides alliance party lists')
 	log('hideCutscene - hides the UI during cutscenes')
 	log('mouseTargeting - toggles targeting party members using the mouse')
+	log('trusts - toggles trusts\' own animated figures (needs Hunter\'s files) instead of job moogles')
 	log('moogles - toggles the animated moogles in AF1 hats as job icons (off = AF helmets)')
 	log('anon - shows party names as Player1, Player2 ... for videos and screenshots (until the addon reloads)')
 	log('solid - toggles a solid background box that can cover the game\'s own party list')
@@ -526,6 +527,10 @@ windower.register_event('addon command', function(...)
 		Settings:save()
 		view:reload()
 		log('Party list placed over the game\'s party list. Drag it or CTRL + mouse wheel to fine-tune. //xp solid off to undo the box.')
+	elseif command == 'trusts' or command == 'trust' then
+		local ret = handleCommandOnOff(Settings.trustFigures ~= false, args[2], 'Animated trust figures', true)
+		Settings.trustFigures = ret
+		Settings:save()
 	elseif command == 'moogle' or command == 'moogles' then
 		local ret = handleCommandOnOff(Settings.moogles, args[2], 'Animated job moogles', true)
 		Settings.moogles = ret

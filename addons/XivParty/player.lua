@@ -85,6 +85,7 @@ function player:merge(other)
 	if other.isInTargetingRange ~= nil then self.isInTargetingRange = other.isInTargetingRange end
 
 	if other.isTrust ~= nil then self.isTrust = other.isTrust end
+	if other.trustModel ~= nil then self.trustModel = other.trustModel end
 
 	if other.job ~= nil then self.job = other.job end
 	if other.jobLvl ~= nil then self.jobLvl = other.jobLvl end
@@ -122,6 +123,7 @@ function player:update(member, target, subtarget)
 	if member.mob then
 		self.id = member.mob.id
 		self.isTrust = member.mob.is_npc
+		if self.isTrust and member.mob.models then self.trustModel = member.mob.models[1] end   -- for its animated figure
 
 		if member.mob.distance then
 			self.distance = member.mob.distance:sqrt()

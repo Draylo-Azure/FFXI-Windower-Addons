@@ -89,6 +89,7 @@ local BUFFS_RIGHT_GAP = 8  -- '//xp buffs right' on a layout made with them on t
 local ACTION_START_BUFFS_LEFT, ACTION_SIZE_BUFFS_LEFT, ACTION_Y_BUFFS_LEFT, ACTION_MAX_CHARS = 282, 11, 3, 0
 local ACTION_BOX_EXTRA = 282 + 128 - 402 + 3
 local ZONE_RIGHT_BUFFS_LEFT = 396 -- right edge of the zone name (the end of the TP bar)
+local WIDE_LIST = 300 -- columnWidth from which a list counts as wide
 local actionOriginals = setmetatable({}, {__mode = 'k'})
 
 -- true for a layout made with the buffs on the left (ffxi2)
@@ -103,7 +104,8 @@ local function applyActionColumn(layout)
 	if not a or a.alignRight then return end
 	if not actionOriginals[a] then actionOriginals[a] = {startX = a.startX, pos = a.pos, size = a.size, maxChars = a.maxChars} end
 	local o = actionOriginals[a]
-	local moveColumn = Settings.buffsLeft and not madeBuffsLeft(layout)   -- a layout made that way keeps its own places
+	-- the column is measured for a wide list (xiv, ffxi): a narrow one, or a layout made that way, keeps its own places
+	local moveColumn = Settings.buffsLeft and not madeBuffsLeft(layout) and (tonumber(layout.columnWidth) or 0) >= WIDE_LIST
 	if moveColumn then
 		a.startX = ACTION_START_BUFFS_LEFT
 		a.pos = L{ ACTION_START_BUFFS_LEFT, ACTION_Y_BUFFS_LEFT }
@@ -194,7 +196,11 @@ local function applySpacing(layout)
 		shiftPos(li, 'txtZone', w, 0)
 		return w
 	end
-	if li.txtAction then li.txtAction.ownLine = nil end
+	if li.txtAction then
+		-- an action written below the name, not beside it, can't run into it: long names stay whole
+		local a, n = li.txtAction, li.txtName
+		a.ownLine = n and utils:coord(a.pos).y >= utils:coord(n.pos).y + (tonumber(n.size) or 0) * 1.3 or nil
+	end
 	return 0
 end
 

@@ -222,7 +222,9 @@ end
 function uiImage:hover(x ,y)
 	if not self.isEnabled or not self.isCreated then return false end
 
-	return self.wrappedImage:hover(x, y)
+	-- while the list is still being laid out its position isn't a number yet: not over it, rather than an error
+	local ok, over = pcall(self.wrappedImage.hover, self.wrappedImage, x, y)
+	return ok and over or false
 end
 
 -- sets image color (and alpha when color table is passed)

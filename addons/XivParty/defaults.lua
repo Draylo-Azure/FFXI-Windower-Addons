@@ -37,6 +37,7 @@ local defaults = {
 	hideAlliance = false, -- hides UI for alliance parties
 	hideCutscene = true, -- hides UI during cutscenes or when talking to NPCs
 	mouseTargeting = true, -- enables targeting party members using the mouse
+	trustFigures = true, -- trusts show their own animated figure (from Hunter's files, if installed) (//xp trusts on|off)
 	moogles = true, -- job icon = an animated moogle in that job's AF1 hat (assets/jobIcons/moogle/<JOB>/), else the AF helmet
 	solid = false, -- solid background box behind the list (fully opaque, can cover the game's own party list)
 	solidTheme = 'ffwindow', -- colour theme of the solid box, see solidthemes.lua (//xp theme <name>)

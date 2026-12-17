@@ -33,6 +33,8 @@ local uiImage = require('uiImage')
 local jobs = require('jobs')
 local const = require('const')
 local afhelmets_ok, afhelmets = pcall(require, 'afhelmets')   -- random AF helmets (added)
+local trustfigures = require('trustfigures')                     -- trusts' own animated figures (added)
+local TRUST_FPS = 6
 
 -- Animated job moogles (added by Draylo): a moogle wearing the job's AF1 hat, 16 idle frames rendered from the
 -- game's own models, in assets/jobIcons/moogle/<JOB>/00-15.png. Each icon loads its job's 16 frames once and
@@ -73,6 +75,13 @@ function uiJobIcon:init(layout, player)
 			self.mog[i]:hide(const.visFeature)
 		end
 
+		-- a trust's own figure, 12 idle frames (//xp trusts on|off)
+		self.tf = {}
+		for i = 1, trustfigures.FRAMES do
+			self.tf[i] = self:addChild(uiImage.new(layout.imgIcon))
+			self.tf[i]:hide(const.visFeature)
+		end
+
 		self.jobFrame = self:addChild(uiImage.new(layout.imgFrame))
 		self.jobFrame:hide(const.visFeature)
 	end
@@ -88,10 +97,26 @@ function uiJobIcon:update()
 	local visibility = false
 	local highlightVisibility = false
 	local mog = nil
+	local trust = nil
 
 	if not self.player.isOutsideZone and self.player.job then
-		mog = Settings.moogles and mogPath(self.player.job)
-		if mog then
+		if self.player.isTrust and Settings.trustFigures ~= false then
+			trust = trustfigures.spellFor(self.player.name, self.player.trustModel)
+		end
+		mog = not trust and Settings.moogles and mogPath(self.player.job)
+		if trust then
+			if self.tfSpell ~= trust then                  -- a new trust: its frames are unpacked a couple at a time
+				self.tfSpell, self.tfLoaded = trust, 0
+			end
+			if self.tfLoaded < trustfigures.FRAMES then
+				for _ = 1, 2 do
+					if self.tfLoaded >= trustfigures.FRAMES then break end
+					local p = trustfigures.frame(trust, self.tfLoaded)
+					self.tfLoaded = self.tfLoaded + 1
+					if p then self.tf[self.tfLoaded]:path(p) end
+				end
+			end
+		elseif mog then
 			if self.mogJob ~= self.player.job then          -- new job: point the 16 frames at its moogle (loaded once)
 				self.mogJob = self.player.job
 				for i = 1, MOG_FRAMES do self.mog[i]:path(mog .. string.format('%02d.png', i - 1)) end
@@ -111,7 +136,18 @@ function uiJobIcon:update()
 	self.jobHighlight:visible(highlightVisibility, const.visFeature)
 	self.jobBg:visible(visibility, const.visFeature)
 	self.jobGradient:visible(visibility, const.visFeature)
-	self.jobIcon:visible(visibility and not mog, const.visFeature)
+	self.jobIcon:visible(visibility and not mog and not trust, const.visFeature)
+	-- a trust's figure: once all its frames are ready it plays them, until then it holds the first
+	local tshown = 0
+	if visibility and trust then
+		if self.tfLoaded >= trustfigures.FRAMES then
+			local offset = self.player.name and (#self.player.name * 3) or 0
+			tshown = (math.floor(os.clock() * TRUST_FPS) + offset) % trustfigures.FRAMES + 1
+		else
+			tshown = 1
+		end
+	end
+	for i = 1, trustfigures.FRAMES do self.tf[i]:visible(i == tshown, const.visFeature) end
 	-- show one moogle frame; each party member starts at a different frame so they don't bob in step
 	local shown = 0
 	if visibility and mog then

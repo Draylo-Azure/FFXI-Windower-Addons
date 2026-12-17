@@ -163,7 +163,8 @@ end
 function T.under(n)
     local ok, x, y = pcall(windower.text.get_location, n)
     if not ok or type(x) ~= 'number' or type(y) ~= 'number' then return false end
-    local ok2, w, h = pcall(windower.text.get_extents, n)
+    local ok2, w, h = false, nil, nil            -- (a hidden text measures wrong, only its padding: what was measured before counts, or it would come back and go again)
+    if not T.gone[n] or not T.size[n] then ok2, w, h = pcall(windower.text.get_extents, n) end
     if ok2 and type(w) == 'number' and type(h) == 'number' and w > 0 then T.size[n] = {w, h} end
     w, h = 1, 1
     if T.size[n] then w, h = T.size[n][1], T.size[n][2] end
