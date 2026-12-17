@@ -34,7 +34,7 @@
     //avh updates  (look for a new version now; //avh updates off: don't tell me)
 ]]
 _addon.name = 'AvatarHUD'
-_addon.version = '1.20.0'
+_addon.version = '1.20.1'
 _addon.author = 'Draylo (parts from SMN-HUD by Nalfey)'
 _addon.commands = {'avatarhud', 'avh'}
 
@@ -2764,6 +2764,10 @@ function cmds.gs(words)                                 -- from SMN_Core.lua: me
     local first = not S.gs
     S.gs, S.siphon, dirty = t, t.siphon, true
     if first then for a in pairs(SPAM) do if st['spam_' .. a:gsub(' ', '')] ~= '' then Z.send_spam(a) end end end      -- (the gearswap forgets them when it reloads)
+    local mine = S.name and st['spam_' .. S.name:gsub(' ', '')]                     -- the gearswap has another 1HR pact than you picked: tell it again
+    if mine and mine ~= '' and t.cp and t.cp ~= '-' and t.cp:gsub('_', ' ') ~= mine and os.clock() - (Z.spam_told or -9) > 3 then
+        Z.spam_told = os.clock(); Z.send_spam(S.name)
+    end
 end
 function cmds.hello() windower.send_command('gs c _smn hud') end    -- the SMN file has just loaded
 function cmds.bye() S.gs, S.siphon, dirty = nil, nil, true end
