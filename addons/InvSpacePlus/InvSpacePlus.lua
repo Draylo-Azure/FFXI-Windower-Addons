@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.42.6'
+_addon.version = '1.58.2'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -232,6 +232,7 @@ local defaults = {
     visible = true,
     hide_on_zone = true,
     hide_on_cutscene = true,
+    slip_bag = 'sack',          -- where Storage Slips go when a store job ends: sack, satchel, case, inventory, safe, safe2, storage, locker, or off (left where they are)
     synced = 0,
 }
 for _, b in ipairs(BAGS) do if defaults.bags[b.key] == nil then defaults.bags[b.key] = false end end
@@ -650,6 +651,7 @@ end
 
 ----------------------------------------------------------------------------- alerts (each character only ever alerts about its own bags)
 local alert_state = {}      -- bag key -> was it at the alert level last time; nil = not known yet (just loaded or zoned)
+local alert_hush = 0        -- no full-bag alert until then: this character is moving things for the bag window
 
 local function check_alerts(info)
     if demo or st.alert.mode == 'off' then return end
@@ -659,7 +661,7 @@ local function check_alerts(info)
         if watched and unlocked(key, d) then
             local free = d.max - (d.count or 0)
             local hit = free <= 0 or (st.alert.at == 'warn' and free <= st.warn)
-            if hit and alert_state[key] == false then
+            if hit and alert_state[key] == false and os.clock() >= alert_hush then
                 local what = free <= 0 and ('is full (%d/%d)'):format(d.count, d.max)
                     or ('is nearly full (%d/%d, %d free)'):format(d.count, d.max, free)
                 if st.alert.mode ~= 'sound' then windower.add_to_chat(167, '[InvSpacePlus] ' .. b.label .. ' ' .. what .. '.') end
@@ -1926,6 +1928,7 @@ local pv = {};
     local function mh_here()        -- the Mog House bags this character can use where it stands
         local i = windower.ffxi.get_info() or {}
         if i.mog_house then return {safe = true, safe2 = true, storage = true, locker = true} end
+        if i.zone == 280 then return {safe = true, safe2 = true, storage = true, locker = true} end   -- the Mog Garden reaches them too
         if NOMAD_ZONES[i.zone] and near_nomad() then return {safe = true, safe2 = true, locker = true} end
         return {}
     end
@@ -1951,6 +1954,31 @@ local pv = {};
         end
         return res_items[id]
     end
+    -- Storage Slips: porter.lua (the same file JobChangePlus uses; the Porter Moogle's menus are answered as
+    -- PorterPacker by Ivaar does). Loaded the first time it's needed. slip_of(id): the slip number an item goes on.
+    local SLIP = nil
+    local function slips()
+        if SLIP == nil then
+            local ok, P = pcall(require, 'porter')
+            if ok and type(P) == 'table' and P.load then
+                local ok2 = pcall(P.load, windower.addon_path)
+                SLIP = ok2 and P or false
+            else SLIP = false end
+        end
+        return SLIP or nil
+    end
+    local function slip_of(id)
+        local P = slips()
+        local at = P and P.at[id]
+        return at and at[1] or nil
+    end
+    -- the Porter Moogle's answers go to porter.lua only while it's trading with it (it never touches them otherwise)
+    windower.register_event('incoming chunk', function(id, data)
+        if SLIP and SLIP.st ~= 0 then return SLIP.incoming(id, data) end
+    end)
+    windower.register_event('outgoing chunk', function(id, data, modified, injected)
+        if SLIP and SLIP.st ~= 0 then SLIP.outgoing(id, injected) end
+    end)
     local res_desc = nil
     local function item_desc(id)                    -- the game's description (Windower's resources; loaded once)
         if res_desc == nil then
@@ -2104,7 +2132,7 @@ local pv = {};
         return nil
     end
     local function send(to, m)                      -- to another window, or straight back to this one
-        if to == me then pv.ipc(m) else windower.send_ipc_message(m) end
+        if to == me or to == me .. '#2' then pv.ipc(m) else windower.send_ipc_message(m) end   -- (me#2: its second bag window)
     end
 
     --------------------------------------------------------------- the owner's side: answers and acts
@@ -2605,12 +2633,29 @@ local pv = {};
     end
 
     -- gather: this character moves its own copies of an item into one of its bags (asked of every window)
-    local function handle_gather(to, id, target, with_wardrobes)
+    local function handle_gather(to, id, target, with_wardrobes, single)
+        -- single: one character asked to bring all of it into one bag ("most": the bag holding the most),
+        -- then the split stacks there are combined. Otherwise every character answers only if it moved some.
         local here = mh_here()
         local from = {}
         for _, bk in ipairs(BAG_ORDER) do from[#from + 1] = bk end
         for _, bk in ipairs(MH_ORDER) do if here[bk] then from[#from + 1] = bk end end
         if with_wardrobes then for _, wd in ipairs(my_wardrobes()) do from[#from + 1] = wd[1] end end
+        if target == 'most' then                        -- the bag with the most of it (ties: the earlier bag, the inventory first)
+            local best, bn = 'inventory', 0
+            for _, bk in ipairs(from) do
+                local items, n = windower.ffxi.get_items(BAG_ID[bk]) or {}, 0
+                for s2 = 1, items.max or 0 do
+                    local it = items[s2]
+                    if type(it) == 'table' and it.id == id then n = n + (it.count or 1) end
+                end
+                if n > bn then best, bn = bk, n end
+            end
+            target = best
+        end
+        local function combine()                        -- the game's own "combine split stacks" for that bag
+            if BAG_ID[target] then packets.inject(packets.new('outgoing', 0x03A, {['Bag'] = BAG_ID[target]})) end
+        end
         local stacks = {}
         for _, bk in ipairs(from) do
             if bk ~= target then
@@ -2621,8 +2666,11 @@ local pv = {};
                 end
             end
         end
-        if #stacks == 0 then return end                 -- nothing to gather: stays quiet
         local name = item_name(id)
+        if #stacks == 0 then                            -- nothing to gather: stays quiet (asked alone: says so)
+            if single then combine(); reply(to, true, ('All the %s is already in the %s (stacks combined).'):format(name, BAG_LABEL[target]:lower())) end
+            return
+        end
         if MH_BAG[target] and not here[target] then
             return reply(to, false, ('has %s but can\'t reach the %s here.'):format(name, BAG_LABEL[target]:lower()))
         end
@@ -2634,8 +2682,10 @@ local pv = {};
             local q = stacks[i]
             if not q then
                 busy = false
-                local text = moved > 0 and ('Gathered %s x%d into the %s.'):format(name, moved, BAG_LABEL[target]:lower()) or (name .. ' wasn\'t moved.')
+                local text = moved > 0 and ('Gathered %s x%d into the %s%s.'):format(name, moved, BAG_LABEL[target]:lower(),
+                    single and ' (stacks combined)' or '') or (name .. ' wasn\'t moved.')
                 if #fails > 0 then text = text .. ' ' .. fails[1] end
+                if single and moved > 0 then combine() end
                 return reply(to, #fails == 0, text)
             end
             move_one(q[1], q[2], id, q[3], target, function(ok, text)
@@ -2977,6 +3027,8 @@ local pv = {};
         end
         local rex = rex_label(it.id)
         if rex then tags[#tags + 1] = cs(RED) .. rex .. '\\cr' end
+        local sn = w.slip_hl and slip_of(it.id)          -- "Highlight what goes on a Storage Slip"
+        if sn then tags[#tags + 1] = cs(TEAL) .. ('[slip %02d]'):format(sn) .. '\\cr'; if can then txt = cs(TEAL) .. txt .. '\\cr' end end
         if it.bag and w.bag == 'wardrobes' then          -- the combined list: which wardrobe it's in
             local wn = it.bag:match('(%d)$') or '1'
             tags[#tags + 1] = cs(GREY) .. '(W' .. wn .. ')' .. '\\cr'
@@ -3039,6 +3091,15 @@ local pv = {};
     local LIST_LABEL = {junk = 'Junk list', protect = 'Protected'}
     local function plain(str) return (str:gsub('\\cs%b()', ''):gsub('\\cr', '')) end
     local function row_text(r)                          -- a marked row shows by its red bar (and the status line)
+        if r.it.add and w.view == 'slips' then
+            local sl = w.slips
+            if not sl or not sl.got then return cs(GREY) .. 'Asking ' .. shown_name(w.target) .. ' what\'s on its slips...' .. '\\cr' end
+            if #sl.have == 0 then return cs(GREY) .. shown_name(w.target) .. ' has no Storage Slips.' .. '\\cr' end
+            local e = sl.list[w.slip_sel]
+            return cs(GOLD) .. ('Storage Slip %02d'):format(w.slip_sel) .. '\\cr' .. cs(GREY) .. ('  %d stored, in the %s   (click: another slip)'):format(
+                e and #e.ids or 0, e and BAG_LABEL[e.bag] and BAG_LABEL[e.bag]:lower() or '?') .. '\\cr'
+        end
+        if r.it.sliprow then return item_name(r.it.id) end
         if r.it.add then
             local find = w.view == 'find'
             if w.input then return cs(GOLD) .. '> ' .. w.input .. '_' .. '\\cr' .. cs(GREY) .. (find and '   Enter: search   Esc: cancel' or '   Enter: add   Esc: cancel') .. '\\cr' end
@@ -3112,6 +3173,11 @@ local pv = {};
         if which == 'junk' then                                              -- the auto-toss switches
             rows[#rows + 1] = {slot = -20, id = 0, count = 1, status = 0, toggle = 'autotoss'}
             rows[#rows + 1] = {slot = -21, id = 0, count = 1, status = 0, toggle = 'autotoss_all'}
+        end
+        if which == 'slips' then                        -- the slip's pieces (which slip: the line under the tabs)
+            local e, out = w.slips and w.slip_sel and w.slips.list[w.slip_sel], {}
+            for i, id in ipairs(e and e.ids or {}) do out[#out + 1] = {slot = i, id = id, count = 1, status = 0, sliprow = true} end
+            return out
         end
         if which == 'find' then
             for i, f in ipairs(w.find and w.find.rows or {}) do
@@ -3265,22 +3331,24 @@ local pv = {};
         local hfs = math.max(6, fs - 1)
         local hw = help_w[hfs] or (text_cw[hfs] and math.ceil(#plain(U.help:text()) * text_cw[hfs])) or 0
         local ntabs = 0
-        for _, tb in ipairs(U.tabs) do if not tb.off then ntabs = ntabs + (tb.wide and 1.7 or 1) end end
+        for _, tb in ipairs(U.tabs) do if not tb.off and not tb.foot then ntabs = ntabs + (tb.wide and 1.7 or 1) end end
         local width = math.max(bw * 2 + p * 2 + grid_w, math.floor(z.ms * 26), bw * 2 + p * 4 + hw)
         -- the tabs, each as wide as its name and count plus a gap; onto a second line if they don't fit
         local tcw = text_cw[fs] or fs * 0.62
         local tavail = width - bw * 2 - p * 2
         local trow_x, trows = 0, 1
-        U.tab_ws = {}
+        U.tab_ws, U.tab_row, U.row_ws = {}, {}, {}
         for i, tb in ipairs(U.tabs) do
-            if not tb.off then
+            if not tb.off and not tb.foot then
                 local tw = math.ceil((#plain(tb.t:text()) + 4) * tcw)
                 if trow_x > 0 and trow_x + tw > tavail then trows, trow_x = trows + 1, 0 end
-                U.tab_ws[i] = tw
+                U.tab_ws[i], U.tab_row[i] = tw, trows
                 trow_x = trow_x + tw
+                U.row_ws[trows] = trow_x
             end
         end
-        tabs_h = mh * trows
+        U.tab_rows = trows
+        tabs_h = mh * trows + (w.view == 'slips' and mh or 0)   -- the Slips page: a line under the tabs for the slip shown
         local height = bw * 2 + th + p + tabs_h + p + grid_h + p + foot_h + p
 
         local ws = windower.get_windower_settings()
@@ -3315,7 +3383,17 @@ local pv = {};
         local gx0, gy0 = ix + p, iy + th + p + tabs_h + p
         slab_put(U.top, ix, iy, iw, gy0 - iy, bgc, 245)
         slab_put(U.bar, ix, iy, iw, th, {math.floor(b.red * 0.35), math.floor(b.green * 0.35), math.floor(b.blue * 0.35)}, 255)
-        slab_put(U.bottom, ix, gy0 + grid_h, iw, iy + ih - (gy0 + grid_h), bgc, 245)
+        do                                              -- the status line's row is a picture, so icons can sit on it
+            local fy0 = y + height - bw - p - foot_h
+            local sy = fy0 + mh * 2
+            if U.fresh then
+                slab_put(U.bottom, ix, gy0 + grid_h, iw, iy + ih - (gy0 + grid_h), bgc, 245); U.bottom2:hide(); U.drop_back:hide()
+            else
+                slab_put(U.bottom, ix, gy0 + grid_h, iw, sy - (gy0 + grid_h), bgc, 245)
+                slab_put(U.bottom2, ix, sy + mh, iw, iy + ih - (sy + mh), bgc, 245)
+                U.drop_back:pos(ix, sy); U.drop_back:size(iw, mh); U.drop_back:show()
+            end
+        end
         slab_put(U.left, ix, gy0, p, grid_h, bgc, 245)
         slab_put(U.right, gx0 + grid_w, gy0, ix + iw - (gx0 + grid_w), grid_h, bgc, 245)
 
@@ -3380,20 +3458,50 @@ local pv = {};
         U.title_x, U.title_y, U.title_h = ix + p, iy, th
         U.x:font(st.font); U.x:size(fs); place_text(U.x, x + width - bw - th, iy, th, fs, th); U.x:show()
         els[#els + 1] = {kind = 'x', x = x + width - bw - th, y = iy, w = th, h = th}
-        local tx = ix + p
-        local ty = iy + th + math.floor(p / 2)
+        local ty0 = iy + th + math.floor(p / 2)
+        local tavail2 = width - bw * 2 - p * 2
+        local cur_row, tx, ty = 0, ix + p, ty0
         for i, tb in ipairs(U.tabs) do
             local tw = U.tab_ws[i] or math.floor(z.ms * 4.6)
-            if not tb.off and tx > ix + p and tx + tw > ix + p + (width - bw * 2 - p * 2) then tx, ty = ix + p, ty + mh end
-            tb.t:font(st.font); tb.t:size(fs); place_text(tb.t, tx, ty, mh, fs)
-            if tb.off then
-                if tb.t:text() ~= '' then tb.t:text('') end      -- kept (empty), so it shows at once next time
-            else
-                tb.t:show()
-                els[#els + 1] = {kind = 'tab', x = tx, y = ty, w = tw, h = mh, bag = tb.bag}
-                tx = tx + tw
+            if not tb.foot then                          -- (the Recycle Bin sits at the bottom right, placed with the footer)
+                local r = U.tab_row[i]
+                if r and r ~= cur_row then             -- each row of tabs centred
+                    cur_row = r
+                    tx = ix + p + math.max(0, math.floor((tavail2 - (U.row_ws[r] or 0)) / 2))
+                    ty = ty0 + mh * (r - 1)
+                end
+                tb.t:font(st.font); tb.t:size(fs); place_text(tb.t, tx, ty, mh, fs)
+                if tb.off then
+                    if tb.t:text() ~= '' then tb.t:text('') end      -- kept (empty), so it shows at once next time
+                else
+                    tb.t:show()
+                    els[#els + 1] = {kind = 'tab', x = tx, y = ty, w = tw, h = mh, bag = tb.bag}
+                    tx = tx + tw
+                end
             end
         end
+        if w.view == 'slips' and U.sliphead then         -- "<   Storage Slip 19 · 60 stored · in the sack   >"
+            local sy2 = ty0 + mh * (U.tab_rows or 1)
+            local sl = w.slips
+            local txt
+            if not sl or not sl.got then txt = cs(GREY) .. 'Asking ' .. shown_name(w.target) .. ' what\'s on its slips...' .. '\\cr'
+            elseif #sl.have == 0 then txt = cs(GREY) .. shown_name(w.target) .. ' has no Storage Slips.' .. '\\cr'
+            else
+                local e = sl.list[w.slip_sel]
+                txt = cs(TEAL) .. '<   ' .. '\\cr' .. cs(GOLD) .. ('Storage Slip %02d'):format(w.slip_sel) .. '\\cr'
+                    .. cs(GREY) .. ('   %d stored   in the %s'):format(e and #e.ids or 0, e and BAG_LABEL[e.bag] and BAG_LABEL[e.bag]:lower() or '?')
+                    .. '\\cr' .. cs(TEAL) .. '   >' .. '\\cr'
+            end
+            local tw2 = math.ceil(#plain(txt) * tcw)
+            local sx = ix + p + math.max(0, math.floor((tavail2 - tw2) / 2))
+            U.sliphead:font(st.font); U.sliphead:size(fs); place_text(U.sliphead, sx, sy2, mh, fs); U.sliphead:text(txt); U.sliphead:show()
+            if sl and sl.got and #sl.have > 0 then
+                local aw = math.ceil(4 * tcw)
+                els[#els + 1] = {kind = 'slipprev', x = sx - 4, y = sy2, w = aw + 4, h = mh}
+                els[#els + 1] = {kind = 'slipnext', x = sx + tw2 - aw, y = sy2, w = aw + 4, h = mh}
+                els[#els + 1] = {kind = 'sliphead', x = sx + aw, y = sy2, w = tw2 - aw * 2, h = mh}
+            end
+        elseif U.sliphead then U.sliphead:hide() end
         U.note:font(st.font); U.note:size(fs); place_text(U.note, gx0 + p, gy0 + cb, mh, fs)
         if U.note_on then U.note:show() else U.note:hide() end
 
@@ -3405,10 +3513,18 @@ local pv = {};
         U.refresh:font(st.font); U.refresh:size(fs); place_text(U.refresh, ix, fy, mh, fs, iw); U.refresh:show()    -- centred
         U.refresh_el = {kind = 'refresh', x = ix + math.floor((iw - z.ms * 4) / 2), y = fy, w = math.floor(z.ms * 4), h = mh}
         els[#els + 1] = U.refresh_el
+        for _, tb in ipairs(U.tabs) do                  -- the Recycle Bin: bottom right
+            if tb.foot then
+                local tw = math.ceil((#plain(tb.t:text()) + 2) * (text_cw[fs] or fs * 0.62))
+                local bx = ix + iw - p - tw
+                tb.t:font(st.font); tb.t:size(fs); place_text(tb.t, bx, fy, mh, fs); tb.t:show()
+                els[#els + 1] = {kind = 'tab', x = bx, y = fy, w = tw, h = mh, bag = tb.bag}
+            end
+        end
         -- the junk and protect lists, below Refresh
         local lw = math.floor(z.ms * 7)
-        local lx = ix + math.floor((iw - lw * 3 - p * 4) / 2)
-        for i, pair in ipairs({{U.ljunk, 'ljunk'}, {U.lprot, 'lprot'}, {U.lfind, 'lfind'}}) do
+        local lx = ix + math.floor((iw - lw * 4 - p * 6) / 2)
+        for i, pair in ipairs({{U.ljunk, 'ljunk'}, {U.lprot, 'lprot'}, {U.lfind, 'lfind'}, {U.lslips, 'lslips'}}) do
             local bx = lx + (i - 1) * (lw + p * 2)
             pair[1]:font(st.font); pair[1]:size(fs); place_text(pair[1], bx, fy + mh, mh, fs, lw); pair[1]:show()
             els[#els + 1] = {kind = pair[2], x = bx, y = fy + mh, w = lw, h = mh}
@@ -3510,8 +3626,65 @@ local pv = {};
         U.ljunk:text(cs(w.view == 'junk' and GOLD or TEAL) .. ('Junk list (%d)'):format(#st.junk) .. '\\cr')
         U.lprot:text(cs(w.view == 'protect' and GOLD or TEAL) .. ('Protected (%d)'):format(#st.protect) .. '\\cr')
         U.lfind:text(cs(w.view == 'find' and GOLD or TEAL) .. 'Find' .. '\\cr')
-        if w.status then
-            U.status:text(cs(w.status_ok and GREEN or RED) .. w.status .. '\\cr'); U.status:show()
+        U.lslips:text(cs(w.view == 'slips' and GOLD or TEAL) .. 'Slips' .. '\\cr')
+        -- the dropped items so far (this character): "Dropped: [icon] Name x3  [icon] Name ...", newest on the
+        -- right; when it's longer than the line, the oldest drop off the left
+        local dl = w.dlog and w.dlog.who == w.target and w.dlog.list
+        local show_log = dl and #dl > 0 and not w.undo and U.inner and U.fy
+            and (not w.status or (w.status_ok and w.status:match('^Asking .- to drop')))
+        for _, o in ipairs(U.dicons or {}) do o:hide() end
+        if show_log then
+            local z4 = sizes()
+            local cw4 = text_cw[z4.fs] or z4.fs * 0.6
+            local isz = z4.mh - 4
+            local gap = math.max(2, math.ceil((isz + 4) / cw4))   -- spaces left for an icon
+            local room = math.floor((U.inner.w - z4.p * 2) / cw4)
+            local function piece(e) return string.rep(' ', gap) .. item_name(e.id) .. (e.n > 1 and (' x' .. e.n) or '') .. '  ' end
+            local first, len = #dl + 1, #'Dropped: '
+            while first > 1 and len + #piece(dl[first - 1]) <= room and (#dl - first + 1) < #U.dicons do
+                first = first - 1; len = len + #piece(dl[first])
+            end
+            local txt, at, n = 'Dropped: ' .. (first > 1 and '... ' or ''), {}, 0
+            for i = first, #dl do
+                at[#at + 1] = {col = #txt, id = dl[i].id}
+                txt = txt .. piece(dl[i])
+            end
+            U.status:text(cs(GREEN) .. txt .. '\\cr'); U.status:show()
+            local sy = U.fy + z4.mh * 2
+            for _, a in ipairs(at) do
+                n = n + 1
+                local o, ip = U.dicons[n], icon_path(a.id)
+                if o and ip then
+                    o:path(ip); o:pos(U.inner.x + z4.p + math.floor(a.col * cw4) + 1, sy + 2); o:size(isz, isz); o:show()
+                end
+            end
+        elseif w.status then
+            -- an item named in the line ("Gathered Hexadrite x12 into the sack.", "Moved ...") gets its icon before the name:
+            -- the item last asked about, else the longest name of an item in the list shown that the line mentions
+            local txt = w.status
+            local sid, at
+            if w.ask_id and item_name(w.ask_id) ~= '' then at = txt:find(item_name(w.ask_id), 1, true); if at then sid = w.ask_id end end
+            if not sid then
+                local best = 0
+                for _, it in ipairs(w.items or {}) do
+                    local nm = item_name(it.id)
+                    if #nm > best then
+                        local a2 = txt:find(nm, 1, true)
+                        if a2 then sid, at, best = it.id, a2, #nm end
+                    end
+                end
+            end
+            local ip = sid and icon_path(sid)
+            if ip and U.inner and U.fy and U.dicons and U.dicons[1] then
+                local z5 = sizes()
+                local cw5 = text_cw[z5.fs] or z5.fs * 0.6
+                local isz = z5.mh - 4
+                local gap = math.max(2, math.ceil((isz + 4) / cw5))
+                txt = txt:sub(1, at - 1) .. string.rep(' ', gap) .. txt:sub(at)
+                local o = U.dicons[1]
+                o:path(ip); o:pos(U.inner.x + z5.p + math.floor((at - 1) * cw5) + 1, U.fy + z5.mh * 2 + 2); o:size(isz, isz); o:show()
+            end
+            U.status:text(cs(w.status_ok and GREEN or RED) .. txt .. '\\cr'); U.status:show()
         else
             U.status:hide()
         end
@@ -3586,6 +3759,10 @@ local pv = {};
         if not slab_m then U.probe = probe_make(k) end  -- measure slab text once (shared with the menu)
         U.edge = {k(slab()), k(slab()), k(slab()), k(slab())}
         U.top, U.bottom, U.left, U.right = k(slab()), k(slab()), k(slab()), k(slab())
+        U.bottom2 = k(slab())                            -- below the status line (the line itself is a picture, for icons)
+        U.drop_back = k(rect(st.bg.red, st.bg.green, st.bg.blue, 245))
+        U.dicons = {}                                    -- the dropped items' icons (after drop_back, so drawn over it)
+        for i = 1, 14 do U.dicons[i] = k(picture()) end
         U.bar = k(slab())
         for c = 1, math.ceil(cap / ROWS) do
             U.pool_cols[c] = {edge = {k(slab()), k(slab()), k(slab()), k(slab())}, area = k(slab()), area2 = k(slab()), gap = k(slab()),
@@ -3600,7 +3777,7 @@ local pv = {};
         for _, bk in ipairs(BAG_ORDER) do U.tabs[#U.tabs + 1] = {bag = bk, t = k(label())} end
         for _, bk in ipairs(MH_ORDER) do U.tabs[#U.tabs + 1] = {bag = bk, t = k(label())} end
         U.tabs[#U.tabs + 1] = {bag = 'wardrobes', wide = true, t = k(label())}   -- one tab, a list of wardrobes when clicked
-        U.tabs[#U.tabs + 1] = {bag = 'recycle', wide = true, t = k(label())}     -- what was dropped, until you zone
+        U.tabs[#U.tabs + 1] = {bag = 'recycle', wide = true, foot = true, t = k(label())}   -- what was dropped, until you zone (bottom right)
         for _, tb in ipairs(U.tabs) do tb.t:show() end   -- drawn (empty or not) from the start
         U.note = k(label())
         for i = 1, cap do
@@ -3619,7 +3796,8 @@ local pv = {};
         U.mdrop2 = k(label())                           -- the same two at the bottom right
         U.mmove2 = k(label())
         U.undo:text(cs(TEAL) .. '(Undo)' .. '\\cr')
-        U.ljunk, U.lprot, U.lfind = k(label()), k(label()), k(label())
+        U.ljunk, U.lprot, U.lfind, U.lslips = k(label()), k(label()), k(label()), k(label())
+        U.sliphead = k(label())                          -- the Slips page: which slip, under the tabs
         -- the poof when an item is dropped: pictures, made last so they sit over the icons. Pictures are
         -- drawn under all text, so the list's background opens up around that line while it plays.
         U.poof_back = k(rect(0, 0, 0, 250))
@@ -3653,7 +3831,7 @@ local pv = {};
     -- show the list it has now in the window's pieces (made first if the window isn't open yet)
     function pv.render()
         if not w.open then destroy_U(true); return end
-        local listing = w.view == 'junk' or w.view == 'protect' or w.view == 'find'
+        local listing = w.view == 'junk' or w.view == 'protect' or w.view == 'find' or w.view == 'slips'
         local items = listing and list_rows(w.view) or (w.items or {})
         if not listing and w.gone and not w.poof and not (w.fx and not w.fx.ended) then     -- the effect is over: the list closes up
             local kept = {}
@@ -3682,7 +3860,10 @@ local pv = {};
         U.anon = st.anon == true
         cw_seen = {}                                    -- a new list: measured again (the estimate sizes it meanwhile)
         U.cols = U.pool_cols                            -- all lists shown, empty or not: the window keeps its size
-        if w.view == 'find' then
+        if w.view == 'slips' then
+            U.title:text(cs(GOLD) .. shown_name(w.target) .. '\\cr' .. cs(GREY) .. ('  Storage Slips%s'):format(w.slips and w.slips.got
+                and ('  (%d)'):format(#w.slips.have) or '') .. '\\cr')
+        elseif w.view == 'find' then
             local n = w.find and #w.find.rows or 0
             U.title:text(cs(GOLD) .. 'Find' .. '\\cr' .. cs(GREY) .. (w.find and ('  "%s": %d found%s'):format(w.find.text, n,
                 os.clock() - w.find.asked < 1.5 and ' (still asking...)' or '') or '  type a name, every character searches all its bags') .. '\\cr')
@@ -3734,7 +3915,9 @@ local pv = {};
                 r.icon:hide()
             end
         end
-        U.help:text(cs(GREY) .. (w.view == 'find'
+        U.help:text(cs(GREY) .. (w.view == 'slips'
+            and 'What\'s stored on each Storage Slip.  < > or click the slip\'s name to pick another.  A bag tab goes back.'
+            or w.view == 'find'
             and 'Click "Find", type part of a name, press Enter: every character searches all its bags.  Click a result to open that bag.'
             or (w.bag == 'recycle' and not listing) and 'Double-click an item (or right-click: Take out) to put it back in the inventory.  The Recycle Bin empties when you zone or log out.'
             or listing and 'Double-click an item to take it off the list.  "+ Add item...": click it, type a name, press Enter.  A bag tab goes back.'
@@ -3869,7 +4052,7 @@ local pv = {};
                     U.help:pos(U.inner.x + math.floor((U.inner.w - hw) / 2), U.fy + z.mh * 3 + math.floor((z.mh - hh) / 2))
                     if not help_w[hfs] or math.abs(help_w[hfs] - hw) > 2 then help_w[hfs] = hw; changed = true end
                 end
-                for _, pair in ipairs({{U.ljunk, 0}, {U.lprot, 1}, {U.lfind, 2}}) do     -- the list buttons, centred in their places
+                for _, pair in ipairs({{U.ljunk, 0}, {U.lprot, 1}, {U.lfind, 2}, {U.lslips, 3}}) do     -- the list buttons, centred in their places
                     local bw2, bh2 = pair[1]:extents()
                     if bw2 and bw2 > 0 and U.lgeo then
                         local bx = U.lgeo.x + pair[2] * (U.lgeo.w + U.lgeo.gap)
@@ -3893,7 +4076,42 @@ local pv = {};
         if P then for _, e in ipairs(P.els) do fix(e.t, e.tx, e.y, e.h, z.fs) end end
     end
 
+    -- a glowing blue star on each row whose item is still waiting in the job going on (moves, drops, gathers,
+    -- slips, selling): it's lined up to go
+    local STARS = {}
+    local STAR_PNG = windower.addon_path .. 'icons/star_queue.png'
+    local function stars_tick()
+        local j = w.sp
+        local want = {}
+        if w.open and U and U.rows and j and not j.done and #j.ids > 0 and (j.owner == w.target or j.owner == '*') and w.view ~= 'slips' then
+            for i2, id in ipairs(j.ids) do if not j.state[i2] then want[id] = true end end
+        end
+        local n = 0
+        if next(want) then
+            local t = (math.sin(os.clock() * 5) + 1) / 2
+            for _, row in ipairs(U.rows) do
+                if row.it and want[row.it.id] and row.x and row.t:visible() then
+                    n = n + 1
+                    local o = STARS[n]
+                    if not o then o = picture(); o:path(STAR_PNG); STARS[n] = o end
+                    local sz = math.floor(row.h * (0.85 + 0.2 * t))
+                    o:size(sz, sz)
+                    o:pos(row.x + row.w - sz - 3, row.y + math.floor((row.h - sz) / 2))
+                    o:alpha(math.floor(150 + 105 * t))
+                    o:show()
+                end
+            end
+        end
+        for k2 = n + 1, #STARS do STARS[k2]:hide() end
+    end
     function pv.tick()
+        stars_tick()
+        pv.slip_tick()                                  -- the owner's Storage Slip work, window open or not
+        pv.sb_tick()                                    -- (learning to buy a slip)
+        pv.sell_tick()                                  -- and its selling to an NPC
+        if pv.frame and pv.frame % 3 == 0 then pv.sp_follow() end
+        pv.sp_pulse()
+        pv.side_tick()
         pv.frame = (pv.frame or 0) + 1
         if wdrag and wdrag.nx then pv.drag_step() end    -- the window being moved: once per frame
         if w.poof and U and U.poof then                 -- the drop animation
@@ -3983,7 +4201,9 @@ local pv = {};
 
     function pv.close()
         if w.open and w.target then send(w.target, ('isp uw %s %s'):format(me, w.target)) end   -- stop its updates
+        pv.side_close()
         w.open = false
+        w.dlog, w.dpend = nil, nil                      -- the "Dropped:" line starts over next time
         if w.cw_probe then w.cw_probe:destroy(); w.cw_probe = nil end
         pop_close()
         destroy_U(true)
@@ -3995,6 +4215,8 @@ local pv = {};
 
     function pv.open(name, bagkey)
         pop_close()
+        if w.sp and w.sp.done then w.sp = nil end       -- a finished job's box closes when you go to another bag
+        w.sp_show = nil
         if not w.open then
             w.side = nil; w.first_wait = os.clock() + 0.4                    -- a fresh opening
             -- the first opening also measures the list font (an invisible line of 32 letters) before the
@@ -4009,6 +4231,7 @@ local pv = {};
         end
         w.view, w.input = 'bag', nil
         if bagkey ~= w.bag or name ~= w.target then w.scroll = 0 end
+        if name ~= w.target then w.dlog, w.dpend = nil, nil end
         w.late_drawn = false
         if name ~= w.target then cw_seen = {} end
         w.status = nil
@@ -4109,9 +4332,17 @@ local pv = {};
             .. "It presses the keys for you, so leave that window's keyboard alone for a few seconds."):format(shown_name(w.target))
     end
     pv.sort_help = sort_help
+    local aug_cache = {}                                -- owner:bag:slot:id -> {list} (false: asked, no answer yet)
+    function pv.aug_got(from, bk, slot, id, text)
+        local l = {}
+        if text ~= '-' then for a in text:gmatch('[^|]+') do l[#l + 1] = a end end
+        aug_cache[from .. ':' .. bk .. ':' .. slot .. ':' .. id] = l
+        if w.tip_on and w.tip_slot == slot then w.tip_on, w.tip_at = false, 0; w.tip_slot = slot end   -- shown again with them
+    end
     function pv.tip_tick()
         local on_sort = w.open and w.hover_sort and w.bag == 'inventory' and w.view == 'bag' and not pop and not wdrag
-        local slot = on_sort and 'sort' or (w.open and st.item_tips and not pop and not wdrag and not w.fx and not w.poof and w.view == 'bag'
+        local on_tab = w.open and w.hover_tab and not pop and not wdrag and ('tab:' .. w.hover_tab) or nil
+        local slot = on_sort and 'sort' or on_tab or (w.open and st.item_tips and not pop and not wdrag and not w.fx and not w.poof and w.view == 'bag'
             and w.hover and w.mx and geo_w and w.mx >= geo_w.x and w.mx < geo_w.x + geo_w.w and w.my >= geo_w.y and w.my < geo_w.y + geo_w.h and w.hover or nil)
         if slot ~= w.tip_slot then
             w.tip_slot, w.tip_at, w.tip_on = slot, os.clock() + 0.35, false
@@ -4129,6 +4360,29 @@ local pv = {};
             end
             return
         end
+        if type(slot) == 'string' and slot:match('^tab:') then   -- a bag's tab: how many spaces are free
+            w.tip_on = true
+            local bk = slot:sub(5)
+            local lines = {}
+            local function one(b2)
+                local f = bag_fill(w.target, b2)
+                if f then
+                    local free = f[2] - f[1]
+                    lines[#lines + 1] = cs(GOLD) .. (BAG_LABEL[b2] or b2) .. '\\cr' .. '  ' .. cs(fill_col(f)) .. ('%d/%d'):format(f[1], f[2]) .. '\\cr'
+                        .. '  ' .. cs(free == 0 and RED or GREEN) .. (free == 0 and 'full' or (free .. ' free')) .. '\\cr'
+                end
+            end
+            if bk == 'wardrobes' then for _, wd in ipairs(wd_of[w.target] or {}) do one(wd[1]) end
+            elseif bk == 'recycle' then lines[#lines + 1] = cs(GOLD) .. 'Recycle Bin' .. '\\cr' .. cs(GREY) .. '  what was dropped, until you zone' .. '\\cr'; one('recycle')
+            else one(bk) end
+            if #lines == 0 then lines[1] = cs(GREY) .. (BAG_LABEL[bk] or bk) .. ': not known yet' .. '\\cr' end
+            local z = sizes()
+            U.itip:font(st.font); U.itip:size(math.max(8, z.fs - 1))
+            U.itip:text(table.concat(lines, '\n'))
+            U.itip:bg_color(st.bg.red, st.bg.green, st.bg.blue); U.itip:bg_alpha(235)
+            U.itip:pos(w.mx + 18, w.my + 22)
+            return
+        end
         if slot == 'sort' then                          -- the Sort button: what it does
             w.tip_on = true
             local lines = {cs(GOLD) .. 'Sort (click twice)' .. '\\cr'}
@@ -4144,13 +4398,68 @@ local pv = {};
         for _, i2 in ipairs(w.items or {}) do if i2.slot == slot then it = i2 end end
         if not it then return end
         w.tip_on = true
-        local lines = {cs(GOLD) .. item_name(it.id) .. '\\cr'}
+        -- the full readout, as the game's item window has it: name and Rare/Ex, the description (stats included),
+        -- weapon type with DMG and Delay, level and jobs, Item Level, slot, stack, what an NPC pays, its Storage Slip
+        local r = item(it.id) or {}
+        local rex = rex_label(it.id)
+        local lines = {cs(GOLD) .. item_name(it.id) .. '\\cr' .. (rex and ('  ' .. cs(RED) .. rex .. '\\cr') or '')}
+        if r.en and r.enl and r.enl:lower() ~= r.en:lower() then lines[#lines + 1] = cs(GREY) .. r.enl .. '\\cr' end
         local d = item_desc(it.id)
         if d then
             for para in (d .. '\n'):gmatch('([^\n]*)\n') do
                 for _, l in ipairs(wrap(para, 44)) do lines[#lines + 1] = l end
             end
         end
+        local okr, RS = pcall(require, 'resources')
+        RS = okr and RS or {}
+        if r.damage or r.delay then
+            local sk = r.skill and RS.skills and RS.skills[r.skill]
+            lines[#lines + 1] = cs(TEAL) .. ('(%s)'):format(sk and sk.en or 'Weapon') .. '\\cr'
+                .. ((d and d:find('DMG:')) and '' or ((r.damage and ('  DMG:%d'):format(r.damage) or '') .. (r.delay and ('  Delay:%d'):format(r.delay) or '')))   -- (unless the description has them)
+        end
+        if r.level and r.level > 0 then
+            local jl, nj = {}, 0
+            if type(r.jobs) == 'table' then
+                for jid in pairs(r.jobs) do
+                    nj = nj + 1
+                    local jr = RS.jobs and RS.jobs[jid]
+                    if jr and jid > 0 then jl[#jl + 1] = {jid, jr.ens or jr.en} end
+                end
+            end
+            table.sort(jl, function(a, b) return a[1] < b[1] end)
+            local names = {}
+            for _, e in ipairs(jl) do names[#names + 1] = e[2] end
+            local jobs_txt = #names >= 22 and 'All Jobs' or table.concat(names, '/')
+            for k2, l in ipairs(wrap(('Lv.%d %s'):format(r.level, jobs_txt), 44)) do lines[#lines + 1] = (k2 == 1 and cs(TEAL) or cs(TEAL) .. '  ') .. l .. '\\cr' end
+        end
+        if r.item_level and r.item_level > 0 then
+            lines[#lines + 1] = cs(GOLD) .. ('<Item Level: %d>'):format(r.item_level) .. '\\cr'
+                .. (r.superior_level and r.superior_level > 0 and (cs(GREY) .. ('  Su%d'):format(r.superior_level) .. '\\cr') or '')
+        end
+        local extra = {}
+        if type(r.slots) == 'table' and next(r.slots) then
+            local sl = {}
+            for sid in pairs(r.slots) do local sr = RS.slots and RS.slots[sid]; if sr then sl[#sl + 1] = sr.en end end
+            table.sort(sl)
+            if #sl > 0 then extra[#extra + 1] = table.concat(sl, '/') end
+        end
+        if (r.stack or 1) > 1 then extra[#extra + 1] = ('Stack %d'):format(r.stack) end
+        local sp = sell_price(it.id)
+        if sp then extra[#extra + 1] = ('NPC ~%sg each'):format(comma(sp)) elseif has_flag(it.id, 'No NPC Sale') then extra[#extra + 1] = 'no NPC sale' end
+        if #extra > 0 then lines[#lines + 1] = cs(GREY) .. table.concat(extra, '   ') .. '\\cr' end
+        if type(r.slots) == 'table' and next(r.slots) and BAG_ID[ibag(it)] then   -- gear: its augments, asked from the owner once
+            local key = w.target .. ':' .. ibag(it) .. ':' .. it.slot .. ':' .. it.id
+            local al = aug_cache[key]
+            if al == nil and not demo then
+                aug_cache[key] = false
+                send(w.target, ('isp aug %s %s %s %d %d'):format(w.target, me, ibag(it), it.slot, it.id))
+            elseif type(al) == 'table' and #al > 0 then
+                lines[#lines + 1] = cs(GOLD) .. 'Augments:' .. '\\cr'
+                for _, a in ipairs(al) do for _, l in ipairs(wrap(a, 42)) do lines[#lines + 1] = '  ' .. cs(GREEN) .. l .. '\\cr' end end
+            end
+        end
+        local sn = slip_of(it.id)
+        if sn then lines[#lines + 1] = cs(TEAL) .. ('Goes on Storage Slip %02d'):format(sn) .. '\\cr' end
         local z = sizes()
         U.itip:font(st.font); U.itip:size(math.max(8, z.fs - 1))
         U.itip:text(table.concat(lines, '\n'))
@@ -4267,6 +4576,7 @@ local pv = {};
         n = math.max(1, math.min(n or it.count, it.count))
         fx_start(it, bk, n)
         if demo then set_status(true, 'Demo: nothing is moved.'); return pv.decorate() end
+        w.ask_id = it.id
         set_status(true, ('Asking %s to move %s x%d to the %s...'):format(shown_name(w.target), item_name(it.id), n, BAG_LABEL[bk]:lower()))
         send(w.target, ('isp m %s %s %s %d %d %d %s %d'):format(me, w.target, ibag(it), it.slot, it.id, it.count, bk, n))
         pv.decorate()
@@ -4280,9 +4590,820 @@ local pv = {};
     end
     pv.ask_takeout = ask_takeout
 
+    -- Store on Storage Slips (asked from the bag window). The owner needs a Porter Moogle within 6 yalms, as by hand.
+    -- The items come into the inventory from the Satchel, Sack, Case (and the Mog House bags where they can be
+    -- reached); porter.lua takes each slip out of its bag, trades it with its pieces (wardrobes too), and puts it back.
+    ------------------------------------------------------------ buying a Storage Slip, learned once by hand
+    -- The Porter Moogle sells slips through its menu; which answers buy which slip isn't known in advance. With
+    -- "learn" on, buy a slip by hand: the menu answers your game sends to the Porter Moogle are recorded, with the
+    -- slip that came. That slip can then be bought again the same way; with two different slips learned, the
+    -- answers that change with the slip's number are worked out, so any slip can be bought. Each character keeps
+    -- what it learned in data/slipbuy_<name>.lua, and every character reads all of them.
+    local SB = {learn = nil, rec = nil}
+    do
+    local function le(v, n) local t = {}; for i = 1, n do t[i] = string.char(v % 256); v = math.floor(v / 256) end; return table.concat(t) end
+    local function num(sd, at, n) local v = 0; for i = n, 1, -1 do v = v * 256 + (sd:byte(at + i) or 0) end; return v end
+    SB.le, SB.num = le, num
+    function SB.load()                                  -- every character's recordings: {slip = n, steps = {{option, auto}, ...}}
+        local all = {}
+        local dir = windower.addon_path .. 'data/'
+        local ok, files = pcall(windower.get_dir, dir)
+        for _, fname in ipairs(ok and files or {}) do
+            if fname:match('^slipbuy_.+%.lua$') then
+                local f = loadfile(dir .. fname)
+                local ok2, t = false, nil
+                if f then ok2, t = pcall(f) end
+                if ok2 and type(t) == 'table' then for _, r in ipairs(t) do if type(r) == 'table' and r.slip and r.steps then all[#all + 1] = r end end end
+            end
+        end
+        return all
+    end
+    function SB.save_mine(rec)                          -- adds one recording to this character's file
+        local mine = {}
+        local f0 = loadfile(windower.addon_path .. 'data/slipbuy_' .. me .. '.lua')
+        if f0 then local ok, t = pcall(f0); if ok and type(t) == 'table' then mine = t end end
+        for i = #mine, 1, -1 do if mine[i].slip == rec.slip then table.remove(mine, i) end end
+        mine[#mine + 1] = rec
+        local out = {'return {'}
+        for _, r in ipairs(mine) do
+            local st2 = {}
+            for _, sp in ipairs(r.steps) do st2[#st2 + 1] = ('{%d, %d}'):format(sp[1], sp[2]) end
+            out[#out + 1] = ('  {slip = %d, steps = {%s}},'):format(r.slip, table.concat(st2, ', '))
+        end
+        out[#out + 1] = '}'
+        local tmp = windower.addon_path .. 'data/slipbuy_' .. me .. '.lua.tmp'
+        local f = io.open(tmp, 'w')
+        if not f then return end
+        f:write(table.concat(out, '\n') .. '\n'); f:close()
+        os.remove(windower.addon_path .. 'data/slipbuy_' .. me .. '.lua')
+        os.rename(tmp, windower.addon_path .. 'data/slipbuy_' .. me .. '.lua')
+    end
+    -- Learned from buying Storage Slip 30 by hand (Dec 17 2026): the Porter Moogle takes one answer, the slip's
+    -- number less one times 16, plus 1 (slip 30: 29 * 16 + 1 = 465). So every slip is known without learning;
+    -- a recording in data/slipbuy_<name>.lua still comes first, and a wrong slip stops all buying.
+    local function built_in(n) return {{(n - 1) * 16 + 1, 0}} end
+    function SB.recipe(n)                               -- the answers that buy slip n
+        local all = SB.load()
+        for _, r in ipairs(all) do if r.slip == n then return r.steps end end
+        if n >= 1 and n <= 40 then return built_in(n) end
+        for i = 1, #all do                              -- two different slips with the same steps: answers = a * slip + b
+            for k = i + 1, #all do
+                local a1, a2 = all[i], all[k]
+                if a1.slip ~= a2.slip and #a1.steps == #a2.steps then
+                    local out, good = {}, true
+                    for s2 = 1, #a1.steps do
+                        local v1, v2 = a1.steps[s2][1], a2.steps[s2][1]
+                        if a1.steps[s2][2] ~= a2.steps[s2][2] then good = false; break end
+                        local d = (v2 - v1) / (a2.slip - a1.slip)
+                        if d ~= math.floor(d) then good = false; break end
+                        local v = v1 + d * (n - a1.slip)
+                        if v < 0 then good = false; break end
+                        out[s2] = {v, a1.steps[s2][2]}
+                    end
+                    if good then return out end
+                end
+            end
+        end
+        return nil
+    end
+    function SB.known()                                 -- for messages: which slips, and whether any can be bought
+        local all, nums = SB.load(), {}
+        for _, r in ipairs(all) do nums[#nums + 1] = ('%02d'):format(r.slip) end
+        table.sort(nums)
+        local any = false
+        for i = 1, #all do for k = i + 1, #all do if all[i].slip ~= all[k].slip and #all[i].steps == #all[k].steps then any = true end end end
+        return nums, any
+    end
+    local function porter_near()
+        local m = windower.ffxi.get_mob_by_name('Porter Moogle')
+        return m and m.valid_target ~= false and m.distance and math.sqrt(m.distance) <= 6 and m or nil
+    end
+    SB.porter_near = porter_near
+    -- recording: the Porter Moogle's menu opening, every answer your game sends it, and the slip that arrives
+    local function slips_held()
+        local P = slips()
+        local have = {}
+        if not P then return have end
+        for n in pairs(P.scan().slips) do have[n] = true end
+        return have
+    end
+    windower.register_event('incoming chunk', function(id, data)
+        if not SB.learn or SB.buying then return end
+        if os.clock() > SB.learn.till then SB.learn, SB.rec = nil, nil; windower.add_to_chat(167, '[InvSpacePlus] Slip learning timed out (nothing was bought).'); return end
+        if id == 0x034 or id == 0x032 then
+            local npc = num(data, 0x04, 4)
+            local m = windower.ffxi.get_mob_by_id and windower.ffxi.get_mob_by_id(npc)
+            if m and m.name == 'Porter Moogle' then SB.rec = {steps = {}, before = slips_held(), npc = npc} end
+        end
+    end)
+    windower.register_event('outgoing chunk', function(id, data, modified, injected)
+        if id == 0x05B and not injected and SB.learn and SB.rec and not SB.buying then
+            SB.rec.steps[#SB.rec.steps + 1] = {num(data, 0x08, 4), num(data, 0x0E, 2)}
+            SB.rec.last = os.clock()
+        end
+    end)
+    function SB.tick()                                  -- a new slip after the recorded answers: learned
+        local r = SB.rec
+        if not (SB.learn and r and r.last) or os.clock() - r.last < 0.8 then return end
+        local now_have = slips_held()
+        for n in pairs(now_have) do
+            if not r.before[n] then
+                SB.save_mine({slip = n, steps = r.steps})
+                local nums, any = SB.known()
+                SB.learn, SB.rec = nil, nil
+                local msg = ('Learned how to buy Storage Slip %02d (%d answers to the Porter Moogle). Known: %s.%s'):format(n, #r.steps,
+                    table.concat(nums, ', '), any and ' Any slip can be bought now.' or ' Buy one more, different slip with learning on and any slip can be bought.')
+                windower.add_to_chat(207, '[InvSpacePlus] ' .. msg)
+                if SB.learn_to then reply(SB.learn_to, true, msg) end
+                return
+            end
+        end
+        if os.clock() - r.last > 15 then r.last = nil end  -- answered, but no slip came (backed out): wait for the next try
+    end
+    end
+
+    local slip_job = nil
+    local function slip_reach(no_wardrobes)             -- every bag the pieces can be brought from, where this character stands
+        local here = mh_here()
+        local from = {BAG_ID.satchel, BAG_ID.sack, BAG_ID.case}
+        for _, bk in ipairs({'safe', 'safe2', 'storage', 'locker'}) do if here[bk] then from[#from + 1] = BAG_ID[bk] end end
+        if not no_wardrobes then for _, wd in ipairs(my_wardrobes()) do from[#from + 1] = BAG_ID[wd[1]] end end
+        return from
+    end
+    -- what's on this character's Storage Slips (the slips it has, wherever they are): one message per slip,
+    -- 60 ids a part. A bit set in the slip's extdata is a piece on it (Windower's slips library numbers them the same).
+    local function slip_bit(ext, bit0) return math.floor((ext:byte(math.floor(bit0 / 8) + 1) or 0) / 2 ^ (bit0 % 8)) % 2 == 1 end
+    local function handle_sliplist(to, req)
+        local P = slips()
+        if not P then return send(to, ('isp slh %s %s %s -'):format(to, me, req)) end
+        local scan = P.scan()
+        local have = {}
+        for n, q in pairs(scan.slips) do have[#have + 1] = n end
+        table.sort(have)
+        local head = {}
+        for _, n in ipairs(have) do
+            local bname = 'inventory'
+            for bk, id in pairs(BAG_ID) do if id == scan.slips[n][1] then bname = bk end end
+            head[#head + 1] = n .. ':' .. bname
+        end
+        send(to, ('isp slh %s %s %s %s'):format(to, me, req, #head > 0 and table.concat(head, ',') or '-'))
+        for _, n in ipairs(have) do
+            local ext, items, ids = scan.slips[n][3] or '', P.slips[n].items, {}
+            for i = 0, #items - 1 do if items[i + 1] ~= 0 and slip_bit(ext, i) then ids[#ids + 1] = items[i + 1] end end
+            local parts = math.max(1, math.ceil(#ids / 60))
+            for p2 = 1, parts do
+                local chunk = {}
+                for i = (p2 - 1) * 60 + 1, math.min(#ids, p2 * 60) do chunk[#chunk + 1] = ids[i] end
+                send(to, ('isp slr %s %s %s %d %d %d %d %s'):format(to, me, req, n, #items, p2, parts, #chunk > 0 and table.concat(chunk, ',') or '-'))
+            end
+        end
+    end
+    -- ids: the item ids to store. from: the bag ids to bring them from (nil: every bag that can be reached).
+    -- The window that asked gets a list of what will be tried (isp sp ... plan), then each piece as it goes on its
+    -- slip (ok), what couldn't (no) or went back to its bag (back), and the end; it can ask to stop (isp sx).
+    local function handle_slipstore(to, ids, from, label)
+        local P = slips()
+        if not P then return reply(to, false, 'Storage Slips: porter.lua is missing from the addon folder.') end
+        if busy or slip_job then return reply(to, false, 'Still busy with the last request.') end
+        if not P.npc() then return reply(to, false, 'No Porter Moogle within 6 yalms of ' .. me .. '.') end
+        local set, n, prot = {}, 0, {}
+        for _, id in ipairs(ids) do
+            if P.at[id] and not set[id] then
+                if listed(st.protect, id) then prot[#prot + 1] = id else set[id] = true; n = n + 1 end
+            end
+        end
+        if n == 0 then
+            if #prot == 1 then return reply(to, false, item_name(prot[1]) .. ' is protected: it won\'t go on a Storage Slip.') end
+            if #prot > 1 then return reply(to, false, ('Those are protected (%d): they won\'t go on a Storage Slip.'):format(#prot)) end
+            return reply(to, false, (label and ('Nothing in the ' .. label .. ' goes on a Storage Slip.')) or 'None of those go on a Storage Slip.')
+        end
+        from = from or slip_reach()
+        -- what will be tried: one of each piece that isn't on its slip already, in the inventory or the bags it comes from
+        local scan, plan, seen = P.scan(), {}, {}
+        for _, b in ipairs({0, unpack(from)}) do
+            for _, it in ipairs(windower.ffxi.get_items(b) or {}) do
+                if type(it) == 'table' and set[it.id] and it.status == 0 and not seen[it.id] and not P.stored(scan, it.id) then
+                    seen[it.id] = true; plan[#plan + 1] = it.id
+                end
+            end
+        end
+        if #plan == 0 then return reply(to, false, 'Everything there is on its Storage Slip already.') end
+        local parts = math.ceil(#plan / 60)
+        for p2 = 1, parts do
+            local chunk = {}
+            for k2 = (p2 - 1) * 60 + 1, math.min(#plan, p2 * 60) do chunk[#chunk + 1] = plan[k2] end
+            send(to, ('isp sp %s %s plan %d %d %s'):format(to, me, p2, parts, table.concat(chunk, ',')))
+        end
+        busy = true
+        local job = {to = to, set = set, plan = plan, came = {}, stored = {}, slip_bag = pv.slip_bag_req}
+        pv.slip_bag_req = nil
+        local function tell(what, id) send(to, ('isp sp %s %s %s %s'):format(to, me, what, id or '-')) end
+        job.tell = tell
+        local function note(what, name, all, id) if what == 'store' and id then job.stored[id] = true; tell('ok', id) end end
+        P.say = function(t) tell('now', t) end           -- porter.lua tells each step (slip out, trade, slip back)
+        job.co = coroutine.create(function()
+            -- a slip that's needed and not held: bought first, when it's known how (and there's gil and room)
+            -- a full inventory: some things that don't go on a slip are moved out for now (back at the end)
+            do
+                local want = 8
+                if P.space(0) < want then
+                    local dest = {BAG_ID.sack, BAG_ID.satchel, BAG_ID.case}
+                    for bk, ok in pairs(mh_here()) do if ok and BAG_ID[bk] then dest[#dest + 1] = BAG_ID[bk] end end
+                    local inv = windower.ffxi.get_items(0) or {}
+                    local slots = {}
+                    for s2, it in pairs(inv) do
+                        if type(s2) == 'number' and type(it) == 'table' and (it.id or 0) > 0 and it.status == 0
+                            and not set[it.id] and not P.slip_no[it.id] then slots[#slots + 1] = s2 end
+                    end
+                    table.sort(slots, function(a, b2) return a > b2 end)   -- the last ones in the inventory first
+                    job.parked = {}
+                    for _, s2 in ipairs(slots) do
+                        if P.space(0) >= want then break end
+                        local to2
+                        for _, b in ipairs(dest) do if P.space(b) > 0 then to2 = b; break end end
+                        if not to2 then break end
+                        local it = windower.ffxi.get_items(0, s2)
+                        if it and (it.id or 0) > 0 and it.status == 0 then
+                            tell('now', ('Making room: %s to the %s for now'):format(item_name(it.id), (BAG_LABEL[(function() for bk, bid in pairs(BAG_ID) do if bid == to2 then return bk end end end)()] or 'bag'):lower()))
+                            windower.ffxi.put_item(to2, s2, it.count or 1)
+                            P.wait(function() local x = windower.ffxi.get_items(0, s2); return not x or x.id ~= it.id end, 4)
+                            job.parked[#job.parked + 1] = {id = it.id, n = it.count or 1, b = to2}
+                            P.step(0.3)
+                        end
+                    end
+                end
+            end
+            local held = P.scan().slips
+            local need = {}
+            for _, id in ipairs(plan) do local sn = P.at[id] and P.at[id][1]; if sn and not held[sn] then need[sn] = true end end
+            for sn in pairs(need) do
+                local steps = SB.recipe(sn)
+                local gil = (windower.ffxi.get_items() or {}).gil or 0
+                if steps and gil >= 1000 and P.space(0) >= 2 then
+                    tell('now', ('Buying Storage Slip %02d (1,000 gil)'):format(sn))
+                    local ok = SB.buy(sn, steps, function(secs) P.pause(secs) end, function(c, secs) return P.wait(c, secs) end)
+                    if ok then job.bought = (job.bought or 0) + 1 else job.buyfail = sn end
+                    P.step(0.5)
+                    local to2, tk2 = pv.slip_target(job)
+                    if ok and to2 and to2 ~= 0 and P.space(to2) > 0 then   -- straight to where slips go: the room stays for the next one
+                        local _, at2 = P.find(P.slips[sn].id, {0}, true)
+                        if at2 then
+                            tell('now', ('Putting Storage Slip %02d in the %s'):format(sn, (BAG_LABEL[tk2] or tk2):lower()))
+                            windower.ffxi.put_item(to2, at2, 1)
+                            P.wait(function() return not P.find(P.slips[sn].id, {0}) end, 4)
+                            P.step(0.3)
+                        end
+                    end
+                end
+            end
+            -- rounds until it's all stored: bring over what fits (one slot stays free for a slip), one slip's
+            -- pieces after another, trade them in sevens, again with what's left
+            local total, last_why, refused, left = 0, {}, {}, 0
+            for _ = 1, 40 do
+                local scan2, cand, have = P.scan(), {}, {}
+                for _, it in ipairs(windower.ffxi.get_items(0) or {}) do if type(it) == 'table' and (it.id or 0) > 0 then have[it.id] = true end end
+                for _, b in ipairs(from) do
+                    for at, it in ipairs(windower.ffxi.get_items(b) or {}) do
+                        if type(it) == 'table' and set[it.id] and it.status == 0 and not refused[it.id] and not have[it.id]
+                            and not P.stored(scan2, it.id) then
+                            have[it.id] = true
+                            cand[#cand + 1] = {b = b, slot = it.slot or at, id = it.id, n = it.count or 1, sn = P.at[it.id][1]}
+                        end
+                    end
+                end
+                table.sort(cand, function(a, b2) if a.sn ~= b2.sn then return a.sn < b2.sn end; if a.b ~= b2.b then return a.b < b2.b end; return a.slot < b2.slot end)
+                local pulled = 0
+                for _, c in ipairs(cand) do
+                    if P.space(0) <= 1 then break end
+                    tell('now', ('Bringing %s from the %s'):format(item_name(c.id), (BAG_LABEL[(function() for bk, bid in pairs(BAG_ID) do if bid == c.b then return bk end end end)()] or 'bag'):lower()))
+                    windower.ffxi.get_item(c.b, c.slot, c.n)
+                    P.wait(function()                   -- until its slot in that bag is empty
+                        local x = (windower.ffxi.get_items(c.b) or {})[c.slot]
+                        return not (type(x) == 'table' and x.id == c.id)
+                    end, 4)
+                    pulled = pulled + 1
+                    job.came[c.id] = c.b
+                    P.step(0.3)
+                end
+                left = #cand - pulled
+                local stored, _, why = P.work(set, {}, {wardrobes = false, keep = 0}, note)
+                stored = stored or 0
+                total, last_why = total + stored, why or {}
+                for id in pairs(P.bad or {}) do refused[id] = true end
+                if left == 0 or stored == 0 then break end   -- all of it, or nothing more goes (no room)
+            end
+            job.total, job.why, job.refused, job.left = total, last_why, refused, left
+        end)
+        slip_job = job
+    end
+    local function slip_put_back(job)                   -- brought over but not on a slip: back to the bag it came from
+        local P = SLIP
+        for id, b in pairs(job.came) do
+            if not job.stored[id] then
+                local _, at, it = P.find(id, {0}, true)
+                if at and P.space(b) > 0 then
+                    job.tell('now', ('Putting %s back'):format(item_name(id)))
+                    windower.ffxi.put_item(b, at, it.count or 1)
+                    P.wait(function() return not P.find(id, {0}) end, 4)
+                    P.step(0.3)
+                    job.tell('back', id)
+                end
+            end
+        end
+    end
+    local function slip_target(job)                     -- where slips go when a store job ends (the asking window's slip_bag)
+        local bk = (job and job.slip_bag) or st.slip_bag or 'sack'
+        if bk == 'off' then return nil end
+        local b = BAG_ID[bk]
+        if not b then return BAG_ID.sack, 'sack' end
+        if MH_BAG[bk] and not mh_here()[bk] then return nil end   -- a Mog House bag out of reach: left where they are
+        return b, bk
+    end
+    pv.slip_target = slip_target
+    local function slips_to_sack(job)                   -- when it's done: every Storage Slip it can reach goes in the chosen bag
+        local P = SLIP
+        if not P.slip_no then return end
+        local to, tk = slip_target(job)
+        if not to then return end
+        local label = (BAG_LABEL[tk] or tk):lower()
+        local from = {0, BAG_ID.satchel, BAG_ID.sack, BAG_ID.case}
+        for bk, ok in pairs(mh_here()) do if ok and BAG_ID[bk] then from[#from + 1] = BAG_ID[bk] end end
+        for _, b in ipairs(from) do
+            if b ~= to then
+                for at, it in ipairs(windower.ffxi.get_items(b) or {}) do
+                    local sn = type(it) == 'table' and P.slip_no[it.id or 0]
+                    if sn and it.status == 0 then
+                        if P.space(to) < 1 then job.sack_full = label; return end
+                        job.tell('now', ('Putting Storage Slip %02d in the %s'):format(sn, label))
+                        local slot, id = it.slot or at, it.id
+                        if b ~= 0 then                   -- through the inventory, the way the game moves it
+                            if to ~= 0 and P.space(0) < 1 then job.sack_full = 'inv'; return end
+                            windower.ffxi.get_item(b, slot, 1)
+                            P.wait(function() return P.find(id, {0}) end, 4)
+                            P.step(0.3)
+                            local _, a2 = P.find(id, {0}, true)
+                            slot = a2
+                        end
+                        if slot and to ~= 0 then
+                            windower.ffxi.put_item(to, slot, 1)
+                            P.wait(function() return not P.find(id, {0}) end, 4)
+                            P.step(0.3)
+                        end
+                    end
+                end
+            end
+        end
+    end
+    local function slip_unpark(job)                     -- what was moved out to make room: back in the inventory
+        local P = SLIP
+        for _, e in ipairs(job.parked or {}) do
+            if P.space(0) < 1 then job.unparked_left = true; return end
+            for at, it in pairs(windower.ffxi.get_items(e.b) or {}) do
+                if type(at) == 'number' and type(it) == 'table' and it.id == e.id and (it.count or 1) == e.n and it.status == 0 then
+                    job.tell('now', ('Putting %s back in the inventory'):format(item_name(e.id)))
+                    windower.ffxi.get_item(e.b, at, e.n)
+                    P.wait(function() local x = windower.ffxi.get_items(e.b, at); return not x or x.id ~= e.id end, 4)
+                    P.step(0.3)
+                    break
+                end
+            end
+        end
+    end
+    -- buy slip n with the learned answers: talk to the Porter Moogle, answer as recorded, wait for the slip
+    function SB.buy(n, steps, pause, wait)
+        local npc = SB.porter_near()
+        if not npc or SB.off then return false end
+        local P0 = slips()
+        local before = {}
+        for k in pairs(P0 and P0.scan().slips or {}) do before[k] = true end
+        SB.buying, SB.ev = true, nil
+        local function hook(id, data)
+            if (id == 0x034 or id == 0x032) and SB.buying and SB.num(data, 0x04, 4) == npc.id then
+                local e = {npc = npc.id}
+                if id == 0x034 then e.idx, e.zone, e.mid = SB.num(data, 0x28, 2), SB.num(data, 0x2A, 2), SB.num(data, 0x2C, 2)
+                else e.idx, e.zone, e.mid = SB.num(data, 0x08, 2), SB.num(data, 0x0A, 2), SB.num(data, 0x0C, 2) end
+                SB.ev = e
+                return true                             -- kept from the game: no menu on screen while the addon answers
+            end
+        end
+        SB.hook = hook
+        packets.inject(packets.new('outgoing', 0x01A, {['Target'] = npc.id, ['Target Index'] = npc.index, ['Category'] = 0, ['Param'] = 0}))
+        local got = wait(function() return SB.ev end, 5)
+        local ok = false
+        if got then
+            local e = SB.ev
+            for _, sp in ipairs(steps) do
+                pause(0.6)
+                windower.packets.inject_outgoing(0x05B, SB.le(0, 4) .. SB.le(e.npc, 4) .. SB.le(sp[1], 4) .. SB.le(e.idx, 2) .. SB.le(sp[2], 2) .. SB.le(e.zone, 2) .. SB.le(e.mid, 2))
+            end
+            ok = wait(function()
+                local P = slips()
+                return P and P.scan().slips[n] ~= nil
+            end, 6) and true or false
+            if not ok then                              -- nothing came: end the talk so the character isn't left in it
+                windower.packets.inject_outgoing(0x05B, SB.le(0, 4) .. SB.le(e.npc, 4) .. SB.le(0x40000000, 4) .. SB.le(e.idx, 2) .. SB.le(0, 2) .. SB.le(e.zone, 2) .. SB.le(e.mid, 2))
+                pause(1)
+            end
+            if not ok then                              -- another slip came instead: the menu isn't what was learned; no more buying
+                local P = slips()
+                for k in pairs(P and P.scan().slips or {}) do
+                    if not before[k] then
+                        SB.off = true
+                        windower.add_to_chat(167, ('[InvSpacePlus] Bought Storage Slip %02d instead of %02d: the Porter Moogle\'s menu differs from what was learned. No more slips are bought until you reload.'):format(k, n))
+                    end
+                end
+            end
+        end
+        SB.buying, SB.hook = false, nil
+        return ok
+    end
+    windower.register_event('incoming chunk', function(id, data) if SB.hook then return SB.hook(id, data) end end)
+    function pv.sb_tick() SB.tick() end
+    function pv.sb_learn(to)                            -- learning on: buy a slip by hand within 3 minutes
+        if not SB.porter_near() then return reply(to, false, 'No Porter Moogle within 6 yalms of ' .. me .. ': stand by one, then turn learning on.') end
+        SB.learn, SB.rec, SB.learn_to = {till = os.clock() + 180}, nil, to
+        reply(to, true, 'Learning: buy a Storage Slip from the Porter Moogle by hand now (within 3 minutes) and I\'ll remember how.')
+    end
+
+    function pv.slip_stop(from)                         -- the Stop button: after the step it's on
+        if slip_job and SLIP then SLIP.halt = 'Stopped' .. (from and (' by ' .. from) or '') .. '.' end
+    end
+    function pv.slip_tick()                             -- each frame while it works
+        if busy or slip_job then alert_hush = os.clock() + 3 end   -- (no "full" sound while it moves things: busy covers moves,
+        local j = slip_job                                          --  gathers, drops and selling too)
+        if not j then return end
+        local P = SLIP
+        if not j.tidying then
+            local ok, e = coroutine.resume(j.co)
+            if not ok then                              -- stopped (or a problem): the slip back in its bag first
+                j.err = type(e) == 'table' and e.say or tostring(e)
+            elseif coroutine.status(j.co) ~= 'dead' then return end
+            j.tidying = true                            -- then what came over goes back
+            j.co = coroutine.create(function()
+                if j.err then pcall(P.tidy) end
+                pcall(slip_put_back, j)
+                pcall(slips_to_sack, j)
+                pcall(slip_unpark, j)
+            end)
+            return
+        end
+        local ok = coroutine.resume(j.co)
+        if ok and coroutine.status(j.co) ~= 'dead' then return end
+        slip_job, busy = nil, false
+        P.say = nil
+        if j.err then                                   -- stopped mid-trade: what the moogle took anyway is on its slip
+            local scan = P.scan()
+            for _, id in ipairs(j.plan) do if not j.stored[id] and P.stored(scan, id) then j.stored[id] = true; j.tell('ok', id) end end
+        end
+        local nums, seen, got = {}, {}, 0
+        for id in pairs(j.stored) do
+            got = got + 1
+            local sn = P.at[id] and P.at[id][1]
+            if sn and not seen[sn] then seen[sn] = true; nums[#nums + 1] = sn end
+        end
+        for _, id in ipairs(j.plan) do if not j.stored[id] then j.tell('no', id) end end
+        j.tell('end')
+        table.sort(nums)
+        for k2, sn in ipairs(nums) do nums[k2] = ('%02d'):format(sn) end
+        local text = got > 0 and ('Stored %d on Storage Slip%s %s.'):format(got, #nums > 1 and 's' or '', table.concat(nums, ', '))
+            or 'Nothing was stored.'
+        local why, more = j.why or {}, {}
+        if j.err then more[#more + 1] = j.err:gsub('%.$', '') .. '; what came over went back' end
+        if j.unparked_left then more[#more + 1] = 'some things moved out to make room stayed out (the inventory filled up)' end
+        if j.sack_full then more[#more + 1] = j.sack_full == 'inv' and 'some slips stayed put (no inventory space to pass them through)' or ('the ' .. j.sack_full .. ' is full, so some slips stayed where they were') end
+        if why.worn then more[#more + 1] = why.worn .. ' being worn' end
+        local buy = {}
+        for sn, w2 in pairs(why.slip or {}) do
+            if w2 == 'not found' then buy[#buy + 1] = ('%02d'):format(sn) else more[#more + 1] = ('slip %02d %s'):format(sn, w2) end
+        end
+        table.sort(buy)
+        if #buy > 0 then more[#more + 1] = ('no Storage Slip %s yet: buy %s from the Porter Moogle (1,000 gil each) and run it again%s'):format(
+            table.concat(buy, ', '), #buy == 1 and 'it' or 'them', '') end
+        if (j.bought or 0) > 0 then more[#more + 1] = ('bought %d slip%s first'):format(j.bought, j.bought > 1 and 's' or '') end
+        local rn = {}
+        for id in pairs(j.refused or {}) do rn[#rn + 1] = P.name[id] or item_name(id) end
+        if #rn > 0 then more[#more + 1] = 'the moogle wouldn\'t take ' .. table.concat(rn, ', ') end
+        if (j.left or 0) > 0 then more[#more + 1] = j.left .. ' left: no room in the inventory' end
+        if #more > 0 then text = text .. ' (' .. table.concat(more, '; ') .. ')' end
+        reply(j.to, got > 0, text)
+    end
+
+    do ---------------------------------------------------------- selling to an NPC (asked from the bag window)
+    -- As SellNPC (Ivaar) does: the sale goes while that character has a shop window open. With none open, it talks
+    -- to the shop NPC itself, as you would: the NPC targeted, else the nearest within 6 yalms. If that NPC opens
+    -- a menu instead of a shop, the menu is closed and it says so. Items in the Satchel, Sack or Case come into the
+    -- inventory first. In Adoulin it puts on the Alliance Shirt +1 first (if it's there), the old body piece after.
+    local function can_sell(id) return not has_flag(id, 'No NPC Sale') end
+    local sell_job, shop_at = nil, -999
+    local ADOULIN = {[256] = true, [257] = true}
+    windower.register_event('incoming chunk', function(id, data)
+        if id == 0x03C then shop_at = os.clock(); if sell_job then sell_job.shop = true end
+        elseif id == 0x00B and sell_job then sell_job.halt = 'You zoned.'
+        elseif (id == 0x032 or id == 0x034) and sell_job and sell_job.talked and not sell_job.shop then
+            sell_job.event = {id = id, data = data}     -- a menu, not a shop: closed again below
+        end
+    end)
+    local function le(v, n) local t = {}; for i = 1, n do t[i] = string.char(v % 256); v = math.floor(v / 256) end; return table.concat(t) end
+    local function num(sd, at, n) local v = 0; for i = n, 1, -1 do v = v * 256 + (sd:byte(at + i) or 0) end; return v end
+    local function shop_npc()                           -- the NPC targeted, else the nearest one within 6 yalms
+        local t = windower.ffxi.get_mob_by_target('t')
+        if t and t.is_npc and t.spawn_type ~= 16 and t.valid_target ~= false and t.distance and math.sqrt(t.distance) <= 6 then return t end
+        local best, bd = nil, 36
+        for idx in pairs(windower.ffxi.get_mob_list() or {}) do
+            local m = windower.ffxi.get_mob_by_index(idx)
+            if m and m.is_npc and m.valid_target ~= false and m.distance and m.distance < bd and m.spawn_type ~= 16 and (m.hpp or 100) > 0 then   -- (16: monsters)
+                best, bd = m, m.distance
+            end
+        end
+        return best
+    end
+    local function cwait(job, cond, secs)               -- inside the job: until cond() or the time is up
+        local till = os.clock() + secs
+        while true do
+            if job.halt then error({say = job.halt}, 0) end
+            local v = cond()
+            if v then return v end
+            if os.clock() > till then return nil end
+            coroutine.yield()
+        end
+    end
+    local function cpause(job, secs) cwait(job, function() return false end, secs) end
+    local function handle_sell(to, spec)
+        if busy or slip_job or sell_job then return reply(to, false, 'Still busy with the last request.') end
+        local list, seen, prot = {}, {}, {}
+        for bk, slot, id, n in spec:gmatch('(%w+):(%d+):(%d+):(%d+)') do
+            slot, id = tonumber(slot), tonumber(id)
+            local key = bk .. ':' .. slot
+            local it = BAG_ID[bk] and windower.ffxi.get_items(BAG_ID[bk], slot)
+            if not seen[key] and it and it.id == id and it.status == 0 and can_sell(id) then
+                seen[key] = true
+                if listed(st.protect, id) then prot[#prot + 1] = id
+                else list[#list + 1] = {b = BAG_ID[bk], slot = slot, id = id, n = it.count or 1} end
+            end
+        end
+        if #list == 0 then
+            if #prot == 1 then return reply(to, false, item_name(prot[1]) .. ' is protected: it won\'t be sold.') end
+            if #prot > 1 then return reply(to, false, ('Those are protected (%d): they won\'t be sold.'):format(#prot)) end
+            return reply(to, false, 'None of those can be sold to an NPC.')
+        end
+        local ids = {}
+        for _, e in ipairs(list) do ids[#ids + 1] = e.id end
+        local parts = math.ceil(#ids / 60)
+        for p2 = 1, parts do
+            local chunk = {}
+            for k2 = (p2 - 1) * 60 + 1, math.min(#ids, p2 * 60) do chunk[#chunk + 1] = ids[k2] end
+            send(to, ('isp sp %s %s plan %d %d %s sell'):format(to, me, p2, parts, table.concat(chunk, ',')))
+        end
+        busy = true
+        local job = {to = to, list = list, sold = {}, shop = os.clock() - shop_at < 20, gil = 0}
+        local function tell(what, id) send(to, ('isp sp %s %s %s %s'):format(to, me, what, id or '-')) end
+        job.tell = tell
+        job.co = coroutine.create(function()
+            local info = windower.ffxi.get_info() or {}
+            if ADOULIN[info.zone] then                  -- the Alliance Shirt +1 on for the sale, the old body piece back after
+                local eq = (windower.ffxi.get_items() or {}).equipment or {}
+                local cur = eq.body and eq.body > 0 and windower.ffxi.get_items(eq.body_bag or 0, eq.body)
+                job.body = cur and cur.id and item(cur.id) and item(cur.id).en
+                if job.body ~= 'Alliance Shirt +1' then
+                    tell('now', 'Putting on the Alliance Shirt +1')
+                    windower.send_command('input /equip body "Alliance Shirt +1"')
+                    cpause(job, 1.2)
+                else job.body = nil end
+            end
+            if not job.shop then                        -- no shop open: talk to the shop's NPC
+                local npc = shop_npc()
+                if not npc then error({say = 'No NPC within 6 yalms of ' .. me .. ' (target the shop\'s NPC and try again).'}, 0) end
+                job.talked = true
+                tell('now', 'Talking to ' .. (npc.name or 'the NPC'))
+                packets.inject(packets.new('outgoing', 0x01A, {['Target'] = npc.id, ['Target Index'] = npc.index, ['Category'] = 0, ['Param'] = 0}))
+                local got = cwait(job, function() return job.shop or job.event end, 5)
+                if job.event and not job.shop then      -- a menu instead: closed, as Escape would
+                    local e, d = job.event, job.event.data
+                    local npcid = num(d, 0x04, 4)
+                    local idx, zone, mid
+                    if e.id == 0x034 then idx, zone, mid = num(d, 0x28, 2), num(d, 0x2A, 2), num(d, 0x2C, 2)
+                    else idx, zone, mid = num(d, 0x08, 2), num(d, 0x0A, 2), num(d, 0x0C, 2) end
+                    windower.packets.inject_outgoing(0x05B, le(0, 4) .. le(npcid, 4) .. le(0x40000000, 4) .. le(idx, 2) .. le(0, 2) .. le(zone, 2) .. le(mid, 2))
+                    error({say = (npc.name or 'That NPC') .. ' opened a menu, not a shop (menu closed). Target a shop\'s NPC and try again.'}, 0)
+                end
+                if not got then error({say = (npc.name or 'That NPC') .. ' didn\'t open a shop. Target a shop\'s NPC and try again.'}, 0) end
+            end
+            cpause(job, 0.5)
+            local function one(e)
+                local slot = e.slot
+                if e.b ~= 0 then                        -- into the inventory first
+                    local inv = windower.ffxi.get_bag_info(0)
+                    if not inv or inv.max - inv.count < 1 then return tell('no', e.id) end
+                    tell('now', ('Bringing %s into the inventory'):format(item_name(e.id)))
+                    windower.ffxi.get_item(e.b, e.slot, e.n)
+                    slot = cwait(job, function()
+                        for s2, it in ipairs(windower.ffxi.get_items(0) or {}) do
+                            if type(it) == 'table' and it.id == e.id and it.status == 0 and not job.sold[s2] and (it.count or 1) == e.n then return s2 end
+                        end
+                    end, 4)
+                    if not slot then return tell('no', e.id) end
+                    cpause(job, 0.25)
+                end
+                do
+                    local it = windower.ffxi.get_items(0, slot)
+                    if not it or it.id ~= e.id or it.status ~= 0 then return tell('no', e.id) end
+                    local n = it.count or 1
+                    tell('now', ('Selling %s%s'):format(item_name(e.id), n > 1 and (' x' .. n) or ''))
+                    windower.packets.inject_outgoing(0x084, string.char(0x84, 0x06, 0, 0, n % 256, math.floor(n / 256) % 256, 0, 0,
+                        e.id % 256, math.floor(e.id / 256) % 256, slot, 0))
+                    windower.packets.inject_outgoing(0x085, string.char(0x85, 0x04, 0, 0, 1, 0, 0, 0))
+                    local gone = cwait(job, function()
+                        local x = windower.ffxi.get_items(0, slot)
+                        return not x or x.id ~= e.id
+                    end, 3)
+                    if gone then
+                        job.sold[slot] = true
+                        job.gil = job.gil + (sell_price(e.id) or 0) * n
+                        tell('ok', e.id)
+                    else tell('no', e.id) end
+                    cpause(job, 0.3)
+                end
+            end
+            for _, e in ipairs(job.list) do if not (job.skip and job.skip[e.id]) then one(e) end end
+        end)
+        sell_job = job
+    end
+    function pv.sell_tick()
+        local j = sell_job
+        if not j then return end
+        local ok, e = coroutine.resume(j.co)
+        if ok and coroutine.status(j.co) ~= 'dead' then return end
+        if not ok then j.err = type(e) == 'table' and e.say or tostring(e) end
+        if j.body then windower.send_command(('input /equip body "%s"'):format(j.body)) end
+        sell_job, busy = nil, false
+        local n = 0
+        for _ in pairs(j.sold) do n = n + 1 end
+        j.tell('end')
+        reply(j.to, n > 0, n > 0 and ('Sold %d to the NPC (~%sg).%s'):format(n, comma(j.gil), j.err and (' ' .. j.err) or '')
+            or ('Nothing was sold.' .. (j.err and (' ' .. j.err) or '')))
+    end
+    function pv.job_drop(id)                            -- the viewer took it off the list: left alone
+        if slip_job and slip_job.set then slip_job.set[id] = nil; slip_job.off = slip_job.off or {}; slip_job.off[id] = true end
+        if sell_job then sell_job.skip = sell_job.skip or {}; sell_job.skip[id] = true end
+    end
+    function pv.sell_stop(from) if sell_job then sell_job.halt = 'Stopped' .. (from and (' by ' .. from) or '') .. '.' end end
+    pv.handle_sell = handle_sell
+    end
+
+    -- right-click an item: "Gather it all into one bag": that character brings every stack of it into the bag
+    -- picked (or the bag that already holds the most) and the game combines the split stacks there
+    -- ids: one item id, or a list of them (the marked items); several are gathered one after another
+    function pv.collect_pick(ids, x, y)
+        if type(ids) ~= 'table' then ids = {ids} end
+        local head = #ids == 1 and ('Gather every ' .. item_name(ids[1]) .. ' into:') or ('Gather all of these %d items, each into:'):format(#ids)
+        pop = {x = x, y = y, entries = {{text = head, head = true},
+            {text = #ids == 1 and '  The bag that holds the most' or '  The bag that holds the most of it', act = function() pv.ask_collect(ids, 'most') end},
+            {sep = true}}}
+        for _, bk in ipairs(bags_for(w.target)) do
+            if BAG_ID[bk] then pop.entries[#pop.entries + 1] = {text = '  ' .. BAG_LABEL[bk], act = function() pv.ask_collect(ids, bk) end} end
+        end
+        pv.pop_build()
+    end
+    local function collect_one(id, bk)
+        w.ask_id = id
+        pv.sp_cur(id)
+        set_status(true, ('Asking %s to gather every %s into %s...'):format(shown_name(w.target), item_name(id),
+            bk == 'most' and 'the bag holding the most' or ('the ' .. BAG_LABEL[bk]:lower())))
+        send(w.target, ('isp g1 %s %s %d %s %s'):format(w.target, me, id, bk, st.wardrobes and 'w' or '-'))
+        pv.decorate()
+    end
+    function pv.ask_collect(ids, bk)
+        if type(ids) ~= 'table' then ids = {ids} end
+        if demo then set_status(true, 'Demo: nothing is moved.'); return pv.decorate() end
+        if #ids > 1 then w.marked, w.marked_last = nil, nil end   -- the marked ones: they're about to change places
+        local list = {}
+        for i = 2, #ids do list[#list + 1] = ids[i] end
+        w.collect_queue = #list > 0 and {target = w.target, bk = bk, list = list} or nil
+        if #ids > 1 then pv.sp_begin('Gathering into ' .. (bk == 'most' and 'where there\'s most' or ('the ' .. BAG_LABEL[bk]:lower())), w.target, ids, 'gathered',
+            function() w.collect_queue = nil end) end
+        collect_one(ids[1], bk)
+    end
+    -- right-click a bag's tab: everything in it that goes on a Storage Slip, onto the slips
+    function pv.tab_pop(bk, x, y)
+        local bag = (bk == 'wardrobes' and WARD_BAG[w.bag]) and w.bag or bk
+        local label = BAG_LABEL[bag] or bag
+        local cnt = ''
+        if (w.bag == bag) and w.view == 'bag' then          -- the bag shown: how many go on a slip
+            local n = 0
+            for _, it in ipairs(w.items or {}) do if slip_of(it.id) and it.status == 0 and not listed(st.protect, it.id) then n = n + 1 end end
+            cnt = (' (%d)'):format(n)
+        end
+        local shown = w.bag == bag and w.view == 'bag'
+        pop = {x = x, y = y, entries = {{text = label, head = true},
+            {text = (w.slip_hl and 'Stop highlighting' or 'Highlight') .. ' what goes on a Storage Slip', act = function()
+                w.slip_hl = not w.slip_hl
+                if not shown and BAG_ID[bag] then pv.open(w.target, bag) else pv.render() end
+            end},
+            shown and {text = 'Mark everything here that goes on a Storage Slip' .. cnt, act = function()
+                local n = 0
+                w.marked = marks() or {}
+                w.marked_who = w.target
+                for _, it in ipairs(w.items or {}) do
+                    if slip_of(it.id) and it.status == 0 and not listed(st.protect, it.id) and not is_marked(it) then
+                        local _, can, why = row_info(it)
+                        w.marked[mark_key(it)] = {bag = ibag(it), slot = it.slot, id = it.id, count = it.count, can = can, why = why, t = os.clock()}
+                        n = n + 1
+                    end
+                end
+                if not next(w.marked) then w.marked = nil end
+                set_status(true, n > 0 and ('%d marked: right-click one of them, "Store on their Storage Slips".'):format(n) or 'Nothing here goes on a Storage Slip.')
+                pv.decorate()
+            end} or {text = cs(GREY) .. 'Mark what goes on a slip (open this bag first)' .. '\\cr', note = true},
+            {sep = true},
+            shown and {text = 'Gather everything here with the rest of it (where there\'s most)', act = function()
+                -- each item in this bag joins the bag that holds the most of it (stacks combined there)
+                local ids, seen = {}, {}
+                for _, it in ipairs(w.items or {}) do
+                    if it.status == 0 and not seen[it.id] then seen[it.id] = true; ids[#ids + 1] = it.id end
+                end
+                if #ids == 0 then set_status(true, 'Nothing here to gather.'); return pv.decorate() end
+                pv.ask_collect(ids, 'most')
+            end} or {text = cs(GREY) .. 'Gather with the rest of it (open this bag first)' .. '\\cr', note = true},
+            {sep = true},
+            {text = 'Store everything here on Storage Slips' .. cnt, act = function()
+                if demo then set_status(true, 'Demo: nothing is stored.'); return pv.decorate() end
+                set_status(true, ('Asking %s to store everything in the %s on Storage Slips (a Porter Moogle must be close)...'):format(shown_name(w.target), label:lower()))
+                send(w.target, ('isp sb %s %s %s %s'):format(w.target, me, bag, st.slip_bag or 'sack'))
+                pv.decorate()
+            end},
+            {text = 'Store everything in the wardrobes on Storage Slips', act = function()
+                if demo then set_status(true, 'Demo: nothing is stored.'); return pv.decorate() end
+                set_status(true, ('Asking %s to store everything in its wardrobes on Storage Slips (a Porter Moogle must be close)...'):format(shown_name(w.target)))
+                send(w.target, ('isp sb %s %s wardrobes %s'):format(w.target, me, st.slip_bag or 'sack'))
+                pv.decorate()
+            end},
+            {text = 'Store event items (level 1 gear) from every bag', act = function()
+                if demo then set_status(true, 'Demo: nothing is stored.'); return pv.decorate() end
+                set_status(true, ('Asking %s to store the event items (level 1 gear) from every bag on Storage Slips (a Porter Moogle must be close)...'):format(shown_name(w.target)))
+                send(w.target, ('isp sb %s %s event %s'):format(w.target, me, st.slip_bag or 'sack'))
+                pv.decorate()
+            end},
+            {text = 'Store everything in every bag on Storage Slips (not the wardrobes)', act = function()
+                if demo then set_status(true, 'Demo: nothing is stored.'); return pv.decorate() end
+                set_status(true, ('Asking %s to store everything that goes on a Storage Slip, from every bag but the wardrobes (a Porter Moogle must be close)...'):format(shown_name(w.target)))
+                send(w.target, ('isp sb %s %s all %s'):format(w.target, me, st.slip_bag or 'sack'))
+                pv.decorate()
+            end},
+            {sep = true},
+            #w.sp_hist > 0 and {text = ('Past jobs (%d)'):format(#w.sp_hist), act = function() w.sp_show = 1; pv.sp_draw() end}
+                or {text = cs(GREY) .. 'Past jobs (none yet)' .. '\\cr', note = true},
+            {text = 'Storage Slips go to: ' .. ((BAG_LABEL[st.slip_bag or 'sack'] or (st.slip_bag == 'off' and 'where they are' or st.slip_bag or 'sack'))) .. '  (click to change)', act = function()
+                local CYC = {sack = 'satchel', satchel = 'case', case = 'inventory', inventory = 'safe', safe = 'safe2', safe2 = 'storage', storage = 'locker', locker = 'off', off = 'sack'}
+                st.slip_bag = CYC[st.slip_bag or 'sack'] or 'sack'; save()
+                set_status(true, 'After storing, Storage Slips go to: ' .. (st.slip_bag == 'off' and 'nowhere (left where they are)' or (BAG_LABEL[st.slip_bag] or st.slip_bag)) .. '.  (right-click a tab again to change it)')
+                pv.decorate()
+            end},
+            {text = 'Put in a separate window (to compare)', act = function() pv.side_open(w.target, bag) end}}}
+        pv.pop_build()
+    end
+    -- sell to an NPC: entries {bag, slot, id, count}, sent in parts of 30
+    function pv.ask_sell(list)
+        if demo then set_status(true, 'Demo: nothing is sold.'); return pv.decorate() end
+        if #list == 0 then set_status(false, 'None of those can be sold to an NPC.'); return pv.decorate() end
+        local spec = {}
+        for _, e in ipairs(list) do spec[#spec + 1] = ('%s:%d:%d:%d'):format(e.bag, e.slot, e.id, e.count or 1) end
+        w.ask_id = list[1].id
+        if #list > 1 then w.marked, w.marked_last = nil, nil end
+        set_status(true, ('Asking %s to sell %s to an NPC...'):format(shown_name(w.target), #list == 1 and item_name(list[1].id) or (#list .. ' items')))
+        local parts = math.ceil(#spec / 30)
+        for p2 = 1, parts do
+            local chunk = {}
+            for k2 = (p2 - 1) * 30 + 1, math.min(#spec, p2 * 30) do chunk[#chunk + 1] = spec[k2] end
+            send(w.target, ('isp sell %s %s %d %d %s'):format(w.target, me, p2, parts, table.concat(chunk, ',')))
+        end
+        pv.decorate()
+    end
+    function pv.ask_slip(ids)                           -- these item ids onto their Storage Slips (on w.target)
+        if demo then set_status(true, 'Demo: nothing is stored.'); return pv.decorate() end
+        w.ask_id = ids[1]
+        set_status(true, #ids == 1 and ('Asking %s to store %s on Storage Slip %02d (a Porter Moogle must be close)...'):format(shown_name(w.target), item_name(ids[1]), slip_of(ids[1]) or 0)
+            or ('Asking %s to store %d items on their Storage Slips (a Porter Moogle must be close)...'):format(shown_name(w.target), #ids))
+        if #ids > 1 then w.marked, w.marked_last = nil, nil end
+        send(w.target, ('isp ss %s %s %s %s'):format(w.target, me, table.concat(ids, ','), st.slip_bag or 'sack'))
+        pv.decorate()
+    end
+    function pv.collect_next()                          -- the next of several, once the last one is answered
+        local q = w.collect_queue
+        if not q or not w.open or w.target ~= q.target or #q.list == 0 then w.collect_queue = nil; return end
+        local id = table.remove(q.list, 1)
+        if #q.list == 0 then w.collect_queue = nil end
+        collect_one(id, q.bk)
+    end
+
     function pv.ask_gather(id, bk)
         if demo then set_status(true, 'Demo: nothing is moved.'); return pv.decorate() end
+        w.ask_id = id
         set_status(true, ('Asking every character to gather %s into their %s...'):format(item_name(id), BAG_LABEL[bk]:lower()))
+        pv.sp_begin('Gathering ' .. item_name(id), '*', {}, 'gathered')
+        local job = w.sp
+        coroutine.schedule(function()                   -- every character that moved some has answered by now
+            if w.sp == job and not job.done then job.done = true; if w.open then pv.sp_draw() end end
+        end, 4)
         local m = ('isp g * %s %d %s %s'):format(me, id, bk, st.wardrobes and 'w' or '-')
         windower.send_ipc_message(m)
         pv.ipc(m)
@@ -4369,6 +5490,26 @@ local pv = {};
                 coroutine.schedule(function() next_one(1) end, 0.15)
             end
         end
+        if w.bag ~= 'recycle' and w.view == 'bag' then  -- up top, under Protect: this character gathers it into one bag
+            for i, en in ipairs(pop.entries) do
+                if en.text == 'Protect (never drop)' or en.text == 'Unprotect' then
+                    table.insert(pop.entries, i + 1, {text = 'Gather it all into one bag...', act = function() pv.collect_pick(it.id, x, y) end})
+                    local sn = slip_of(it.id)
+                    local at2 = i + 2
+                    local prot = listed(st.protect, it.id)
+                    if sn and prot then table.insert(pop.entries, at2, {text = cs(GREY) .. ('Store on Storage Slip %02d (protected)'):format(sn) .. '\\cr', note = true}); at2 = at2 + 1
+                    elseif sn then table.insert(pop.entries, at2, {text = ('Store on Storage Slip %02d'):format(sn), act = function() pv.ask_slip({it.id}) end}); at2 = at2 + 1 end
+                    if prot and not has_flag(it.id, 'No NPC Sale') then
+                        table.insert(pop.entries, at2, {text = cs(GREY) .. 'Sell to an NPC (protected)' .. '\\cr', note = true})
+                    elseif not has_flag(it.id, 'No NPC Sale') and it.status == 0 and (BAG_ID[ibag(it)] or 99) ~= 99 then
+                        local sp = sell_price(it.id)
+                        table.insert(pop.entries, at2, {text = 'Sell to an NPC' .. (sp and ('  (~%sg)'):format(comma(sp * (it.count or 1))) or ''),
+                            act = function() pv.ask_sell({{bag = ibag(it), slot = it.slot, id = it.id, count = it.count}}) end})
+                    end
+                    break
+                end
+            end
+        end
         if w.bag == 'recycle' and w.view == 'bag' then   -- items only come out of the Recycle Bin
             local e = pop.entries
             e[#e + 1] = {sep = true}
@@ -4391,8 +5532,8 @@ local pv = {};
                     e[#e + 1] = {text = '  ' .. BAG_LABEL[bk] .. room, act = function(n) ask_move(it, bk, n) end}
                 end
             end
-            e[#e + 1] = {sep = true}                    -- every character moves its copies into this kind of bag
-            e[#e + 1] = {text = 'Gather here (everyone)', act = function() pv.ask_gather(it.id, ibag(it)) end}
+            e[#e + 1] = {sep = true}
+            e[#e + 1] = {text = 'Gather here (everyone)', act = function() pv.ask_gather(it.id, ibag(it)) end}   -- every character
         end
         pv.pop_build()
     end
@@ -4431,8 +5572,17 @@ local pv = {};
     local function ask_drop(it, bag)
         bag = bag or ibag(it)
         if here(bag) then poof_start({slot = it.slot, id = it.id, bag = bag}) end          -- (the poof only where you can see it)
-        if demo then set_status(true, 'Demo: nothing is dropped.'); return pv.decorate() end
+        if demo then                                    -- (it still goes on the "Dropped:" line, to see how it looks)
+            if not w.dlog or w.dlog.who ~= w.target then w.dlog = {who = w.target, list = {}} end
+            w.dlog.list[#w.dlog.list + 1] = {id = it.id, n = it.count or 1}
+            w.status = nil
+            return pv.decorate()
+        end
+        w.ask_id = it.id
+        pv.sp_cur(it.id)
         set_status(true, ('Asking %s to drop %s...'):format(shown_name(w.target), item_name(it.id)))
+        w.dpend = w.dpend or {}
+        w.dpend[#w.dpend + 1] = {who = w.target, id = it.id, n = it.count}
         send(w.target, ('isp d %s %s %s %d %d %d'):format(me, w.target, bag, it.slot, it.id, it.count))
         pv.decorate()
     end
@@ -4451,6 +5601,11 @@ local pv = {};
         w.marked_last = nil
         if #list == 0 then return pv.decorate() end
         w.drop_queue = {target = w.target, list = list, n = #list}
+        if #list > 1 then
+            local ids = {}
+            for _, e in ipairs(list) do ids[#ids + 1] = e.id end
+            pv.sp_begin('Dropping', w.target, ids, 'dropped', function() w.drop_queue = nil end)
+        end
         local first = table.remove(list, 1)
         ask_drop(first, first.bag)
         if #list > 0 or kept > 0 then set_status(true, ('Dropping %d items: %s first...%s'):format(w.drop_queue.n, item_name(first.id),
@@ -4462,6 +5617,7 @@ local pv = {};
     local function ask_move_mark(e, bk)
         if here(e.bag) then fx_start({slot = e.slot, id = e.id, count = e.count, bag = e.bag}, bk, e.count) end
         if demo then set_status(true, 'Demo: nothing is moved.'); return pv.decorate() end
+        pv.sp_cur(e.id)
         set_status(true, ('Asking %s to move %s x%d to the %s...'):format(shown_name(w.target), item_name(e.id), e.count, BAG_LABEL[bk]:lower()))
         send(w.target, ('isp m %s %s %s %d %d %d %s %d'):format(me, w.target, e.bag, e.slot, e.id, e.count, bk, e.count))
         pv.decorate()
@@ -4479,6 +5635,11 @@ local pv = {};
         w.marked_last = nil
         if #list == 0 then return pv.decorate() end
         w.move_queue = {target = w.target, bk = bk, list = list, n = #list}
+        if #list > 1 then
+            local ids = {}
+            for _, e in ipairs(list) do ids[#ids + 1] = e.id end
+            pv.sp_begin('Moving to the ' .. BAG_LABEL[bk]:lower(), w.target, ids, 'moved', function() w.move_queue = nil end)
+        end
         local first = table.remove(list, 1)
         ask_move_mark(first, bk)
         if #list > 0 then set_status(true, ('Moving %d items to the %s: %s first...'):format(w.move_queue.n, BAG_LABEL[bk]:lower(), item_name(first.id))) end
@@ -4519,6 +5680,30 @@ local pv = {};
         if n == 0 then return end
         pop = {x = x, y = y, entries = {{text = ('%d marked%s'):format(n, nb > 1 and (' in ' .. nb .. ' bags') or ''), head = true},
             {text = cs(RED) .. ('Toss %d'):format(n) .. '\\cr', act = function() pv.drop_marked() end},
+            {text = 'Gather them all into one bag...', act = function()
+                local ids, seen = {}, {}
+                for _, m in pairs(w.marked or {}) do if not seen[m.id] then seen[m.id] = true; ids[#ids + 1] = m.id end end
+                table.sort(ids)
+                pv.collect_pick(ids, x, y)
+            end},
+            (function()                                 -- the marked ones an NPC buys
+                local list, gil = {}, 0
+                for _, m in pairs(w.marked or {}) do
+                    if not has_flag(m.id, 'No NPC Sale') and BAG_ID[m.bag] and not WARD_BAG[m.bag] then
+                        list[#list + 1] = {bag = m.bag, slot = m.slot, id = m.id, count = m.count}
+                        gil = gil + (sell_price(m.id) or 0) * (m.count or 1)
+                    end
+                end
+                if #list == 0 then return {text = cs(GREY) .. 'Sell to an NPC (none of these can be)' .. '\\cr', note = true} end
+                return {text = ('Sell %d to an NPC%s'):format(#list, gil > 0 and ('  (~%sg)'):format(comma(gil)) or ''), act = function() pv.ask_sell(list) end}
+            end)(),
+            (function()                                 -- the marked ones that go on a Storage Slip
+                local ids, seen = {}, {}
+                for _, m in pairs(w.marked or {}) do if not seen[m.id] and slip_of(m.id) then seen[m.id] = true; ids[#ids + 1] = m.id end end
+                if #ids == 0 then return {text = cs(GREY) .. 'Store on Storage Slips (none of these go on one)' .. '\\cr', note = true} end
+                table.sort(ids)
+                return {text = ('Store %d on their Storage Slips'):format(#ids), act = function() pv.ask_slip(ids) end}
+            end)(),
             {sep = true}, {text = 'Move to:', head = true}}}
         for _, bk in ipairs(bags_for(w.target)) do
             local f = bag_fill(w.target, bk)
@@ -4620,7 +5805,528 @@ local pv = {};
         w.input = nil
         pv.render()
     end
+    ------------------------------------------------------------ the progress box while storing on slips
+    -- Left of the window: every piece that will be tried, with its icon and how it went, a Stop button while it
+    -- works (the slip and anything brought over go back to their bags), and a summary at the end (Close).
+    do
+    local SP = nil
+    local SP_ROWS = 20
+    -- w.sp: the job the box shows. {title, verb ('stored', 'moved'...), owner ('*': every character), ids (the
+    -- items, in order), state[i] ('ok' / 'no' / 'back' / 'skip'), cur (the one waiting for its answer), lines
+    -- (answers as text, for jobs without a list), done, stop (a function: Stop for a job run from this window)}
+    local function sp_begin(title, owner, ids, verb, stop)
+        w.sp_show = nil
+        w.sp = {title = title, verb = verb or 'done', owner = owner, ids = ids or {}, state = {}, lines = {}, stop = stop}
+        if w.open then pv.sp_draw() end
+    end
+    local function sp_cur(id)                           -- the next one asked for (a job run from this window)
+        local j = w.sp
+        if not j or j.done or j.remote then return end
+        for i2, id2 in ipairs(j.ids) do
+            if id2 == id and not j.state[i2] and i2 ~= j.cur then
+                j.cur = i2
+                if w.open then pv.sp_draw() end         -- "now..." on its row and the Now: line straight away
+                return
+            end
+        end
+    end
+    local function sp_destroy() if SP then for _, o in ipairs(SP.all) do o:destroy() end; SP = nil end end
+    -- past jobs: each finished one is kept (the last 10, this session); "< Older  Newer >" at the top of the box
+    -- goes through them, and right-click a tab: "Past jobs" opens the box on the last one
+    w.sp_hist = w.sp_hist or {}
+    function pv.sp_view() return (w.sp_show and w.sp_hist[w.sp_show]) or w.sp end
+    local function sp_build()
+        sp_destroy()
+        SP = {all = {}, rows = {}}
+        local function k(o) SP.all[#SP.all + 1] = o; return o end
+        SP.bg = k(rect(st.bg.red, st.bg.green, st.bg.blue, 240))
+        SP.edge = {}
+        for e = 1, 4 do SP.edge[e] = k(rect(st.border.red, st.border.green, st.border.blue, 255)) end
+        for r = 1, SP_ROWS do SP.rows[r] = {icon = k(picture()), t = k(label())} end   -- (icons after the back: drawn over it)
+        SP.head, SP.sub, SP.btn, SP.now = k(label()), k(label()), k(label()), k(label())
+        SP.nav = k(label())                              -- < Older  Newer >
+        SP.done = k(label())                             -- DONE, big and glowing, when the job is over
+    end
+    function pv.sp_draw()
+        local j = pv.sp_view()
+        if not j or not w.open or not geo_w then sp_destroy(); return end
+        if j.done and not j.hist then                    -- finished: into the past jobs
+            j.hist = true
+            table.insert(w.sp_hist, 1, j)
+            while #w.sp_hist > 10 do table.remove(w.sp_hist) end
+            if w.sp_show then w.sp_show = w.sp_show + 1 end
+        end
+        if not SP then sp_build() end
+        local z = sizes()
+        local mh, fs, p = z.mh, z.fs, z.p
+        local cw = text_cw[fs] or fs * 0.6
+        local bw2 = math.max(1, math.floor(2 * z.k + 0.5))
+        -- where it fits: left of the window, else right; else a wide strip along the bottom of it (or the top),
+        -- the items in columns from left to right; else the wider side (names cut shorter); else the left edge
+        local full = mh + p * 3 + math.floor(cw * 46)
+        local ws = windower.get_windower_settings()
+        local lroom, rroom = geo_w.x - 6, ws.ui_x_res - (geo_w.x + geo_w.w + 6)
+        local below, above = ws.ui_y_res - (geo_w.y + geo_w.h + 6), geo_w.y - 6
+        local nrows, ncols, colw = SP_ROWS, 1, nil
+        local wd, x, y, ht
+        local function strip(space)                     -- rows that fit in that much height (with the 4 lines round them)
+            return math.floor((space - p * 2) / mh) - 4
+        end
+        if lroom >= full then wd, x, y = full, geo_w.x - full - 6, geo_w.y
+        elseif rroom >= full then wd, x, y = full, geo_w.x + geo_w.w + 6, geo_w.y
+        elseif strip(below) >= 2 or strip(above) >= 2 then
+            local space = strip(below) >= 2 and below or above
+            wd = geo_w.w
+            colw = mh + math.floor(cw * 34)
+            ncols = math.max(1, math.floor((wd - p * 2) / colw))
+            nrows = math.max(1, math.min(strip(space), math.ceil(SP_ROWS / ncols)))
+            ht = mh * (nrows + 4) + p * 2
+            x = geo_w.x
+            y = (space == below) and (geo_w.y + geo_w.h + 6) or (geo_w.y - ht - 6)
+        elseif math.max(lroom, rroom) >= mh + p * 3 + math.floor(cw * 24) then
+            wd = math.max(lroom, rroom)
+            if lroom >= rroom then x = geo_w.x - wd - 6 else x = geo_w.x + geo_w.w + 6 end
+            y = geo_w.y
+        else wd, x, y = full, 0, geo_w.y end
+        ht = ht or (mh * (SP_ROWS + 4) + p * 2)
+        y = math.max(0, math.min(y, ws.ui_y_res - ht))
+        colw = colw or (wd - p * 2)
+        local cells = math.min(SP_ROWS, nrows * ncols)  -- item rows shown (left to right, then down, in a strip)
+        local function cell(r)                           -- where item line r goes
+            local c, rr = (r - 1) % ncols, math.floor((r - 1) / ncols)
+            return x + p + c * colw, y + p + mh * (rr + 2)
+        end
+        local room = math.floor((wd - p * 2) / cw)          -- characters a line can hold
+        local rroom2 = math.floor((colw - mh - p) / cw)      -- ... in an item's place, next to its icon
+        SP.gx, SP.gy = geo_w.x, geo_w.y
+        SP.area = {x = x, y = y, w = wd, h = ht}
+        SP.bg:pos(x, y); SP.bg:size(wd, ht); SP.bg:show()
+        local eg = {{x, y, wd, bw2}, {x, y + ht - bw2, wd, bw2}, {x, y, bw2, ht}, {x + wd - bw2, y, bw2, ht}}
+        for e = 1, 4 do SP.edge[e]:pos(eg[e][1], eg[e][2]); SP.edge[e]:size(eg[e][3], eg[e][4]); SP.edge[e]:show() end
+        local function put(o, tx, ty, txt)
+            o:font(st.font); o:size(fs); o:text(txt)
+            o:pos(tx, ty + math.floor((mh - fs * 1.45) / 2)); o:show()
+        end
+        local nok, nback = 0, 0
+        for i2 = 1, #j.ids do
+            if j.state[i2] == 'ok' then nok = nok + 1 elseif j.state[i2] == 'back' then nback = nback + 1 end
+        end
+        local where = j.where or {}
+        local who = j.owner == '*' and 'every character' or shown_name(j.owner)
+        do
+            local title = j.title .. (j.done and ': done' or '')
+            if #title > room then title = title:sub(1, room - 3) .. '...' end
+            put(SP.head, x + p, y + p, cs(GOLD) .. title .. '\\cr' .. ((#title + #who + 2 <= room) and (cs(GREY) .. '  ' .. who .. '\\cr') or ''))
+        end
+        do                                              -- past jobs: < Older  Newer >  (and which one this is)
+            local n, at = #w.sp_hist, w.sp_show
+            local older = (at or 0) < n and not (not at and n == 1 and w.sp_hist[1] == j)
+            local newer = at ~= nil
+            local tag = at and (cs(GREY) .. ('past %d/%d  '):format(at, n) .. '\\cr') or ''
+            local txt = tag .. cs(older and TEAL or GREY) .. '< Older' .. '\\cr' .. '  ' .. cs(newer and TEAL or GREY) .. 'Newer >' .. '\\cr'
+            local tw = math.ceil(#plain(txt) * cw)
+            local nx = x + wd - p - tw
+            put(SP.nav, nx, y + p + mh, txt)
+            local ow = math.ceil(7 * cw)
+            local ox = nx + math.ceil(#plain(tag) * cw)
+            SP.older_el = older and {x = ox, y = y + p + mh, w = ow, h = mh} or nil
+            SP.newer_el = newer and {x = ox + ow + math.ceil(2 * cw), y = y + p + mh, w = ow, h = mh} or nil
+        end
+        local sub
+        if #j.ids > 0 then
+            sub = j.done and (cs(nok > 0 and GREEN or RED) .. ('%d %s, %d not%s'):format(nok, j.verb, #j.ids - nok,
+                nback > 0 and (', ' .. nback .. ' back in their bags') or '') .. '\\cr')
+                or (cs(TEAL) .. ('%d of %d %s...'):format(nok, #j.ids, j.verb) .. '\\cr')
+        else
+            sub = cs(j.done and GREEN or TEAL) .. (j.done and ((#j.lines > 0) and 'Done.' or 'Nothing to do.') or 'Working...') .. '\\cr'
+        end
+        put(SP.sub, x + p, y + p + mh, sub)
+        local rows = {}                                 -- {id, state} or {line}
+        if #j.ids > 0 then
+            if j.done then                              -- at the end: what wasn't done first
+                for i2, id in ipairs(j.ids) do if j.state[i2] ~= 'ok' then rows[#rows + 1] = {id = id, s = j.state[i2], i = i2} end end
+                for i2, id in ipairs(j.ids) do if j.state[i2] == 'ok' then rows[#rows + 1] = {id = id, s = 'ok', where = where[i2], i = i2} end end
+            else
+                for i2, id in ipairs(j.ids) do rows[#rows + 1] = {id = id, s = j.state[i2], cur = i2 == j.cur, where = where[i2], i = i2} end
+            end
+        else
+            for _, l in ipairs(j.lines) do rows[#rows + 1] = {line = l} end
+        end
+        local first = 1
+        if not j.done and #j.ids > 0 then               -- while working: the part being done, a few finished ones above it
+            local at = #rows + 1
+            for i2, r in ipairs(rows) do if not r.s then at = i2; break end end
+            first = math.max(1, math.min(at - math.min(4, cells - 1), #rows - cells + 1))
+        end
+        SP.row_el = {}
+        for r = 1, SP_ROWS do
+            local row, e = SP.rows[r], r <= cells and rows[first + r - 1] or nil
+            local rx, ry = cell(r)
+            if e and e.i and not e.s and not e.cur and not j.done and not w.sp_show then   -- waiting: double-click takes it off
+                SP.row_el[#SP.row_el + 1] = {x = rx, y = ry, w = colw, h = mh, i = e.i}
+            end
+            if e and e.line then
+                put(row.t, rx, ry, cs(e.line.ok and GREEN or RED) .. e.line.text:sub(1, math.floor((colw - p) / cw)) .. '\\cr'); row.icon:hide()
+            elseif e then
+                local mark = e.s == 'ok' and (cs(GREEN) .. '  ' .. j.verb .. (e.where and (' to the ' .. e.where) or '') .. '\\cr') or e.s == 'no' and (cs(RED) .. '  not ' .. j.verb .. '\\cr')
+                    or e.s == 'back' and (cs(GREY) .. '  back in its bag' .. '\\cr') or e.s == 'skip' and (cs(GREY) .. '  skipped (stopped)' .. '\\cr')
+                    or e.s == 'off' and (cs(GREY) .. '  taken off the list' .. '\\cr')
+                    or (cs(e.cur and GOLD or GREY) .. (e.cur and '  now...' or '  ...') .. '\\cr')
+                local slip = j.slips and slip_of(e.id)
+                local nm = item_name(e.id)
+                local tail = #plain(mark) + (slip and 5 or 0)
+                if #nm + tail > rroom2 then nm = nm:sub(1, math.max(6, rroom2 - tail - 1)) .. '.' end
+                put(row.t, rx + mh, ry, (e.s and e.s ~= 'ok' and (cs(GREY) .. nm .. '\\cr') or nm)
+                    .. (slip and (cs(GREY) .. (' (%02d)'):format(slip) .. '\\cr') or '') .. mark)
+                local ip = icon_path(e.id)
+                if ip then row.icon:path(ip); row.icon:pos(rx, ry + 2); row.icon:size(mh - 4, mh - 4); row.icon:show() else row.icon:hide() end
+            else
+                row.t:hide(); row.icon:hide()
+            end
+        end
+        local more = #rows - (first + cells - 1)
+        local navw = #plain(SP.nav:text() or '') + 2
+        if more > 0 then
+            local add = ('   (+%d more below)'):format(more)
+            if #plain(sub) + #add + navw > room then add = ('  +%d'):format(more) end
+            if #plain(sub) + #add + navw <= room then SP.sub:text(sub .. cs(GREY) .. add .. '\\cr') end
+        end
+        -- what it's doing right now, just above Stop
+        local nowt = j.now or (j.cur and j.ids[j.cur] and (j.title .. ': ' .. item_name(j.ids[j.cur]))) or nil
+        if not j.done and nowt then put(SP.now, x + p, y + p + mh * (math.ceil(cells / ncols) + 2), cs(GOLD) .. 'Now: ' .. '\\cr' .. nowt:sub(1, math.max(10, room - 6)))   -- (y: under the item lines)
+        else SP.now:hide() end
+        if j.done then                                  -- DONE in the middle of the bottom line (it glows: pv.sp_pulse)
+            local dfs = math.floor(fs * 1.5)
+            SP.done:font(st.font); SP.done:size(dfs); SP.done:text('DONE')
+            SP.done:stroke_width(2)
+            SP.done:pos(x + math.floor((wd - cw * 1.5 * 4) / 2), y + p + mh * (math.ceil(cells / ncols) + 2) + math.floor((mh - dfs * 1.45) / 2))
+            SP.done:show()
+            SP.pulse = true
+        else SP.done:hide(); SP.pulse = false end
+        local by = y + p + mh * (math.ceil(cells / ncols) + 3)
+        local btxt = j.done and (cs(TEAL) .. 'Close' .. '\\cr') or j.stopping and (cs(GREY) .. 'Stopping...' .. '\\cr')
+            or (j.stop or j.remote) and (cs(RED) .. 'Stop' .. '\\cr' .. cs(GREY) .. ((j.remote and j.slips) and '  (puts things back)' or '  (the rest stays)') .. '\\cr')
+            or (cs(GREY) .. 'Waiting for answers...' .. '\\cr')
+        put(SP.btn, x + p, by, btxt)
+        SP.btn_el = {x = x + p, y = by, w = math.floor(cw * 8), h = mh}
+    end
+    function pv.sp_reply(from, ok, text)                -- an owner's answer: ticks off a job run from this window
+        local j = w.sp
+        if not j or j.done or j.remote then return end
+        if j.owner ~= '*' and j.owner ~= from then return end
+        if #j.ids > 0 then
+            if j.cur then
+                j.state[j.cur] = ok and 'ok' or 'no'
+                local dest = text:match('into the ([%w ]-)[%.%(]') or text:match('already in the ([%w ]-)[%.%(]')   -- (gathers say where)
+                    or text:match('^Moved .- to the ([%w ]-)%.')                                                -- (and moves)
+                if dest then j.where = j.where or {}; j.where[j.cur] = dest:gsub('%s+$', '') end
+                j.cur = nil
+            end
+            local left = 0
+            for i2 = 1, #j.ids do if not j.state[i2] then left = left + 1 end end
+            if left == 0 then j.done = true end
+        else
+            j.lines[#j.lines + 1] = {text = (j.owner == '*' and (shown_name(from) .. ': ') or '') .. text, ok = ok}
+            if j.owner ~= '*' then j.done = true end
+        end
+        if w.open then pv.sp_draw() end
+    end
+    function pv.sp_msg(from, what, rest)                -- the owner's news while it stores on slips
+        if what == 'plan' then
+            local p2, parts, ids, kind = rest:match('^(%d+) (%d+) (%S+) ?(%a*)$')
+            if not p2 then return end
+            if p2 == '1' or not w.sp or w.sp.owner ~= from or w.sp.done or not w.sp.remote then
+                w.sp_show = nil
+                w.sp = kind == 'sell' and {title = 'Selling to an NPC', verb = 'sold', owner = from, ids = {}, state = {}, lines = {}, remote = true, sell = true}
+                    or {title = 'Storing on Storage Slips', verb = 'stored', owner = from, ids = {}, state = {}, lines = {}, remote = true, slips = true}
+            end
+            for id in ids:gmatch('%d+') do w.sp.ids[#w.sp.ids + 1] = tonumber(id) end
+        elseif w.sp and w.sp.remote and w.sp.owner == from then
+            local id = tonumber(rest)
+            if what == 'ok' or what == 'no' or what == 'back' then
+                for i2, id2 in ipairs(w.sp.ids) do
+                    if id2 == id and not (what == 'no' and (w.sp.state[i2] == 'back' or w.sp.state[i2] == 'off')) and w.sp.state[i2] ~= 'ok' then w.sp.state[i2] = what; break end
+                end
+            elseif what == 'now' then w.sp.now = rest
+            elseif what == 'end' then w.sp.done = true; w.sp.now = nil end
+        else return end
+        if w.open then pv.sp_draw() end
+    end
+    function pv.sp_mouse(t, x, y)                       -- true: the box had it
+        if not (SP and SP.area and pv.sp_view()) then return false end
+        local a = SP.area
+        if x < a.x or x >= a.x + a.w or y < a.y or y >= a.y + a.h then return false end
+        local function on(e) return e and x >= e.x and x < e.x + e.w and y >= e.y and y < e.y + e.h end
+        if t == 2 then                                  -- double-click an item still waiting: taken off the list
+            for _, e in ipairs(SP.row_el or {}) do
+                if on(e) then
+                    local now = os.clock()
+                    if SP.dbl and SP.dbl.i == e.i and now - SP.dbl.t < 0.45 then
+                        SP.dbl = nil
+                        pv.sp_remove(e.i)
+                    else SP.dbl = {i = e.i, t = now} end
+                    return true
+                end
+            end
+        end
+        if t == 2 and on(SP.older_el) then               -- an older job
+            local n = #w.sp_hist
+            local at = w.sp_show or 0
+            if at == 0 and w.sp and w.sp_hist[1] == w.sp then at = 1 end   -- (the one shown is already the newest past one)
+            w.sp_show = math.min(n, at + 1)
+            pv.sp_draw(); return true
+        end
+        if t == 2 and on(SP.newer_el) then               -- a newer one (back to the job going on, at the end)
+            local at = (w.sp_show or 1) - 1
+            w.sp_show = at >= 1 and at or nil
+            if not w.sp_show and not w.sp then w.sp_show = 1 end
+            pv.sp_draw(); return true
+        end
+        if t == 2 and SP.btn_el and x >= SP.btn_el.x and x < SP.btn_el.x + SP.btn_el.w and y >= SP.btn_el.y and y < SP.btn_el.y + SP.btn_el.h then
+            local j = pv.sp_view()
+            if w.sp_show then                           -- a past job: back to the current one, or closed
+                w.sp_show = nil
+                if w.sp and not w.sp.done then pv.sp_draw() else w.sp = nil; sp_destroy() end
+            elseif j.done then w.sp = nil; sp_destroy()
+            elseif j.remote and not j.stopping then
+                j.stopping = true
+                send(j.owner, ('isp sx %s %s'):format(j.owner, me))
+                pv.sp_draw()
+            elseif j.stop then                          -- a job from this window: nothing more is asked for
+                j.stop()
+                for i2 = 1, #j.ids do if not j.state[i2] and i2 ~= j.cur then j.state[i2] = 'skip' end end
+                if not j.cur then j.done = true end
+                j.stop = nil; j.stopping = j.cur ~= nil
+                pv.sp_draw()
+            end
+        end
+        return t ~= 0                                    -- clicks stay here; moves still reach the game
+    end
+    function pv.sp_remove(i2)                           -- one item off a job's list, before its turn
+        local j = w.sp
+        if not j or j.done or j.state[i2] or j.cur == i2 then return end
+        local id = j.ids[i2]
+        if j.remote then
+            send(j.owner, ('isp sq %s %s %d'):format(j.owner, me, id))
+        else
+            for _, q in ipairs({w.move_queue, w.drop_queue, w.collect_queue}) do
+                if q and q.list then
+                    for k2, e in ipairs(q.list) do
+                        if (type(e) == 'table' and e.id or e) == id then table.remove(q.list, k2); if q.n then q.n = q.n - 1 end; break end
+                    end
+                end
+            end
+        end
+        j.state[i2] = 'off'
+        local left = 0
+        for k2 = 1, #j.ids do if not j.state[k2] then left = left + 1 end end
+        if left == 0 and not j.cur and not j.remote then j.done = true end
+        set_status(true, item_name(id) .. ' taken off the list.')
+        pv.sp_draw()
+    end
+    function pv.sp_pulse()                              -- DONE breathes between gold and green, with a soft glow round it
+        if not (SP and SP.pulse) then return end
+        local t = (math.sin(os.clock() * 4) + 1) / 2     -- 0..1, about 0.6 s a beat
+        SP.done:color(math.floor(255 - 135 * t), math.floor(215 + 25 * t), math.floor(90 + 40 * t))
+        SP.done:stroke_color(math.floor(40 + 60 * t), math.floor(120 + 100 * t), math.floor(40 + 30 * t))
+        SP.done:stroke_alpha(math.floor(90 + 150 * t))
+    end
+    function pv.sp_follow()                             -- the window moved or closed: the box goes with it
+        local j = pv.sp_view()
+        if j and w.open and geo_w and (not SP or SP.gx ~= geo_w.x or SP.gy ~= geo_w.y) then pv.sp_draw()
+        elseif SP and not (j and w.open) then sp_destroy() end
+    end
+    pv.sp_begin, pv.sp_cur = sp_begin, sp_cur
+    end
+
+    ------------------------------------------------------------ a second bag window, to compare
+    -- One more bag beside the window (right-click a tab: "Put in a separate window"). Asked from the owner under
+    -- the name <me>#2, so it has its own live updates and the main window keeps its own. Read-only: names, icons,
+    -- counts. Drag it by its title; X closes it. It closes with the main window.
+    do
+    local SW = nil
+    local SW_ROWS, SW_COLS = 20, 4
+    local function sw_destroy() if SW then for _, o in ipairs(SW.all) do o:destroy() end; SW = nil end end
+    local function sw_build()
+        sw_destroy()
+        SW = {all = {}, rows = {}}
+        local function k(o) SW.all[#SW.all + 1] = o; return o end
+        SW.bg = k(rect(st.bg.red, st.bg.green, st.bg.blue, 240))
+        SW.edge = {}
+        for e = 1, 4 do SW.edge[e] = k(rect(st.border.red, st.border.green, st.border.blue, 255)) end
+        for r = 1, SW_ROWS * SW_COLS do SW.rows[r] = {icon = k(picture()), t = k(label())} end
+        SW.title, SW.x = k(label()), k(label())
+    end
+    function pv.side_open(target, bag)
+        pv.side_close()
+        w.sidewin = {target = target, bag = bag, req = tostring(math.random(100000, 999999)), got = {}}
+        if demo then
+            local items = {}
+            for _, d in ipairs(DEMO_ITEMS) do items[#items + 1] = {slot = d[1], id = d[2], count = d[3], status = d[4]} end
+            for _, it in ipairs(items) do it.bag = bag end
+            w.sidewin.items, w.sidewin.count, w.sidewin.max = items, #items, 80
+        else
+            send(target, ('isp q %s %s %s %s'):format(me .. '#2', target, bag, w.sidewin.req))
+        end
+        pv.side_draw()
+    end
+    function pv.side_close()
+        local s2 = w.sidewin
+        if s2 and not demo then send(s2.target, ('isp uw %s %s'):format(me .. '#2', s2.target)) end
+        w.sidewin = nil
+        sw_destroy()
+    end
+    function pv.side_list(from, bk, req, part, parts, cnt, mx, data)
+        local s2 = w.sidewin
+        if not s2 or s2.target ~= from or s2.bag ~= bk or s2.req ~= req then return end
+        if part == 1 then s2.got = {} end
+        s2.got[part] = data
+        s2.parts, s2.count, s2.max = parts, cnt, mx
+        for i = 1, parts do if not s2.got[i] then return end end
+        local items = {}
+        for i = 1, parts do
+            for e in s2.got[i]:gmatch('[^;]+') do
+                local sl, id, c, stt, ibk = e:match('^(%d+),(%d+),(%d+),(%d+),?(%w*)$')
+                if sl then items[#items + 1] = {slot = tonumber(sl), id = tonumber(id), count = tonumber(c), status = tonumber(stt),
+                    bag = (ibk ~= '' and WARD_BAG[ibk]) and ibk or s2.bag} end   -- (each item knows its bag: marks, moves, drops work)
+            end
+        end
+        s2.items = items
+        pv.side_draw()
+    end
+    function pv.side_draw()
+        local s2 = w.sidewin
+        if not s2 or not w.open or not geo_w then sw_destroy(); return end
+        if not SW then sw_build() end
+        local z = sizes()
+        local mh, fs, p = z.mh, z.fs, z.p
+        local cw = text_cw[fs] or fs * 0.6
+        local bw2 = math.max(1, math.floor(2 * z.k + 0.5))
+        local items = s2.items or {}
+        local longest = 12
+        for _, it in ipairs(items) do longest = math.max(longest, #item_name(it.id) + (it.count > 1 and #tostring(it.count) + 2 or 0)) end
+        longest = math.min(longest, 30)
+        local colw = mh + math.floor(cw * (longest + 2))
+        local ncol = math.max(1, math.min(SW_COLS, math.ceil(#items / SW_ROWS)))
+        local wd = p * 2 + colw * ncol
+        local ht = p * 3 + mh * (SW_ROWS + 1)
+        local ws = windower.get_windower_settings()
+        local x, y
+        if s2.x then x, y = s2.x, s2.y
+        else
+            x, y = geo_w.x + geo_w.w + 6, geo_w.y            -- beside the window: right if it fits, else left
+            if x + wd > ws.ui_x_res then x = math.max(0, geo_w.x - wd - 6) end
+        end
+        s2.geo = {x = x, y = y, w = wd, h = ht}
+        SW.bg:pos(x, y); SW.bg:size(wd, ht); SW.bg:show()
+        local eg = {{x, y, wd, bw2}, {x, y + ht - bw2, wd, bw2}, {x, y, bw2, ht}, {x + wd - bw2, y, bw2, ht}}
+        for e = 1, 4 do SW.edge[e]:pos(eg[e][1], eg[e][2]); SW.edge[e]:size(eg[e][3], eg[e][4]); SW.edge[e]:show() end
+        local function put(o, tx, ty, txt)
+            o:font(st.font); o:size(fs); o:text(txt)
+            o:pos(tx, ty + math.floor((mh - fs * 1.45) / 2)); o:show()
+        end
+        put(SW.title, x + p, y + p, cs(GOLD) .. shown_name(s2.target) .. '\\cr' .. cs(GREY) .. '  ' .. (BAG_LABEL[s2.bag] or s2.bag)
+            .. (s2.max and ('  %d/%d'):format(s2.count or 0, s2.max) or '') .. (s2.items and '' or '   asking...') .. '\\cr')
+        put(SW.x, x + wd - p - math.ceil(cw * 2), y + p, cs(TEAL) .. 'X' .. '\\cr')
+        SW.x_el = {x = x + wd - p - math.ceil(cw * 3), y = y + p, w = math.ceil(cw * 3) + p, h = mh}
+        SW.title_el = {x = x, y = y, w = wd - math.ceil(cw * 3) - p, h = mh + p}
+        SW.els = {}
+        local same = s2.target == w.target               -- (marks and moves: only for the character the main window shows)
+        for r = 1, SW_ROWS * SW_COLS do
+            local row, it = SW.rows[r], items[r]
+            if it and r <= SW_ROWS * ncol then
+                local c, rr = math.floor((r - 1) / SW_ROWS), (r - 1) % SW_ROWS
+                local rx, ry = x + p + c * colw, y + p * 2 + mh * (rr + 1)
+                local rex = rex_label(it.id)
+                local nm = item_name(it.id)
+                local marked = same and is_marked(it)
+                put(row.t, rx + mh, ry, (marked and (cs(BLUE) .. '> ') or (it.status ~= 0 and cs(GREY) or '')) .. nm:sub(1, 30) .. (it.count > 1 and (' x' .. it.count) or '')
+                    .. ((marked or it.status ~= 0) and '\\cr' or '') .. (rex and (' ' .. cs(RED) .. rex .. '\\cr') or ''))
+                SW.els[#SW.els + 1] = {x = rx, y = ry, w = colw, h = mh, it = it}
+                local ip = icon_path(it.id)
+                if ip then row.icon:path(ip); row.icon:pos(rx, ry + 2); row.icon:size(mh - 4, mh - 4); row.icon:show() else row.icon:hide() end
+            else
+                row.t:hide(); row.icon:hide()
+            end
+        end
+    end
+    function pv.side_mouse(t, x, y)                     -- true: the second window had it
+        local s2 = w.sidewin
+        if not (SW and s2 and s2.geo) then return false end
+        if s2.drag then
+            if t == 0 then s2.x, s2.y = x - s2.drag.dx, y - s2.drag.dy; s2.dirty = true; return true end
+            if t == 2 then s2.drag = nil; pv.side_draw(); return true end
+        end
+        local g = s2.geo
+        if x < g.x or x >= g.x + g.w or y < g.y or y >= g.y + g.h then return false end
+        local function on(e) return e and x >= e.x and x < e.x + e.w and y >= e.y and y < e.y + e.h end
+        if t == 1 and on(SW.title_el) then s2.drag = {dx = x - g.x, dy = y - g.y}; return true end
+        if t == 2 and on(SW.x_el) then pv.side_close(); return true end
+        local hit
+        for _, e in ipairs(SW.els or {}) do if on(e) then hit = e.it end end
+        if hit and (t == 2 or t == 4) then
+            if s2.target ~= w.target then                -- another character than the main window: look only
+                set_status(false, 'That window shows ' .. shown_name(s2.target) .. ': open them in the main window to move things.')
+                pv.decorate(); return true
+            end
+            if t == 2 and double('side' .. hit.bag .. ':' .. hit.slot .. ':' .. hit.id) then   -- double-click: mark it, as in the main window
+                if hit.bag == 'recycle' then pv.ask_takeout(hit) else toggle_mark(hit) end
+                pv.decorate(); pv.side_draw()
+            elseif t == 4 then                           -- right-click: the same menus as the main window
+                if is_marked(hit) then pv.marked_pop(x, y) else item_pop(hit, x, y) end
+            end
+            return true
+        end
+        return t ~= 0
+    end
+    function pv.side_tick()                             -- dragged (once a frame), or the main window closed
+        local s2 = w.sidewin
+        if s2 and not w.open then pv.side_close() return end
+        if s2 and s2.dirty and pv.frame % 2 == 0 then s2.dirty = false; pv.side_draw() end
+        if s2 and SW and pv.frame % 10 == 0 then           -- the marks changed (marked or moved in the main window)
+            local sig = 0
+            for _ in pairs(w.marked or {}) do sig = sig + 1 end
+            if sig ~= s2.msig then s2.msig = sig; pv.side_draw() end
+        end
+        if s2 and not s2.x and SW and s2.geo and geo_w and pv.frame % 6 == 0 then   -- not placed by hand: follows the window
+            local want = geo_w.x + geo_w.w + 6
+            if s2.geo.x ~= want and s2.geo.x ~= geo_w.x - s2.geo.w - 6 then pv.side_draw() end
+        end
+    end
+    end
+
+    function pv.open_slips()                            -- the Slips page: ask the owner what's on its slips
+        w.input, w.marked, w.junk_mark, w.hover = nil, nil, nil, nil
+        if w.view == 'slips' then w.view = 'bag'; return pv.render() end
+        w.view = 'slips'
+        if demo then
+            w.slips = {req = 'demo', owner = w.target, got = true, have = {1, 7, 12}, list = {
+                [1] = {bag = 'sack', ids = {16588, 18270}}, [7] = {bag = 'sack', ids = {640, 847, 4096}}, [12] = {bag = 'case', ids = {}}}}
+            w.slip_sel = w.slip_sel or 7
+            return pv.render()
+        end
+        w.slips = {req = tostring(math.random(100000, 999999)), owner = w.target, list = {}, have = {}}
+        send(w.target, ('isp sl %s %s %s'):format(w.target, me, w.slips.req))
+        pv.render()
+    end
+    function pv.slip_pick(x, y) return pv._slip_pick(x, y) end
+    local function slip_pick(x, y)
+        local sl = w.slips
+        if not sl or not sl.got or #sl.have == 0 then return end
+        pop = {x = x, y = y, entries = {{text = 'Storage Slips', head = true}}}
+        for _, n in ipairs(sl.have) do
+            local e = sl.list[n]
+            pop.entries[#pop.entries + 1] = {text = ('%s%02d   %d stored   %s'):format(n == w.slip_sel and '> ' or '  ', n, e and #e.ids or 0,
+                e and BAG_LABEL[e.bag] or ''), act = function() w.slip_sel = n; w.scroll = 0; pv.render() end}
+        end
+        pv.pop_build()
+    end
+    pv._slip_pick = slip_pick
     local function click_list_row(r)
+        if w.view == 'slips' then
+            if r.it.add then slip_pick(w.mx or 0, w.my or 0) end
+            return
+        end
         if r.it.add then
             if not w.input then w.input = '' end      -- start typing
             return pv.decorate()
@@ -4677,6 +6383,7 @@ local pv = {};
         local ids = {}
         for _, id in ipairs(st.junk) do if not listed(st.protect, id) then ids[#ids + 1] = tostring(id) end end
         set_status(true, 'Asking ' .. shown_name(w.target) .. ' to toss junk...')
+        pv.sp_begin('Tossing junk', w.target, {}, 'tossed')
         send(w.target, ('isp j %s %s %s%s'):format(me, w.target, table.concat(ids, ','), st.wardrobes and ' w' or ''))
         pv.decorate()
     end
@@ -4710,6 +6417,9 @@ local pv = {};
     function pv.mouse(t, x, y, delta, ctrl)
         if t == 0 then w.mx, w.my = x, y end
         if not w.open and not pop then return false end
+        local over_pop = pop and P and pop.geo and inside(pop.geo, x, y)   -- an open right-click list is on top of the boxes
+        if not over_pop and pv.sp_mouse(t, x, y) then return true end     -- the storing box, left of the window
+        if not over_pop and pv.side_mouse(t, x, y) then return true end   -- the second bag window
         if wdrag then
             if t == 0 then
                 -- moving: only remember where it should go. The mouse can report hundreds of moves a
@@ -4761,15 +6471,17 @@ local pv = {};
             local e = el_at(x, y, els, {item = true})
             local hv = e and e.r.it.slot or nil
             w.hover_sort = el_at(x, y, els, {sort = true}) ~= nil          -- (the inventory's Sort explains itself)
+            local tbh = el_at(x, y, els, {tab = true})                     -- a bag's tab: how full it is
+            w.hover_tab = tbh and tbh.bag or nil
             local hx = el_at(x, y, els, {x = true}) ~= nil
             if hv ~= w.hover or hx ~= w.hover_x then w.hover, w.hover_x = hv, hx; pv.decorate() end
         elseif t == 1 then
             if w.input and not el_at(x, y, els, {item = true}) then w.input = nil; pv.decorate() end
-            if not el_at(x, y, els, {item = true, tab = true, x = true, junk = true, refresh = true, ljunk = true, lprot = true, lfind = true, sort = true, undo = true, undrop = true, mdrop = true, mmove = true}) then
+            if not el_at(x, y, els, {item = true, tab = true, x = true, junk = true, refresh = true, ljunk = true, lprot = true, lfind = true, lslips = true, slipprev = true, slipnext = true, sliphead = true, sort = true, undo = true, undrop = true, mdrop = true, mmove = true}) then
                 wdrag = {dx = x - geo_w.x, dy = y - geo_w.y, sx = x, sy = y}   -- not on anything: move the window
             end
         elseif t == 2 then
-            local e = el_at(x, y, els, {item = true, tab = true, x = true, junk = true, refresh = true, ljunk = true, lprot = true, lfind = true, sort = true, undo = true, undrop = true, mdrop = true, mmove = true})
+            local e = el_at(x, y, els, {item = true, tab = true, x = true, junk = true, refresh = true, ljunk = true, lprot = true, lfind = true, lslips = true, slipprev = true, slipnext = true, sliphead = true, sort = true, undo = true, undrop = true, mdrop = true, mmove = true})
             if e then
                 if e.kind == 'x' then pv.close()
                 elseif e.kind == 'mdrop' then pv.drop_marked()
@@ -4808,6 +6520,13 @@ local pv = {};
                     set_status(true, item_name(u.id) .. (u.list == 'junk' and ' is back on the junk list.' or ' is protected again.'))
                     pv.render()
                 elseif e.kind == 'lprot' then show_list('protect')
+                elseif e.kind == 'lslips' then pv.open_slips()   -- what's on the Storage Slips
+                elseif e.kind == 'sliphead' then pv.slip_pick(x, y)
+                elseif e.kind == 'slipprev' or e.kind == 'slipnext' then   -- the slip before / after
+                    local have, at = w.slips and w.slips.have or {}, 1
+                    for i2, n2 in ipairs(have) do if n2 == w.slip_sel then at = i2 end end
+                    at = ((at - 1 + (e.kind == 'slipnext' and 1 or -1)) % math.max(1, #have)) + 1
+                    if have[at] then w.slip_sel, w.scroll = have[at], 0; pv.render() end
                 elseif e.kind == 'lfind' then                -- the search view, ready to type
                     if w.view ~= 'find' then show_list('find') end
                     w.input = ''; pv.decorate()
@@ -4817,6 +6536,8 @@ local pv = {};
                 elseif e.kind == 'item' then click_item(e.r) end
             end
         elseif t == 4 then
+            local tb = el_at(x, y, els, {tab = true})
+            if tb and tb.bag and tb.bag ~= 'recycle' and (BAG_ID[tb.bag] or tb.bag == 'wardrobes') then pv.tab_pop(tb.bag, x, y); return true end   -- (true: the game never sees the right button, or it turns the camera)
             local e = el_at(x, y, els, {item = true})
             if e and w.view == 'bag' and is_marked(e.r.it) then pv.marked_pop(x, y)   -- a marked item: act on all the marked
             elseif e and w.view == 'bag' then item_pop(e.r.it, x, y) end
@@ -4901,6 +6622,10 @@ local pv = {};
         local uto, ufrom = m:match('^isp uw (%S+) (%S+)$')
         if uto then if ufrom == me then pv.unwatch(uto) end; return true end     -- the viewer closed its window
         local rto, rfrom, rbk, rreq, part, parts, cnt, mx, data = m:match('^isp l (%S+) (%S+) (%w+) (%S+) (%d+) (%d+) (%d+) (%d+) (%S+)$')
+        if rto and rto == me .. '#2' then                                        -- for the second bag window
+            pv.side_list(rfrom, rbk, rreq, tonumber(part), tonumber(parts), tonumber(cnt), tonumber(mx), data)
+            return true
+        end
         if rto then                                                              -- owner's answer, in parts
             if rto == me and w.open and rfrom == w.target and rbk == w.bag and rreq == w.req then
                 if tonumber(part) == 1 then w.got = {} end      -- a fresh copy (the owner resends when the bag changes)
@@ -4949,6 +6674,137 @@ local pv = {};
         local gto, gid, gbag, gw = m:match('^isp g %* (%S+) (%d+) (%w+) ([w%-])$')
         if gto then                                                              -- every window gathers its own copies
             if BAG_ID[gbag] then handle_gather(gto, tonumber(gid), gbag, gw == 'w') end
+            return true
+        end
+        local sswho, ssto, ssids, ssbag = m:match('^isp ss (%S+) (%S+) ([%d,]+) ?(%w*)$')
+        if sswho then                                                            -- onto the Storage Slips
+            if sswho == me then
+                local l = {}
+                for id in ssids:gmatch('%d+') do l[#l + 1] = tonumber(id) end
+                pv.slip_bag_req = ssbag ~= '' and ssbag or nil
+                handle_slipstore(ssto, l)
+            end
+            return true
+        end
+        local agwho, agto, agbk, agslot, agid = m:match('^isp aug (%S+) (%S+) (%w+) (%d+) (%d+)$')
+        if agwho then                                                            -- an item's augments (for the hover)
+            if agwho == me and BAG_ID[agbk] then
+                local list = {}
+                local it = windower.ffxi.get_items(BAG_ID[agbk], tonumber(agslot))
+                if it and it.id == tonumber(agid) then
+                    local okx, ext = pcall(require, 'extdata')
+                    local okd, d = false, nil
+                    if okx and ext then okd, d = pcall(ext.decode, it) end
+                    if okd and type(d) == 'table' then
+                        for _, a in ipairs(d.augments or {}) do
+                            a = tostring(a or '')
+                            if a ~= '' and a ~= 'none' and a:lower() ~= 'none' then list[#list + 1] = a:gsub('|', '/') end
+                        end
+                        if d.path then list[#list + 1] = 'Path: ' .. tostring(d.path) end
+                        if d.rank then list[#list + 1] = 'Rank ' .. tostring(d.rank) end
+                    end
+                end
+                send(agto, ('isp augr %s %s %s %s %s %s'):format(agto, me, agbk, agslot, agid, #list > 0 and table.concat(list, '|') or '-'))
+            end
+            return true
+        end
+        local arto, arfrom, arbk, arslot, arid, artext = m:match('^isp augr (%S+) (%S+) (%w+) (%d+) (%d+) (.+)$')
+        if arto then
+            if arto == me then pv.aug_got(arfrom, arbk, tonumber(arslot), tonumber(arid), artext) end
+            return true
+        end
+        local lnwho, lnto = m:match('^isp sblearn (%S+) (%S+)$')
+        if lnwho then                                                            -- learn how to buy a slip
+            if lnwho == me then pv.sb_learn(lnto) end
+            return true
+        end
+        local sqwho, sqfrom, sqid = m:match('^isp sq (%S+) (%S+) (%d+)$')
+        if sqwho then                                                            -- one item off the slip / selling list
+            if sqwho == me then pv.job_drop(tonumber(sqid)) end
+            return true
+        end
+        local sxwho, sxfrom = m:match('^isp sx (%S+) (%S+)$')
+        if sxwho then                                                            -- Stop, from the progress box
+            if sxwho == me then pv.slip_stop(sxfrom); pv.sell_stop(sxfrom) end
+            return true
+        end
+        local spto, spfrom, spwhat, sprest = m:match('^isp sp (%S+) (%S+) (%a+) ?(.*)$')
+        if spto then                                                             -- how the storing goes
+            if spto == me then pv.sp_msg(spfrom, spwhat, sprest) end
+            return true
+        end
+        local sewho, seto, sep, separts, sespec = m:match('^isp sell (%S+) (%S+) (%d+) (%d+) (%S+)$')
+        if sewho then                                                            -- sell these to an NPC (in parts)
+            if sewho == me then
+                pv.sell_parts = pv.sell_parts or {}
+                if sep == '1' then pv.sell_parts[seto] = {} end
+                local t = pv.sell_parts[seto] or {}
+                pv.sell_parts[seto] = t
+                t[#t + 1] = sespec
+                if tonumber(sep) == tonumber(separts) then pv.sell_parts[seto] = nil; pv.handle_sell(seto, table.concat(t, ',')) end
+            end
+            return true
+        end
+        local slwho, slto, slreq = m:match('^isp sl (%S+) (%S+) (%S+)$')
+        if slwho then                                                            -- what's on the slips
+            if slwho == me then handle_sliplist(slto, slreq) end
+            return true
+        end
+        local shto, shfrom, shreq, shlist = m:match('^isp slh (%S+) (%S+) (%S+) (%S+)$')
+        if shto then                                                             -- the slips that character has
+            if shto == me and w.slips and w.slips.req == shreq and w.slips.owner == shfrom then
+                w.slips.got, w.slips.have = true, {}
+                for n, bk in shlist:gmatch('(%d+):(%w+)') do
+                    n = tonumber(n)
+                    w.slips.have[#w.slips.have + 1] = n
+                    w.slips.list[n] = w.slips.list[n] or {bag = bk, ids = {}, parts = {}}
+                    w.slips.list[n].bag = bk
+                end
+                if not w.slip_sel or not w.slips.list[w.slip_sel] then w.slip_sel = w.slips.have[1] end
+                if w.open and w.view == 'slips' then pv.render_soon() end
+            end
+            return true
+        end
+        local srto, srfrom, srreq, srn, srcap, srp, srparts, srids = m:match('^isp slr (%S+) (%S+) (%S+) (%d+) (%d+) (%d+) (%d+) (%S+)$')
+        if srto then                                                             -- one slip's pieces (a part)
+            if srto == me and w.slips and w.slips.req == srreq and w.slips.owner == srfrom then
+                local n = tonumber(srn)
+                local e = w.slips.list[n] or {bag = '?', ids = {}, parts = {}}
+                w.slips.list[n] = e
+                e.cap, e.parts[tonumber(srp)], e.nparts = tonumber(srcap), srids, tonumber(srparts)
+                local ids = {}
+                for p2 = 1, e.nparts do for id in (e.parts[p2] or ''):gmatch('%d+') do ids[#ids + 1] = tonumber(id) end end
+                e.ids = ids
+                if w.open and w.view == 'slips' and n == w.slip_sel then pv.render_soon() end
+            end
+            return true
+        end
+        local sbwho, sbto, sbbag, sbto_bag = m:match('^isp sb (%S+) (%S+) (%w+) ?(%w*)$')
+        if sbwho then                                                            -- everything in one bag onto the slips
+            if sbwho == me then
+                pv.slip_bag_req = sbto_bag ~= '' and sbto_bag or nil
+                local bags, ids_from = {}, nil
+                if sbbag == 'all' or sbbag == 'event' then bags = slip_reach(true); ids_from = {0}; for _, b in ipairs(bags) do ids_from[#ids_from + 1] = b end   -- (the wardrobes: an option of their own)
+                elseif sbbag == 'wardrobes' then for _, wd in ipairs(my_wardrobes()) do bags[#bags + 1] = BAG_ID[wd[1]] end
+                elseif BAG_ID[sbbag] then bags = {BAG_ID[sbbag]} end
+                local l = {}
+                for _, b in ipairs(ids_from or bags) do
+                    for _, it in ipairs(windower.ffxi.get_items(b) or {}) do
+                        if type(it) == 'table' and (it.id or 0) > 0 and it.status == 0 then
+                            local r = sbbag == 'event' and item(it.id)        -- event items: gear you can wear from level 1
+                            if sbbag ~= 'event' or (r and r.level == 1 and r.slots) then l[#l + 1] = it.id end
+                        end
+                    end
+                end
+                if #bags == 0 then reply(sbto, false, 'That bag can\'t be reached here.')
+                else handle_slipstore(sbto, l, bags, sbbag == 'all' and 'bags you can reach here'
+                    or sbbag == 'event' and 'bags you can reach here (event items)' or (BAG_LABEL[sbbag] or sbbag):lower()) end
+            end
+            return true
+        end
+        local g1who, g1to, g1id, g1bag, g1w = m:match('^isp g1 (%S+) (%S+) (%d+) (%w+) ([w%-])$')
+        if g1who then                                                            -- one character: all of it into one bag
+            if g1who == me and (BAG_ID[g1bag] or g1bag == 'most') then handle_gather(g1to, tonumber(g1id), g1bag, g1w == 'w', true) end
             return true
         end
         local cto, cfrom, cv = m:match('^isp bc (%S+) (%S+) (%S+)$')
@@ -5021,13 +6877,30 @@ local pv = {};
         if ato then                                                              -- owner's result
             if ato == me then
                 windower.add_to_chat(ok == 'ok' and 207 or 167, ('[InvSpacePlus] %s: %s'):format(shown_name(afrom), text))
+                pv.sp_reply(afrom, ok == 'ok', text)
                 if w.open and afrom == w.target then
                     if ok ~= 'ok' and w.gone then w.gone = nil; pv.render() end   -- it wasn't dropped after all
                     set_status(ok == 'ok', text)
+                    -- a drop's answer: onto the running "Dropped:" line (the oldest drop asked for is the one answered)
+                    local isdrop = text:match('^Dropped ') or text:match('^Took .- and dropped it')
+                    if isdrop or (ok ~= 'ok' and w.dpend and w.dpend[1] and w.dpend[1].who == afrom) then
+                        local q = w.dpend and w.dpend[1]
+                        if q and q.who == afrom then table.remove(w.dpend, 1) end
+                        if ok == 'ok' and q and q.who == afrom then
+                            if not w.dlog or w.dlog.who ~= afrom then w.dlog = {who = afrom, list = {}} end
+                            local l = w.dlog.list
+                            l[#l + 1] = {id = q.id, n = tonumber(text:match(' x(%d+)')) or q.n}
+                            while #l > 40 do table.remove(l, 1) end
+                            w.status = nil                -- the line shows it
+                        end
+                    elseif ok == 'ok' and text:match('^Put back') and w.dlog and w.dlog.who == afrom then
+                        table.remove(w.dlog.list)         -- put back: off the line again
+                    end
                     if ok == 'ok' and (text:match('^Dropped') or text:match('^Tossed')) then w.undrop = {target = afrom}
                     elseif text:match('^Put back') or text:match('^Nothing put back') then w.undrop = nil end
                     if w.drop_queue then coroutine.schedule(function() pv.drop_next() end, 0.4) end   -- the next marked item
                     if w.move_queue then coroutine.schedule(function() pv.move_next() end, 0.4) end
+                    if w.collect_queue then coroutine.schedule(function() pv.collect_next() end, 0.4) end
                     local tgt, bag = w.target, w.bag
                     coroutine.schedule(function() if w.open and w.target == tgt and w.bag == bag then
                         local keep_status, keep_ok = w.status, w.status_ok
@@ -5110,7 +6983,10 @@ local function tip_update(x, y)
     tip_show(l, x, y)
 end
 
-windower.register_event('mouse', require('ontop').wrap(function(t, x, y, delta, blocked)
+-- moves (type 0) are never kept from the game: the game hides its cursor after a few seconds when it
+-- stops hearing that the mouse moves, so a cursor resting over a window here used to vanish
+local function moves_pass(f) return function(t, ...) local r = f(t, ...); if t == 0 then return false end; return r end end
+windower.register_event('mouse', require('ontop').wrap(moves_pass(function(t, x, y, delta, blocked)
     if t == 0 then tip_update(x, y) elseif t == 1 or t == 4 then tip_hide() end
     if st and HV.mouse(t, x, y, delta) then return true end                -- the game's item: who has it
     if st and pv.mouse(t, x, y, delta, ctrl_down) then return true end     -- another character's bag window
@@ -5259,7 +7135,7 @@ windower.register_event('mouse', require('ontop').wrap(function(t, x, y, delta, 
             return true
         end
     end
-end, {   -- ontop.lua: clicks stay with the window in use, not whatever is under it
+end), {   -- ontop.lua: clicks stay with the window in use, not whatever is under it
     windows = function() return st and pv.rects() or nil end,
     panel = function(x, y) return st and ui and (on_panel(x, y) or own_at(x, y)) and true or false end,
     busy = function() return press or drag or opress or odrag or pv.dragging() or (menu.open and (menu.mdrag or menu.press)) end,
@@ -5689,7 +7565,29 @@ end
 ----------------------------------------------------------------------------- start / stop
 -- The stock InvSpace draws its own text over the same spot, so it is unloaded as this addon starts,
 -- and again a few seconds later in case Windower's autoload comes after us.
-local function retire_stock() windower.send_command('lua u invspace') end
+-- Only when something loads it (Windower's init script / settings, AddonManager or PluginManager): otherwise
+-- Windower prints "Addon invspace is not loaded" in red.
+local function stock_autoloaded()
+    local root = windower.windower_path or ''
+    local files = {root .. 'scripts/init.txt', root .. 'settings.xml', windower.addon_path .. '../AddonManager/data/settings.xml',
+        windower.addon_path .. '../PluginManager/data/settings.xml', windower.addon_path .. '../plugin_manager/data/settings.xml'}
+    for _, path in ipairs(files) do
+        local f = io.open(path, 'r')
+        if f then
+            local txt = (f:read('*a') or ''):lower()
+            f:close()
+            for at in txt:gmatch('()invspace') do
+                if not txt:sub(at + 8, at + 8):match('[%w_]') then return true end
+            end
+        end
+    end
+    return false
+end
+local stock_loads = nil
+local function retire_stock()
+    if stock_loads == nil then stock_loads = stock_autoloaded() end
+    if stock_loads then windower.send_command('lua u invspace') end
+end
 
 local function start(name)
     local p = windower.ffxi.get_player()
@@ -5855,6 +7753,7 @@ local function help()
     msg('//isp numbers <both|used|free>   //isp warn <0-40>   //isp font <name>')
     msg('//isp size <14-60> | pad <0-16> | gap <0-16> | pos <x> <y>')
     msg('//isp gil | gildelta | pulse | lock | hidelocked | hideonzone | hideoncutscene')
+    msg('//isp slipbag sack | satchel | case | inventory | safe | safe2 | storage | locker | off  (where Storage Slips go after storing)')
     msg('//isp show | hide | demo | reset | sync (copy these settings and this position to your other characters)')
 end
 
@@ -6045,6 +7944,12 @@ windower.register_event('addon command', function(cmd, ...)
         local NEXT = {combo = 'whoosh', whoosh = 'warp', warp = 'fly', fly = 'off', off = 'combo'}
         if v == 'combo' or v == 'whoosh' or v == 'warp' or v == 'fly' or v == 'off' then st.move_fx = v else st.move_fx = NEXT[st.move_fx or 'combo'] end
         msg('Move effect: ' .. st.move_fx .. '  (combo = whoosh, fly and warp | whoosh | warp | fly | off)')
+
+    elseif cmd == 'slipbag' or cmd == 'slips' then
+        local OK = {sack = 1, satchel = 1, case = 1, inventory = 1, safe = 1, safe2 = 1, storage = 1, locker = 1, off = 1}
+        if v == 'safe 2' then v = 'safe2' end
+        if v and OK[v] then st.slip_bag = v; save() end
+        msg('Storage Slips go to: ' .. (st.slip_bag or 'sack') .. ' when a store job ends  (//isp slipbag sack | satchel | case | inventory | safe | safe2 | storage | locker | off)')
 
     elseif cmd == 'wardrobes' or cmd == 'wardrobe' then
         st.wardrobes = toggle(st.wardrobes, v)
