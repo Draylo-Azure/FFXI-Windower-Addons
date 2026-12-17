@@ -14,7 +14,7 @@
       * when DressUpPlus shows it as a monster, that monster is in the picture too, drawn from the game's files as it goes
       * scroll over its picture to zoom in and out, drag it with the right button to move it; remembered for each avatar and monster
       * right-click its picture to release it or change to another one; Odin and Alexander (with your 1HR) and Atomos: click twice
-      * Elemental Siphon: the button in the corner of the picture
+      * Elemental Siphon: the button in the corner of the picture; Release in the upper left corner (click, then click again)
       * a favorite Rage and Ward for each avatar, next to its name: click to use it, right-click to pick another one, its
         target, and whether it waits for the timer or goes off by itself
       * buttons for the gear modes of the SMN gearswap: click one to change it; right-click 1HR to pick the pact Astral Conduit spams
@@ -34,7 +34,7 @@
     //avh updates  (look for a new version now; //avh updates off: don't tell me)
 ]]
 _addon.name = 'AvatarHUD'
-_addon.version = '1.17.0'
+_addon.version = '1.18.0'
 _addon.author = 'Draylo (parts from SMN-HUD by Nalfey)'
 _addon.commands = {'avatarhud', 'avh'}
 
@@ -634,6 +634,7 @@ local function build()
     ui.tiles = {}
     ui.siphon = {edge = rect(), icon = picture(), left = text()}
     ui.favor = {glow = picture(), edge = rect(), icon = picture(), back = rect(), fill = rect(), sure = text()}
+    ui.release = {edge = rect(), icon = picture(), sure = text()}
     for _, n in ipairs(SLOTS) do ui.tiles[n] = {edge = rect(), back = rect(), fill = rect(), icon = picture(), one = text(), two = text()} end
 end
 -- The banner round the name. Painted frames, shown in turn; with the still picture it stands still, too.
@@ -1427,6 +1428,9 @@ local function tip_text(kind, p, full, row)
         else add(GOLD, a[2]); add(WHITE, a[3]) end
         add({150, 150, 150}, 'Drag an icon to move them all. Ctrl + wheel: size.')
     elseif kind == 'favor' then for _, l in ipairs(Z.favor_text()) do add(l[1], l[2], 2) end
+    elseif kind == 'release' then
+        add(GOLD, 'Release'); add(WHITE, 'Sends ' .. (S.name or 'your avatar') .. ' away.')
+        if Z.release_sure() then add(RED, 'Click again to release it.') else add({150, 150, 150}, 'Click, then click again when it asks "Sure?".') end
     elseif kind == 'siphon' then
         add(GOLD, 'Elemental Siphon')
         add(WHITE, 'Gets MP back from a spirit. Puts your avatar away, summons the spirit that gives the most MP for the day and weather, siphons it, and brings your avatar back.')
@@ -1493,10 +1497,10 @@ local function show_tip(now, held)
                 local q = pact_called(r.value)
                 p, full = q, q == p
             elseif r and r.what and (p or kind == 'avatar' or kind == 'row' or kind == 'spam') then row = r end
-        elseif (hover == 'siphon' or hover == 'favor') and geo.tiles and geo.tiles[hover] then kind = hover
+        elseif (hover == 'siphon' or hover == 'favor' or hover == 'release') and geo.tiles and geo.tiles[hover] then kind = hover
         elseif hover and geo.tiles and geo.tiles[hover] then kind, p, full = hover, favorite(hover), true end
     end
-    if not p and kind ~= 'siphon' and kind ~= 'favor' and not (kind and L.rows) then if tip.key then close_tip() end return end
+    if not p and kind ~= 'siphon' and kind ~= 'favor' and kind ~= 'release' and not (kind and L.rows) then if tip.key then close_tip() end return end
     local key = kind .. (row and row.what .. tostring(row.value) or (full and ' set ' or ' menu ') .. (p and p[1] or ''))
     if tip.key ~= key then
         local soon = L.rows or tip.o ~= nil                       -- one is showing already: the next comes without the wait
@@ -1727,6 +1731,17 @@ local function draw(now)
         geo.tiles.favor = {x = fx, y = fy, w = iw, h = iw}
     else for _, q in pairs(v) do q.show(false) end end
 
+    -- Release, in the upper left corner: a click asks, a second one does it
+    local w_ = ui.release
+    if S.name then
+        local iw, b, sure = z(20), math.max(1, z(1)), Z.release_sure()
+        local fx, fy = ax + z(2), ay + z(2)
+        box(w_.edge, fx, fy, iw, iw, sure and RED or hover == 'release' and WHITE or {70, 80, 95}, 255)
+        w_.icon.set('path', ICONS .. 'Release.png'); w_.icon.set('pos', fx + b, fy + b); w_.icon.set('size', iw - b * 2, iw - b * 2); w_.icon.set('alpha', sure and 70 or 255); w_.icon.show(true)
+        if sure then write(w_.sure, 'Sure?', 6 * k, fx + math.floor(iw / 2), fy + z(5), WHITE, 'mid') else w_.sure.show(false) end
+        geo.tiles.release = {x = fx, y = fy, w = iw, h = iw}
+    else for _, q in pairs(w_) do q.show(false) end end
+
     -- HP, TP and the two timers
     local line, lc, lbar = status_line()
     local bh = z(16)
@@ -1814,6 +1829,7 @@ local function poll()
     S.favor = buffs[431] or false
     local f = Z.fav
     if f and f.sure and (not S.favor or os.clock() > f.sure) then f.sure, dirty = nil, true end
+    if Z.rel and (not S.name or os.clock() > Z.rel) then Z.rel, dirty = nil, true end
     if f and f.check and os.clock() > f.check then
         f.check = nil
         if S.favor then msg("The game didn't take Avatar's Favor off.") end
@@ -2012,6 +2028,7 @@ windower.register_event('mouse', paired(require('ontop').wrap(function(t, x, y, 
         elseif press.tile then
             if tile_at(x, y) == 'siphon' and press.tile == 'siphon' then cmds.siphon()
             elseif tile_at(x, y) == 'favor' and press.tile == 'favor' then Z.favor_click()
+            elseif tile_at(x, y) == 'release' and press.tile == 'release' then Z.release_click()
             elseif tile_at(x, y) == press.tile then
                 if not favorite(press.tile) then open_menu(press.tile)
                 else
@@ -2026,7 +2043,7 @@ windower.register_event('mouse', paired(require('ontop').wrap(function(t, x, y, 
     end
     if blocked or not on_us(x, y) then return end
     if t == 4 and S.gs and button_at(x, y) == 6 then open_menu('spam'); return true end
-    if t == 4 and tile_at(x, y) and tile_at(x, y) ~= 'siphon' and tile_at(x, y) ~= 'favor' then open_menu(tile_at(x, y)); return true end
+    if t == 4 and tile_at(x, y) and tile_at(x, y) ~= 'siphon' and tile_at(x, y) ~= 'favor' and tile_at(x, y) ~= 'release' then open_menu(tile_at(x, y)); return true end
     if geo.frame and over(x, y, geo.frame) and (t == 4 or t == 5) then
         if t == 4 then Z.pan = {x = x, y = y, key = Z.key(), v = Z.view(Z.key()) or {1, 0.5, 0.5}} end
         return true
@@ -2769,6 +2786,12 @@ local function set_favorite(kind, words)
     msg(('%s: favorite %s is now %s.'):format(S.name, kind_name(kind), p[2]))
 end
 for _, kind in ipairs(SLOTS) do cmds[kind] = function(words) set_favorite(kind, words) end end
+function Z.release_sure() return Z.rel and os.clock() < Z.rel or false end
+function Z.release_click()
+    if S.demo or not S.name then return end
+    if Z.release_sure() then Z.rel = nil; release() else Z.rel = os.clock() + 4 end
+    dirty = true
+end
 function Z.favor_off()                                  -- taken off as you would by hand
     Z.fav = {}
     packets.inject(packets.new('outgoing', 0x0F1, {['Buff'] = 431}))

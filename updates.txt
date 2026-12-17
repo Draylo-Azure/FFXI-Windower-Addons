@@ -8,6 +8,7 @@
 3.0.3 | Tells you in chat when a newer version is out and what changed. //adm updates off turns that off.
 
 [AvatarHUD]
+1.18.0 | A Release button in the upper left corner of the picture: click it, then click again when it asks Sure.
 1.17.0 | First public version.
 
 [EquipViewerPlus]

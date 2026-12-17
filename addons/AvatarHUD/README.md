@@ -8,6 +8,7 @@ A Summoner window for Windower 4: your avatar, moving, with its HP, TP and blood
 - **HP, TP, Rage and Ward timers,** with a red flash when its HP gets low (`//avh warn <0-99>`).
 - **Favorite pacts:** a Rage and a Ward for each avatar next to its name (two of each if you like, `//avh layout a|b`). Click to use one, right-click to pick another pact, who it goes on (your target, the battle target, the party member with the lowest HP...) and whether it goes off at once or waits for the timer. Point at one for what it does.
 - **Avatar's Favor** button in the corner of the picture: point at it for what it gives at your skill, click to use it. To turn it off, double-click it, then double-click again when it asks "Sure?".
+- **Release button** in the upper left corner of the picture: click it, then click again when it asks "Sure?".
 - **Change avatar:** right-click the picture for a list of everything you can summon. Odin and Alexander (they use your 1HR) and Atomos need two clicks, so you never use one by accident.
 - **Looks:** a banner round its name and a glowing frame round the window in its element (fire for Ifrit, ice for Shiva, darkness for Odin...), bats behind Diabolos, a moon behind Fenrir, dice behind Cait Sith (the real ones from Level ? Holy) and a ruby behind Carbuncle. Each can be turned off.
 - **DressUpPlus:** if you use it to show your avatar as a monster, the window shows that monster and its name, drawn from the game's files as it moves.
