@@ -21,7 +21,8 @@
               windows = function() return {{x =, y =, w =, h =}, ...} end,   -- open windows and menus (nil: none)
               panel = function(x, y) return true end,                       -- on an always-there panel of yours?
               busy = function() return dragging end,                        -- in the middle of a click or drag
-              raise = function() end}))                                     -- optional: draw your window again, on top
+              raise = function() end,                                       -- optional: draw your window again, on top
+              clips = true}))                                               -- optional: you leave out what M.covers() covers yourself, so no words are taken away
 ]]
 local M = {}
 local NAME = _addon and _addon.name or 'addon'
@@ -172,7 +173,8 @@ end
 function T.under(n)
     local ok, x, y = pcall(windower.text.get_location, n)
     if not ok or type(x) ~= 'number' or type(y) ~= 'number' then return false end
-    local ok2, w, h = pcall(windower.text.get_extents, n)
+    local ok2, w, h = false, nil, nil            -- (a hidden text measures wrong, only its padding: what was measured before counts, or it would come back and go again)
+    if not T.gone[n] or not T.size[n] then ok2, w, h = pcall(windower.text.get_extents, n) end
     if ok2 and type(w) == 'number' and type(h) == 'number' and w > 0 then T.size[n] = {w, h} end
     w, h = 1, 1
     if T.size[n] then w, h = T.size[n][1], T.size[n][2] end
@@ -206,7 +208,9 @@ function T.list(now, bye)
         end
     end
     if f then f:close() end
-    T.over = S.above and {} or over
+    T.covers = {}
+    for _, c in ipairs(over) do if c.at > S.at then T.covers[#T.covers + 1] = {x = c.x1, y = c.y1, w = c.x2 - c.x1, h = c.y2 - c.y1} end end
+    T.over = (S.above or o.clips) and {} or over
     if key ~= T.said or #us > 0 and now - T.said_t > 2 then
         T.said, T.said_t = key, now
         for _, l in ipairs(us) do keep[#keep + 1] = l end
@@ -226,6 +230,8 @@ end
 function T.learn()                               -- texts made (with Windower's texts library) before this file was loaded
     for _, t in ipairs(windower.text.saved_texts or {}) do pcall(function() if t:visible() then t:visible(true) end end) end
 end
+
+function M.covers() return T.covers or {} end     -- (with clips = true) the windows of other addons in front of ours: {x =, y =, w =, h =}, ...
 
 function M.wrap(handler, opts)
     o = opts

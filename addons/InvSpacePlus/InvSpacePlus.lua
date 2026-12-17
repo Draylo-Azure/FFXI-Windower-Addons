@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.58.2'
+_addon.version = '1.59.1'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 
@@ -576,6 +576,29 @@ local function unlocked(key, d)
     return max > 0 and not (is_wardrobe(key) and d.enabled == false)
 end
 
+-- Your gil. Asking for it used to mean reading every item in every bag, twice a second in every game window. Now only the gil is
+-- asked for; if this Windower can't do that, the game's own message about it is used (GIL.heard), and the bags are read once a minute
+-- to be sure.
+GIL = {now = nil, at = -99, alone = nil}
+function GIL.read()
+    if GIL.alone ~= false then
+        local ok, g = pcall(windower.ffxi.get_items, 'gil')
+        if ok and type(g) == 'number' then GIL.alone, GIL.now = true, g; return g end
+        if not GIL.alone then GIL.alone = false end
+    end
+    local t = os.clock()
+    if t - GIL.at >= ((GIL.now or 0) > 0 and 60 or 3) then
+        GIL.at = t
+        GIL.now = (windower.ffxi.get_items() or {}).gil or GIL.now
+    end
+    return GIL.now or 0
+end
+function GIL.heard(id, d)                        -- 0x01E, 0x020: how many of something are in a place now; gil is place 0 of the inventory
+    local bag, slot
+    if id == 0x01E then bag, slot = d:byte(9), d:byte(10) elseif id == 0x020 then bag, slot = d:byte(15), d:byte(16) end
+    if bag == 0 and slot == 0 then local a, b, c, e = d:byte(5, 8); GIL.now = a + b * 256 + c * 65536 + e * 16777216 end
+end
+
 -- the boxes to show right now, top to bottom
 local function current_rows(info)
     local rows = {}
@@ -603,7 +626,7 @@ local function current_rows(info)
         rows[#rows + 1] = {key = 'total', label = 'Carried', icon = 'total', count = c, max = m, bag = true}
     end
     if st.gil then
-        local g = demo and demo_gil or ((windower.ffxi.get_items() or {}).gil or 0)
+        local g = demo and demo_gil or GIL.read()
         rows[#rows + 1] = {key = 'gil', label = 'Gil', icon = 'gil', gil = g}
     end
     for _, l in ipairs(st.currencies) do
@@ -4109,6 +4132,7 @@ local pv = {};
         pv.slip_tick()                                  -- the owner's Storage Slip work, window open or not
         pv.sb_tick()                                    -- (learning to buy a slip)
         pv.sell_tick()                                  -- and its selling to an NPC
+        pv.learn_tick()                                 -- and learning spells from scrolls
         if pv.frame and pv.frame % 3 == 0 then pv.sp_follow() end
         pv.sp_pulse()
         pv.side_tick()
@@ -5250,6 +5274,231 @@ local pv = {};
     pv.handle_sell = handle_sell
     end
 
+    local function P_space(b) local i = windower.ffxi.get_bag_info(b); return i and i.enabled and (i.max - i.count) or 0 end
+    do ---------------------------------------------------------- learning spells from their scrolls
+    -- Right-click a spell's scroll: "Learn it". That character brings the scroll into the inventory and uses it.
+    -- If neither its main nor its support job is high enough, it changes job first (only where the game lets you:
+    -- a Mog House, the Mog Garden, by a Nomad Moogle), picking a support job change when that's enough, and
+    -- changes back after. Spells it already knows are skipped.
+    local RES = nil
+    local function rs() if RES == nil then local ok, r2 = pcall(require, 'resources'); RES = ok and r2 or false end; return RES or nil end
+    local by_name = nil
+    local function scroll_spell(id)                     -- the spell a scroll teaches, or nil
+        local R = rs()
+        if not R or not R.items or not R.spells then return nil end
+        local it = R.items[id]
+        if not it then return nil end
+        if not by_name then
+            by_name = {}
+            for sid, sp in pairs(R.spells) do if sp.en then by_name[sp.en:lower()] = sid end end
+        end
+        local nm = (it.enl or ''):lower():match('^scroll of (.+)$')
+        if nm and by_name[nm] then return by_name[nm] end
+        local guess = R.spells[id - 4608]                -- the old scrolls: item id = 4608 + spell id
+        if guess and guess.en and it.en and guess.en:lower() == it.en:lower() then return id - 4608 end
+        return nil
+    end
+    local function job_ens(jid) local R = rs(); return R and R.jobs and R.jobs[jid] and R.jobs[jid].ens or '?' end
+    local function known(sid) local t = windower.ffxi.get_spells() or {}; return t[sid] and true or false end
+    -- how this character can learn it: 'now', or {main = job} / {sub = job}, or nil (no job high enough)
+    local function learn_way(sid)
+        local R = rs()
+        local sp = R and R.spells[sid]
+        local p = windower.ffxi.get_player()
+        if not (sp and sp.levels and p) then return nil end
+        local lm, ls = sp.levels[p.main_job_id], p.sub_job_id and sp.levels[p.sub_job_id]
+        if (lm and (p.main_job_level or 0) >= lm) or (ls and (p.sub_job_level or 0) >= ls) then return 'now' end
+        local jobs, best_sub, best_main = p.jobs or {}, nil, nil
+        local half = math.floor((p.main_job_level or 0) / 2)
+        for jid, lv in pairs(sp.levels) do
+            local jl = jobs[job_ens(jid)] or jobs[job_ens(jid):lower()] or 0
+            if p.sub_job_id and p.sub_job_id > 0 and jid ~= p.main_job_id and math.min(jl, half) >= lv then best_sub = best_sub or jid end
+            if jl >= lv then best_main = best_main or jid end
+        end
+        if best_sub then return {sub = best_sub} end
+        if best_main then return {main = best_main} end
+        return nil
+    end
+    pv.scroll_spell, pv.learn_way, pv.spell_known = scroll_spell, learn_way, known
+    local learn_job = nil
+    local function lwait(job, cond, secs)
+        local till = os.clock() + secs
+        while true do
+            if job.halt then error({say = job.halt}, 0) end
+            local v = cond()
+            if v then return v end
+            if os.clock() > till then return nil end
+            coroutine.yield()
+        end
+    end
+    local function change(job, what, jid)              -- one job change, as the moogle would: wait until it shows
+        job.tell('now', ('Changing %s job to %s'):format(what == 'main' and 'main' or 'support', job_ens(jid)))
+        packets.inject(packets.new('outgoing', 0x100, {[what == 'main' and 'Main Job' or 'Sub Job'] = jid}))
+        local ok = lwait(job, function()
+            local p = windower.ffxi.get_player()
+            return p and ((what == 'main' and p.main_job_id == jid) or (what == 'sub' and p.sub_job_id == jid))
+        end, 6)
+        lwait(job, function() return false end, 1.5)
+        if not ok then error({say = 'The job change to ' .. job_ens(jid) .. ' didn\'t go through.'}, 0) end
+        job.changed = true
+    end
+    local function set_jobs(job, tm, ts)               -- main tm, support ts (either may stay as it is)
+        local p = windower.ffxi.get_player()
+        if tm and p.main_job_id ~= tm then
+            if p.sub_job_id == tm then                  -- the support job is in the way: moved first
+                local x = (ts and ts ~= tm and ts ~= p.main_job_id and ts > 0) and ts or nil
+                if not x then
+                    for jid = 1, 22 do
+                        if jid ~= tm and jid ~= p.main_job_id and ((p.jobs or {})[job_ens(jid)] or 0) > 0 then x = jid; break end
+                    end
+                end
+                if x then change(job, 'sub', x) end
+            end
+            change(job, 'main', tm)
+        end
+        p = windower.ffxi.get_player()
+        if ts and ts > 0 and ts ~= (tm or p.main_job_id) and p.sub_job_id ~= ts then change(job, 'sub', ts) end
+    end
+    local function handle_learn(to, spec)
+        if busy or slip_job or learn_job then return reply(to, false, 'Still busy with the last request.') end
+        local list, seen, skip_known = {}, {}, 0
+        for bk, slot, id in spec:gmatch('(%w+):(%d+):(%d+)') do
+            slot, id = tonumber(slot), tonumber(id)
+            local it = BAG_ID[bk] and windower.ffxi.get_items(BAG_ID[bk], slot)
+            local sid = scroll_spell(id)
+            if sid and not seen[sid] and it and it.id == id and it.status == 0 then
+                seen[sid] = true
+                if known(sid) then skip_known = skip_known + 1
+                else list[#list + 1] = {b = BAG_ID[bk], slot = slot, id = id, sid = sid} end
+            end
+        end
+        if #list == 0 then
+            return reply(to, false, skip_known > 0 and (me .. ' already knows ' .. (skip_known == 1 and 'that spell.' or 'those spells.')) or 'None of those are spell scrolls.')
+        end
+        local ids = {}
+        for _, e in ipairs(list) do ids[#ids + 1] = e.id end
+        send(to, ('isp sp %s %s plan 1 1 %s learn'):format(to, me, table.concat(ids, ',')))
+        busy = true
+        local p0 = windower.ffxi.get_player() or {}
+        local job = {to = to, list = list, learned = {}, main0 = p0.main_job_id, sub0 = p0.sub_job_id, known0 = skip_known}
+        local function tell(what, id) send(to, ('isp sp %s %s %s %s'):format(to, me, what, id or '-')) end
+        job.tell = tell
+        job.co = coroutine.create(function()
+            -- the ones it can learn as it is first, then each job it has to change to in turn
+            local now, later = {}, {}
+            for _, e in ipairs(list) do
+                local way = learn_way(e.sid)
+                if way == 'now' then now[#now + 1] = e elseif way then e.way = way; later[#later + 1] = e
+                else job.nojob = (job.nojob or 0) + 1; tell('no', e.id) end
+            end
+            table.sort(later, function(a, b2) local ka = (a.way.main or 0) * 100 + (a.way.sub or 0); local kb = (b2.way.main or 0) * 100 + (b2.way.sub or 0); return ka < kb end)
+            local function use(e)
+                if job.skip and job.skip[e.id] then return end
+                local slot = e.slot
+                if e.b ~= 0 then
+                    if P_space(0) < 1 then return tell('no', e.id) end
+                    tell('now', ('Bringing %s into the inventory'):format(item_name(e.id)))
+                    windower.ffxi.get_item(e.b, e.slot, 1)
+                    slot = lwait(job, function()
+                        for s2, it in ipairs(windower.ffxi.get_items(0) or {}) do
+                            if type(it) == 'table' and it.id == e.id and it.status == 0 then return it.slot or s2 end
+                        end
+                    end, 4)
+                    if not slot then return tell('no', e.id) end
+                    lwait(job, function() return false end, 0.4)
+                end
+                local R = rs()
+                tell('now', ('Using %s'):format(item_name(e.id)))
+                windower.send_command(('input /item "%s" <me>'):format(R.items[e.id].en))
+                if lwait(job, function() return known(e.sid) end, 12) then
+                    job.learned[#job.learned + 1] = R.spells[e.sid].en
+                    tell('ok', e.id)
+                else tell('no', e.id) end
+                lwait(job, function() return false end, 1)
+            end
+            for _, e in ipairs(now) do use(e) end
+            if #later > 0 and not next(mh_here()) then
+                job.place = true
+                for _, e in ipairs(later) do tell('no', e.id) end
+                return
+            end
+            for _, e in ipairs(later) do
+                if not (job.skip and job.skip[e.id]) then
+                    local way = learn_way(e.sid)              -- (an earlier change may have done it already)
+                    if way ~= 'now' then
+                        local p = windower.ffxi.get_player()
+                        if way and way.sub then set_jobs(job, nil, way.sub)
+                        elseif way and way.main then set_jobs(job, way.main, p.sub_job_id) end
+                    end
+                    use(e)
+                end
+            end
+        end)
+        learn_job = job
+    end
+    local function learn_finish(j)                      -- back to the jobs it had (a coroutine of its own)
+        j.err = j.err
+        if j.changed and j.main0 then
+            j.halt = nil
+            j.back = coroutine.create(function() set_jobs(j, j.main0, j.sub0) end)
+        end
+    end
+    function pv.learn_tick()
+        local j = learn_job
+        if not j then return end
+        if j.back then
+            local ok, e = coroutine.resume(j.back)
+            if ok and coroutine.status(j.back) ~= 'dead' then return end
+            if not ok then j.backerr = type(e) == 'table' and e.say or tostring(e) end
+            j.back = nil; j.backdone = true
+        elseif not j.backdone then
+            local ok, e = coroutine.resume(j.co)
+            if ok and coroutine.status(j.co) ~= 'dead' then return end
+            if not ok then j.err = type(e) == 'table' and e.say or tostring(e) end
+            learn_finish(j)
+            if j.back then return end
+            j.backdone = true
+        end
+        learn_job, busy = nil, false
+        j.tell('end')
+        local n = #j.learned
+        local more = {}
+        if j.known0 > 0 then more[#more + 1] = j.known0 .. ' already known' end
+        if j.nojob then more[#more + 1] = j.nojob .. ' with no job high enough' end
+        if j.place then more[#more + 1] = 'the rest need a job change: go to a Mog House, the Mog Garden or a Nomad Moogle' end
+        if j.changed then more[#more + 1] = j.backerr and ('the change back didn\'t finish: ' .. j.backerr) or ('back on ' .. job_ens(j.main0) .. (j.sub0 and j.sub0 > 0 and ('/' .. job_ens(j.sub0)) or '')) end
+        if j.err then more[#more + 1] = j.err:gsub('%.$', '') end
+        reply(j.to, n > 0, (n > 0 and ('Learned %s.'):format(table.concat(j.learned, ', ')) or 'Nothing was learned.')
+            .. (#more > 0 and (' (' .. table.concat(more, '; ') .. ')') or ''))
+    end
+    function pv.learn_drop(id) if learn_job then learn_job.skip = learn_job.skip or {}; learn_job.skip[id] = true end end
+    function pv.learn_stop(from) if learn_job and not learn_job.back then learn_job.halt = 'Stopped' .. (from and (' by ' .. from) or '') .. '.' end end
+    pv.handle_learn = handle_learn
+    -- the viewer: right-click a scroll
+    function pv.ask_learn(list)
+        if demo then set_status(true, 'Demo: nothing is used.'); return pv.decorate() end
+        local spec = {}
+        for _, e in ipairs(list) do spec[#spec + 1] = ('%s:%d:%d'):format(e.bag, e.slot, e.id) end
+        w.ask_id = list[1].id
+        if #list > 1 then w.marked, w.marked_last = nil, nil end
+        set_status(true, ('Asking %s to learn %s...'):format(shown_name(w.target), #list == 1 and item_name(list[1].id) or (#list .. ' spells')))
+        send(w.target, ('isp learn %s %s %s'):format(w.target, me, table.concat(spec, ',')))
+        pv.decorate()
+    end
+    function pv.learn_entry(it)                         -- the menu line for one scroll (nil: not a spell's scroll)
+        local sid = scroll_spell(it.id)
+        if not sid then return nil end
+        local go = function() pv.ask_learn({{bag = ibag(it), slot = it.slot, id = it.id}}) end
+        if w.target ~= me then return {text = 'Learn it (changes job if needed, then uses it)', act = go} end
+        if known(sid) then return {text = cs(GREY) .. 'Learn it (already known)' .. '\\cr', note = true} end
+        local way = learn_way(sid)
+        if way == 'now' then return {text = 'Learn it: use the scroll', act = go} end
+        if way and way.sub then return {text = ('Learn it: change support job to %s and use'):format(job_ens(way.sub)), act = go} end
+        if way and way.main then return {text = ('Learn it: change to %s and use'):format(job_ens(way.main)), act = go} end
+        return {text = cs(GREY) .. 'Learn it (no job high enough yet)' .. '\\cr', note = true}
+    end
+    end
+
     -- right-click an item: "Gather it all into one bag": that character brings every stack of it into the bag
     -- picked (or the bag that already holds the most) and the game combines the split stacks there
     -- ids: one item id, or a list of them (the marked items); several are gathered one after another
@@ -5494,8 +5743,10 @@ local pv = {};
             for i, en in ipairs(pop.entries) do
                 if en.text == 'Protect (never drop)' or en.text == 'Unprotect' then
                     table.insert(pop.entries, i + 1, {text = 'Gather it all into one bag...', act = function() pv.collect_pick(it.id, x, y) end})
+                    local le2 = it.status == 0 and BAG_ID[ibag(it)] and pv.learn_entry(it)
+                    if le2 then table.insert(pop.entries, i + 2, le2) end
                     local sn = slip_of(it.id)
-                    local at2 = i + 2
+                    local at2 = i + 2 + (le2 and 1 or 0)
                     local prot = listed(st.protect, it.id)
                     if sn and prot then table.insert(pop.entries, at2, {text = cs(GREY) .. ('Store on Storage Slip %02d (protected)'):format(sn) .. '\\cr', note = true}); at2 = at2 + 1
                     elseif sn then table.insert(pop.entries, at2, {text = ('Store on Storage Slip %02d'):format(sn), act = function() pv.ask_slip({it.id}) end}); at2 = at2 + 1 end
@@ -5697,6 +5948,14 @@ local pv = {};
                 if #list == 0 then return {text = cs(GREY) .. 'Sell to an NPC (none of these can be)' .. '\\cr', note = true} end
                 return {text = ('Sell %d to an NPC%s'):format(#list, gil > 0 and ('  (~%sg)'):format(comma(gil)) or ''), act = function() pv.ask_sell(list) end}
             end)(),
+            (function()                                 -- the marked spell scrolls
+                local list = {}
+                for _, m in pairs(w.marked or {}) do
+                    if BAG_ID[m.bag] and not WARD_BAG[m.bag] and pv.scroll_spell(m.id) then list[#list + 1] = {bag = m.bag, slot = m.slot, id = m.id} end
+                end
+                if #list == 0 then return false end
+                return {text = ('Learn %d spell%s (changes job if needed, then uses them)'):format(#list, #list == 1 and '' or 's'), act = function() pv.ask_learn(list) end}
+            end)(),
             (function()                                 -- the marked ones that go on a Storage Slip
                 local ids, seen = {}, {}
                 for _, m in pairs(w.marked or {}) do if not seen[m.id] and slip_of(m.id) then seen[m.id] = true; ids[#ids + 1] = m.id end end
@@ -5705,6 +5964,7 @@ local pv = {};
                 return {text = ('Store %d on their Storage Slips'):format(#ids), act = function() pv.ask_slip(ids) end}
             end)(),
             {sep = true}, {text = 'Move to:', head = true}}}
+        do local t = {}; for k2 = 1, table.maxn(pop.entries) do if pop.entries[k2] then t[#t + 1] = pop.entries[k2] end end; pop.entries = t end   -- (lines left out: false)
         for _, bk in ipairs(bags_for(w.target)) do
             local f = bag_fill(w.target, bk)
             local room = f and (f[1] >= f[2] and '  full' or ('  (%d free)'):format(f[2] - f[1])) or ''
@@ -6038,6 +6298,7 @@ local pv = {};
             if p2 == '1' or not w.sp or w.sp.owner ~= from or w.sp.done or not w.sp.remote then
                 w.sp_show = nil
                 w.sp = kind == 'sell' and {title = 'Selling to an NPC', verb = 'sold', owner = from, ids = {}, state = {}, lines = {}, remote = true, sell = true}
+                    or kind == 'learn' and {title = 'Learning spells', verb = 'learned', owner = from, ids = {}, state = {}, lines = {}, remote = true, learn = true}
                     or {title = 'Storing on Storage Slips', verb = 'stored', owner = from, ids = {}, state = {}, lines = {}, remote = true, slips = true}
             end
             for id in ids:gmatch('%d+') do w.sp.ids[#w.sp.ids + 1] = tonumber(id) end
@@ -6720,17 +6981,22 @@ local pv = {};
         end
         local sqwho, sqfrom, sqid = m:match('^isp sq (%S+) (%S+) (%d+)$')
         if sqwho then                                                            -- one item off the slip / selling list
-            if sqwho == me then pv.job_drop(tonumber(sqid)) end
+            if sqwho == me then pv.job_drop(tonumber(sqid)); pv.learn_drop(tonumber(sqid)) end
             return true
         end
         local sxwho, sxfrom = m:match('^isp sx (%S+) (%S+)$')
         if sxwho then                                                            -- Stop, from the progress box
-            if sxwho == me then pv.slip_stop(sxfrom); pv.sell_stop(sxfrom) end
+            if sxwho == me then pv.slip_stop(sxfrom); pv.sell_stop(sxfrom); pv.learn_stop(sxfrom) end
             return true
         end
         local spto, spfrom, spwhat, sprest = m:match('^isp sp (%S+) (%S+) (%a+) ?(.*)$')
         if spto then                                                             -- how the storing goes
             if spto == me then pv.sp_msg(spfrom, spwhat, sprest) end
+            return true
+        end
+        local lewho, leto, lespec = m:match('^isp learn (%S+) (%S+) (%S+)$')
+        if lewho then                                                            -- learn these spells from their scrolls
+            if lewho == me then pv.handle_learn(leto, lespec) end
             return true
         end
         local sewho, seto, sep, separts, sespec = m:match('^isp sell (%S+) (%S+) (%d+) (%d+) (%S+)$')
@@ -7350,6 +7616,7 @@ end
 -- window order is exact (the helper finds it by the bag's slot numbers). Tried once a second, and for a menu
 -- where it wasn't found, not again until the menu or the bag changes.
 local ORDER_BAGS = {'inventory', 'satchel', 'sack', 'case', 'safe', 'safe2', 'storage', 'locker'}
+HV.ORDER_ID = {inventory = 0, satchel = 5, sack = 6, case = 7, safe = 1, safe2 = 9, storage = 2, locker = 4}
 -- The menu's memory holds several lists of the bag's slots; the one the menu shows is the Auto sort as it was at
 -- the last sort, with what arrived since at the bottom, so it agrees with the sort rules more than any other.
 -- Each candidate gets a point for every place it matches the rules' order; the best wins if it matches enough.
@@ -7377,7 +7644,11 @@ local NOT_BAG_MENUS = {magic = true, mgcmenu = true, ability = true, bluequip = 
 function HV.read_order(name, now)
     if not HV.mem.order or NOT_BAG_MENUS[name] or now - (HV.ord_t or 0) < 1 then return end
     HV.ord_t = now
-    local all = windower.ffxi.get_items() or {}
+    -- looked already in this menu, and nothing moved in the bags since: the answer is still no
+    if HV.ord_none and HV.ord_name == name and (HV.bags_at or -99) < HV.ord_read - 1 then return end
+    HV.ord_name, HV.ord_read = name, now
+    local all = {}
+    for _, bk in ipairs(ORDER_BAGS) do all[bk] = windower.ffxi.get_items(HV.ORDER_ID[bk]) end
     local lists, sig = {}, {name}
     for _, bk in ipairs(ORDER_BAGS) do
         local bag = all[bk]
@@ -7600,6 +7871,7 @@ local function start(name)
     coroutine.schedule(retire_stock, 5)
     zoning, cutscene, demo = false, (p and p.status == 4 and st.hide_on_cutscene) or false, false
     last_gil, gil_delta, gil_t = nil, 0, nil
+    GIL.now, GIL.at = nil, -99
     signature, snapshot, fit_w = '', '', nil
     alert_state, cur_values = {}, {}
     for _, id in ipairs({0x113, 0x118}) do           -- currency numbers the game already sent this session
@@ -7638,6 +7910,7 @@ windower.register_event('unload', stop)
 
 windower.register_event('incoming chunk', function(id, data)
     if not st then return end
+    if id >= 0x01D and id <= 0x020 then HV.bags_at = os.clock(); GIL.heard(id, data) return end
     if id == 0x113 or id == 0x118 then              -- currency menu data
         take_currency_packet(id, data)
         snapshot = ''
