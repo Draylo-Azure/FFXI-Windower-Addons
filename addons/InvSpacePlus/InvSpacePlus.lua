@@ -205,8 +205,6 @@ local defaults = {
     wardrobes = false,          -- the bag window also shows a "Wardrobes" tab (view, move, drop, toss junk)
     item_tips = true,           -- hovering an item in the bag window shows its description
     hover = {on = true, x = -1, y = -1, scale = 1},  -- the game's item menu: who has the item under its cursor (-1 = above the panel)
-    ffxiah = true,              -- the right-click list shows the last FFXIAH sale prices (your server)
-    ah_names = true,            -- ...with who sold and who bought each one
     game_order = true,          -- the bag window lists items like the game's Auto sort (else as the owner tracked them)
     sort_at_auto = true,        -- the game's sort choices cursor was left on Auto (Sort from the bag window starts there)
     move_fx = 'combo',          -- the effect when an item is moved from the bag window: combo (whoosh, fly, warp), whoosh, warp, fly or off
@@ -1315,8 +1313,6 @@ local function menu_entries()
     opt(2, 'Hide names (for videos)', 'anon')
     opt(2, 'Wardrobes tab in the bag window', 'wardrobes')
     opt(2, 'Item descriptions on hover (bag window)', 'item_tips')
-    opt(2, 'FFXIAH prices in the right-click list', 'ffxiah')
-    opt(2, 'FFXIAH: seller and buyer names', 'ah_names')
     add(2, {kind = 'check', text = "Bag window in the game's Auto sort order", on = function() return st.game_order end,
         act = function() st.game_order = not st.game_order; save(); if hooks.refresh_order then hooks.refresh_order() end end})
     do
@@ -2013,102 +2009,6 @@ local pv = {};
         return d and d.en or nil
     end
 
-    -- FFXIAH: the last few sale prices of an item on your server, read from its page on ffxiah.com.
-    -- Only when you right-click an item (never in the background), once an hour at most per item, and only
-    -- from the window you clicked in. Windower waits for the answer, so the game pauses for a moment.
-    local ah_cache = {}
-    local https_lib = nil
-    local function ah_lookup(id, stack)
-        local ck = id .. (stack and ':s' or '')
-        local c = ah_cache[ck]
-        if c and os.time() - c.t < 3600 then return c end
-        if https_lib == nil then
-            local ok, h = pcall(require, 'ssl.https')
-            https_lib = ok and h or false
-        end
-        if not https_lib then c = {t = os.time(), err = 'no HTTPS library'}; ah_cache[ck] = c; return c end
-        local ltn = require('ltn12')
-        local info = windower.ffxi.get_info()
-        -- FFXIAH numbers the servers its own way (the game's 31 is Asura; FFXIAH's 31 is Hades, closed in 2010)
-        local sid = info and ({[4] = 1, [5] = 2, [8] = 5, [9] = 6, [10] = 7, [11] = 8, [12] = 9, [14] = 11, [15] = 12, [19] = 16,
-            [20] = 17, [23] = 20, [26] = 23, [28] = 25, [30] = 27, [31] = 28})[info.server]
-        if not sid then c = {t = os.time(), err = 'no page for this server'}; ah_cache[ck] = c; return c end
-        local tail = ('?sid=%d%s'):format(sid, stack and '&stack=1' or '')
-        local function page(path)
-            local chunks = {}
-            https_lib.TIMEOUT = 4
-            local ok, _, code, head = pcall(https_lib.request, {url = 'https://www.ffxiah.com' .. path .. tail, sink = ltn.sink.table(chunks),
-                redirect = false, headers = {['User-Agent'] = 'Mozilla/5.0 (Windower; InvSpacePlus)', ['Accept'] = 'text/html'}})
-            return ok, code, table.concat(chunks), type(head) == 'table' and head.location or ''
-        end
-        -- FFXIAH sends /item/818 on to /item/818/cotton-thread and loses the server on the way (it then shows
-        -- Asura's sales), so the longer address is asked for here with the server in it, and remembered
-        ah_cache.path = ah_cache.path or {}
-        local ok, code, body, to = page(ah_cache.path[id] or '/item/' .. id)
-        local long = ok and tostring(code):match('^30%d$') and to:match('(/item/' .. id .. '/[%w%-_%%%.]+)')
-        if long then
-            ah_cache.path[id] = long
-            ok, code, body = page(long)
-        end
-        c = {t = os.time(), prices = {}}
-        if not ok or code ~= 200 then
-            c.err = 'no answer (' .. tostring(code) .. ')'
-        else
-            -- the page lists its sales as JavaScript data: {"saleon":..., "price":..., ...}
-            local sales = body:match('Item%.sales%s*=%s*(%b[])') or body:match('"sales"%s*:%s*(%b[])')
-            if sales then
-                for entry in sales:gmatch('%b{}') do
-                    local price = tonumber(entry:match('"price"%s*:%s*"?(%d+)'))
-                    local when = tonumber(entry:match('"saleon"%s*:%s*"?(%d+)'))
-                    local function who(k)               -- "seller_name":"Name" (or "seller":"Name")
-                        local n = entry:match('"' .. k .. '_name"%s*:%s*"([^"]*)"') or entry:match('"' .. k .. '"%s*:%s*"([^"]*)"')
-                        return n and n:match('^%a[%a%d]*$') and n or nil
-                    end
-                    if price then c.prices[#c.prices + 1] = {price = price, when = when or 0, seller = who('seller'), buyer = who('buyer')} end
-                end
-                table.sort(c.prices, function(a, b) return a.when > b.when end)
-            else
-                c.err = "couldn't read the page"
-                local f = io.open(windower.addon_path .. 'data/_ffxiah_page.html', 'w')    -- (kept for checking)
-                if f then f:write(body); f:close() end
-            end
-        end
-        if c.err then c.t = c.t - 3570 end              -- a failed look is tried again after half a minute, not an hour
-        ah_cache[ck] = c
-        return c
-    end
-    local AH_N = 7                                  -- how many sales are shown
-    local NAME_COL = {130, 175, 215}
-    -- the lines for one kind (singles or stacks): one line of prices, or with names on, a heading
-    -- and a line per sale:   1,000  Seller > Buyer   (prices lined up on the right, names in a column)
-    local function ah_rows(c, stack)
-        local lead = stack and 'Stack' or 'FFXIAH'
-        local function one(txt) return {{text = txt, note = true}} end
-        if not c then return one(lead .. ': looking up...' .. string.rep(' ', 24)) end
-        if c.err then return one(lead .. ': ' .. c.err) end
-        if #c.prices == 0 then return one(lead .. ': no sales yet') end
-        local n = math.min(AH_N, #c.prices)
-        local named = st.ah_names and c.prices[1].seller ~= nil
-        if not named then
-            local t = {}
-            for i = 1, n do t[#t + 1] = comma(c.prices[i].price) end
-            return one(lead .. ' last ' .. n .. ': ' .. table.concat(t, ' '))
-        end
-        local rows = {{text = lead .. ' last ' .. n .. ':', note = true}}
-        local pw, sw = 0, 0
-        local list = {}
-        for i = 1, n do
-            local s = c.prices[i]
-            local e = {p = comma(s.price), s = shown_name(s.seller) or '?', b = shown_name(s.buyer) or '?'}
-            pw, sw = math.max(pw, #e.p), math.max(sw, #e.s)
-            list[i] = e
-        end
-        for _, e in ipairs(list) do
-            rows[#rows + 1] = {note = true, text = '  ' .. string.rep(' ', pw - #e.p) .. e.p .. '  ' .. cs(NAME_COL) .. e.s
-                .. string.rep(' ', sw - #e.s) .. ' > ' .. e.b .. '\\cr'}
-        end
-        return rows
-    end
     local function item_name(id) local r = item(id); return r and r.en or ('Item ' .. tostring(id)) end
     -- The game's Auto sort order (the order its menu shows with Sort Auto): usable items and crystals first,
     -- then Maze Tabulae, then equipment by slot (weapons, shields, ranged, ammo, head, body, hands, legs, feet,
@@ -5700,45 +5600,6 @@ local pv = {};
             end},
         }}
         if sp then table.insert(pop.entries, 2, {text = ('NPC: ~%sg each'):format(comma(sp)), note = true}) end   -- what a shop pays
-        -- FFXIAH's last sales (not for items that can't go on the auction house)
-        local ri = item(it.id)
-        local fl = ri and ri.flags
-        local no_ah = type(fl) == 'table' and (fl['No Auction'] or fl['Exclusive'])
-        if st.ffxiah and not demo and not no_ah then
-            -- singles, and stacks too for items that stack: the last seven sales of each
-            local kinds = {false}
-            if ri and (ri.stack or 1) > 1 then kinds[2] = true end
-            local at = sp and 3 or 2
-            local todo = {}
-            local function put(rows, stack, i)          -- tag the rows so they can be swapped when the prices come
-                for k, r in ipairs(rows) do r.ah, r.ah_stack = it.id, stack; table.insert(pop.entries, i + k - 1, r) end
-                return i + #rows
-            end
-            for _, stack in ipairs(kinds) do
-                local cached = ah_cache[it.id .. (stack and ':s' or '')]
-                local fresh = cached and os.time() - cached.t < 3600
-                at = put(ah_rows(fresh and cached or nil, stack), stack, at)
-                if not fresh then todo[#todo + 1] = stack end
-            end
-            local mine = pop
-            if #todo > 0 then                           -- after the list is on screen, one page at a time
-                local function next_one(i)
-                    local stack = todo[i]
-                    if stack == nil then return end
-                    local c = ah_lookup(it.id, stack)
-                    if pop ~= mine then return end      -- closed, or another list opened meanwhile
-                    local first
-                    for k = #pop.entries, 1, -1 do
-                        local e = pop.entries[k]
-                        if e.ah == it.id and e.ah_stack == stack then table.remove(pop.entries, k); first = k end
-                    end
-                    if first then put(ah_rows(c, stack), stack, first) end
-                    if P then pv.pop_build() end
-                    if todo[i + 1] ~= nil then coroutine.schedule(function() next_one(i + 1) end, 0.05) end
-                end
-                coroutine.schedule(function() next_one(1) end, 0.15)
-            end
-        end
         if w.bag ~= 'recycle' and w.view == 'bag' then  -- up top, under Protect: this character gathers it into one bag
             for i, en in ipairs(pop.entries) do
                 if en.text == 'Protect (never drop)' or en.text == 'Unprotect' then
