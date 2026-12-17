@@ -10,7 +10,7 @@ A Summoner window for Windower 4: your avatar, moving, with its HP, TP and blood
 - **Avatar's Favor** button in the corner of the picture: point at it for what it gives at your skill, click to use it. To turn it off, double-click it, then double-click again when it asks "Sure?".
 - **Release button** in the upper left corner of the picture: click it, then click again when it asks "Sure?".
 - **Change avatar:** right-click the picture for a list of everything you can summon. Odin and Alexander (they use your 1HR) and Atomos need two clicks, so you never use one by accident.
-- **Looks:** a banner round its name and a glowing frame round the window in its element (fire for Ifrit, ice for Shiva, darkness for Odin...), bats behind Diabolos, a moon behind Fenrir, dice behind Cait Sith (the real ones from Level ? Holy) and a ruby behind Carbuncle. Each can be turned off.
+- **Looks:** a banner round its name and a glowing frame round the window in its element (fire for Ifrit, ice for Shiva, darkness for Odin...), and a moving background for each avatar and spirit: notes for Siren, embers for Ifrit, snow for Shiva, bubbles for Leviathan, lightning for Ramuh, wind for Garuda, rocks for Titan, sword slashes for Odin, light for Alexander, a void for Atomos, bats for Diabolos, a moon for Fenrir, dice for Cait Sith (the real ones from Level ? Holy) and a ruby for Carbuncle. Each can be turned off.
 - **DressUpPlus:** if you use it to show your avatar as a monster, the window shows that monster and its name, drawn from the game's files as it moves.
 
 ## The row of icons

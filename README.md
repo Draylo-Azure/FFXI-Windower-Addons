@@ -69,7 +69,7 @@ A Summoner window in the spirit of WyvHUD, grown a lot bigger. Your avatar moves
 - **Change avatar** from a right-click on the picture; Odin, Alexander and Atomos need two clicks so you never use your 1HR by accident
 - **Avatar's Favor** button: point at it for what it gives at your skill
 - **Zoom:** scroll over the picture to zoom in, right-drag to move it; remembered for each avatar
-- **Looks:** a banner and a glowing frame in each avatar's element, bats behind Diabolos, a moon behind Fenrir, Cait Sith's own dice and a ruby behind Carbuncle. All can be turned off
+- **Looks:** a banner and a glowing frame in each avatar's element, and a moving background for each one: notes for Siren, embers for Ifrit, snow for Shiva, bats for Diabolos, a moon for Fenrir, Cait Sith's own dice and more. All can be turned off
 - **DressUpPlus:** if your avatar is shown as a monster, the window shows that monster, moving, with its name
 
 ![The monster DressUpPlus shows](previews/avatarhud_monster.png) ![Menus](previews/avatarhud_menus.png)

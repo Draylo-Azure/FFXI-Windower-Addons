@@ -34,7 +34,7 @@
     //avh updates  (look for a new version now; //avh updates off: don't tell me)
 ]]
 _addon.name = 'AvatarHUD'
-_addon.version = '1.18.1'
+_addon.version = '1.19.0'
 _addon.author = 'Draylo (parts from SMN-HUD by Nalfey)'
 _addon.commands = {'avatarhud', 'avh'}
 
@@ -173,7 +173,10 @@ end
 -- Frames of the avatar's own model, made from the game's files. 'idle', 'battle', 'run' and 'ready' go round; 'summon', 'hit0-2'
 -- and 'p<ability number>' play once, when your real avatar does it. Each frame is one picture that stays loaded and is only shown
 -- or hidden. They are loaded a few per screen refresh when first needed; what wasn't used lately is let go.
-local BACK = {of = {Diabolos = 'bats', Fenrir = 'moon', ['Cait Sith'] = 'dice', Carbuncle = 'ruby'}}      -- what floats behind some of them
+local BACK = {of = {Diabolos = 'bats', Fenrir = 'moon', ['Cait Sith'] = 'dice', Carbuncle = 'ruby', Ifrit = 'embers', Shiva = 'snow', Garuda = 'wind',
+    Titan = 'rocks', Ramuh = 'lightning', Leviathan = 'bubbles', Siren = 'notes', Odin = 'slashes', Alexander = 'rays', Atomos = 'void',
+    ['Fire Spirit'] = 'embers', ['Ice Spirit'] = 'snow', ['Air Spirit'] = 'wind', ['Earth Spirit'] = 'rocks', ['Thunder Spirit'] = 'lightning',
+    ['Water Spirit'] = 'bubbles', ['Light Spirit'] = 'rays', ['Dark Spirit'] = 'bats'}}      -- what floats behind some of them
 local M = {sets = {}, used = {}, trash = {}, files = {}, key = nil, shown = nil, once = nil, since = 0, loop = 'idle', want = 'idle'}
 local KEEP = 170                                        -- frames kept loaded
 
@@ -701,11 +704,12 @@ function BACK.pictures(make)
     local t = {}
     for _, name in pairs(BACK.of) do
         local key = 'back_' .. name
-        t[key] = {}
-        for i = 1, #FRAMES[key].b do t[key][i] = make() end
+        if not t[key] then t[key] = {}
+        for i = 1, #FRAMES[key].b do t[key][i] = make() end end      -- (a spirit shares its avatar's)
     end
     return t
 end
+function BACK.what(name) return name and (BACK.of[name] or BACK.of[(name:gsub('(%l)Spirit', '%1 Spirit'))]) end
 function BACK.tick(now) BACK.play(BACK, ui and ui.back, geo and geo.back or nil, now) end
 function G.tick(now) return play(G, geo and geo.glow or nil, now) end
 
@@ -1451,7 +1455,7 @@ local function tip_text(kind, p, full, row)
             add(WHITE, S.name and 'Releases the one that is out, then summons this one.' or 'Summons it.')
         elseif row and row.what == 'release' then add(GOLD, 'Release'); add(WHITE, 'Sends it away.')
         elseif row and row.what == 'zoom' then add(GOLD, 'Zoom'); add(WHITE, 'Click: 150%, 200%, 300%, and back. Or scroll over the picture: it goes closer to where the mouse is. Hold the right button and drag to move it. Remembered for each one.')
-        elseif row and row.what == 'back' then add(GOLD, 'Behind it'); add(WHITE, 'Bats for Diabolos, a moon for Fenrir, dice for Cait Sith and a ruby for Carbuncle.')
+        elseif row and row.what == 'back' then add(GOLD, 'Behind it'); add(WHITE, 'Each one has its own: embers for Ifrit, snow for Shiva, notes for Siren, bats for Diabolos, a moon for Fenrir, dice for Cait Sith...')
         elseif row and row.what == 'glow' then add(GOLD, 'Glowing frame'); add(WHITE, 'Fire, ice, darkness... round the whole panel, to suit the avatar that is out.')
         elseif row and row.what == 'banner' then add(GOLD, 'Name banner'); add(WHITE, 'The one round its name.')
         else
@@ -1597,7 +1601,7 @@ local function draw(now)
         ui.art.show(false); ui.art2.show(false)
         ui.art_key = nil
     end
-    local behind = st.back and not BACK.bad and S.name and BACK.of[S.look and like(Z.name(S.look)) or S.name] or S.name and st.back and BACK.of[S.name]
+    local behind = st.back and not BACK.bad and S.name and BACK.what(S.look and like(Z.name(S.look)) or S.name) or S.name and st.back and BACK.what(S.name)
     if behind then geo.back = {key = 'back_' .. behind, x = ax, y = arty, w = art, h = art} end
     local low = S.name and st.warn > 0 and S.hpp > 0 and S.hpp <= st.warn
     if low then box(ui.tint, ax, ay, art, art + extra, {255, 0, 0}, math.floor(50 + 50 * math.sin(now * 7))) else ui.tint.show(false) end
@@ -2405,7 +2409,7 @@ function R.begin(name, i, now)
     R.no_pulse()
 end
 function R.backdrop(name, x, y, d, a, now)              -- the bats, the moon... behind the one you point at
-    local what = st.back and name and BACK.of[name]
+    local what = st.back and name and BACK.what(name)
     d = math.floor(d)
     BACK.play(R.behind, R.back, what and {key = 'back_' .. what, x = math.floor(x - d / 2), y = math.floor(y - d / 2), w = d, h = d, a = a} or nil, now)
 end
