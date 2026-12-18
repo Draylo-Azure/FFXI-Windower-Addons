@@ -34,7 +34,7 @@
     //avh updates  (look for a new version now; //avh updates off: don't tell me)
 ]]
 _addon.name = 'AvatarHUD'
-_addon.version = '1.21.0'
+_addon.version = '1.21.1'
 _addon.author = 'Draylo (parts from SMN-HUD by Nalfey)'
 _addon.commands = {'avatarhud', 'avh'}
 
@@ -2204,7 +2204,7 @@ function R.look(now)                                    -- which there are and w
         for _, a in ipairs(g) do
             if R.known[a[2]] then
                 l[#l + 1] = {a = a, name = a[1], ok = mp >= (a.flow and (p.main_job_level or 99) * 2 or a[3]) and (cool[a[2]] or 0) == 0 and (hour or not a.flow),
-                    pic = ICONS .. ((a[1] == 'Siren' or a[1] == 'Atomos') and 'Row_' or '') .. a[1]:gsub(' ', '') .. '.png'}
+                    pic = ICONS .. (a[1] == 'Atomos' and 'Row_' or '') .. a[1]:gsub(' ', '') .. '.png'}
             end
         end
     end

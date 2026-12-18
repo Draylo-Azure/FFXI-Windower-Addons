@@ -8,6 +8,7 @@
 3.0.3 | Tells you in chat when a newer version is out and what changed. //adm updates off turns that off.
 
 [AvatarHUD]
+1.21.1 | Siren's icon now has a geomancer's bell (Dunna) behind her, like the crystals behind the other avatars
 1.21.0 | Apogee button in the lower right corner of the picture: click to use it, shows its timer and glows while it is on
 1.20.1 | The 1HR pact you pick is sent to the gearswap again if it ever has another one (after a gearswap reload, say)
 1.20.0 | Window layouts for when an avatar is out (avatar left, right, on top or below; right-click the picture, or //avh window); the 1HR menu also lists wards like Mewing Lullaby; Esc closes the menus
