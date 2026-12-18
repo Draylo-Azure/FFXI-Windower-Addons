@@ -13,6 +13,7 @@ A Summoner window for Windower 4: your avatar, moving, with its HP, TP and blood
 - **Window layout:** right-click the picture and pick where the avatar sits: left, right, on top (downward) or at the bottom with the buttons on top (upward). Or `//avh window left|right|down|up`.
 - **Change avatar:** right-click the picture for a list of everything you can summon. Odin and Alexander (they use your 1HR) and Atomos need two clicks, so you never use one by accident.
 - **Looks:** a banner round its name and a glowing frame round the window in its element (fire for Ifrit, ice for Shiva, darkness for Odin...), and a moving background for each avatar and spirit: notes for Siren, embers for Ifrit, snow for Shiva, bubbles for Leviathan, lightning for Ramuh, wind for Garuda, rocks for Titan, sword slashes for Odin, light for Alexander, a void for Atomos, bats for Diabolos, a moon for Fenrir, dice for Cait Sith (the real ones from Level ? Holy) and a ruby for Carbuncle. Each can be turned off.
+- **Avatar icons:** every avatar has new icons made from its own 3D model: portraits standing, fighting and casting, and close-ups of the face from up to seven angles, with a crystal in its element behind it (a moon behind Fenrir, full or half, Carbuncle's ruby, a dark portal for Diabolos, Altana's light for Cait Sith, the maw of the Walk of Echoes for Atomos, a geomancer's bell for Siren). Right-click the picture or the row and pick **Choose Icons**, or `//avh icons`, for a window with them all: click one to use it. Under the list, a big copy of the icon in use: drag it to move what's behind the avatar (or the avatar, with the Avatar button), Ctrl + mouse wheel over it to make it bigger or smaller, Reset to put it back. Or click one of 20 ready-made layouts. The game's own icons are there too.
 - **DressUpPlus:** if you use it to show your avatar as a monster, the window shows that monster and its name, drawn from the game's files as it moves.
 
 ## The row of icons
@@ -31,15 +32,15 @@ The gear-mode buttons (pet gear, caster/melee, DT, accuracy, weapon lock, 1HR) a
 - `animated` · `zoom <1-4>|off` · `banner` · `glow` · `back` · `monsters` · `favorites` · `layout a|b` · `window left|right|down|up` · `buttons`
 - `row` (show or hide the row) · `row <layout>`, for example `row 2` or `row circle`
 - `summon <avatar>` · `release` · `favor` · `rage|rage2|ward|ward2 <pact>|none`
-- `demo` (made-up numbers, for screenshots) · `reset` · `updates`
+- `icons` (the icon window) · `demo` (made-up numbers, for screenshots) · `reset` · `updates`
 
 Drag it anywhere at any time. Settings are saved per character in `data/`, so several game windows never overwrite each other, and only the window you click acts.
 
 ## Install
-Download both `AvatarHUD.zip` and `AvatarHUD_part2.zip` and unzip both into `Windower/addons/`: they fill the same AvatarHUD folder (GitHub takes no file over 100 MB). Without part 2, Leviathan, Odin, Ramuh, Shiva, Siren and Titan show a still picture, and it tells you in chat. Then `//lua load AvatarHUD`.
+Download both `AvatarHUD.zip` and `AvatarHUD_part2.zip` and unzip both into `Windower/addons/`: they fill the same AvatarHUD folder (GitHub takes no file over 100 MB). Without part 2, Leviathan, Odin, Ramuh, Shiva, Siren and Titan show a still picture, and it tells you in chat, and the avatar icons are the game's own. Then `//lua load AvatarHUD`.
 
 ## Size
-About 127 MB, almost all of it the avatars' animations, packed into a few files in `anim/`. Frames are unpacked into `frames/` the first time they're needed, which can add up to about 100 MB more over time. You can delete that folder whenever the game is closed.
+About 134 MB, almost all of it the avatars' animations, packed into a few files in `anim/`, and their icons, packed into `icons/a.pack` (unpacked into `icons/a/` as you use them). Frames are unpacked into `frames/` the first time they're needed, which can add up to about 100 MB more over time. You can delete that folder whenever the game is closed.
 
 ## Credits and licence
 By Draylo. The pet packet handling and the avatar pictures in `images/` come from SMN-HUD by Nalfey (BSD 3-Clause). The model reader in `libs/_AvatarLook4.dll` (source in `src/`) uses what was learned from Vanalytics by Soverance Studios (MIT); it only reads the game's files and never touches the running game. Blood pact icons are the game's own. See `LICENSE.txt`.

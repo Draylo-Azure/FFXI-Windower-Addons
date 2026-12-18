@@ -34,7 +34,7 @@
     //avh updates  (look for a new version now; //avh updates off: don't tell me)
 ]]
 _addon.name = 'AvatarHUD'
-_addon.version = '1.22.0'
+_addon.version = '1.26.0'
 _addon.author = 'Draylo (parts from SMN-HUD by Nalfey)'
 _addon.commands = {'avatarhud', 'avh'}
 
@@ -43,7 +43,8 @@ local images = require('images')
 local packets = require('packets')
 local themes = require('themes')
 require('updatecheck')                          -- says when a newer version is out (//avh updates off: don't)
-local FRAMES = require('anims')                         -- where each animation frame sits in anim/*.pack
+local FRAMES = require('anims')
+local ICONPACK = require('iconpack')                   -- where each avatar picture (no background) sits in icons/a.pack                         -- where each animation frame sits in anim/*.pack
 for k, v in pairs(require('banners')) do FRAMES[k] = v end
 
 local PACTS = require('pacts')                          -- every avatar's blood pacts
@@ -54,7 +55,10 @@ local ICONS = windower.addon_path .. 'icons/'            -- the game's pact icon
 local RAGE, WARD = 173, 174                             -- recast numbers
 local CONDUIT = 504                                     -- buff
 
-local defaults = {zoom = '', row_gap = 'normal', row_fade = 1, row_at = 0.5, row_round = false, row_frame = '', x = 400, y = 300, size = 1, theme = 'slate', font = 'Consolas', always = false, buttons = true, warn = 25, animated = true, favorites = true, auto = true, layout = 'b', monsters = true, banner = true, back = true, glow = true, row = true, row_x = -1, row_y = -1, row_size = 1, row_shape = 'row', row_bends = '', row_pulse = true, row_reverse = false, shape = 'right', fen_moon = 'full'}
+local defaults = {zoom = '', row_gap = 'normal', row_fade = 1, row_at = 0.5, row_round = false, row_frame = '', x = 400, y = 300, size = 1, theme = 'slate', font = 'Consolas', always = false, buttons = true, warn = 25, animated = true, favorites = true, auto = true, layout = 'b', monsters = true, banner = true, back = true, glow = true, row = true, row_x = -1, row_y = -1, row_size = 1, row_shape = 'row', row_bends = '', row_pulse = true, row_reverse = false, shape = 'right', fen_moon = 'full', pick_x = 300, pick_y = 150, pick_size = 1}
+-- the icon pictures each avatar can have, in groups of angles: {code, name, how many}. Portraits A/B/C/H (3 angles), close-ups hA.. (7 angles), or the game's own
+local ICONSETS = {Ifrit = {{"A", "Portrait: Standing", 3}, {"B", "Portrait: Battle", 3}, {"C", "Portrait: Casting", 3}, {"hA", "Close-up: standing", 7}, {"hB", "Close-up: standing 2", 7}, {"hC", "Close-up: battle", 7}, {"hD", "Close-up: battle 2", 7}, {"hE", "Close-up: attack 1", 7}, {"hF", "Close-up: attack 2", 7}, {"hG", "Close-up: attack 3", 7}, {"hH", "Close-up: cast start", 7}, {"hI", "Close-up: casting", 7}}, Shiva = {{"A", "Portrait: Standing", 3}, {"B", "Portrait: Battle", 3}, {"C", "Portrait: Casting", 3}, {"hA", "Close-up: standing", 7}, {"hB", "Close-up: standing 2", 7}, {"hC", "Close-up: battle", 7}, {"hD", "Close-up: battle 2", 7}, {"hE", "Close-up: attack 1", 7}, {"hF", "Close-up: attack 2", 7}, {"hG", "Close-up: attack 3", 7}, {"hH", "Close-up: cast start", 7}, {"hI", "Close-up: casting", 7}}, Garuda = {{"A", "Portrait: Standing", 3}, {"B", "Portrait: Battle", 3}, {"C", "Portrait: Casting", 3}, {"hA", "Close-up: standing", 7}, {"hB", "Close-up: standing 2", 7}, {"hC", "Close-up: battle", 7}, {"hD", "Close-up: battle 2", 7}, {"hE", "Close-up: attack 1", 7}, {"hF", "Close-up: attack 2", 7}, {"hG", "Close-up: attack 3", 7}, {"hH", "Close-up: cast start", 7}, {"hI", "Close-up: casting", 7}}, Titan = {{"A", "Portrait: Standing", 3}, {"B", "Portrait: Battle", 3}, {"C", "Portrait: Casting", 3}, {"hA", "Close-up: standing", 7}, {"hB", "Close-up: standing 2", 7}, {"hC", "Close-up: battle", 7}, {"hD", "Close-up: battle 2", 7}, {"hE", "Close-up: attack 1", 7}, {"hF", "Close-up: attack 2", 7}, {"hG", "Close-up: attack 3", 7}, {"hH", "Close-up: cast start", 7}, {"hI", "Close-up: casting", 7}}, Ramuh = {{"A", "Portrait: Standing", 3}, {"B", "Portrait: Battle", 3}, {"C", "Portrait: Casting", 3}, {"hA", "Close-up: standing", 7}, {"hB", "Close-up: standing 2", 7}, {"hC", "Close-up: battle", 7}, {"hD", "Close-up: battle 2", 7}, {"hE", "Close-up: attack 1", 7}, {"hF", "Close-up: attack 2", 7}, {"hG", "Close-up: attack 3", 7}, {"hH", "Close-up: cast start", 7}, {"hI", "Close-up: casting", 7}}, Leviathan = {{"A", "Portrait: Standing", 3}, {"B", "Portrait: Battle", 3}, {"C", "Portrait: Casting", 3}, {"hA", "Close-up: standing", 7}, {"hB", "Close-up: standing 2", 7}, {"hC", "Close-up: battle", 7}, {"hD", "Close-up: battle 2", 7}, {"hE", "Close-up: attack 1", 7}, {"hF", "Close-up: attack 2", 7}, {"hG", "Close-up: attack 3", 7}, {"hH", "Close-up: cast start", 7}, {"hI", "Close-up: casting", 7}}, Fenrir = {{"A", "Portrait: Standing", 3}, {"B", "Portrait: Battle", 3}, {"C", "Portrait: Casting", 3}, {"H", "Portrait: Howl", 6}, {"hA", "Close-up: standing", 7}, {"hB", "Close-up: standing 2", 7}, {"hC", "Close-up: battle", 7}, {"hD", "Close-up: battle 2", 7}, {"hE", "Close-up: attack 1", 7}, {"hF", "Close-up: attack 2", 7}, {"hG", "Close-up: attack 3", 7}, {"hH", "Close-up: cast start", 7}, {"hI", "Close-up: casting", 7}, {"hJ", "Close-up: howl", 7}}, Carbuncle = {{"A", "Portrait: Standing", 3}, {"B", "Portrait: Battle", 3}, {"C", "Portrait: Casting", 3}, {"hA", "Close-up: standing", 7}, {"hB", "Close-up: standing 2", 7}, {"hC", "Close-up: battle", 7}, {"hD", "Close-up: battle 2", 7}, {"hE", "Close-up: attack 1", 7}, {"hF", "Close-up: attack 2", 7}, {"hG", "Close-up: attack 3", 7}, {"hH", "Close-up: cast start", 7}, {"hI", "Close-up: casting", 7}}, CaitSith = {{"A", "Portrait: Standing", 3}, {"B", "Portrait: Battle", 3}, {"C", "Portrait: Casting", 3}, {"hA", "Close-up: standing", 7}, {"hB", "Close-up: standing 2", 7}, {"hC", "Close-up: battle", 7}, {"hD", "Close-up: battle 2", 7}, {"hE", "Close-up: attack 1", 7}, {"hF", "Close-up: attack 2", 7}, {"hG", "Close-up: attack 3", 7}, {"hH", "Close-up: cast start", 7}, {"hI", "Close-up: casting", 7}}, Diabolos = {{"A", "Portrait: Standing", 3}, {"B", "Portrait: Battle", 3}, {"C", "Portrait: Casting", 3}, {"hA", "Close-up: standing", 7}, {"hB", "Close-up: standing 2", 7}, {"hC", "Close-up: battle", 7}, {"hD", "Close-up: battle 2", 7}, {"hE", "Close-up: attack 1", 7}, {"hF", "Close-up: attack 2", 7}, {"hG", "Close-up: attack 3", 7}, {"hH", "Close-up: cast start", 7}, {"hI", "Close-up: casting", 7}}, Odin = {{"A", "Portrait: Standing", 3}, {"B", "Portrait: Battle", 3}, {"C", "Portrait: Casting", 3}, {"hA", "Close-up: standing", 7}, {"hB", "Close-up: standing 2", 7}, {"hC", "Close-up: battle", 7}, {"hD", "Close-up: battle 2", 7}, {"hE", "Close-up: cast start", 7}, {"hF", "Close-up: casting", 7}, {"hG", "Close-up: cast end", 7}}, Alexander = {{"A", "Portrait: Standing", 3}, {"B", "Portrait: Battle", 3}, {"hA", "Close-up: standing", 7}, {"hB", "Close-up: standing 2", 7}, {"hC", "Close-up: battle", 7}, {"hD", "Close-up: battle 2", 7}}, Atomos = {{"A", "Portrait: Standing", 3}, {"B", "Portrait: Battle", 3}, {"C", "Portrait: Casting", 3}, {"hA", "Close-up: standing", 7}, {"hB", "Close-up: standing 2", 7}, {"hC", "Close-up: battle", 7}, {"hD", "Close-up: battle 2", 7}, {"hE", "Close-up: cast start", 7}, {"hF", "Close-up: casting", 7}, {"hG", "Close-up: cast end", 7}}, Siren = {{"A", "Portrait: Standing", 3}, {"B", "Portrait: Battle", 3}, {"hA", "Close-up: standing", 7}, {"hB", "Close-up: standing 2", 7}, {"hC", "Close-up: battle", 7}, {"hD", "Close-up: battle 2", 7}, {"hE", "Close-up: attack 1", 7}, {"hF", "Close-up: attack 2", 7}, {"hG", "Close-up: attack 3", 7}, {"hH", "Close-up: cast start", 7}, {"hI", "Close-up: casting", 7}}}
+for avatar, pick in pairs{Carbuncle = "B1", CaitSith = "B1", Diabolos = "C2", Odin = "A1", Alexander = "A1", Atomos = "B2", Siren = "classic", Ifrit = "C1", Shiva = "B2", Garuda = "C2", Titan = "C1", Ramuh = "A2", Leviathan = "A1", Fenrir = "H5"} do defaults['icon_' .. avatar] = pick; defaults['fit_' .. avatar] = '' end
 -- favorite pacts to begin with (Rage, Ward, second Rage, second Ward); each avatar's own are kept as rage_<avatar>, ward2_<avatar>...
 for avatar, l in pairs{Carbuncle = {'Holy Mist', 'Healing Ruby II', 'Meteorite', 'Pacifying Ruby'}, Fenrir = {'Eclipse Bite', 'Ecliptic Growl', 'Impact', 'Heavenward Howl'}, Ifrit = {'Flaming Crush', 'Crimson Howl', 'Conflag Strike', 'Inferno Howl'},
     Titan = {'Crag Throw', 'Earthen Armor', 'Mountain Buster', 'Earthen Ward'}, Leviathan = {'Spinning Dive', 'Soothing Current', 'Grand Fall', 'Spring Water'}, Garuda = {'Predator Claws', 'Hastega II', 'Wind Blade', 'Whispering Wind'},
@@ -183,6 +187,7 @@ local KEEP = 170                                        -- frames kept loaded
 -- The monster DressUpPlus turned it into: drawn from the game's own files by libs/_AvatarLook4.dll (made from DressUpPlus's), a frame at
 -- a time when it's needed. Its frames belong to this game window only and are deleted when they aren't shown any more.
 local Z = {dll = nil, sets = {}, n = 0, dead = {}, still = {}}
+local P                                                 -- the icon chooser, further down
 local PIXELS = 160
 -- How near each picture is: {zoom, x, y}, with the point in the middle as a part (0 to 1) of the whole picture. Kept in one setting: 'Ifrit=1.5,0.5,0.4;m1307=...'
 function Z.view(key)
@@ -639,7 +644,7 @@ local function build()
     ui.favor = {glow = picture(), edge = rect(), icon = picture(), back = rect(), fill = rect(), sure = text()}
     ui.release = {edge = rect(), icon = picture(), sure = text()}
     ui.apogee = {edge = rect(), icon = picture(), left = text()}
-    for _, n in ipairs(SLOTS) do ui.tiles[n] = {edge = rect(), back = rect(), fill = rect(), icon = picture(), one = text(), two = text()} end
+    for _, n in ipairs(SLOTS) do ui.tiles[n] = {edge = rect(), back = rect(), fill = rect(), iconbg = picture(), icon = picture(), one = text(), two = text()} end
 end
 -- The banner round the name. Painted frames, shown in turn; with the still picture it stands still, too.
 local THEME = {Ifrit = 'fire', Shiva = 'ice', Garuda = 'wind', Titan = 'earth', Ramuh = 'thunder', Leviathan = 'water', Carbuncle = 'ruby', Alexander = 'holy',
@@ -1104,7 +1109,12 @@ local function menu_cells()                             -- two columns: the pact
         end
         right[#right + 1] = {'turn', 'Order: ' .. (st.row_reverse and 'reversed' or 'normal'), 'row_reverse'}
         right[#right + 1] = {'turn', 'Pulse of light: ' .. (st.row_pulse and 'on' or 'off'), 'row_pulse'}
-        right[#right + 1] = {'turn', 'Fenrir moon: ' .. (st.fen_moon == 'half' and 'half' or 'full'), 'fen_moon', pick = {{'full', 'full moon'}, {'half', 'half moon'}}, now = st.fen_moon}
+        local it = R.pick and R.list and R.list[R.pick]
+        L.icon_for = it and ICONSETS[(it.name:gsub(' ', ''))] and (it.name:gsub(' ', '')) or nil
+        if L.icon_for then
+            right[#right + 1] = {'head', it.name}
+            right[#right + 1] = {'turn', 'Choose icons...', 'icon_box'}
+        end
         right[#right + 1] = {'turn', 'Mouse away: ' .. (st.row_fade < 1 and ('%d%% visible'):format(st.row_fade * 100 + 0.5) or 'stays bright'), 'row_fade', pick = {{1, 'stays bright'}, {0.6, '60% visible'}, {0.3, '30% visible'}}, now = st.row_fade}
         right[#right + 1] = {'turn', 'Hide (//avh row: back again)', 'row_hide'}
         return left, right
@@ -1130,6 +1140,7 @@ local function menu_cells()                             -- two columns: the pact
         local left, right = {{'head', 'Change to'}}, {}
         if S.name then right = {{'head', (S.name:gsub('(%l)Spirit', '%1 Spirit'))}, {'turn', 'Release', 'release'}, {'turn', ('Zoom: %d%%'):format((Z.view(Z.key()) or {1})[1] * 100 + 0.5), 'zoom', pick = {{1, '100% (off)'}, {1.5, '150%'}, {2, '200%'}, {3, '300%'}, {4, '400%'}}, now = (Z.view(Z.key()) or {1})[1]}} end
         right[#right + 1] = {'turn', 'Window layout: ' .. Z.shape_short(st.shape), 'shape', pick = Z.SHAPES, now = st.shape}
+        right[#right + 1] = {'turn', 'Choose icons...', 'icon_box'}
         right[#right + 1] = {'turn', 'Glowing frame: ' .. (st.glow and 'on' or 'off'), 'glow'}
         right[#right + 1] = {'turn', 'Behind it: ' .. (st.back and 'on' or 'off'), 'back'}
         right[#right + 1] = {'turn', 'Name banner: ' .. (st.banner and 'on' or 'off'), 'banner'}
@@ -1175,8 +1186,86 @@ local function menu_cells()                             -- two columns: the pact
 end
 local MENU_LINES = 24                                   -- room for the longest one (made once, so nothing flashes when you choose)
 function Z.tp_list() local l = {}; for _, v in ipairs(TPS) do l[#l + 1] = {v, v > 0 and v .. ' or more' or 'any'} end return l end
--- Each avatar's small icon (Fenrir's has a full or a half moon behind him)
-function Z.icon_of(name) return ICONS .. (name == 'Fenrir' and st and st.fen_moon == 'half' and 'Fenrir_Half' or name:gsub(' ', '')) .. '.png' end
+-- Each avatar's small icon: the avatar's picture over what is behind it (a crystal, Fenrir's full or half moon, Carbuncle's ruby...),
+-- two pictures so each can be moved and sized in the icon window. The game's own icons are one picture.
+Z.FIT = {Carbuncle = {1.1, -0.12, -0.12, 0.8, 0.1, 0.1}, Odin = {0.9, -0.12, -0.1, 1, 0, 0}, Alexander = {0.7, -0.22, -0.22, 0.9, 0.05, 0.05}}
+function Z.fit(key)                                     -- {background size, across, down, avatar size, across, down}, as parts of the icon
+    local l = {}
+    for n in (st and st['fit_' .. key] or ''):gmatch('[-%d.]+') do l[#l + 1] = tonumber(n) end
+    if #l == 6 then return l end
+    local d = Z.FIT[key] or {1, 0, 0, 1, 0, 0}
+    return {d[1], d[2], d[3], d[4], d[5], d[6]}
+end
+function Z.set_fit(key, l)
+    st['fit_' .. key] = ('%.2f,%.3f,%.3f,%.2f,%.3f,%.3f'):format(l[1], l[2], l[3], l[4], l[5], l[6])
+end
+function Z.layers(key, code, wait)                      -- -> background or nil, avatar picture (nil while it waits to be unpacked), fit or nil
+    local half = key == 'Fenrir' and st and st.fen_moon == 'half'
+    if code ~= 'classic' or key == 'Siren' then
+        local av = wait and P.later(key .. '_' .. code) or not wait and Z.unpacked(key .. '_' .. code)
+        if av then return ICONS .. 'bg/' .. (half and 'Fenrir_Half' or key) .. '.png', av, Z.fit(key) end
+        if wait then return nil, nil end
+    end
+    return nil, ICONS .. (half and 'Fenrir_Half' or key) .. '.png', nil
+end
+function Z.code_of(key)
+    local g, k = Z.icon_group(key)
+    return g and g[1] .. k or 'classic'
+end
+function Z.icon_layers(name) local key = name:gsub(' ', ''); return Z.layers(key, Z.code_of(key)) end
+function Z.icon_of(name) local _, a = Z.icon_layers(name); return a end
+function Z.place(bq, q, b, a, f, x, y, size, alpha, tidy)       -- both pictures, in a square at x, y (tidy: kept inside it)
+    if not a then bq.show(false); q.show(false); return end
+    f = f or {1, 0, 0, 1, 0, 0}
+    local function put(o, s, dx, dy)
+        if tidy then s = math.min(s, 1); local m = (1 - s) / 2; dx, dy = clamp(dx, -m, m), clamp(dy, -m, m) end
+        local w = math.max(1, math.floor(size * s + 0.5))
+        o.set('size', w, w)
+        o.set('pos', x + math.floor(size / 2 + dx * size - w / 2 + 0.5), y + math.floor(size / 2 + dy * size - w / 2 + 0.5))
+        o.set('alpha', alpha); o.show(true)
+    end
+    if b then bq.set('path', b); put(bq, f[1], f[2], f[3]) else bq.show(false) end
+    q.set('path', a); put(q, f[4], f[5], f[6])
+end
+function Z.put_icon(bq, q, name, x, y, size, alpha)
+    local b, a, f = Z.icon_layers(name)
+    Z.place(bq, q, b, a, f, x, y, size, alpha)
+end
+Z.icons_out = {}
+function Z.unpacked(name)                               -- an avatar picture, taken out of icons/a.pack the first time it is wanted
+    local to = ICONS .. 'a/' .. name .. '.png'
+    if Z.icons_out[name] then return to end
+    if windower.file_exists(to) then Z.icons_out[name] = true; return to end
+    local at = ICONPACK[name]
+    local src = at and io.open(ICONS .. 'a.pack', 'rb')
+    if not src then return nil end
+    src:seek('set', at[1]); local b = src:read(at[2]); src:close()
+    if not b or #b ~= at[2] or b:sub(2, 4) ~= 'PNG' then return nil end
+    if not windower.dir_exists(ICONS .. 'a') then windower.create_dir(ICONS .. 'a') end
+    local tmp = to .. '.' .. (windower.ffxi.get_player() or {name = 'x'}).name .. '.tmp'      -- each game window writes its own, then moves it into place
+    local out = io.open(tmp, 'wb'); if not out then return nil end
+    out:write(b); out:close()
+    if not os.rename(tmp, to) then os.remove(tmp) end
+    Z.icons_out[name] = true
+    return to
+end
+function Z.icon_group(key)                              -- the chosen group and angle, or nil for the game's icon
+    local v = st and st['icon_' .. key] or ''
+    for _, g in ipairs(ICONSETS[key] or {}) do
+        local k = v:match('^' .. g[1] .. '(%d+)$')
+        if k and tonumber(k) >= 1 and tonumber(k) <= g[3] then return g, tonumber(k) end
+    end
+end
+Z.WAYS = {[3] = {'Turned Left', 'Front', 'Turned Right'}, [7] = {'Far Left', 'Left', 'A Little Left', 'Front', 'A Little Right', 'Right', 'Far Right'}}
+function Z.way(n, k) return (Z.WAYS[n] or {})[k] or ('View ' .. k) end
+function R.put(i, x, y, size, alpha)                    -- one of the row's icons
+    local e, it = R.icons[i], R.list and R.list[i]
+    if not e then return end
+    local g = P and P.open and P.geo
+    if not it or alpha <= 0 or g and x < g.x + g.w and x + size > g.x and y < g.y + g.h and y + size > g.y then e.q.show(false); e.b.show(false); return end      -- (never over the icon window)
+    if it.icon then return Z.put_icon(e.b, e.q, it.icon, x, y, size, alpha) end
+    e.b.show(false); e.q.set('path', it.pic); e.q.set('size', size, size); e.q.set('pos', x, y); e.q.set('alpha', alpha); e.q.show(true)
+end
 -- How the window is laid out while an avatar is out
 Z.SHAPES = {{'right', 'Avatar left'}, {'left', 'Avatar right'}, {'down', 'Downward: avatar on top'}, {'up', 'Upward: avatar below'}}
 Z.SHAPE_OF = {}; for _, v in ipairs(Z.SHAPES) do Z.SHAPE_OF[v[1]] = v[2] end
@@ -1298,6 +1387,14 @@ end
 local function after(list, want) for i, v in ipairs(list) do if (type(v) == 'table' and v[1] or v) == want then v = list[i % #list + 1]; return type(v) == 'table' and v[1] or v end end return list[1] end
 local function choose(r)                                -- a click in the menu; it stays open, so you can set several things
     if not r.what or S.demo then return end
+    if r.what == 'icon_box' then
+        local it = L.kind == 'row' and R.pick and R.list and R.list[R.pick]
+        local n = it and it.name or S.name
+        close_menu(); P.show(true)
+        if n then for _, o in ipairs(P.ORDER) do if o == n then P.sel = n end end end
+        P.dirty = true
+        return
+    end
     local kind = L.kind
     if r.folds then L.open = L.open ~= r.what and r.what or nil; return fill_menu() end
     if kind == 'spam' and r.what ~= 'pick' then
@@ -1313,6 +1410,22 @@ local function choose(r)                                -- a click in the menu; 
         if r.of == 'row_gap' then st.row_gap = v
         elseif r.of == 'row_fade' then st.row_fade = v
         elseif r.of == 'fen_moon' then st.fen_moon = v; R.looked = nil
+        elseif r.of == 'icon_pick' and L.icon_for then
+            if v == 'classic' then st['icon_' .. L.icon_for] = 'classic'
+            else
+                local _, k = Z.icon_group(L.icon_for)
+                for _, x in ipairs(ICONSETS[L.icon_for]) do
+                    if x[1] == v then
+                        local pk = k and math.floor((k - 1) / math.max(1, (Z.icon_group(L.icon_for) or x)[3] - 1) * (x[3] - 1) + 0.5) + 1 or math.ceil(x[3] / 2)
+                        st['icon_' .. L.icon_for] = v .. math.max(1, math.min(x[3], pk))       -- (about the same way round as before)
+                    end
+                end
+            end
+            R.looked = nil
+        elseif r.of == 'icon_way' and L.icon_for then
+            local g = Z.icon_group(L.icon_for)
+            if g then st['icon_' .. L.icon_for] = g[1] .. v end
+            R.looked = nil
         elseif r.of == 'zoom' then Z.zoom_to(v)
         elseif r.of == 'shape' then st.shape = v
         elseif r.of == 'spamfor' then L.spam_for = v
@@ -1440,6 +1553,9 @@ local function tip_text(kind, p, full, row)
         elseif row and row.what == 'group' then add(GOLD, choice(R.GROUPS, row.value)[2]); add(WHITE, 'Click to see these layouts.')
         elseif row and row.what == 'row_round' then add(GOLD, 'Spread'); add(WHITE, 'Close together at the place you drag them to, or with equal spaces all the way round.')
         elseif row and row.what == 'row_draw' then add(GOLD, 'Draw the frame'); add(WHITE, 'Then press the left button at one corner, drag to the other and let go.')
+        elseif row and row.what == 'icon_box' then add(GOLD, 'Choose icons'); add(WHITE, 'Opens a window with every picture each avatar can have, with its background: click one to use it. Also //avh icons.')
+        elseif row and (row.what == 'icon_pick' or row.of == 'icon_pick') then add(GOLD, 'Icon'); add(WHITE, 'Which picture this avatar has in the row and on the panel: a portrait or a close-up from its model, in any of its poses, or the game\'s own icon. Pick the angle under it.')
+        elseif row and (row.what == 'icon_way' or row.of == 'icon_way') then add(GOLD, 'Angle'); add(WHITE, 'Which way round the avatar is turned in its icon.')
         elseif row and (row.what == 'fen_moon' or row.of == 'fen_moon') then add(GOLD, 'Fenrir moon'); add(WHITE, 'The moon behind Fenrir in his icon: full or half.')
         elseif row and row.what == 'row_fade' then add(GOLD, 'Mouse away'); add(WHITE, 'How well you see the icons while the mouse is somewhere else. They light up when you come near.')
         elseif row and row.what == 'row_reverse' then add(GOLD, 'Order'); add(WHITE, 'Turns the order round, so the last one comes first.')
@@ -1694,11 +1810,7 @@ local function draw(now)
             local inner = math.floor((tw - line * 2) * (s > 0 and 1 - math.min(1, s / S[fam .. '_max']) or 1))
             if inner > 0 then box(t.fill, tx + line, ty + line, inner, th_ - line * 2, c, (s > 0 and 70 or 125) + (hover == n and 60 or 0)) else t.fill.show(false) end
             local iw = half and z(13) or z(24)
-            t.icon.set('path', Z.icon_of(S.name))
-            t.icon.set('pos', tx + z(2), ty + math.floor((th_ - iw) / 2))
-            t.icon.set('size', iw, iw)
-            t.icon.set('alpha', s > 0 and 130 or 255)
-            t.icon.show(true)
+            Z.put_icon(t.iconbg, t.icon, S.name, tx + z(2), ty + math.floor((th_ - iw) / 2), iw, s > 0 and 130 or 255)
             -- the pact's name: on two lines, or on one when it is half as high
             local a, b = p and p[2] or 'Pick one', nil
             if not half then
@@ -1955,6 +2067,7 @@ windower.register_event('prerender', function()
         if L.avatar ~= S.name or (L.kind == 'row' and not R.on or L.kind ~= 'row' and not geo) or not st.favorites and L.kind ~= 'avatar' and L.kind ~= 'row' then close_menu() else place_menu() end
         if L.rows and S.sure and now > S.sure_till then S.sure = nil; fill_menu() end
     end
+    if P.open then P.tick() end
     show_tip(now, press ~= nil)
     if save_at and now > save_at then save_at = nil; save() end
 end)
@@ -2009,6 +2122,230 @@ function Z.drag(t, x, y)                                -- the right button went
     elseif t ~= 10 then Z.pan = nil end                 -- (its release got lost)
     return true
 end
+----------------------------------------------------------------------------- the icon chooser
+-- A window with every avatar down the left and every picture it can have on the right: click one to use it.
+-- Under the avatars, a big look at the one in use: drag it to move what is behind the avatar (or the avatar), Ctrl + wheel over it to size
+-- that. //avh icons, or "Choose Icons" in the right-click menus. Drag it by its title, Ctrl + wheel elsewhere to size the window, Esc or X closes it.
+P = {open = false, sel = 'Ifrit', cells = {}, fcells = {}, names = {}, layer = 'bg'}
+-- Ready-made places for what is behind the avatar, and the avatar's size: one click, then drag or Ctrl + wheel from there
+P.FITS = {{'Centered', {1, 0, 0, 1, 0, 0}}, {'Raised', {1, 0, -0.15, 1, 0, 0}}, {'High', {1, 0, -0.22, 1, 0, 0}}, {'Big And High', {1.15, 0, -0.25, 1, 0, 0}},
+    {'Big Behind', {1.3, 0, -0.08, 1, 0, 0}}, {'Bigger, Small Avatar', {1.4, 0, -0.15, 0.9, 0, 0.05}}, {'Biggest, Small Avatar', {1.5, 0, -0.2, 0.85, 0, 0.08}},
+    {'Upper Left', {0.9, -0.12, -0.1, 1, 0, 0}}, {'Upper Left, Smaller', {0.8, -0.1, -0.12, 0.95, 0.03, 0.03}}, {'Upper Left, Small', {0.75, -0.15, -0.15, 1, 0.05, 0}},
+    {'Corner, Small Avatar', {1.1, -0.12, -0.12, 0.8, 0.1, 0.1}}, {'Corner, Big', {0.9, -0.18, -0.18, 0.85, 0.08, 0.08}}, {'Top Corner', {0.7, -0.22, -0.22, 0.9, 0.05, 0.05}},
+    {'Top Corner, Bigger', {0.8, -0.2, -0.2, 0.85, 0.08, 0.08}}, {'Behind, Small Avatar', {1, 0, -0.05, 0.8, 0.1, 0.1}}, {'Raised, Small Avatar', {1, 0, -0.12, 0.9, 0, 0.06}},
+    {'Above, Small Avatar', {0.9, 0, -0.12, 0.8, 0, 0.12}}, {'Big, Small Avatar', {1.2, 0, -0.1, 0.75, 0, 0.13}},
+    {'Upper Right', {0.9, 0.12, -0.1, 1, 0, 0}}, {'Top Right Corner', {0.7, 0.22, -0.22, 0.9, -0.05, 0.05}}}
+P.ORDER = {'Carbuncle', 'Fenrir', 'Ifrit', 'Titan', 'Leviathan', 'Garuda', 'Shiva', 'Ramuh', 'Diabolos', 'Cait Sith', 'Siren', 'Odin', 'Alexander', 'Atomos'}
+function P.items(name)                                  -- {code, words} for every choice the avatar has
+    local key = name:gsub(' ', '')
+    local l = {{'classic', "The Game's Icon"}}
+    for _, g in ipairs(ICONSETS[key] or {}) do
+        for k = 1, g[3] do l[#l + 1] = {g[1] .. k, g[2] .. ', ' .. Z.way(g[3], k)} end
+    end
+    return l
+end
+function P.build()
+    if P.ui then return end
+    P.ui = {bg = rect(), edge = {rect(), rect(), rect(), rect()}, bar = rect(), mark = rect(), hover = rect(), mark_in = rect(), hover_in = rect(), fmark = rect(), fmark_in = rect(), name_on = rect(), moon = {rect(), rect()},
+        pv_frame = rect(), pv_back = rect(), pv_bg = picture(), pv_av = picture(), tabs = {rect(), rect(), rect()}}
+    P.ui.title, P.ui.close, P.ui.say, P.ui.ftitle, P.ui.ptitle = label(), label(), label(), label(), label()
+    P.ui.moon_t = {label(), label()}
+    P.ui.tabs_t = {label(), label(), label()}
+    for i = 1, #P.ORDER do P.names[i] = label() end
+end
+function P.show(on)
+    if on then P.build(); P.open, P.dirty = true, true; P.sel = S.name and P.ORDER and (function() for _, n in ipairs(P.ORDER) do if n == S.name then return n end end end)() or P.sel
+    else
+        P.open, P.move = false, nil
+        if not P.ui then return end
+        for _, q in pairs(P.ui) do if q.show then q.show(false) else for _, o in pairs(q) do o.show(false) end end end
+        for _, q in ipairs(P.names) do q.show(false) end
+        for _, c in ipairs(P.cells) do c.pic.show(false); c.bg.show(false) end
+        for _, c in ipairs(P.fcells) do c.pic.show(false); c.bg.show(false) end
+    end
+end
+function P.draw()
+    P.dirty = false
+    local k, th = st.pick_size, themes.list[st.theme]
+    local z = function(v) return math.floor(v * k + 0.5) end
+    local x, y, pad, cell, gap, cols = st.pick_x, st.pick_y, z(8), z(44), z(4), 10
+    local key = P.sel:gsub(' ', '')
+    local items = P.items(P.sel)
+    local left = z(112)
+    local rows = math.ceil(#items / cols)
+    local fcols, fcell, fgap = 10, z(36), z(12)
+    local ftop = z(24) + (P.sel == 'Fenrir' and z(22) or 0)
+    local frows = math.ceil(#P.FITS / fcols)
+    local top = ftop + z(16) + frows * (fcell + fgap) + z(18)
+    local names_end = z(26) + #P.ORDER * z(19)
+    local pv = z(96)
+    local w = pad * 2 + left + cols * (cell + gap)
+    local h = math.max(names_end + z(8) + pv + z(66), top + rows * (cell + gap)) + z(22) + pad
+    local bg = th.bg
+    box(P.ui.bg, x, y, w, h, {bg[1], bg[2], bg[3]}, math.max(bg[4] or 200, 225))
+    local e = th.border or {150, 160, 180, 255, 1}
+    local b = e[5] or 1
+    box(P.ui.edge[1], x, y, w, b, e); box(P.ui.edge[2], x, y + h - b, w, b, e); box(P.ui.edge[3], x, y, b, h, e); box(P.ui.edge[4], x + w - b, y, b, h, e)
+    box(P.ui.bar, x + b, y + b, w - b * 2, z(20), th.btn)
+    write(P.ui.title, 'Avatar Icons: ' .. P.sel, 10 * k, x + pad, y + z(3), GOLD)
+    write(P.ui.close, 'X', 10 * k, x + w - pad - z(8), y + z(3), P.hover == 'close' and RED or WHITE)
+    P.geo = {x = x, y = y, w = w, h = h, bar = {x = x, y = y, w = w, h = z(20)}, close = {x = x + w - pad - z(14), y = y, w = z(20), h = z(20)}, names = {}, cells = {}, moon = {}, tabs = {}}
+    for i, n in ipairs(P.ORDER) do                      -- the avatars
+        local ny = y + z(26) + (i - 1) * z(19)
+        write(P.names[i], n, 10 * k, x + pad + z(4), ny, n == P.sel and GOLD or P.hover == 'n' .. i and WHITE or {170, 175, 190})
+        P.geo.names[i] = {x = x + pad, y = ny - z(1), w = left - z(8), h = z(18)}
+        if n == P.sel then box(P.ui.name_on, x + pad, ny - z(1), left - z(8), z(18), th.on, 120) end
+    end
+    local cur = st['icon_' .. key] or 'classic'
+    -- the one in use, big: drag it, Ctrl + wheel over it
+    local cw = left - z(8)
+    local px, py = x + pad + math.floor((cw - pv) / 2), y + names_end + z(8)
+    box(P.ui.pv_frame, px - 1, py - 1, pv + 2, pv + 2, P.hover == 'pv' and WHITE or {90, 95, 115})
+    box(P.ui.pv_back, px, py, pv, pv, {16, 18, 26}, 255)
+    local lb, la, lf = Z.layers(key, cur, true)
+    Z.place(P.ui.pv_bg, P.ui.pv_av, lb, la, lf, px, py, pv, 255)
+    P.geo.pv = {x = px, y = py, w = pv, h = pv}
+    local fits = lf ~= nil
+    for i, t in ipairs{{'bg', 'Background'}, {'av', 'Avatar'}, {'reset', 'Reset'}} do
+        local tx, ty, ww = x + pad, py + pv + z(6) + (i - 1) * z(20), cw
+        local on = P.layer == t[1]
+        box(P.ui.tabs[i], tx, ty, ww, z(17), on and th.on or th.btn, fits and 255 or 110)
+        write(P.ui.tabs_t[i], t[2], 9 * k, tx + math.floor(ww / 2), ty + z(2), not fits and GREY or P.hover == 't' .. i and GOLD or WHITE, 'mid')
+        P.geo.tabs[i] = {x = tx, y = ty, w = ww, h = z(17), v = t[1]}
+    end
+    if P.sel == 'Fenrir' then                           -- his moon
+        for i, m in ipairs{{'full', 'Full Moon'}, {'half', 'Half Moon'}} do
+            local mx, my = x + pad + left + (i - 1) * z(96), y + z(26)
+            box(P.ui.moon[i], mx, my, z(90), z(18), st.fen_moon == m[1] and th.on or th.btn)
+            write(P.ui.moon_t[i], m[2], 9 * k, mx + z(8), my + z(2), WHITE)
+            P.geo.moon[i] = {x = mx, y = my, w = z(90), h = z(18), v = m[1]}
+        end
+    else for i = 1, 2 do P.ui.moon[i].show(false); P.ui.moon_t[i].show(false) end end
+    local said, marked
+    -- the ready-made places, each shown with the icon in use
+    write(P.ui.ftitle, 'Ready-Made Layouts' .. (fits and '' or " (Not For The Game's Own Icon)"), 9 * k, x + pad + left, y + ftop + z(1), GOLD)
+    write(P.ui.ptitle, 'Pictures', 9 * k, x + pad + left, y + top - z(17), GOLD)
+    P.geo.fits = {}
+    local now_f = Z.fit(key)
+    local function same(a, b) for j = 1, 6 do if math.abs(a[j] - b[j]) > 0.004 then return false end end return true end
+    local fmark
+    for i = 1, math.max(#P.FITS, #P.fcells) do
+        local c = P.fcells[i]
+        if not c then local bq = picture(true); c = {bg = bq, pic = picture(true)}; P.fcells[i] = c end
+        local f = P.FITS[i]
+        if f and fits then
+            local cx, cy = x + pad + left + fgap / 2 + ((i - 1) % fcols) * (fcell + fgap), y + ftop + z(18) + fgap / 2 + math.floor((i - 1) / fcols) * (fcell + fgap)
+            Z.place(c.bg, c.pic, lb, la, f[2], cx, cy, fcell, 255)
+            P.geo.fits[i] = {x = cx, y = cy, w = fcell, h = fcell, fit = f}
+            if same(f[2], now_f) then fmark = {cx, cy} end
+            if P.hover == 'f' .. i then said = f[1] .. ': Click To Use It, Then Fine-Tune With The Big One.' end
+        else c.pic.show(false); c.bg.show(false) end
+    end
+    if fmark then box(P.ui.fmark, fmark[1] - z(2), fmark[2] - z(2), fcell + z(4), fcell + z(4), GOLD, 255); box(P.ui.fmark_in, fmark[1], fmark[2], fcell, fcell, {bg[1], bg[2], bg[3]}, 255)
+    else P.ui.fmark.show(false); P.ui.fmark_in.show(false) end
+    for i = 1, math.max(#items, #P.cells) do             -- the pictures, each with what is behind it, as it would be
+        local c = P.cells[i]
+        if not c then local bq = picture(true); c = {bg = bq, pic = picture(true)}; P.cells[i] = c end
+        local it = items[i]
+        if it then
+            local cx, cy = x + pad + left + ((i - 1) % cols) * (cell + gap), y + top + math.floor((i - 1) / cols) * (cell + gap)
+            local cb, ca, cf = Z.layers(key, it[1], true)
+            Z.place(c.bg, c.pic, cb, ca, cf, cx, cy, cell, 255, true)
+            P.geo.cells[i] = {x = cx, y = cy, w = cell, h = cell, code = it[1]}
+            if it[1] == cur then box(P.ui.mark, cx - z(2), cy - z(2), cell + z(4), cell + z(4), GOLD); box(P.ui.mark_in, cx, cy, cell, cell, {bg[1], bg[2], bg[3]}, 255); marked = true end
+            if P.hover == i then box(P.ui.hover, cx - z(2), cy - z(2), cell + z(4), cell + z(4), WHITE); box(P.ui.hover_in, cx, cy, cell, cell, {bg[1], bg[2], bg[3]}, 255); said = it[2] end
+        else c.pic.show(false); c.bg.show(false) end
+    end
+    if P.hover == nil or type(P.hover) ~= 'number' then P.ui.hover.show(false); P.ui.hover_in.show(false) end
+    if not marked then P.ui.mark.show(false); P.ui.mark_in.show(false) end
+    if P.hover == 'pv' then
+        said = fits and ('Drag: Move The ' .. (P.layer == 'av' and 'Avatar' or 'Background') .. '.  Ctrl + Wheel: Make It Bigger Or Smaller.')
+            or "The Game's Own Icon Can't Be Moved Or Sized: Pick One Of The Others."
+    elseif P.hover == 't3' then said = 'Put This Icon Back As It Was.' end
+    local now_it; for _, it in ipairs(items) do if it[1] == cur then now_it = it end end
+    write(P.ui.say, said or ('Now: ' .. (now_it and now_it[2] or "The Game's Icon")), 9 * k, x + pad + left, y + h - z(18), said and WHITE or {170, 175, 190})
+end
+P.queue = {}
+function P.later(name)                                  -- pictures come out of the pack a few at a time
+    if Z.icons_out[name] or windower.file_exists(ICONS .. 'a/' .. name .. '.png') then return Z.unpacked(name) end
+    P.queue[name] = true
+    return nil
+end
+function P.tick()
+    local n = 0
+    for name in pairs(P.queue) do
+        Z.unpacked(name); P.queue[name] = nil; n = n + 1; P.dirty = true
+        if n >= 6 then break end
+    end
+    if P.dirty then P.draw() end
+end
+local function inside(g, x, y) return g and x >= g.x and x < g.x + g.w and y >= g.y and y < g.y + g.h end
+function P.refit(f)                                     -- a changed fit: shown at once everywhere, saved when it rests
+    f[1], f[4] = clamp(f[1], 0.3, 2.5), clamp(f[4], 0.3, 2.5)
+    for _, i in ipairs{2, 3, 5, 6} do f[i] = clamp(f[i], -0.75, 0.75) end
+    Z.set_fit(P.sel:gsub(' ', ''), f)
+    P.dirty, R.looked, dirty = true, nil, true
+    save_at = os.clock() + 1
+end
+function P.mouse(t, x, y, delta)
+    local g = P.geo
+    if not g then return nil end
+    if P.drag then
+        if t == 0 then st.pick_x, st.pick_y = x - P.drag[1], y - P.drag[2]; P.dirty = true; return true end
+        if t == 2 then P.drag = nil; save(); return true end
+    end
+    if P.move then                                      -- moving the background or the avatar in the big look
+        local m = P.move
+        if t == 0 then
+            local f = {m.f[1], m.f[2], m.f[3], m.f[4], m.f[5], m.f[6]}
+            local i = P.layer == 'av' and 5 or 2
+            f[i], f[i + 1] = m.f[i] + (x - m.x) / g.pv.w, m.f[i + 1] + (y - m.y) / g.pv.h
+            P.refit(f); return true
+        end
+        if t == 2 then P.move = nil; return true end
+    end
+    if not inside(g, x, y) then
+        if P.hover then P.hover = nil; P.dirty = true end
+        return nil
+    end
+    local hit
+    if inside(g.close, x, y) then hit = 'close' end
+    for i, r in ipairs(g.names) do if not hit and inside(r, x, y) then hit = 'n' .. i end end
+    for i, r in pairs(g.moon) do if not hit and inside(r, x, y) then hit = 'm' .. i end end
+    for i, r in pairs(g.tabs) do if not hit and inside(r, x, y) then hit = 't' .. i end end
+    if not hit and inside(g.pv, x, y) then hit = 'pv' end
+    for i, r in pairs(g.fits or {}) do if not hit and inside(r, x, y) then hit = 'f' .. i end end
+    for i, r in pairs(g.cells) do if not hit and inside(r, x, y) then hit = i end end
+    local key = P.sel:gsub(' ', '')
+    local fits = select(3, Z.layers(key, st['icon_' .. key] or 'classic', true)) ~= nil
+    if t == 0 then
+        if hit ~= P.hover then P.hover = hit; P.dirty = true end
+    elseif t == 1 then
+        if hit == 'close' then P.show(false)
+        elseif type(hit) == 'number' then st['icon_' .. key] = g.cells[hit].code; R.looked = nil; dirty = true; save_at = os.clock() + 0.5
+        elseif hit == 'pv' then if fits then P.move = {x = x, y = y, f = Z.fit(key)} end
+        elseif type(hit) == 'string' and hit:sub(1, 1) == 'f' then
+            local f = g.fits[tonumber(hit:sub(2))].fit[2]; P.refit({f[1], f[2], f[3], f[4], f[5], f[6]})
+        elseif type(hit) == 'string' and hit:sub(1, 1) == 't' then
+            local v = g.tabs[tonumber(hit:sub(2))].v
+            if v == 'reset' then st['fit_' .. key] = ''; R.looked = nil; dirty = true; save_at = os.clock() + 0.5 else P.layer = v end
+        elseif type(hit) == 'string' and hit:sub(1, 1) == 'n' then P.sel = P.ORDER[tonumber(hit:sub(2))]; P.hover = nil
+        elseif type(hit) == 'string' and hit:sub(1, 1) == 'm' then st.fen_moon = g.moon[tonumber(hit:sub(2))].v; R.looked = nil; dirty = true; save_at = os.clock() + 0.5
+        elseif inside(g.bar, x, y) then P.drag = {x - st.pick_x, y - st.pick_y} end
+        P.dirty = true
+    elseif t == 10 and ctrl and hit == 'pv' then
+        if fits then
+            local f, i = Z.fit(key), P.layer == 'av' and 4 or 1
+            f[i] = math.floor((f[i] + (delta > 0 and 0.05 or -0.05)) * 100 + 0.5) / 100
+            P.refit(f)
+        end
+    elseif t == 10 and ctrl then
+        st.pick_size = math.max(0.6, math.min(2.5, math.floor((st.pick_size + (delta > 0 and 0.05 or -0.05)) * 100 + 0.5) / 100)); P.dirty = true; save_at = os.clock() + 1
+    end
+    return true
+end
+function cmds.icons() if P.open then P.show(false) else P.show(true) end end
+
 local function resize(step)
     close_menu()
     st.size = clamp(math.floor((st.size + step) * 100 + 0.5) / 100, 0.5, 3)
@@ -2034,6 +2371,7 @@ end
 windower.register_event('mouse', paired(require('ontop').wrap(function(t, x, y, delta, blocked)
     if not st then return end
     if t == 3 then t = 1 end                            -- a double click is two clicks
+    if P.open and not L.rect then local r = P.mouse(t, x, y, delta); if r ~= nil then return r end end
     if R.frame_ then return R.frame_mouse(t, x, y) end
     if Z.pan and (t == 0 or t == 5 or t == 10) then return Z.drag(t, x, y) end
     if R.on and not L.rect and R.mouse(t, x, y, delta, blocked) then return true end
@@ -2100,12 +2438,13 @@ windower.register_event('mouse', paired(require('ontop').wrap(function(t, x, y, 
     if t == 10 and ctrl then resize(delta > 0 and 0.05 or -0.05); return true end
     if t == 10 and S.name and geo.frame and over(x, y, geo.frame) then Z.wheel(x, y, delta > 0); return true end
 end, {
-    windows = function() return L.rect and {L.rect} or nil end,        -- the list; the panel itself is always there, so it gives way to windows you open
+    windows = function() local l = {}; if L.rect then l[#l + 1] = L.rect end; if P.open and P.geo then l[#l + 1] = P.geo end; return l[1] and l or nil end,        -- the list; the panel itself is always there, so it gives way to windows you open
     panel = function(x, y) return st ~= nil and (on_us(x, y) or R.hit(x, y) ~= nil) end,
-    busy = function() return press ~= nil or Z.pan ~= nil or R.press ~= nil or R.frame_ ~= nil end,
+    busy = function() return press ~= nil or Z.pan ~= nil or R.press ~= nil or R.frame_ ~= nil or P.drag ~= nil or P.move ~= nil end,
 })))
 windower.register_event('keyboard', function(key, down)
     if key == 29 or key == 157 then ctrl = down end
+    if key == 1 and not L.rect and P.open then if down then P.show(false) end return true end
     if key == 1 and L.rect then                         -- Esc: closes the menu (and only that)
         if down then close_menu(); dirty = true end
         return true
@@ -2160,8 +2499,10 @@ function R.build()
         R.halo[i].set('path', ICONS .. 'Glow.png')
     end
     for i = 1, #SUMMONS + #ONCE + 1 do
-        R.icons[i] = {q = quick(images.new({color = {alpha = 255, red = 255, green = 255, blue = 255}, texture = {fit = false},
-            pos = {x = 0, y = 0}, size = {width = 1, height = 1}, draggable = false, visible = false}), true)}
+        local function pic() return quick(images.new({color = {alpha = 255, red = 255, green = 255, blue = 255}, texture = {fit = false},
+            pos = {x = 0, y = 0}, size = {width = 1, height = 1}, draggable = false, visible = false}), true) end
+        local b = pic()                                 -- what is behind the avatar first, so it is under it
+        R.icons[i] = {b = b, q = pic()}
     end
     local function words(size) return quick(texts.new('', {pos = {x = 0, y = 0}, bg = {visible = false, alpha = 0}, padding = 0, flags = {draggable = false, bold = true},
         text = {font = st.font, size = size, alpha = 255, red = 235, green = 235, blue = 235, stroke = {width = 2, alpha = 255, red = 0, green = 0, blue = 0}}}), true) end
@@ -2178,14 +2519,14 @@ function R.hide()
     R.no_circle()
     R.no_pulse()
     R.ring, R.inside, R.spots, R.old, R.last = nil, nil, nil, nil, nil
-    for _, e in ipairs(R.icons) do e.q.show(false) end
+    for _, e in ipairs(R.icons) do e.q.show(false); e.b.show(false) end
 end
 function R.drop()
     R.end_frame()
     if not R.built then return end
     R.hide()
     for _, q in ipairs{R.glow, R.name, R.note, R.time, R.art} do q.o:destroy() end
-    for _, e in ipairs(R.icons) do e.q.o:destroy() end
+    for _, e in ipairs(R.icons) do e.q.o:destroy(); e.b.o:destroy() end
     for _, q in ipairs(R.sig or {}) do q.o:destroy() end
     for _, q in ipairs(R.halo or {}) do q.o:destroy() end
     for _, l in pairs(R.back or {}) do for _, q in ipairs(l) do q.o:destroy() end end
@@ -2209,7 +2550,7 @@ function R.look(now)                                    -- which there are and w
         for _, a in ipairs(g) do
             if R.known[a[2]] then
                 l[#l + 1] = {a = a, name = a[1], ok = mp >= (a.flow and (p.main_job_level or 99) * 2 or a[3]) and (cool[a[2]] or 0) == 0 and (hour or not a.flow),
-                    pic = Z.icon_of(a[1])}
+                    icon = a[1]}
             end
         end
     end
@@ -2487,7 +2828,7 @@ function R.perform(now)
         local q = R.old[i]
         if q and i ~= b.i then
             local a = math.floor(205 * math.max(0, 1 - p * 1.8))
-            if a > 0 then w.q.set('size', q[3], q[3]); w.q.set('pos', q[1], q[2]); w.q.set('alpha', a); w.q.show(true) else w.q.show(false) end
+            R.put(i, q[1], q[2], q[3], a)
         end
     end
     local breath = 0.5 + 0.5 * math.sin(now * 4.5)
@@ -2500,11 +2841,8 @@ function R.perform(now)
     R.glow.show(true)
     -- the small icon turns into the avatar itself
     local big = b.size + (118 * k - b.size) * e + 50 * k * burst
-    local w, a = R.icons[b.i].q, math.max(0, 1 - p * 2)
-    if a > 0 then
-        local n = math.floor(big)
-        w.set('size', n, n); w.set('pos', math.floor(x - n / 2), math.floor(y - n / 2)); w.set('alpha', math.floor(255 * a)); w.show(true)
-    else w.show(false) end
+    local a = math.max(0, 1 - p * 2)
+    do local n = math.floor(big); R.put(b.i, math.floor(x - n / 2), math.floor(y - n / 2), n, math.floor(255 * a)) end
     local n = math.floor(big * (1 + 0.03 * breath))
     R.art.set('path', ART .. b.name:gsub(' ', '') .. '.png')
     R.art.set('size', n, n)
@@ -2594,13 +2932,10 @@ function R.tick(now)
                 R.halo[i].set('alpha', math.floor((it.ok and 235 or 90) * w))
                 R.halo[i].show(true)
             else R.halo[i].show(false) end
-            e.q.set('path', it.pic)
-            e.q.set('size', big, big)
-            e.q.set('pos', ix - math.floor((big - size) / 2), iy - math.floor((big - size) / 2))
-            e.q.set('alpha', calling == it.name and 175 + math.floor(80 * math.sin(now * 9)) or not it.ok and math.floor(80 * ((R.near or L.rows) and 1 or st.row_fade)) or here and 255 or math.floor((205 + math.floor(50 * w)) * ((R.near or L.rows) and 1 or st.row_fade) * (0.3 + 0.7 * ap)))
-            e.q.show(true)
+            do local g = P.open and P.geo; if g and ix < g.x + g.w + size and ix + size * 2 > g.x and iy < g.y + g.h + size and iy + size * 2 > g.y then R.halo[i].show(false) end end
+            R.put(i, ix - math.floor((big - size) / 2), iy - math.floor((big - size) / 2), big, calling == it.name and 175 + math.floor(80 * math.sin(now * 9)) or not it.ok and math.floor(80 * ((R.near or L.rows) and 1 or st.row_fade)) or here and 255 or math.floor((205 + math.floor(50 * w)) * ((R.near or L.rows) and 1 or st.row_fade) * (0.3 + 0.7 * ap)))
             if on and not (lit and not here) then lit = i end
-        else e.q.show(false); R.halo[i].show(false) end
+        else e.q.show(false); e.b.show(false); R.halo[i].show(false) end
     end
     if calling then
         for i, it in ipairs(R.list) do if it.name == calling and it.a then return R.begin(calling, i, now) end end
@@ -2782,6 +3117,7 @@ local function stop()
     close_menu()
     close_tip()
     R.drop()
+    if P then P.show(false); for _, c in ipairs(P.cells) do c.pic.o:destroy(); c.bg.o:destroy() end; for _, c in ipairs(P.fcells) do c.pic.o:destroy(); c.bg.o:destroy() end; P.fcells = {}; P.cells, P.ui, P.names, P.geo = {}, nil, {}, nil end
     destroy()
     st, me, S.gs, S.name, S.demo = nil, nil, nil, nil, false
 end
@@ -2971,7 +3307,7 @@ function cmds.demo()
     msg('Demo ' .. (S.demo and 'on: made-up numbers. //avh demo again to end it.' or 'off.'))
 end
 function cmds.reset() st.x, st.y, st.size, dirty = defaults.x, defaults.y, defaults.size, true; st.row_x, st.row_y, st.row_size, st.row_shape, st.row_bends, st.row_reverse, st.row_gap, st.row_fade, st.row_at, st.row_round, st.row_frame = -1, -1, 1, 'row', '', false, 'normal', 1, 0.5, false, ''; save() end
-function cmds.help() msg('//avh theme <name>|next|prev | size <n> | always | animated | siphon | summon <avatar> | release | favorites | layout a|b | window left|right|down|up | monsters | banner | glow | row [layout] | favor | zoom <n> | buttons | warn <n> | demo | reset.  Drag it any time; click the avatar to swap moving/still, right-click it to change or release it; right-click a favorite to change it; Ctrl + wheel resizes it.') end
+function cmds.help() msg('//avh theme <name>|next|prev | size <n> | always | animated | siphon | summon <avatar> | release | favorites | layout a|b | window left|right|down|up | icons | monsters | banner | glow | row [layout] | favor | zoom <n> | buttons | warn <n> | demo | reset.  Drag it any time; click the avatar to swap moving/still, right-click it to change or release it; right-click a favorite to change it; Ctrl + wheel resizes it.') end
 
 windower.register_event('addon command', function(cmd, ...)
     if require('updatecheck').command(cmd, ...) then return end
