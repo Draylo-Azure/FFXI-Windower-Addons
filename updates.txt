@@ -8,6 +8,7 @@
 3.0.3 | Tells you in chat when a newer version is out and what changed. //adm updates off turns that off.
 
 [AvatarHUD]
+1.22.0 | The terrestrial avatars' icons no longer have crystals: a moon behind Fenrir (full or half, pick it from the row's right-click menu), Carbuncle's ruby, a dark portal behind Diabolos, Altana's light behind Cait Sith and a gaping maw behind Atomos
 1.21.2 | The avatar row comes back much sooner after an avatar leaves, fading in with a faint glow; crystals in each element's colour behind Titan, Diabolos, Odin and Alexander; Siren's icon from her model with a geomancer's bell behind her
 1.21.1 | Siren's icon now has a geomancer's bell (Dunna) behind her, like the crystals behind the other avatars
 1.21.0 | Apogee button in the lower right corner of the picture: click to use it, shows its timer and glows while it is on

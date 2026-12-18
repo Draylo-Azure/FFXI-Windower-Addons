@@ -34,7 +34,7 @@
     //avh updates  (look for a new version now; //avh updates off: don't tell me)
 ]]
 _addon.name = 'AvatarHUD'
-_addon.version = '1.21.2'
+_addon.version = '1.22.0'
 _addon.author = 'Draylo (parts from SMN-HUD by Nalfey)'
 _addon.commands = {'avatarhud', 'avh'}
 
@@ -54,7 +54,7 @@ local ICONS = windower.addon_path .. 'icons/'            -- the game's pact icon
 local RAGE, WARD = 173, 174                             -- recast numbers
 local CONDUIT = 504                                     -- buff
 
-local defaults = {zoom = '', row_gap = 'normal', row_fade = 1, row_at = 0.5, row_round = false, row_frame = '', x = 400, y = 300, size = 1, theme = 'slate', font = 'Consolas', always = false, buttons = true, warn = 25, animated = true, favorites = true, auto = true, layout = 'b', monsters = true, banner = true, back = true, glow = true, row = true, row_x = -1, row_y = -1, row_size = 1, row_shape = 'row', row_bends = '', row_pulse = true, row_reverse = false, shape = 'right'}
+local defaults = {zoom = '', row_gap = 'normal', row_fade = 1, row_at = 0.5, row_round = false, row_frame = '', x = 400, y = 300, size = 1, theme = 'slate', font = 'Consolas', always = false, buttons = true, warn = 25, animated = true, favorites = true, auto = true, layout = 'b', monsters = true, banner = true, back = true, glow = true, row = true, row_x = -1, row_y = -1, row_size = 1, row_shape = 'row', row_bends = '', row_pulse = true, row_reverse = false, shape = 'right', fen_moon = 'full'}
 -- favorite pacts to begin with (Rage, Ward, second Rage, second Ward); each avatar's own are kept as rage_<avatar>, ward2_<avatar>...
 for avatar, l in pairs{Carbuncle = {'Holy Mist', 'Healing Ruby II', 'Meteorite', 'Pacifying Ruby'}, Fenrir = {'Eclipse Bite', 'Ecliptic Growl', 'Impact', 'Heavenward Howl'}, Ifrit = {'Flaming Crush', 'Crimson Howl', 'Conflag Strike', 'Inferno Howl'},
     Titan = {'Crag Throw', 'Earthen Armor', 'Mountain Buster', 'Earthen Ward'}, Leviathan = {'Spinning Dive', 'Soothing Current', 'Grand Fall', 'Spring Water'}, Garuda = {'Predator Claws', 'Hastega II', 'Wind Blade', 'Whispering Wind'},
@@ -1104,6 +1104,7 @@ local function menu_cells()                             -- two columns: the pact
         end
         right[#right + 1] = {'turn', 'Order: ' .. (st.row_reverse and 'reversed' or 'normal'), 'row_reverse'}
         right[#right + 1] = {'turn', 'Pulse of light: ' .. (st.row_pulse and 'on' or 'off'), 'row_pulse'}
+        right[#right + 1] = {'turn', 'Fenrir moon: ' .. (st.fen_moon == 'half' and 'half' or 'full'), 'fen_moon', pick = {{'full', 'full moon'}, {'half', 'half moon'}}, now = st.fen_moon}
         right[#right + 1] = {'turn', 'Mouse away: ' .. (st.row_fade < 1 and ('%d%% visible'):format(st.row_fade * 100 + 0.5) or 'stays bright'), 'row_fade', pick = {{1, 'stays bright'}, {0.6, '60% visible'}, {0.3, '30% visible'}}, now = st.row_fade}
         right[#right + 1] = {'turn', 'Hide (//avh row: back again)', 'row_hide'}
         return left, right
@@ -1174,6 +1175,8 @@ local function menu_cells()                             -- two columns: the pact
 end
 local MENU_LINES = 24                                   -- room for the longest one (made once, so nothing flashes when you choose)
 function Z.tp_list() local l = {}; for _, v in ipairs(TPS) do l[#l + 1] = {v, v > 0 and v .. ' or more' or 'any'} end return l end
+-- Each avatar's small icon (Fenrir's has a full or a half moon behind him)
+function Z.icon_of(name) return ICONS .. (name == 'Fenrir' and st and st.fen_moon == 'half' and 'Fenrir_Half' or name:gsub(' ', '')) .. '.png' end
 -- How the window is laid out while an avatar is out
 Z.SHAPES = {{'right', 'Avatar left'}, {'left', 'Avatar right'}, {'down', 'Downward: avatar on top'}, {'up', 'Upward: avatar below'}}
 Z.SHAPE_OF = {}; for _, v in ipairs(Z.SHAPES) do Z.SHAPE_OF[v[1]] = v[2] end
@@ -1309,6 +1312,7 @@ local function choose(r)                                -- a click in the menu; 
         local v = r.value
         if r.of == 'row_gap' then st.row_gap = v
         elseif r.of == 'row_fade' then st.row_fade = v
+        elseif r.of == 'fen_moon' then st.fen_moon = v; R.looked = nil
         elseif r.of == 'zoom' then Z.zoom_to(v)
         elseif r.of == 'shape' then st.shape = v
         elseif r.of == 'spamfor' then L.spam_for = v
@@ -1436,6 +1440,7 @@ local function tip_text(kind, p, full, row)
         elseif row and row.what == 'group' then add(GOLD, choice(R.GROUPS, row.value)[2]); add(WHITE, 'Click to see these layouts.')
         elseif row and row.what == 'row_round' then add(GOLD, 'Spread'); add(WHITE, 'Close together at the place you drag them to, or with equal spaces all the way round.')
         elseif row and row.what == 'row_draw' then add(GOLD, 'Draw the frame'); add(WHITE, 'Then press the left button at one corner, drag to the other and let go.')
+        elseif row and (row.what == 'fen_moon' or row.of == 'fen_moon') then add(GOLD, 'Fenrir moon'); add(WHITE, 'The moon behind Fenrir in his icon: full or half.')
         elseif row and row.what == 'row_fade' then add(GOLD, 'Mouse away'); add(WHITE, 'How well you see the icons while the mouse is somewhere else. They light up when you come near.')
         elseif row and row.what == 'row_reverse' then add(GOLD, 'Order'); add(WHITE, 'Turns the order round, so the last one comes first.')
         elseif row and row.what ~= 'shape' then add(GOLD, 'Only for these icons'); add(WHITE, 'The panel you get with an avatar out keeps its own size and place.')
@@ -1689,7 +1694,7 @@ local function draw(now)
             local inner = math.floor((tw - line * 2) * (s > 0 and 1 - math.min(1, s / S[fam .. '_max']) or 1))
             if inner > 0 then box(t.fill, tx + line, ty + line, inner, th_ - line * 2, c, (s > 0 and 70 or 125) + (hover == n and 60 or 0)) else t.fill.show(false) end
             local iw = half and z(13) or z(24)
-            t.icon.set('path', ICONS .. S.name:gsub(' ', '') .. '.png')
+            t.icon.set('path', Z.icon_of(S.name))
             t.icon.set('pos', tx + z(2), ty + math.floor((th_ - iw) / 2))
             t.icon.set('size', iw, iw)
             t.icon.set('alpha', s > 0 and 130 or 255)
@@ -2204,7 +2209,7 @@ function R.look(now)                                    -- which there are and w
         for _, a in ipairs(g) do
             if R.known[a[2]] then
                 l[#l + 1] = {a = a, name = a[1], ok = mp >= (a.flow and (p.main_job_level or 99) * 2 or a[3]) and (cool[a[2]] or 0) == 0 and (hour or not a.flow),
-                    pic = ICONS .. (a[1] == 'Atomos' and 'Row_' or '') .. a[1]:gsub(' ', '') .. '.png'}
+                    pic = Z.icon_of(a[1])}
             end
         end
     end
