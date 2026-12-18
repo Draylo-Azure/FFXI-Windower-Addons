@@ -34,7 +34,7 @@
     //avh updates  (look for a new version now; //avh updates off: don't tell me)
 ]]
 _addon.name = 'AvatarHUD'
-_addon.version = '1.21.1'
+_addon.version = '1.21.2'
 _addon.author = 'Draylo (parts from SMN-HUD by Nalfey)'
 _addon.commands = {'avatarhud', 'avh'}
 
@@ -2139,7 +2139,7 @@ end
 function R.wanted(now)
     if not st or not st.row or st.always or not S.job or S.demo or S.name or S.zoning or S.cutscene or S.down then return false end
     if S.swap and S.swap.had or (S.siphon or '-') ~= '-' or S.calling and S.calling.had then return false end      -- (only changing)
-    return now > (S.quiet or 0) - 6 and now - (S.gone_at or 0) > 0.7
+    return now > (S.quiet or 0) - 6 and now - (S.gone_at or 0) > 0.15
 end
 function R.build()
     local function blank() return quick(images.new({color = {alpha = 0, red = 255, green = 255, blue = 255}, texture = {fit = false},
@@ -2555,6 +2555,7 @@ function R.tick(now)
     local x = math.floor(math.max(-x0, math.min(ws.ui_x_res - x1, st.row_x >= 0 and st.row_x or st.x)))
     local y = math.floor(math.max(-y0, math.min(ws.ui_y_res - y1, st.row_y >= 0 and st.row_y or st.y)))
     if round then x, y = 0, 0 end
+    if not R.on then R.appear = now end                -- (it comes in with a faint glow)
     R.on, R.first, R.box = true, {x = x, y = y}, {x = x + x0, y = y + y0, w = x1 - x0, h = y1 - y0}
     R.turns_in = box and not round and R.box or nil                   -- (it stands still while the mouse is in there)
     if st.row_fade >= 1 then R.near = true end
@@ -2562,6 +2563,7 @@ function R.tick(now)
     local calling = S.calling and now < S.calling.till and S.calling.name or S.swap and S.swap.to[1]
     local lit
     R.spots = {}
+    local ap = math.floor(math.min(1, (now - (R.appear or 0)) / 0.45) * 8) / 8        -- coming in: 0 to 1, in steps
     for i, e in ipairs(R.icons) do
         local it = R.list[i]
         if it then
@@ -2572,7 +2574,14 @@ function R.tick(now)
             local on = here or calling == it.name
             local w = on and 0 or math.floor(R.pulse(now, i, n, ring) * 16 + 0.5) / 16        -- (in steps: less to tell Windower)
             local big = on and math.floor(size * 1.18) or math.floor(size * (1 + 0.16 * w))
-            if w > 0.06 then
+            if ap < 1 and not on then                           -- just come back: a faint glow behind each one, fading
+                local c, g = colour_of(it.name), math.floor(size * 1.7)
+                R.halo[i].set('color', c[1], c[2], c[3])
+                R.halo[i].set('size', g, g)
+                R.halo[i].set('pos', ix + math.floor((size - g) / 2), iy + math.floor((size - g) / 2))
+                R.halo[i].set('alpha', math.floor(130 * (1 - ap) + 60 * ap * w))
+                R.halo[i].show(true)
+            elseif w > 0.06 then
                 local c, g = colour_of(it.name), math.floor(size * (1.5 + 0.7 * w))
                 R.halo[i].set('color', c[1], c[2], c[3])
                 R.halo[i].set('size', g, g)
@@ -2583,7 +2592,7 @@ function R.tick(now)
             e.q.set('path', it.pic)
             e.q.set('size', big, big)
             e.q.set('pos', ix - math.floor((big - size) / 2), iy - math.floor((big - size) / 2))
-            e.q.set('alpha', calling == it.name and 175 + math.floor(80 * math.sin(now * 9)) or not it.ok and math.floor(80 * ((R.near or L.rows) and 1 or st.row_fade)) or here and 255 or math.floor((205 + math.floor(50 * w)) * ((R.near or L.rows) and 1 or st.row_fade)))
+            e.q.set('alpha', calling == it.name and 175 + math.floor(80 * math.sin(now * 9)) or not it.ok and math.floor(80 * ((R.near or L.rows) and 1 or st.row_fade)) or here and 255 or math.floor((205 + math.floor(50 * w)) * ((R.near or L.rows) and 1 or st.row_fade) * (0.3 + 0.7 * ap)))
             e.q.show(true)
             if on and not (lit and not here) then lit = i end
         else e.q.show(false); R.halo[i].show(false) end
