@@ -8,6 +8,7 @@
 3.0.3 | Tells you in chat when a newer version is out and what changed. //adm updates off turns that off.
 
 [AvatarHUD]
+1.26.1 | The icon window keeps the earlier icons as choices too: the game's original icons and the ones with a crystal, moon or ruby behind them. Drag a picture or a ready-made layout into the Make Your Own frame, or just click it
 1.26.0 | New avatar icons made from each avatar's 3D model (portraits and face close-ups from many angles) with its crystal, moon or ruby behind it. Choose Icons (right-click, or //avh icons) opens a window to pick them, drag or Ctrl + wheel the background and avatar, or click one of 20 ready-made layouts
 1.22.0 | The terrestrial avatars' icons no longer have crystals: a moon behind Fenrir (full or half, pick it from the row's right-click menu), Carbuncle's ruby, a dark portal behind Diabolos, Altana's light behind Cait Sith and a gaping maw behind Atomos
 1.21.2 | The avatar row comes back much sooner after an avatar leaves, fading in with a faint glow; crystals in each element's colour behind Titan, Diabolos, Odin and Alexander; Siren's icon from her model with a geomancer's bell behind her

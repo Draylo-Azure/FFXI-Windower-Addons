@@ -34,7 +34,7 @@
     //avh updates  (look for a new version now; //avh updates off: don't tell me)
 ]]
 _addon.name = 'AvatarHUD'
-_addon.version = '1.26.0'
+_addon.version = '1.26.1'
 _addon.author = 'Draylo (parts from SMN-HUD by Nalfey)'
 _addon.commands = {'avatarhud', 'avh'}
 
@@ -1201,6 +1201,7 @@ function Z.set_fit(key, l)
 end
 function Z.layers(key, code, wait)                      -- -> background or nil, avatar picture (nil while it waits to be unpacked), fit or nil
     local half = key == 'Fenrir' and st and st.fen_moon == 'half'
+    if code == 'game' then return nil, ICONS .. 'o/' .. key .. '.png', nil end         -- the very first icons, as the game has them
     if code ~= 'classic' or key == 'Siren' then
         local av = wait and P.later(key .. '_' .. code) or not wait and Z.unpacked(key .. '_' .. code)
         if av then return ICONS .. 'bg/' .. (half and 'Fenrir_Half' or key) .. '.png', av, Z.fit(key) end
@@ -1209,6 +1210,7 @@ function Z.layers(key, code, wait)                      -- -> background or nil,
     return nil, ICONS .. (half and 'Fenrir_Half' or key) .. '.png', nil
 end
 function Z.code_of(key)
+    if st and st['icon_' .. key] == 'game' then return 'game' end
     local g, k = Z.icon_group(key)
     return g and g[1] .. k or 'classic'
 end
@@ -2138,7 +2140,7 @@ P.FITS = {{'Centered', {1, 0, 0, 1, 0, 0}}, {'Raised', {1, 0, -0.15, 1, 0, 0}}, 
 P.ORDER = {'Carbuncle', 'Fenrir', 'Ifrit', 'Titan', 'Leviathan', 'Garuda', 'Shiva', 'Ramuh', 'Diabolos', 'Cait Sith', 'Siren', 'Odin', 'Alexander', 'Atomos'}
 function P.items(name)                                  -- {code, words} for every choice the avatar has
     local key = name:gsub(' ', '')
-    local l = {{'classic', "The Game's Icon"}}
+    local l = {{'game', "The Game's Original Icon"}, {'classic', "The Game's Icon With Its Background"}}
     for _, g in ipairs(ICONSETS[key] or {}) do
         for k = 1, g[3] do l[#l + 1] = {g[1] .. k, g[2] .. ', ' .. Z.way(g[3], k)} end
     end
@@ -2146,9 +2148,9 @@ function P.items(name)                                  -- {code, words} for eve
 end
 function P.build()
     if P.ui then return end
-    P.ui = {bg = rect(), edge = {rect(), rect(), rect(), rect()}, bar = rect(), mark = rect(), hover = rect(), mark_in = rect(), hover_in = rect(), fmark = rect(), fmark_in = rect(), name_on = rect(), moon = {rect(), rect()},
+    P.ui = {bg = rect(), edge = {rect(), rect(), rect(), rect()}, bar = rect(), mark = rect(), hover = rect(), mark_in = rect(), hover_in = rect(), fmark = rect(), fmark_in = rect(), mline = rect(), name_on = rect(), moon = {rect(), rect()},
         pv_frame = rect(), pv_back = rect(), pv_bg = picture(), pv_av = picture(), tabs = {rect(), rect(), rect()}}
-    P.ui.title, P.ui.close, P.ui.say, P.ui.ftitle, P.ui.ptitle = label(), label(), label(), label(), label()
+    P.ui.title, P.ui.close, P.ui.say, P.ui.ftitle, P.ui.ptitle, P.ui.mtitle = label(), label(), label(), label(), label(), label()
     P.ui.moon_t = {label(), label()}
     P.ui.tabs_t = {label(), label(), label()}
     for i = 1, #P.ORDER do P.names[i] = label() end
@@ -2156,7 +2158,8 @@ end
 function P.show(on)
     if on then P.build(); P.open, P.dirty = true, true; P.sel = S.name and P.ORDER and (function() for _, n in ipairs(P.ORDER) do if n == S.name then return n end end end)() or P.sel
     else
-        P.open, P.move = false, nil
+        P.open, P.move, P.carry = false, nil, nil
+        if P.carry_q then P.carry_q[1].show(false); P.carry_q[2].show(false) end
         if not P.ui then return end
         for _, q in pairs(P.ui) do if q.show then q.show(false) else for _, o in pairs(q) do o.show(false) end end end
         for _, q in ipairs(P.names) do q.show(false) end
@@ -2180,7 +2183,7 @@ function P.draw()
     local names_end = z(26) + #P.ORDER * z(19)
     local pv = z(96)
     local w = pad * 2 + left + cols * (cell + gap)
-    local h = math.max(names_end + z(8) + pv + z(66), top + rows * (cell + gap)) + z(22) + pad
+    local h = math.max(names_end + z(24) + pv + z(66), top + rows * (cell + gap)) + z(22) + pad
     local bg = th.bg
     box(P.ui.bg, x, y, w, h, {bg[1], bg[2], bg[3]}, math.max(bg[4] or 200, 225))
     local e = th.border or {150, 160, 180, 255, 1}
@@ -2199,7 +2202,9 @@ function P.draw()
     local cur = st['icon_' .. key] or 'classic'
     -- the one in use, big: drag it, Ctrl + wheel over it
     local cw = left - z(8)
-    local px, py = x + pad + math.floor((cw - pv) / 2), y + names_end + z(8)
+    local px, py = x + pad + math.floor((cw - pv) / 2), y + names_end + z(24)
+    write(P.ui.mtitle, 'Make Your Own', 9 * k, x + pad + z(2), py - z(16), GOLD)
+    box(P.ui.mline, x + pad, py - z(4), cw, math.max(1, z(1)), {90, 95, 115})
     box(P.ui.pv_frame, px - 1, py - 1, pv + 2, pv + 2, P.hover == 'pv' and WHITE or {90, 95, 115})
     box(P.ui.pv_back, px, py, pv, pv, {16, 18, 26}, 255)
     local lb, la, lf = Z.layers(key, cur, true)
@@ -2223,8 +2228,8 @@ function P.draw()
     else for i = 1, 2 do P.ui.moon[i].show(false); P.ui.moon_t[i].show(false) end end
     local said, marked
     -- the ready-made places, each shown with the icon in use
-    write(P.ui.ftitle, 'Ready-Made Layouts' .. (fits and '' or " (Not For The Game's Own Icon)"), 9 * k, x + pad + left, y + ftop + z(1), GOLD)
-    write(P.ui.ptitle, 'Pictures', 9 * k, x + pad + left, y + top - z(17), GOLD)
+    write(P.ui.ftitle, 'Ready-Made Layouts' .. (fits and ': Click One, Or Drag It Into The Frame' or " (Not For The Game's Icons)"), 9 * k, x + pad + left, y + ftop + z(1), GOLD)
+    write(P.ui.ptitle, 'Pictures: Click One, Or Drag It Into The Frame', 9 * k, x + pad + left, y + top - z(17), GOLD)
     P.geo.fits = {}
     local now_f = Z.fit(key)
     local function same(a, b) for j = 1, 6 do if math.abs(a[j] - b[j]) > 0.004 then return false end end return true end
@@ -2287,12 +2292,35 @@ function P.refit(f)                                     -- a changed fit: shown 
     P.dirty, R.looked, dirty = true, nil, true
     save_at = os.clock() + 1
 end
+function P.start_carry(x, y, b, a, f, apply)
+    if not P.carry_q then local bq = picture(true); P.carry_q = {bq, picture(true)} end      -- (made last, so it is over the window)
+    P.carry = {x = x, y = y, b = b, a = a, f = f, apply = apply}
+end
 function P.mouse(t, x, y, delta)
     local g = P.geo
     if not g then return nil end
     if P.drag then
         if t == 0 then st.pick_x, st.pick_y = x - P.drag[1], y - P.drag[2]; P.dirty = true; return true end
         if t == 2 then P.drag = nil; save(); return true end
+    end
+    if P.carry then                                     -- a picture or a layout being dragged to the frame
+        local c = P.carry
+        if t == 0 then
+            if math.abs(x - c.x) + math.abs(y - c.y) > 4 then c.moved = true end
+            if c.moved then
+                local sz = math.floor(g.pv.w * 0.6)
+                Z.place(P.carry_q[1], P.carry_q[2], c.b, c.a, c.f, x - math.floor(sz / 2), y - math.floor(sz / 2), sz, 200)
+            end
+            local over = inside(g.pv, x, y)
+            if over ~= c.over then c.over = over; P.hover = over and 'pv' or nil; P.dirty = true end
+            return true
+        end
+        if t == 2 then
+            P.carry = nil; P.carry_q[1].show(false); P.carry_q[2].show(false)
+            if not c.moved or inside(g.pv, x, y) then c.apply() end
+            P.dirty = true
+            return true
+        end
     end
     if P.move then                                      -- moving the background or the avatar in the big look
         local m = P.move
@@ -2322,10 +2350,15 @@ function P.mouse(t, x, y, delta)
         if hit ~= P.hover then P.hover = hit; P.dirty = true end
     elseif t == 1 then
         if hit == 'close' then P.show(false)
-        elseif type(hit) == 'number' then st['icon_' .. key] = g.cells[hit].code; R.looked = nil; dirty = true; save_at = os.clock() + 0.5
+        elseif type(hit) == 'number' then
+            local code = g.cells[hit].code
+            local b, a, f = Z.layers(key, code, true)
+            P.start_carry(x, y, b, a, f, function() st['icon_' .. key] = code; R.looked = nil; dirty = true; save_at = os.clock() + 0.5 end)
         elseif hit == 'pv' then if fits then P.move = {x = x, y = y, f = Z.fit(key)} end
         elseif type(hit) == 'string' and hit:sub(1, 1) == 'f' then
-            local f = g.fits[tonumber(hit:sub(2))].fit[2]; P.refit({f[1], f[2], f[3], f[4], f[5], f[6]})
+            local f = g.fits[tonumber(hit:sub(2))].fit[2]
+            local b, a = Z.layers(key, st['icon_' .. key] or 'classic', true)
+            P.start_carry(x, y, b, a, f, function() P.refit({f[1], f[2], f[3], f[4], f[5], f[6]}) end)
         elseif type(hit) == 'string' and hit:sub(1, 1) == 't' then
             local v = g.tabs[tonumber(hit:sub(2))].v
             if v == 'reset' then st['fit_' .. key] = ''; R.looked = nil; dirty = true; save_at = os.clock() + 0.5 else P.layer = v end
@@ -2440,7 +2473,7 @@ windower.register_event('mouse', paired(require('ontop').wrap(function(t, x, y, 
 end, {
     windows = function() local l = {}; if L.rect then l[#l + 1] = L.rect end; if P.open and P.geo then l[#l + 1] = P.geo end; return l[1] and l or nil end,        -- the list; the panel itself is always there, so it gives way to windows you open
     panel = function(x, y) return st ~= nil and (on_us(x, y) or R.hit(x, y) ~= nil) end,
-    busy = function() return press ~= nil or Z.pan ~= nil or R.press ~= nil or R.frame_ ~= nil or P.drag ~= nil or P.move ~= nil end,
+    busy = function() return press ~= nil or Z.pan ~= nil or R.press ~= nil or R.frame_ ~= nil or P.drag ~= nil or P.move ~= nil or P.carry ~= nil end,
 })))
 windower.register_event('keyboard', function(key, down)
     if key == 29 or key == 157 then ctrl = down end
@@ -3117,7 +3150,7 @@ local function stop()
     close_menu()
     close_tip()
     R.drop()
-    if P then P.show(false); for _, c in ipairs(P.cells) do c.pic.o:destroy(); c.bg.o:destroy() end; for _, c in ipairs(P.fcells) do c.pic.o:destroy(); c.bg.o:destroy() end; P.fcells = {}; P.cells, P.ui, P.names, P.geo = {}, nil, {}, nil end
+    if P then P.show(false); for _, c in ipairs(P.cells) do c.pic.o:destroy(); c.bg.o:destroy() end; for _, c in ipairs(P.fcells) do c.pic.o:destroy(); c.bg.o:destroy() end; P.fcells = {}; if P.carry_q then P.carry_q[1].o:destroy(); P.carry_q[2].o:destroy(); P.carry_q = nil end; P.cells, P.ui, P.names, P.geo = {}, nil, {}, nil end
     destroy()
     st, me, S.gs, S.name, S.demo = nil, nil, nil, nil, false
 end
