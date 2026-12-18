@@ -2142,7 +2142,7 @@ function P.items(name)                                  -- {code, words} for eve
     local key = name:gsub(' ', '')
     local l = {{'game', "The Game's Original Icon"}, {'classic', "The Game's Icon With Its Background"}}
     for _, g in ipairs(ICONSETS[key] or {}) do
-        for k = 1, g[3] do l[#l + 1] = {g[1] .. k, g[2] .. ', ' .. Z.way(g[3], k)} end
+        for k = 1, g[3] do l[#l + 1] = {g[1] .. k, Z.title(g[2] .. ', ' .. Z.way(g[3], k))} end
     end
     return l
 end
