@@ -1,0 +1,1 @@
+return {[1625] = "mamool", [1642] = "lamia", [1681] = "troll", [1706] = "troll", [2146] = "troll", [2246] = "troll"}

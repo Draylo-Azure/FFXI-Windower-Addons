@@ -202,6 +202,10 @@ Counts your Moogle Segments in Odyssey (Sheol A, B and C). It stays hidden every
 
 - **Monster parade:** a little train runs along the bottom of the panel. Mamool Ja, Lamia, Orc, Yagudo and friends chase a panicking moogle to one side. After a short pause the moogle in sunglasses comes back the other way, chasing Medusa, a Troll, the Mamool Ja king, a Skeleton, a Quadav, a Flan, a Soulflayer and a Wyrm, and lobbing Mog Bombs at their heels.
 - **Agon Halo:** the halo from the game turns in the corner of the panel.
+- **Agon corner:** under "Last", a little animated picture of the floor's Agon beastmen once one is near (the kings on the last floor too), with Unbroken / Breached / Shattered. The picture falls over when they're all defeated.
+- **Pop box (`//seg pop`):** the Notorious Monsters you can pop in this Sheol, the item each takes, how many you have and how many it needs. Click one to move the items to your inventory and trade them at the Ethereal Junction. It learns how many items each NM takes as you kill it more.
+- **Sheol map (`//seg map`):** each floor's map with where you are, the halo, the Ethereal Junctions, the confluxes and your party. Scroll over it to zoom.
+- **Moogle Mastery:** your mastery for each Sheol, read from the game's messages.
 - **Back in Rabao:** when Odyssey sends you back, a moogle walks up to the camera and throws a Mog Bomb at you. The POW shows the run's segments and your new total.
 - **Accurate totals:** live gains come from the chat messages, so the animation is instant. A few seconds after a burst of gains it checks your real total, the same way the Currencies menu does, so the count corrects itself if a message was missed. The end-of-run result comes from your total before and after, so the vortex bonus is included.
 
@@ -211,8 +215,10 @@ Commands:
 - `//seg test` play a pretend gain to see the animation · `//seg size <n>` scale the panel
 - `//seg parade on|off` · `//seg halo on|off` · `//seg rabao on|off` · `//seg bomb` play the Rabao bomb now
 - `//seg mog off` plain panel without the moogles (it then shows a moogle item icon read from your game files)
+- `//seg agon on|off|demo` · `//seg pop [name]` · `//seg map` · `//seg mastery <A|B|C> <n>` set your mastery by hand
+- `//seg main` on the character you play: your other windows only note their segments and gil at the start and end of a run · `//seg main off` · `//seg tally` show everyone's last run
 
-All the moogles and monsters were rendered by Draylo from the game's own models, so the download is about 28 MB. Item icons are read by icon_extractor (Rubenator, BSD). Each character keeps its own file. [Download](downloads/Segments.zip)
+All the moogles and monsters were rendered by Draylo from the game's own models, so the download is about 45 MB. Sheol maps drawn by Deridjian for BG Wiki, used with credit; floor positions from ffxicreator's Minimaps addon. Item icons are read by icon_extractor (Rubenator, BSD). Each character keeps its own file. [Download](downloads/Segments.zip)
 
 ## Skillchains — styled skillchain helper with in-game effects
 ![Skillchains](previews/skillchains.gif)

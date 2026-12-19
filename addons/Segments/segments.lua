@@ -1,7 +1,56 @@
 _addon.name     = 'Segments'
 _addon.author   = 'Draylo'
-_addon.version  = '3.2.1'
+_addon.version  = '4.5'
 _addon.commands = {'segments', 'seg'}
+-- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
+-- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
+-- busiest moment needed last time, and every text made later lets one spare go first: windows opening later fit in
+-- the room already there instead of growing it. (The number is kept per character in data/textpeak_<name>.txt.)
+do
+    local T_ = require('texts')
+    local real_new, real_destroy = T_.new, T_.destroy
+    local live, peak, saved, spare, me_ = 0, 0, 0, {}, nil
+    local DIR = windower.addon_path .. 'data/'
+    local function path() return me_ and (DIR .. 'textpeak_' .. me_ .. '.txt') end
+    local function fill()
+        local p = windower.ffxi.get_player()
+        if not p or me_ == p.name then return end
+        me_ = p.name
+        local h = io.open(path(), 'r')
+        local n = h and tonumber(h:read('*l')) or 250
+        if h then h:close() end
+        saved = n
+        n = math.min(400, math.max(0, n - live))
+        for i = #spare + 1, n do
+            local o = real_new('', {pos = {x = -6000, y = -6000}, text = {size = 1, alpha = 0}, bg = {visible = false, alpha = 0}, flags = {draggable = false}})
+            o:hide(); spare[i] = o
+        end
+    end
+    local function keep()
+        if not me_ or peak <= saved then return end
+        if not windower.dir_exists(DIR) then windower.create_dir(DIR) end
+        local h = io.open(path(), 'w')
+        if h then h:write(tostring(peak)); h:close(); saved = peak end
+    end
+    T_.new = function(...)
+        local o = table.remove(spare)
+        if o then real_destroy(o) end
+        live = live + 1
+        if live > peak then peak = live end
+        return real_new(...)
+    end
+    T_.destroy = function(t) live = live - 1; return real_destroy(t) end
+    fill()
+    local last = os.clock()
+    windower.register_event('login', function() coroutine.schedule(fill, 1) end)
+    windower.register_event('logout', function() keep(); me_, peak = nil, live end)
+    windower.register_event('unload', keep)
+    windower.register_event('prerender', function()
+        local now = os.clock()
+        if now - last > 30 then last = now; keep() end
+    end)
+end
+
 require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
 
 --[[
@@ -30,7 +79,8 @@ require('updatecheck')                          -- says when a newer version is 
     //seg show | hide  force the box on/off (e.g. to position it outside Sheol)
     //seg debug        show the last segment message the game sent
     //seg test [n]     play a pretend +n gain (shows the animation)
-    //seg size <n>     text size of the panel (default 11)
+    //seg size <n>     text size of the panel (default 11, 5 to 24; or hold Ctrl
+                       and scroll the wheel over the panel)
     //seg mog on|off   boss moogle + camera moogle projecting this run's
                        segments (images/mog_boss.png, mog_camera.png, mog_beam.png)
     //seg parade on|off  monsters chasing a moogle along the bottom
@@ -40,6 +90,11 @@ require('updatecheck')                          -- says when a newer version is 
                        up and throws a bomb (images/rabao/*.png, see below)
     //seg bomb         play the Rabao bomb now (to see it / test it); the POW
                        burst shows the run's segments and your total
+    //seg agon on|off  the Agon Halo corner under "Last": a little animated
+                       picture of the floor's Agon beastmen once one is near,
+                       Unbroken / Breached / Shattered, and the picture falls
+                       over when they're all defeated
+    //seg agon demo    play the Agon corner through (for screenshots)
     //seg icon <id>    item icon in the header when the moogles are off, e.g.
                        10429 Moogle Masque, 268 N. Moogle Statue,
                        10127 Cipher: Moogle, 10059 Moogle (mount)
@@ -60,7 +115,20 @@ require('updatecheck')                          -- says when a newer version is 
   Rabao bomb pictures (images/rabao/): mog_walk_XX, mog_idle_XX, mog_throw_XX
   (the moogle), bomb_XX (the Mog Bomb, spinning), boom_XX (the explosion) and
   pow.png (the comic burst behind the numbers). If any set is missing the
-  bomb is quietly skipped.
+  bomb is quietly skipped. The POW also shows your gil and, in brackets, the
+  gil of all your characters that use Segments (each one saves its own in
+  data/<name>.lua, so it's whatever they had the last time they ran it).
+
+  Agon pictures (images/agon/): <type>_idle_XX.png (battle stance, looping)
+  and <type>_die_XX.png (falling over), for quadav, orc, yagudo, antica,
+  sahagin, tonberry, lamia, troll and mamool.
+
+  Playing several characters at once? Type //seg main on the one you play. Your other
+  windows then show nothing and watch nothing: they only note their segments and gil when
+  a run starts and when it ends, and the one you play prints everyone's total afterwards.
+    //seg main         this is the character you play (the others only tally)
+    //seg main off     every window shows everything again
+    //seg tally        print everyone's last run again
 
   Multibox safe: each character keeps its own file (data/<name>.lua) and only
   counts its own segment messages.
@@ -88,7 +156,27 @@ local bg     = solid(10, 13, 26, 225)       -- body
 local head   = solid(46, 30, 78, 240)       -- header (Odyssey purple)
 local glow   = solid(120, 70, 190, 70)      -- soft band under the title
 local accent = solid(255, 196, 70, 255)     -- gold line
-local function picture() return images.new({texture = {fit = false}, size = {width = 10, height = 10}, draggable = false}) end
+-- A picture that only bothers the game when something really changes: told to hide while hidden, or to stay where it is, it does
+-- nothing. (The parade alone has some 180 pictures, and most are hidden at any moment.)
+local function calm(im, names)
+    for _, k in ipairs(names) do
+        local real, a, b = im[k], nil, nil
+        rawset(im, k, function(t, x, y)
+            if x == nil then return real(t) end
+            if x == a and y == b then return end
+            a, b = x, y
+            return real(t, x, y)
+        end)
+    end
+    return im
+end
+local function picture()
+    local im = calm(images.new({texture = {fit = false}, size = {width = 10, height = 10}, draggable = false}), {'pos', 'size', 'alpha'})
+    local show, hide, on = im.show, im.hide, nil
+    rawset(im, 'show', function(t) if on ~= true then on = true; show(t) end end)
+    rawset(im, 'hide', function(t) if on ~= false then on = false; hide(t) end end)
+    return im
+end
 local beam, camera, camera_back, boss = picture(), picture(), picture(), picture()
 local pic    = images.new({texture = {fit = false}, size = {width = 40, height = 40}, draggable = false})
 local function T(size, drag, bold)
@@ -160,11 +248,12 @@ end
 local PARADE = {'moogle', 'mamool', 'lamia', 'orc', 'yagudo', 'bomb', 'mandragora', 'dvergr'}
 local PARADE_SCALE = {0.80, 1.0, 1.0, 1.05, 1.0, 0.85, 0.72, 1.35}   -- relative sizes (the Dvergr is big)
 local parade_imgs, parade_loaded = {}, false   -- parade_imgs[i][k] = one picture per animation frame
-local bang  = T(12, false, true)     -- "!" over the moogle's head
-local sweat = T(10, false, true)     -- sweat drops
+local bang  = calm(T(12, false, true), {'size', 'text', 'pos'})     -- "!" over the moogle's head
+local sweat = calm(T(10, false, true), {'size', 'text', 'pos'})     -- sweat drops
 local parts = {bg, head, glow, accent, beam, camera, camera_back, boss, pic, title, subtitle, body, holo_label, holo_num, holo_sub, halo}
 local parade_parts = {bang, sweat}
 local boss_parts = {[beam] = true, [camera] = true, [boss] = true, [holo_label] = true, [holo_num] = true, [holo_sub] = true}
+
 -- gain animation: the camera moogle turns round (back view), hops, the beam
 -- flares and the number counts up; then he turns back to face you
 local anim_start, anim_from = nil, 0
@@ -174,6 +263,7 @@ local pic_ok = false
 
 -- "box" keeps the old name for position/visibility so the rest of the code is unchanged
 local box = {}
+local agon_hide_ref = nil      -- set once the Agon corner is defined (further down)
 local origin = {x = 400, y = 120}
 local title_at = {x = 0, y = 0}
 local sub_plain = 'Odyssey'     -- the subtitle without colour codes (to centre it)
@@ -181,11 +271,26 @@ function box:pos(x, y)
     if x then origin.x, origin.y = x, y else return origin.x, origin.y end
 end
 function box:hide()
+    if agon_hide_ref then agon_hide_ref() end
     for _, o in ipairs(parts) do o:hide() end
     for _, o in ipairs(parade_parts) do o:hide() end
     HALO.hide()
 end
 
+-- Moogle Mastery is only ever shown in messages: "...your Moogle Mastery is now XX" when it
+-- goes up, and the Pilgrim Moogle's report ("Sheol A: III" ...). Both are read when they come
+-- in; //seg mastery <A|B|C> <n> sets it by hand.
+local SG = {}   -- small helpers kept in one table (Lua allows only 200 top-level locals)
+SG.ROMAN = {I = 1, V = 5, X = 10, L = 50}
+SG.mastery_report_until = 0
+function SG.roman(r)
+    local n, prev = 0, 0
+    for i = #r, 1, -1 do
+        local v = SG.ROMAN[r:sub(i, i)] or 0
+        if v < prev then n = n - v else n = n + v; prev = v end
+    end
+    return n
+end
 local data = {run = 0, total = nil, last_run = 0, best = 0, in_run = false,
               run_started = 0, start_total = nil, x = 400, y = 120, size = 11, icon = 10429, mog = true,
               parade = true, halo = true, rabao = true}
@@ -195,6 +300,255 @@ local function mog_on()
 end
 
 local function msg(t) windower.add_to_chat(207, '[Segments] ' .. t) end
+-- The list of everyone around you is big in Odyssey and costs the most to ask for: the Agon corner and the map share one.
+function SG.mobs(now)
+    if not SG.mob_list or now - SG.mob_at >= 0.45 then SG.mob_list, SG.mob_at = windower.ffxi.get_mob_array() or {}, now end
+    return SG.mob_list
+end
+-- your gil, without reading every bag for it
+function SG.gil()
+    local ok, g = pcall(windower.ffxi.get_items, 'gil')
+    if ok and type(g) == 'number' then return g end
+    local items = windower.ffxi.get_items()
+    return items and items.gil or nil
+end
+
+---------------------------------------------------------------- the Agon Halo corner
+-- Under "Last": the floor's Agon Halo. Its beastmen (Quadav, Orc, Yagudo in Sheol A;
+-- Antica, Sahagin, Tonberry in B; Lamia, Troll, Mamool Ja in C) show as a little
+-- animated picture once one is near enough for the game to send it, and the picture
+-- falls over when they're all defeated. Unbroken = halo standing, Breached = halo
+-- destroyed but beastmen left, Shattered = halo and beastmen all gone.
+-- It only reads what's around you; nothing is sent to the server.
+-- In game the halo is "Agon Halo" and its beastmen are "Agon <title>" (Agon Cleric,
+-- Agon Phalanx, Agon Vizier ...): the title doesn't say which beastman it is, so the
+-- type comes from the monster's model number. SG.BEASTMEN knows the game's own numbers,
+-- the kings on the last floor included, so there's nothing to teach. (You can't target
+-- them while the halo stands anyway.) If the game ever adds a new one,
+-- //seg agon is <type> names the one it just asked about.
+local AGON_DIR = IMG .. 'agon/'
+SG.AGON_MODELS = {}            -- [model number] = 'lamia' ...
+SG.agon_models_file = files.new('data/agon_models.lua')
+function SG.agon_models_load()
+    local f = loadfile(windower.addon_path .. 'data/agon_models.lua')
+    local ok, t = pcall(f or function() return nil end)
+    if ok and type(t) == 'table' then SG.AGON_MODELS = t end
+    -- the halo's own models and a lynx: could only have been taught by mistake (the beastmen can't be targeted)
+    for _, k in ipairs({2141, 2142, 2143, 2144, 2145, 2146, 2246}) do SG.AGON_MODELS[k] = nil end
+end
+function SG.agon_models_save()
+    local parts_ = {}
+    for k, v in pairs(SG.AGON_MODELS) do parts_[#parts_ + 1] = ('[%d] = %q'):format(k, v) end
+    table.sort(parts_)
+    SG.agon_models_file:write('return {' .. table.concat(parts_, ', ') .. '}')
+end
+SG.agon_models_load()
+SG.KINGS = {[1863] = 'gulool', [3067] = 'gulool', [1865] = 'medusa', [3076] = 'medusa', [1867] = 'gurfurlur', [3072] = 'gurfurlur',
+            [782] = 'adamantking', [1011] = 'bakgodek', [781] = 'tzeexicu'}
+SG.KING_NAME = {gulool = 'Gulool Ja Ja', medusa = 'Medusa', gurfurlur = 'Gurfurlur', adamantking = "Za'Dha Adamantking",
+                bakgodek = 'Bakgodek', tzeexicu = 'Tzee Xicu'}
+SG.BEASTMEN = {             -- {first model, last model, type}
+    {580, 611, 'yagudo'}, {1064, 1069, 'yagudo'}, {1081, 1091, 'yagudo'}, {2076, 2114, 'yagudo'}, {3112, 3113, 'yagudo'}, {3156, 3156, 'yagudo'},
+    {612, 643, 'orc'}, {977, 1050, 'orc'}, {2036, 2075, 'orc'}, {3088, 3090, 'orc'},
+    {644, 689, 'quadav'}, {1051, 1055, 'quadav'}, {2115, 2130, 'quadav'}, {2154, 2155, 'quadav'},
+    {1177, 1254, 'tonberry'}, {2379, 2379, 'tonberry'}, {1255, 1297, 'antica'}, {1298, 1338, 'sahagin'}, {3071, 3071, 'sahagin'},
+    {1584, 1585, 'mamool'}, {1600, 1639, 'mamool'}, {1781, 1781, 'mamool'}, {3068, 3069, 'mamool'}, {3110, 3110, 'mamool'}, {3995, 3995, 'mamool'},
+    {1640, 1680, 'lamia'}, {1784, 1784, 'lamia'}, {3077, 3077, 'lamia'}, {1681, 1719, 'troll'}, {3073, 3074, 'troll'}}
+-- model -> type (and true for a king)
+function SG.beast_type(mdl)
+    if not mdl then return nil end
+    if SG.KINGS[mdl] then return SG.KINGS[mdl], true end
+    for _, r in ipairs(SG.BEASTMEN) do if mdl >= r[1] and mdl <= r[2] then return r[3] end end
+    return nil
+end
+function SG.mob_model(m) return m and m.models and m.models[1] or nil end
+function SG.is_halo(n) return n:find('halo', 1, true) or n:find('fetter', 1, true) or n:find('gyve', 1, true) end
+function SG.is_agon(n) return n:sub(1, 5) == 'agon ' and not SG.is_halo(n) end
+local AGON_TYPES = {'quadav', 'orc', 'yagudo', 'antica', 'sahagin', 'tonberry', 'lamia', 'troll', 'mamool',
+                    'medusa', 'gurfurlur', 'gulool', 'adamantking', 'bakgodek', 'tzeexicu'}
+local AGON_WORD = {seek = 'Searching...', unbroken = 'Unbroken', breached = 'Breached', shattered = 'Shattered'}
+local AGON_COL = {seek = {150, 150, 170}, unbroken = {255, 120, 90}, breached = {255, 214, 96}, shattered = {120, 255, 150}}
+local agon_label, agon_word = T(9, false, true), T(9, false, true)
+local AG = {state = 'seek', ids = {}, idle = {}, die = {}, shown = nil}
+local agon_geo = nil              -- where the corner goes (set by layout)
+local agon_last_scan, agon_px, agon_py = 0, nil, nil
+local function agon_on() return data.agon ~= false end
+local function agon_frames(kind, typ)
+    local list = {}
+    for k = 0, 31 do
+        local f = ('%s%s_%s_%02d.png'):format(AGON_DIR, typ, kind, k)
+        if not windower.file_exists(f) then break end
+        list[#list + 1] = f
+    end
+    return list
+end
+local function agon_hide()
+    agon_label:hide(); agon_word:hide()
+    for _, o in ipairs(AG.idle) do o:hide() end
+    for _, o in ipairs(AG.die) do o:hide() end
+    AG.shown, AG.words = nil, nil
+end
+-- pictures for one beastman type (made once, re-pointed when the type changes)
+local function agon_use(typ)
+    if AG.loaded == typ then return end
+    AG.loaded = typ
+    for _, kind in ipairs({'idle', 'die'}) do
+        local set, list = AG[kind], agon_frames(kind, typ)
+        for k, f in ipairs(list) do
+            if not set[k] then set[k] = picture() end
+            set[k]:path(f); set[k]:hide()
+        end
+        for k = #list + 1, #set do set[k]:hide() end
+        AG[kind .. '_n'] = #list
+    end
+end
+local function agon_reset()
+    AG.state, AG.ids, AG.type, AG.halo_id, AG.halo_dead, AG.hx, AG.hy, AG.die_start, AG.seen = 'seek', {}, nil, nil, false, nil, nil, nil, false
+    AG.kings, AG.king_list, AG.unknown_at = {}, {}, nil
+end
+local function agon_dead(m) return m.hpp == 0 or m.status == 2 or m.status == 3 end
+-- look at the monsters around you (a few times a second)
+local function agon_scan(now)
+    if AG.demo then return end
+    AG.kings, AG.king_list = AG.kings or {}, AG.king_list or {}
+    if now - (AG.models_read or 0) > 60 then AG.models_read = now; SG.agon_models_load() end   -- pick up what other windows taught
+    local me = windower.ffxi.get_mob_by_target('me')
+    if me then
+        -- a big jump means a conflux or translocator took you to another floor: start over
+        if agon_px and ((me.x - agon_px) ^ 2 + (me.y - agon_py) ^ 2) > 60 * 60 then agon_reset() end
+        agon_px, agon_py = me.x, me.y
+    end
+    local mobs = SG.mobs(now)
+    local halo_m
+    for _, m in pairs(mobs) do
+        if m.spawn_type == 16 and m.name and SG.is_halo(m.name:lower()) then
+            if not halo_m or m.id == AG.halo_id then halo_m = m end
+        end
+    end
+    if halo_m and halo_m.id ~= AG.halo_id then agon_reset(); AG.halo_id = halo_m.id end
+    if halo_m then
+        if agon_dead(halo_m) then AG.halo_dead = true end
+        AG.hx, AG.hy = halo_m.x, halo_m.y
+    end
+    local counts, taught = {}, {}
+    local unknown, unknown_name
+    AG.near = 0
+    for _, m in pairs(mobs) do
+        local low = m.name and m.name:lower() or ''
+        local typ, king
+        if m.spawn_type == 16 then typ, king = SG.beast_type(SG.mob_model(m)) end
+        -- a king counts whatever the game calls him
+        if m.spawn_type == 16 and m.name and m.x and (SG.is_agon(low) or (king and not SG.is_halo(low))) then
+            -- Agons get pulled away from their halo while you fight them, so be generous:
+            -- near the halo (90 yalms) or near you (50 yalms)
+            local near_halo = AG.hx and ((m.x - AG.hx) ^ 2 + (m.y - AG.hy) ^ 2) < 90 * 90
+            local near_me = me and ((m.x - me.x) ^ 2 + (m.y - me.y) ^ 2) < 50 * 50
+            if near_halo or near_me or not AG.hx then
+                AG.ids[m.id] = not agon_dead(m)
+                AG.seen = true
+                AG.near = AG.near + 1
+                local mdl = SG.mob_model(m)
+                if king then
+                    if not AG.kings[m.id] then AG.king_list[#AG.king_list + 1] = m.id end
+                    AG.kings[m.id] = {type = typ, dead = agon_dead(m)}
+                end
+                if typ then counts[typ] = (counts[typ] or 0) + 1
+                elseif SG.AGON_MODELS[mdl or -1] then taught[SG.AGON_MODELS[mdl]] = (taught[SG.AGON_MODELS[mdl]] or 0) + 1
+                elseif mdl then unknown, unknown_name = mdl, m.name end
+            end
+        end
+    end
+    local best, bn = nil, 0
+    if not next(counts) then counts = taught end     -- anything taught by hand only fills a gap
+    for typ, c in pairs(counts) do if c > bn then best, bn = typ, c end end
+    -- the last floor: the kings. A king still standing is the one shown (they take turns if there are several)
+    local up = {}
+    for _, id in ipairs(AG.king_list) do if not AG.kings[id].dead then up[#up + 1] = AG.kings[id].type end end
+    if #up > 0 then best = up[math.floor(now / 4) % #up + 1]
+    elseif #AG.king_list > 0 then best = AG.kings[AG.king_list[#AG.king_list]].type end
+    if best then AG.type = best end
+    AG.counts = counts
+    AG.unknown = unknown
+    if unknown and not AG.type then
+        AG.unknown_at = AG.unknown_at or now
+        if now - AG.unknown_at > 5 and AG.told ~= unknown then
+            AG.told = unknown
+            msg(("I don't know what %s is (model %d). No need to target it: type //seg agon is <type>, one of %s."):format(
+                unknown_name, unknown, table.concat(AGON_TYPES, ', ')))
+        end
+    end
+    local any, alive = false, false
+    for _, a in pairs(AG.ids) do any = true; if a then alive = true end end
+    local st
+    if not AG.seen and not AG.halo_id then st = 'seek'
+    elseif AG.halo_dead and any and not alive then st = 'shattered'
+    elseif AG.halo_dead then st = 'breached'
+    else st = 'unbroken' end
+    if st ~= AG.state then
+        if st == 'shattered' then AG.die_start = now end
+        AG.state = st
+    end
+end
+local function agon_demo()
+    AG.demo = true
+    agon_reset()
+    AG.type = AGON_TYPES[math.random(#AGON_TYPES)]
+    AG.seen = true
+    local t0 = os.clock()
+    AG.state = 'seek'
+    coroutine.schedule(function() if AG.demo then AG.state = 'unbroken' end end, 1.5)
+    coroutine.schedule(function() if AG.demo then AG.state = 'breached' end end, 5)
+    coroutine.schedule(function() if AG.demo then AG.state = 'shattered'; AG.die_start = os.clock() end end, 8.5)
+    coroutine.schedule(function() AG.demo = false end, 16)
+    return AG.type
+end
+-- every frame: words and the picture
+local function agon_step(now)
+    if not (agon_on() and agon_geo) then if not AG.off then agon_hide(); AG.off = true end return end
+    AG.off = nil
+    if now - agon_last_scan >= 0.5 then agon_last_scan = now; agon_scan(now) end
+    local g = agon_geo
+    local c = AGON_COL[AG.state]
+    local words = table.concat({AG.state, AG.type or '', g.x, g.y, g.cx, g.ts, g.rh}, ' ')
+    if words ~= AG.words then AG.words, AG.words_till, AG.words_at = words, now + 1, 0 end
+    if now < AG.words_till and now >= AG.words_at then      -- (again for a second: a new text's width is known a moment later)
+        AG.words_at = now + 0.1
+        agon_label:text('\\cs(190,160,235)' .. (AG.state ~= 'seek' and SG.KING_NAME[AG.type or ''] or 'Agon Halo') .. ':\\cr')
+        agon_word:text(('\\cs(%d,%d,%d)%s\\cr'):format(c[1], c[2], c[3], AGON_WORD[AG.state]))
+        agon_label:size(g.ts); agon_word:size(g.ts)
+        agon_label:pos(g.x, g.y)
+        local ww = agon_word:extents() or (#AGON_WORD[AG.state] * g.ts * 0.75)
+        if ww == 0 then ww = #AGON_WORD[AG.state] * g.ts * 0.75 end
+        agon_word:pos(math.floor(g.cx - ww / 2), g.y + g.rh)
+        agon_label:show(); agon_word:show()
+    end
+    -- the beastman: battle stance on a loop, then falling over once (and staying down)
+    local set, k
+    if AG.type and AG.state ~= 'seek' then
+        agon_use(AG.type)
+        if AG.state == 'shattered' and (AG.die_n or 0) > 0 then
+            set = AG.die
+            k = math.max(1, math.min(AG.die_n, math.floor((now - (AG.die_start or now)) * 10) + 1))
+        elseif (AG.idle_n or 0) > 0 then
+            set = AG.idle
+            k = math.floor(now * 8) % AG.idle_n + 1
+        end
+    end
+    local want = set and (set == AG.die and 'd' or 'i') .. k or nil
+    if want ~= AG.shown then
+        for _, o in ipairs(AG.idle) do o:hide() end
+        for _, o in ipairs(AG.die) do o:hide() end
+        if set and set[k] then
+            local o = set[k]
+            o:size(g.ps, g.ps); o:pos(math.floor(g.cx - g.ps / 2), g.py)
+            o:alpha(AG.state == 'unbroken' and 170 or 255)   -- see-through while the halo protects them
+            o:show()
+        end
+        AG.shown = want
+    end
+end
+
+agon_hide_ref = agon_hide
 
 local parade_have = {}      -- [i] = true when the monster has a picture
 local parade_frames = {}    -- [i] = list of animation frames (images/parade/<name>_00.png, _01 ...)
@@ -306,23 +660,80 @@ local function commas(n)
     return s
 end
 
-local function save()
+-- the tables (mastery, pop kills ...) written as Lua so the file loads back with loadfile
+function SG.ser(t)
+    if type(t) ~= 'table' then return tostring(t) end
+    local out = {}
+    for k, v in pairs(t) do
+        local key = type(k) == 'number' and ('[%d]'):format(k) or ('[%q]'):format(k)
+        out[#out + 1] = key .. ' = ' .. (type(v) == 'table' and SG.ser(v) or (type(v) == 'string' and ('%q'):format(v) or tostring(v)))
+    end
+    table.sort(out)
+    return '{' .. table.concat(out, ', ') .. '}'
+end
+function SG.extra_fields()
+    local more = {}              -- where the map and pop box are, and the run's floor (so a reload keeps them)
+    for _, k in ipairs({'map_x', 'map_y', 'map_size', 'map_zoom', 'pop_x', 'pop_y', 'pop_size', 'floor'}) do
+        if tonumber(data[k]) then more[#more + 1] = (', %s = %d'):format(k, math.floor(data[k])) end
+    end
+    if data.map_spots == false then more[#more + 1] = ', map_spots = false' end
+    if data.main then more[#more + 1] = (', main = %q'):format(data.main) end
+    if data.run_seg then more[#more + 1] = (', run_seg = %d'):format(data.run_seg) end
+    if data.map_open then more[#more + 1] = ', map_open = true' end
+    more[#more + 1] = ', popped = ' .. SG.ser(data.popped or {})
+    return ('mm = %s, pop_kills = %s, pop_less = %s, start_gil = %s, run_gil = %s, run_gil_at = %s'):format(
+        SG.ser(data.mm or {}), SG.ser(data.pop_kills or {}), SG.ser(data.pop_less or {}),
+        tostring(data.start_gil and math.floor(data.start_gil) or 'nil'), tostring(data.run_gil and math.floor(data.run_gil) or 'nil'),
+        tostring(data.run_gil_at or 'nil')) .. table.concat(more)
+end
+local function save_now()
+    SG.due, SG.due_by = nil, nil
     if not data_file then return end
     local x, y = box:pos()
     data.x, data.y = x, y
-    data_file:write(('return {run = %d, total = %s, last_run = %d, best = %d, in_run = %s, run_started = %d, start_total = %s, x = %d, y = %d, size = %d, icon = %d, mog = %s, parade = %s, halo = %s, rabao = %s}'):format(
+    data_file:write(('return {run = %d, total = %s, last_run = %d, best = %d, in_run = %s, run_started = %d, start_total = %s, x = %d, y = %d, size = %d, icon = %d, mog = %s, parade = %s, halo = %s, rabao = %s, agon = %s, gil = %d}'):format(
         data.run, data.total and tostring(data.total) or 'nil', data.last_run, data.best,
         tostring(data.in_run and true or false), data.run_started or 0,
         data.start_total and tostring(data.start_total) or 'nil', x or 400, y or 120,
         data.size or 11, data.icon or 10429, tostring(data.mog ~= false),
-        tostring(data.parade ~= false), tostring(data.halo ~= false), tostring(data.rabao ~= false)))
+        tostring(data.parade ~= false), tostring(data.halo ~= false), tostring(data.rabao ~= false),
+        tostring(data.agon ~= false), math.floor(data.gil or 0)):gsub('}$', ', ' .. SG.extra_fields() .. '}'))
 end
+
+-- Every gain used to write the file at once, in all game windows at the same moment: that was a short freeze after a kill. Now it
+-- waits until it's quiet for a few seconds (30 at most), and not equally long in each window.
+local function save()
+    local now = os.clock()
+    if not SG.wait then
+        local n = 0
+        for i = 1, #(char_name or '') do n = n + char_name:byte(i) end
+        SG.wait = 3 + n % 12 * 0.25
+    end
+    SG.due_by = SG.due_by or now + 30
+    SG.due = math.min(SG.due_by, now + SG.wait)
+end
+-- you play another character (//seg main there): this window only tallies
+-- Who that is is also kept in data/_main.lua, for every character (one //seg main does it for all, loaded or not). With nobody
+-- set yet, the window you're looking at (when it loads or changes zone) becomes the main one.
+function SG.main_name()
+    if data.main then return data.main end
+    local now = os.clock()
+    if not SG.shared_t or now - SG.shared_t > 10 then
+        SG.shared_t = now
+        local f = io.open(windower.addon_path .. 'data/_main.lua', 'r')
+        local s = f and f:read('*a') or ''
+        if f then f:close() end
+        SG.shared = s:match('"(.-)"') or (s:find('nil', 1, true) and '' or nil)      -- ('': //seg main off was asked for)
+    end
+    return SG.shared ~= '' and SG.shared or nil
+end
+function SG.tally() local m = SG.main_name(); return m ~= nil and char_name ~= nil and m:lower() ~= char_name:lower() end
 
 local function load_char()
     local p = windower.ffxi.get_player()
     if not p then return false end
     if char_name == p.name then return true end
-    char_name = p.name
+    char_name = p.name; SG.wait = nil
     local path = 'data/' .. p.name:lower() .. '.lua'
     data_file = files.new(path)
     data = {run = 0, total = nil, last_run = 0, best = 0, in_run = false, run_started = 0, start_total = nil, x = 400, y = 120, size = 11, icon = 10429, mog = true, parade = true, halo = true, rabao = true}
@@ -337,34 +748,41 @@ local function load_char()
 end
 
 ---------------------------------------------------------------- zone detection
--- Sheol A/B/C (and Gaol) are the "Walk of Echoes [P1]/[P2]" zones.
+-- Sheol A/B/C are "Walk of Echoes [P1]/[P2]" zones, but so are other fights (Gaol, the Lilith battle...).
+-- Being in the zone isn't enough: in_sheol() also needs find_sheol() (below) to see a Sheol A, B or C copy.
 local function zone_name()
     local info = windower.ffxi.get_info()
     local z = info and res.zones[info.zone]
     return z and z.english or ''
 end
 
-local function in_sheol()
+local function in_echoes()
     return zone_name():find('Walk of Echoes [P', 1, true) ~= nil
 end
 
 local active, forced = false, false
 
--- Which Sheol (A, B or C): Odyssey monsters' IDs carry the instance number
--- (the same check InfoBarPlus / SheolHelper use). Found from any nearby
--- monster; re-checked every few seconds until one is in range.
+-- Which Sheol (A, B or C): the IDs of monsters and NPCs in Odyssey carry the instance number
+-- (the same check InfoBarPlus / SheolHelper use). Found from anything nearby (the floor's
+-- moogle and Conflux count too, so it's known right after zoning in); re-checked every few
+-- seconds until something is in range. Any other fight in these zones has other numbers.
 local SHEOL_INSTANCES = {[1019] = 'A', [1020] = 'A', [1021] = 'B', [1022] = 'B', [1023] = 'C', [1024] = 'C'}
 local sheol_letter, sheol_checked = nil, 0
 local function find_sheol()
     if sheol_letter or os.clock() - sheol_checked < 3 then return sheol_letter end
     sheol_checked = os.clock()
-    for _, m in pairs(windower.ffxi.get_mob_array()) do
-        if m.id and m.is_npc and m.spawn_type == 16 then
+    if not in_echoes() then return nil end
+    for _, m in pairs(SG.mobs(os.clock())) do
+        if m.id and m.is_npc then
             local letter = SHEOL_INSTANCES[math.floor(m.id / 4096) % 4096]
             if letter then sheol_letter = letter; break end
         end
     end
     return sheol_letter
+end
+
+local function in_sheol()
+    return in_echoes() and find_sheol() ~= nil
 end
 
 ---------------------------------------------------------------- display
@@ -453,7 +871,7 @@ local function layout()
         camera_back:pos(cam_geo.bx, cam_geo.by)
         beam:pos(x + pad, holo_top); beam:size(math.max(10, lens_x - (x + pad)), holo_h)
         local hx = x + pad + 6
-        holo_label:size(math.max(7, math.floor(s * 0.85))); holo_num:size(math.floor(s * 2.0)); holo_sub:size(math.max(7, math.floor(s * 0.85)))
+        holo_label:size(math.max(5, math.floor(s * 0.85))); holo_num:size(math.floor(s * 2.0)); holo_sub:size(math.max(5, math.floor(s * 0.85)))
         holo_label:pos(hx, holo_top - 2)
         holo_num:pos(hx - 2, holo_top + math.floor(s * 0.9))
         holo_sub:pos(hx, holo_top + math.floor(s * 4.2))
@@ -467,7 +885,7 @@ local function layout()
     glow:pos(x, y + math.floor(header_h * 0.55)); glow:size(W, header_h - math.floor(header_h * 0.55))
     accent:pos(x, y + header_h); accent:size(W, 2)
     pic:pos(x + pad, y + math.floor((header_h - icon_sz) / 2)); pic:size(icon_sz, icon_sz)
-    title:size(ts); subtitle:size(math.max(8, s - 2)); body:size(s)
+    title:size(ts); subtitle:size(math.max(5, s - 2)); body:size(s)
     -- title and subtitle centred in the header (right of the icon when it shows)
     local area_l = big and x or (x + pad + icon_sz)
     local area_c = (area_l + x + W) / 2
@@ -477,12 +895,24 @@ local function layout()
         return chars * size * 0.75             -- not drawn yet: estimate
     end
     local tw = text_w(title, 12, ts)
-    local sw_ = text_w(subtitle, #sub_plain, math.max(8, s - 2))
+    local sw_ = text_w(subtitle, #sub_plain, math.max(5, s - 2))
     title_at.x = math.floor(area_c - tw / 2)
     title_at.y = y + math.floor(header_h / 2 - ts * 1.45)
     title:pos(title_at.x, title_at.y)
     subtitle:pos(math.floor(area_c - sw_ / 2), y + math.floor(header_h / 2 + 1))
     body:pos(x + math.floor((W - body_w) / 2), y + header_h + 2 + math.floor(pad / 2))
+    -- the Agon corner: left of the centred numbers, from the line under "Last" down
+    if agon_on() then
+        local by = y + header_h + 2 + math.floor(pad / 2)
+        local left = x + pad
+        local right = x + math.floor(W / 2) - math.floor(5.5 * cw)
+        local ts_ = math.max(5, s - 2)
+        local ps = math.max(16, math.min(right - left, math.floor(rh * 2.8)))
+        agon_geo = {x = left, y = by + 2 * rh, cx = math.floor((left + right) / 2), rh = math.floor(rh * 0.95),
+                    ts = ts_, ps = ps, py = math.min(by + 4 * rh, y + H - pad - ps)}
+    else
+        agon_geo = nil
+    end
     panel_geo = {x = x, y = y, w = W, h = H, strip = strip, s = s}
     if halo_on() then
         local hs = math.floor(s * 5.2)
@@ -498,7 +928,8 @@ end
 -- One frame of the gain animation (called every frame while it runs).
 function animate_step(now)
     local t = now - anim_start
-    local has_back = windower.file_exists(IMG .. 'mog_camera_back.png')
+    if SG.has_back == nil then SG.has_back = windower.file_exists(IMG .. 'mog_camera_back.png') end
+    local has_back = SG.has_back
     if t >= 1.75 then
         anim_start = nil
         camera_back:hide(); camera:show(); camera:pos(cam_geo.x, cam_geo.y); beam:alpha(255)
@@ -523,13 +954,15 @@ local function render()
     title:text('\\cs(255,214,96)MOG\\cr \\cs(255,240,190)SEGMENTS\\cr')
     local letter = active and find_sheol()
     sub_plain = active and ('Odyssey - Sheol' .. (letter and (' ' .. letter) or '')) or 'Odyssey'
+    local mm = data.mm and ((letter and data.mm[letter]) or data.mm.last)
+    if mm then sub_plain = sub_plain .. ('  -  Mastery %d'):format(mm) end
     subtitle:text(('\\cs(190,160,235)%s\\cr'):format(sub_plain))
     local run_val = '+' .. commas(data.run)
     local big = mog_on()
     local last_s, best_s = '+' .. commas(data.last_run), '+' .. commas(data.best)
     local lb = ('\\cs(165,165,185)Last \\cr\\cs(255,214,96)%s\\cr\\cs(165,165,185)  Best \\cr\\cs(255,214,96)%s\\cr'):format(last_s, best_s)
     local lb_len = #('Last ' .. last_s .. '  Best ' .. best_s)
-    BODY_CH = math.max(BODY_MIN, lb_len + 2)
+    BODY_CH = math.max(agon_on() and 28 or BODY_MIN, lb_len + 2)   -- the Agon corner needs room on the left
     local lines = {centre(lb, lb_len), ''}
     if not big then                          -- without the moogles, this run is listed here
         local rv = run_val .. (flash and ('  +' .. commas(gain_shown)) or '')
@@ -567,6 +1000,8 @@ local function render()
         else o:show() end
     end
     if big and anim_start then animate_step(now) end
+    AG.shown = nil
+    agon_step(now)
 end
 
 
@@ -691,9 +1126,10 @@ end
 local function parade_step(now)
     if not (panel_geo and panel_geo.strip > 0 and parade_on()) then
         pb_t0 = nil
-        for _, o in ipairs(parade_parts) do o:hide() end
+        if not SG.parade_down then SG.parade_down = true; for _, o in ipairs(parade_parts) do o:hide() end end
         return
     end
+    SG.parade_down = nil
     local g = panel_geo
     local sz = math.floor(g.strip * 0.80)
     local gap = math.floor(sz * 0.85)
@@ -781,13 +1217,41 @@ local rb_shown = {}              -- pictures currently on screen
 local rb_kupo, rb_pow_word, rb_pow_gain, rb_pow_total = nil, nil, nil, nil
 local rb_pow = nil                -- images/rabao/pow.png, the comic "POW" burst behind the numbers
 local rb_gain, rb_total = nil, nil   -- the run's result, filled in when your total is read after leaving
+local rb_gil, rb_gil_all = nil, nil  -- your gil, and all your characters' together (nil = only you)
+-- every character that uses Segments saves its gil in data/<name>.lua; add them up
+-- (only reads the files, never writes another character's)
+-- gil made this run: what you have now minus what you had going in. Your other characters'
+-- runs that ended in the last 15 minutes are added up in brackets (read-only, from their files).
+local function gil_totals()
+    local now_gil = SG.gil() or data.gil or 0
+    data.gil = now_gil
+    if not data.start_gil then return nil, nil end
+    local mine = math.max(0, now_gil - data.start_gil)
+    data.run_gil, data.run_gil_at = mine, os.time()
+    local sum, n = mine, 1
+    local ok, list = pcall(windower.get_dir, windower.addon_path .. 'data')
+    if ok and type(list) == 'table' then
+        for _, f in ipairs(list) do
+            local who = f:match('^(.+)%.lua$')
+            if who and char_name and who ~= char_name:lower() then
+                local fn = loadfile(windower.addon_path .. 'data/' .. f)
+                local good, t = pcall(fn or function() return nil end)
+                if good and type(t) == 'table' and tonumber(t.run_gil) and tonumber(t.run_gil_at)
+                   and os.time() - t.run_gil_at < 15 * 60 then
+                    sum = sum + t.run_gil; n = n + 1
+                end
+            end
+        end
+    end
+    return mine, (n > 1) and sum or nil
+end
 local RB_LEN = 10.0
 local RB_LABEL = 'MOG SEGMENTS'
 -- POW lettering: one picture per character (images/rabao/g_<char code>.png, white
 -- with a black outline, tinted in game). Pictures scale smoothly, where
 -- resizing game text every frame makes it stutter.
 -- {advance, picture width} as fractions of the picture height
-local GLYPH = {["!"] = {0.2614, 0.4467}, ["+"] = {0.4186, 0.6}, [","] = {0.1914, 0.3733}, ["0"] = {0.4347, 0.62}, ["1"] = {0.2506, 0.4333}, ["2"] = {0.3806, 0.5667}, ["3"] = {0.4033, 0.5867}, ["4"] = {0.4514, 0.6333}, ["5"] = {0.4333, 0.62}, ["6"] = {0.4247, 0.6067}, ["7"] = {0.3567, 0.54}, ["8"] = {0.432, 0.6133}, ["9"] = {0.41, 0.5933}, ["E"] = {0.3606, 0.5467}, ["G"] = {0.508, 0.6933}, ["M"] = {0.612, 0.7933}, ["N"] = {0.5014, 0.6867}, ["O"] = {0.524, 0.7067}, ["P"] = {0.416, 0.6}, ["S"] = {0.41, 0.5933}, ["T"] = {0.394, 0.58}, ["W"] = {0.7014, 0.8867}, ["a"] = {0.4527, 0.6333}, ["l"] = {0.1967, 0.38}, ["o"] = {0.4247, 0.6067}, ["t"] = {0.2706, 0.4533}, [' '] = {0.2, 0}}
+local GLYPH = {["i"] = {0.1967, 0.38}, ["("] = {0.318, 0.5333}, [")"] = {0.318, 0.4733}, ["!"] = {0.2614, 0.4467}, ["+"] = {0.4186, 0.6}, [","] = {0.1914, 0.3733}, ["0"] = {0.4347, 0.62}, ["1"] = {0.2506, 0.4333}, ["2"] = {0.3806, 0.5667}, ["3"] = {0.4033, 0.5867}, ["4"] = {0.4514, 0.6333}, ["5"] = {0.4333, 0.62}, ["6"] = {0.4247, 0.6067}, ["7"] = {0.3567, 0.54}, ["8"] = {0.432, 0.6133}, ["9"] = {0.41, 0.5933}, ["E"] = {0.3606, 0.5467}, ["G"] = {0.508, 0.6933}, ["M"] = {0.612, 0.7933}, ["N"] = {0.5014, 0.6867}, ["O"] = {0.524, 0.7067}, ["P"] = {0.416, 0.6}, ["S"] = {0.41, 0.5933}, ["T"] = {0.394, 0.58}, ["W"] = {0.7014, 0.8867}, ["a"] = {0.4527, 0.6333}, ["l"] = {0.1967, 0.38}, ["o"] = {0.4247, 0.6067}, ["t"] = {0.2706, 0.4533}, [' '] = {0.2, 0}}
 local GLYPH_PAD = 0.0933         -- blank space left of each letter in its picture
 -- measured from the rendered frames (see the frames' render settings)
 local MOG_CY = 0.563             -- moogle's middle, as a fraction of the frame height
@@ -823,6 +1287,7 @@ local function rabao_load()
         rb_kupo, rb_pow_word, rb_pow_gain, rb_pow_total = T(54, false, true), T(30, false, true), T(48, false, true), T(22, false, true)
         local function pool(n) local p = {} for i = 1, n do p[i] = {im = picture()} ; p[i].im:hide() end return p end
         rb.g_pow, rb.g_label, rb.g_digits, rb.g_total = pool(4), pool(#RB_LABEL), pool(16), pool(24)
+        rb.g_gil = pool(40)
     end
     return rb.ok
 end
@@ -845,6 +1310,8 @@ local function rabao_play()
     rb_hide_all()
     rb_start = os.clock()
     if not rb_gain then rb_gain, rb_total = data.in_run and data.run or data.last_run, owned_now() end
+    rb_gil, rb_gil_all = gil_totals()
+    save_now()                               -- your own gil, for your other characters' POW
     return true
 end
 
@@ -962,12 +1429,12 @@ local function rabao_step(now)
         end
 
         -- the lines sit in the burst's pale middle, the amount right in its centre
-        word(rb.g_pow, 'POW!', pcx, pcy - 0.185 * pw, 92 * kk, 215, 30, 25)
+        word(rb.g_pow, 'POW!', pcx, pcy - 0.225 * pw, 88 * kk, 215, 30, 25)
 
         -- MOG SEGMENTS: gold, with a bright band sweeping through it again and again
         local n = #RB_LABEL
         local band = ((u * 0.8) % 1.5) - 0.25
-        word(rb.g_label, RB_LABEL, pcx, pcy - 0.09 * pw, 60 * kk, 232, 168, 40, function(i)
+        word(rb.g_label, RB_LABEL, pcx, pcy - 0.14 * pw, 58 * kk, 232, 168, 40, function(i)
             local glow = math.exp(-(((i - 1) / (n - 1) - band) / 0.12) ^ 2)
             return 0, 0, 1 + 0.08 * glow, math.floor(232 + 23 * glow), math.floor(168 + 82 * glow), math.floor(40 + 170 * glow), 1
         end)
@@ -979,7 +1446,7 @@ local function rabao_step(now)
         local START, STAG, DUR = 0.35, 0.09, 0.75
         local done_at = START + (m - 1) * STAG + DUR
         local flash = (u > done_at) and math.max(0, 1 - (u - done_at) / 0.5) or 0
-        word(rb.g_digits, str, pcx, pcy + 0.028 * pw, 130 * kk, 255, 255, 255, function(i)
+        word(rb.g_digits, str, pcx, pcy - 0.04 * pw, 120 * kk, 255, 255, 255, function(i)
             local e = math.max(0, math.min(1, (u - START - (i - 1) * STAG) / DUR))
             if e <= 0 then return 0, 0, 1, 255, 255, 255, 0 end
             local ee = 1 - (1 - e) ^ 3
@@ -993,10 +1460,25 @@ local function rabao_step(now)
         -- your new total fades in once the number has come together
         local ta = math.max(0, math.min(1, (u - done_at + 0.2) / 0.4))
         -- a bit bigger and higher, where the burst is wide enough: "Total" in gold, the number in white
-        word(rb.g_total, 'Total ' .. commas(total), pcx, pcy + 0.155 * pw, 58 * kk, 255, 255, 255, function(i)
+        word(rb.g_total, 'Total ' .. commas(total), pcx, pcy + 0.07 * pw, 54 * kk, 255, 255, 255, function(i)
             if i <= 5 then return 0, 0, 1, 255, 205, 60, ta end
             return 0, 0, 1, 255, 255, 255, ta
         end)
+        -- gil: "Gil" in gold, yours in white, all your characters' in light gold
+        if rb_gil then
+            local gs = 'Gil +' .. commas(rb_gil)
+            local mine_len = #gs
+            if rb_gil_all then gs = gs .. ' (+' .. commas(rb_gil_all) .. ')' end
+            local m2 = math.min(#gs, #rb.g_gil)
+            word(rb.g_gil, gs:sub(1, m2), pcx, pcy + 0.135 * pw, 44 * kk, 255, 255, 255, function(i)
+                if i <= 3 then return 0, 0, 1, 255, 205, 60, ta end
+                if i > mine_len then return 0, 0, 1, 255, 225, 140, ta end
+                return 0, 0, 1, 255, 255, 255, ta
+            end)
+            for i = m2 + 1, #rb.g_gil do rb.g_gil[i].im:hide() end
+        else
+            for i = 1, #rb.g_gil do rb.g_gil[i].im:hide() end
+        end
     end
     return true
 end
@@ -1018,13 +1500,15 @@ end
 local pending, pending_at = nil, 0      -- 'start' / 'end' while waiting for the reply
 local finish_run                        -- defined below
 
-local function read_total(purpose)
+local read_total
+read_total = function(purpose)
     pending, pending_at = purpose, os.clock()
     local ok, pk = pcall(packets.new, 'outgoing', 0x115, {})
     if ok and pk then pcall(packets.inject, pk) end
     coroutine.schedule(function()
         if pending == purpose and os.clock() - pending_at >= 7 then
             pending = nil
+            if SG.tally() and (SG.tries or 0) < 3 and purpose ~= 'sync' then SG.tries = (SG.tries or 0) + 1; return read_total(purpose) end
             if purpose == 'end' then finish_run(nil) end   -- no reply: fall back to the live count
         end
     end, 8)
@@ -1067,8 +1551,10 @@ end)
 local function start_run()
     if data.in_run then return false end      -- addon reloaded mid-run: keep counting
     data.run, data.in_run, data.run_started, data.start_total = 0, true, os.time(), nil
+    data.start_gil = SG.gil()          -- gil when you went in, for the POW's "gil this run"
+    data.gil = data.start_gil or data.gil
     rb_gain, rb_total = nil, nil
-    save()
+    save_now()
     return true
 end
 
@@ -1089,15 +1575,74 @@ finish_run = function(end_total)
         data.last_run = earned
         if earned > data.best then data.best = earned end
     end
-    save(); render()
+    data.run_seg = earned or 0
+    gil_totals()                             -- (notes the gil made this run)
+    save_now(); render()
+    if data.main and not SG.tally() then coroutine.schedule(function() SG.everyone(true) end, 20) end      -- by then the others are out, too
+end
+-- everyone's last run, read from each character's own file
+function SG.everyone(auto)
+    local list, seg, gil = {}, 0, 0
+    local since = auto and (data.run_started or 0) or (data.run_gil_at or os.time()) - 15 * 60
+    local function add(who, t)
+        if not tonumber(t.run_seg) or not tonumber(t.run_gil_at) or t.run_gil_at < since then return end
+        seg, gil = seg + t.run_seg, gil + (tonumber(t.run_gil) or 0)
+        list[#list + 1] = ('%s +%s'):format(who, commas(t.run_seg))
+    end
+    if char_name then add(char_name, data) end
+    local ok, dir = pcall(windower.get_dir, windower.addon_path .. 'data')
+    for _, f in ipairs(ok and type(dir) == 'table' and dir or {}) do
+        local who = f:match('^(%a+)%.lua$')
+        if who and who:lower() ~= (char_name or ''):lower() then
+            local good, t = pcall(loadfile(windower.addon_path .. 'data/' .. f) or function() end)
+            if good and type(t) == 'table' then add(who:sub(1, 1):upper() .. who:sub(2), t) end
+        end
+    end
+    if #list == 0 then if not auto then msg('No finished run to add up yet.') end return end
+    msg(('All together (%d): +%s segments, +%s gil'):format(#list, commas(seg), commas(gil)))
+    msg(table.concat(list, '  '))
 end
 
+-- every floor change goes through here: remembered, so a reload keeps it
+function SG.set_floor(n)
+    n = math.max(1, n)
+    if n == SG.floor and n == data.floor then return end
+    SG.floor, data.floor = n, n
+    if SG.map then SG.map.floor_changed() end
+    save()
+    if SG.pop.is_open() then SG.pop.draw() end
+end
+local echo_tries = 0                             -- in a Walk of Echoes zone, but not sure yet that it's Sheol A/B/C
 local function check_zone()
     if not load_char() then return end
+    -- in a Walk of Echoes zone with nothing in range yet to tell which fight it is: change nothing (a run going on
+    -- stays on, nothing starts) and look again every 3 seconds, for a minute at most
+    if in_echoes() and not find_sheol() and echo_tries < 20 then
+        echo_tries = echo_tries + 1
+        coroutine.schedule(function() sheol_checked = 0; check_zone() end, 3)
+        return
+    end
     local now_in = in_sheol()
+    if not SG.main_name() and SG.shared ~= '' and windower.has_focus() then      -- nobody set as the one you play: this window
+        windower.send_ipc_message('segments main ' .. char_name)
+        SG.set_main(char_name, true)
+        msg(char_name .. ' is the one you play: your other windows only tally their segments and gil. (//seg main on another character changes it)')
+        return
+    end
+    if SG.tally() then                           -- only the numbers going in and coming out
+        active = false
+        SG.tries = 0
+        if now_in then if start_run() or not data.start_total then read_total('start') end
+        elseif data.in_run then read_total('end') end
+        if bg:visible() then box:hide() end
+        return
+    end
     if now_in and not active then
         active = true
         local fresh = start_run()
+        if fresh then SG.set_floor(1); data.popped = {}
+        else SG.set_floor(data.floor or 1) end
+        SG.pop.restore(data.popped)
         msg('Sheol detected - counting segments.')
         if fresh or not data.start_total then read_total('start') end
     elseif not now_in then
@@ -1116,6 +1661,27 @@ local CHAT_MODES = {}
 for m = 1, 15 do CHAT_MODES[m] = true end      -- say/shout/tell/party/linkshell/emotes
 for m = 211, 222 do CHAT_MODES[m] = true end   -- unity / linkshell 2 etc.
 
+function SG.set_main(name, here)
+    data.main = name
+    SG.shared, SG.shared_t = name or '', os.clock()
+    if here then                                 -- (only the window it was typed in writes the shared file)
+        local f = io.open(windower.addon_path .. 'data/_main.lua', 'w')
+        if f then f:write(name and ('return "%s"\n'):format(name) or 'return nil\n'); f:close() end
+    end
+    save_now()
+    if SG.tally() then
+        active, forced, anim_start = false, false, nil
+        if rb_start then rb_start = nil; rb_hide_all() end
+        SG.pop.close(); if SG.map.is_open() then SG.map.hide() end
+        box:hide()
+    end
+    check_zone()
+end
+windower.register_event('ipc message', function(m)
+    local who = type(m) == 'string' and m:match('^segments main (%S+)$')
+    if who and load_char() then SG.set_main(who ~= '-' and who or nil) end
+end)
+
 local last_line
 -- After segment messages stop for a few seconds, ask the game once for your real total
 -- (the same request the Currencies menu makes). Only this character asks, and only once
@@ -1132,8 +1698,37 @@ local function sync_later()
     end, SYNC_AFTER)
 end
 
+-- Moogle Mastery lines: "...your Moogle Mastery is now 12" (any Sheol, counted for the one
+-- you're in) and the Pilgrim Moogle's report, one line per Sheol ("Sheol A: 12" / "XII").
+function SG.read_mastery(clean)
+    local low = clean:lower()
+    local n = low:match('moogle mastery[^%d]-(%d+)')
+    if n then
+        n = tonumber(n)
+        if n and n >= 0 and n <= 99 then
+            data.mm = data.mm or {}
+            data.mm.last = n
+            local L = active and find_sheol()
+            if L then data.mm[L] = n end
+            return true
+        end
+    end
+    local L2, v = clean:match('Sheol ([ABC])[%s:%-]+([%dIVXL]+)%s*$')
+    if L2 and (low:find('mastery', 1, true) or SG.mastery_report_until > os.clock()) then
+        local k = tonumber(v) or SG.roman(v)
+        if k and k <= 99 then data.mm = data.mm or {}; data.mm[L2] = k; return true end
+    end
+    if low:find('moogle mastery', 1, true) then SG.mastery_report_until = os.clock() + 5 end
+end
+
 windower.register_event('incoming text', function(original, modified, mode)
-    if not active or CHAT_MODES[mode] then return end
+    if CHAT_MODES[mode] then return end
+    if SG.tally() then return end
+    if original:find('astery', 1, true) or (SG.mastery_report_until > os.clock() and original:find('Sheol', 1, true)) then
+        local clean_m = original:gsub('[\30\31].', ''):gsub('[%z\1-\31\127-\255]', '')
+        if SG.read_mastery(clean_m) then save(); render() end
+    end
+    if not active then return end
     local lower = original:lower()
     if not lower:find('segment', 1, true) then return end
     local clean = original:gsub('[\30\31].', ''):gsub('[%z\1-\31\127-\255]', '')
@@ -1169,12 +1764,14 @@ end)
 local last_tick = 0
 local moved_at, was_flashing = nil, false
 windower.register_event('prerender', function()
+    if SG.due and os.clock() >= SG.due then save_now() end
     if rb_start then rabao_step(os.clock()) end
     if not (active or forced) then return end       -- dormant outside Sheol
     local now = os.clock()
     if follow_drag() then moved_at = now end
     parade_step(now)
     HALO.step(now)
+    agon_step(now)
     if anim_start then
         if animate_step(now) then render() end
         return
@@ -1191,21 +1788,26 @@ windower.register_event('load', function()
 end)
 windower.register_event('login', function() coroutine.schedule(check_zone, 5) end)
 windower.register_event('zone change', function(new_id, old_id)
-    sheol_letter, sheol_checked = nil, 0
+    if SG.due then save_now() end
+    local was_sheol = sheol_letter ~= nil         -- (the zone we just left was Sheol A, B or C)
+    sheol_letter, sheol_checked, echo_tries = nil, 0, 0
+    agon_reset(); agon_px, agon_py = nil, nil
+    SG.floor, SG.fx, SG.fy = 1, nil, nil
+    SG.pop.zone()
     if rb_start then rb_start = nil; rb_hide_all() end
     coroutine.schedule(check_zone, 4)
     -- sent back to Rabao from Odyssey: the moogle and his bomb, once the zone has loaded
     local from = old_id and res.zones[old_id]
     local to = new_id and res.zones[new_id]
-    if from and to and to.english == 'Rabao' and from.english:find('Walk of Echoes [P', 1, true) then
+    if from and to and to.english == 'Rabao' and was_sheol and from.english:find('Walk of Echoes [P', 1, true) then
         coroutine.schedule(function()
             local info = windower.ffxi.get_info()
-            if info and info.zone == new_id then rabao_play() end
+            if info and info.zone == new_id and not SG.tally() then rabao_play() end
         end, 7)
     end
 end)
-windower.register_event('logout', function() save(); active = false; box:hide(); char_name = nil; rb_start = nil; rb_hide_all() end)
-windower.register_event('unload', save)
+windower.register_event('logout', function() save_now(); active = false; box:hide(); char_name = nil; rb_start = nil; rb_hide_all() end)
+windower.register_event('unload', function() if SG.map then SG.map.save_spots() end save_now() end)
 
 -- Ctrl + mouse wheel over the panel resizes it (1 size step a notch, same as //seg size); a plain wheel
 -- still zooms the camera. Each game window only sees its own mouse and keyboard.
@@ -1213,27 +1815,106 @@ local ctrl_down = false
 windower.register_event('keyboard', function(dik, down)
     if dik == 29 or dik == 157 then ctrl_down = down end
 end)
-windower.register_event('mouse', function(type, x, y, delta, blocked)
+SG.wheel = function(type, x, y, delta, blocked)
     if blocked or type ~= 10 or not ctrl_down or not panel_geo or not bg:visible() then return end
     local g = panel_geo
     if x < g.x or y < g.y or x > g.x + g.w or y > g.y + g.h then return end
-    local n = math.max(8, math.min(24, (data.size or 11) + (delta > 0 and 1 or -1)))
+    local n = math.max(5, math.min(24, (data.size or 11) + (delta > 0 and 1 or -1)))
     if n ~= (data.size or 11) then data.size = n; save(); render() end
     return true
-end)
+end
 
-windower.register_event('addon command', function(cmd, arg)
-    if require('updatecheck').command(cmd, arg) then return end
+-- the pop box and the floor map live in their own files (segpop.lua, segmap.lua)
+SG.pop = require('segpop')
+SG.map = require('segmap')
+SG.floor = 1
+SG.ctx = {
+    mobs = function(now) return SG.mobs(now) end,
+    data = function() return data end, save = function() save() end, msg = msg,
+    active = function() return active end,
+    sheol = function() return active and find_sheol() or nil end,
+    floor = function() return SG.floor end,
+    set_floor = function(n) SG.set_floor(n) end,
+    agon = function() return AG end,
+    agon_name = function() return SG.KING_NAME[AG.type or ''] or 'Agon Halo' end,
+}
+SG.pop.init(SG.ctx); SG.map.init(SG.ctx)
+-- floor: back to 1 on entering, and a change whenever you're moved a long way at once
+-- (a conflux or translocator), unless your position already says which floor it is.
+SG.fx, SG.fy, SG.fcheck = nil, nil, 0
+windower.register_event('prerender', function()
+    local now = os.clock()
+    SG.map.step(now)
+    SG.pop.animate(now)
+    if now - SG.fcheck < 0.5 then return end
+    SG.fcheck = now
+    if not active then SG.map.leave(); SG.map.save_spots(); return end
+    local me = windower.ffxi.get_mob_by_target('me')
+    if not me then return end
+    if data.map_open and not SG.map.is_open() and find_sheol() then SG.map.open() end   -- left open last time
+    -- where you stand says which floor this is; if it can't, a long jump counts as the next one
+    local L = find_sheol()
+    SG.map.watch(L, me, now)
+    local f = L and SG.map.floor_at(L, me.x, me.y)
+    if f then SG.set_floor(f)
+    elseif L and SG.fx and ((me.x - SG.fx) ^ 2 + (me.y - SG.fy) ^ 2) > 60 * 60 then SG.set_floor(SG.floor + 1) end
+    SG.fx, SG.fy = me.x, me.y
+end)
+windower.register_event('keyboard', function(dik, down, flags, blocked)
+    if dik == 1 and down and not blocked and not SG.pop.auto_esc then        -- Esc: close the map / pop box it's aimed at
+        if SG.map.escape() then return true end
+        if SG.pop.escape() then return true end
+    end
+end)
+SG.boxes = function(type, x, y, delta, blocked)
+    if type == 1 or type == 2 then SG.pop.click_under(type, x, y, blocked) end
+    if blocked then return end
+    if SG.map.mouse(type, x, y, delta, ctrl_down) then return true end
+    if SG.pop.mouse(type, x, y, delta, ctrl_down) then return true end
+end
+windower.register_event('mouse', require('ontop').wrap(function(t, x, y, delta, blocked)
+    if title then title:draggable(x ~= -9999) end       -- (-9999: another addon's window is over the bar, so it can't be grabbed)
+    local took = false
+    for _, fn in ipairs({SG.wheel, SG.boxes}) do
+        if fn(t, x, y, delta, blocked or took) then took = true end
+    end
+    if took then return true end
+end, {   -- ontop.lua: clicks stay with the window in use, not whatever is under it
+    windows = function()                                  -- the map gets its clicks first, then the pop box
+        local r = {}
+        local m, p = SG.map.rect(), SG.pop.rect()
+        if m then r[#r + 1] = m end
+        if p then r[#r + 1] = p end
+        return r
+    end,
+    panel = function(x, y)
+        local g = panel_geo
+        return g and bg:visible() and x >= g.x and y >= g.y and x <= g.x + g.w and y <= g.y + g.h
+    end,
+    busy = function() return SG.map.busy() or SG.pop.busy() end,
+}))
+
+windower.register_event('addon command', function(cmd, ...)
+    if require('updatecheck').command(cmd, ...) then return end
+    local arg = select('#', ...) > 0 and table.concat({...}, ' ') or nil
     cmd = (cmd or ''):lower()
     if not load_char() then return msg('Not logged in.') end
     if cmd == 'reset' then
         data.run, data.run_started = 0, os.time(); save(); render(); msg('Run count reset.')
+    elseif cmd == 'main' then
+        local to = not (arg and arg:lower() == 'off') and char_name or nil
+        windower.send_ipc_message('segments main ' .. (to or '-'))
+        SG.set_main(to, true)
+        msg(to and (to .. ' is the one you play: your other windows only tally their segments and gil. (//seg main off: all show everything.)')
+            or 'Every window shows everything again.')
+    elseif cmd == 'tally' then
+        SG.everyone()
     elseif cmd == 'show' then
         forced = true; render(); msg('Box shown - drag it where you like, //seg hide when done.')
     elseif cmd == 'hide' then
         forced = false; save(); render()
     elseif cmd == 'size' and tonumber(arg) then
-        data.size = math.max(8, math.min(24, math.floor(tonumber(arg)))); save(); render()
+        data.size = math.max(5, math.min(24, math.floor(tonumber(arg)))); save(); render()
         msg('Panel size ' .. data.size .. ' (or hold Ctrl and scroll the wheel over the panel).')
     elseif cmd == 'icon' and tonumber(arg) then
         data.icon = math.floor(tonumber(arg)); pic_ok = false; save(); render()
@@ -1255,6 +1936,63 @@ windower.register_event('addon command', function(cmd, arg)
         local file = cmd == 'parade' and 'images/parade/moogle_00.png' or 'images/halo.png'
         msg(cmd .. ' ' .. (data[cmd] and 'on' or 'off') ..
             ((data[cmd] and not windower.file_exists(windower.addon_path .. file)) and (' - waiting for ' .. file) or ''))
+    elseif cmd == 'pop' then
+        if arg == 'demo' then SG.pop.demo() else SG.pop.command(arg) end
+    elseif cmd == 'map' then
+        if arg == 'demo' then SG.map.open(true)
+        elseif arg == 'off' or arg == 'close' then SG.map.close()
+        elseif arg == 'on' then SG.map.open()
+        elseif arg == 'spots' then
+            data.map_spots = data.map_spots == false
+            save()
+            local h, c = SG.map.count_spots()
+            msg(('Faint spots on the map %s (%d halo and %d chest spots recorded so far).'):format(data.map_spots and 'on' or 'off', h, c))
+        else SG.map.toggle() end
+    elseif cmd == 'floor' and tonumber(arg) then
+        SG.ctx.set_floor(math.floor(tonumber(arg))); msg('Floor set to ' .. SG.floor .. '.')
+    elseif cmd == 'mastery' or cmd == 'mm' then
+        local L, n = (arg or ''):upper():match('^([ABC])%s+(%d+)$')
+        if L then
+            data.mm = data.mm or {}; data.mm[L] = tonumber(n); save(); render()
+            msg(('Moogle Mastery for Sheol %s set to %d.'):format(L, data.mm[L]))
+        else
+            local m = data.mm or {}
+            msg(('Moogle Mastery - A: %s  B: %s  C: %s   (//seg mastery <A|B|C> <n> to set)'):format(
+                m.A or '?', m.B or '?', m.C or '?'))
+        end
+    elseif cmd == 'agon' and arg and arg:lower() == 'why' then
+        local parts_ = {}
+        for typ, c in pairs(AG.counts or {}) do parts_[#parts_ + 1] = typ .. ' x' .. c end
+        msg(('Agon: state %s, type %s, halo %s, Agons near %d (%s), unknown model %s'):format(
+            AG.state, tostring(AG.type), AG.halo_id and 'seen' or 'not seen', AG.near or 0,
+            #parts_ > 0 and table.concat(parts_, ', ') or 'none known', tostring(AG.unknown)))
+    elseif cmd == 'agon' and arg and arg:lower():match('^is ') then
+        local typ = arg:lower():match('^is%s+(%a+)')
+        local t = windower.ffxi.get_mob_by_target('t')
+        -- the monster it asked about, or the Agon you're targeting - never the halo or some other monster
+        local mdl = t and t.name and SG.is_agon(t.name:lower()) and SG.mob_model(t) or AG.unknown or AG.told
+        local ok = false
+        for _, v in ipairs(AGON_TYPES) do if v == typ then ok = true end end
+        if not ok then
+            msg('Types: ' .. table.concat(AGON_TYPES, ', '))
+        elseif not mdl then
+            msg('Nothing to name: every Agon seen so far is already known.')
+        elseif SG.beast_type(mdl) then
+            msg(('Model %d is already known: %s.'):format(mdl, (SG.beast_type(mdl))))
+        else
+            SG.AGON_MODELS[mdl] = typ; SG.agon_models_save(); AG.type = nil
+            msg(('Got it - model %d is a %s.'):format(mdl, typ))
+        end
+    elseif cmd == 'agon' then
+        if arg == 'demo' then
+            forced = true; data.agon = true; render()
+            msg('Agon corner demo: a ' .. agon_demo() .. ' (//seg hide when done).')
+        else
+            if arg == 'on' then data.agon = true elseif arg == 'off' then data.agon = false else data.agon = (data.agon == false) end
+            save(); render()
+            msg('Agon corner ' .. (data.agon and 'on' or 'off') ..
+                ((data.agon and not windower.file_exists(AGON_DIR .. 'orc_idle_00.png')) and ' - missing pictures in images/agon/' or '') .. '.')
+        end
     elseif cmd == 'rabao' then
         if arg == 'on' then data.rabao = true elseif arg == 'off' then data.rabao = false else data.rabao = (data.rabao == false) end
         save()
@@ -1277,6 +2015,6 @@ windower.register_event('addon command', function(cmd, arg)
     else
         msg(('this run +%s | owned %s | last run +%s | best +%s'):format(
             commas(data.run), commas(owned_now()), commas(data.last_run), commas(data.best)))
-        msg('commands: reset, show, hide, size <n>, mog on|off, parade on|off, halo on|off, rabao on|off, bomb, icon <item id>, debug')
+        msg('commands: main [off], tally, reset, show, hide, size <n>, mog on|off, parade on|off, halo on|off, agon on|off|demo, agon is <type>, pop [name|demo|reset], map [demo|spots], floor <n>, mastery <A|B|C> <n>, rabao on|off, bomb, icon <item id>, debug')
     end
 end)
