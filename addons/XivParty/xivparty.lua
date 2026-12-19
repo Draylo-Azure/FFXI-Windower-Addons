@@ -28,7 +28,7 @@
 
 _addon.name = 'XivParty'
 _addon.author = 'Tylas'
-_addon.version = '2.1.0-draylo.2.1' -- XivParty 2.1.0 by Tylas, with Draylo's changes
+_addon.version = '2.1.0-draylo.2.2' -- XivParty 2.1.0 by Tylas, with Draylo's changes
 _addon.commands = {'xp', 'xivparty'}
 require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
 

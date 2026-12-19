@@ -128,7 +128,8 @@ end
 function bufftimers.format(left)
 	left = math.ceil(left)
 	if left >= 3600 then return math.floor(left / 3600) .. 'h' end
-	if left >= 60 then return math.min(59, math.ceil(left / 60)) .. 'm' end   -- one picture per text in assets/timers
+	-- whole minutes left, rounded DOWN like the game does (4:59 shows 4m, not 5m; rounding up made every timer read a minute long)
+	if left >= 60 then return math.min(59, math.floor(left / 60)) .. 'm' end   -- one picture per text in assets/timers
 	return tostring(left)
 end
 

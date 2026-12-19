@@ -55,4 +55,5 @@
 1.9.1 | Tells you in chat when a newer version is out and what changed. //wyv updates off turns that off.
 
 [XivParty]
+2.1.0-draylo.2.2 | Buff timers now match the game: minutes are rounded down, so a buff with 4:59 left shows 4m instead of 5m (they read a minute long before). Thanks to the player who spotted it.
 2.1.0-draylo.2.1 | Sharper trust pictures, in full color from the front. Tells you in chat when a newer version is out and what changed. //xp updates off turns that off.
