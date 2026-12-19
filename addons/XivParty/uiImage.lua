@@ -125,6 +125,7 @@ local function setPath(image, path)
 	elseif not private[image].initShown then
 		image:hide(const.visInit)
 		private[image].initFrames = 2 -- delay showing for 2 frames
+		image.atRest = false
 	end
 end
 
@@ -166,6 +167,8 @@ function uiImage:update()
 			private[self].initShown = true
 		end
 		private[self].initFrames = private[self].initFrames - 1
+	else
+		self.atRest = true -- nothing to do each frame: the parent can skip it (see uiContainer:update)
 	end
 end
 

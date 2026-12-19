@@ -321,10 +321,23 @@ function uiPartyList:updateSoloTarget(adjustY)
 	if not show then self.soloSig = nil return end
 
 	local boxRight = SOLID_RIGHT + (uiPartyList.extraRight or 0)
+	-- how wide a text came out (known once it has been drawn), in the list's own units
+	local function widthOf(t, guess)
+		if t and t.wrappedText then
+			local w = t.wrappedText:extents()
+			local sx = self.absoluteScale and self.absoluteScale.x or 1
+			if w and w > 0 and sx > 0 then return math.floor(w / sx + 0.5) end
+		end
+		return guess
+	end
+	local nameW = widthOf(self.soloName, 0)
 	local x0, right, y, barY, barH
 	if self.tabFill then
-		-- party: the tab sits on top of the box's border, at its right end
-		local TW, TH = uiPartyList.TAB_W, uiPartyList.TAB_H
+		-- party: the tab sits on top of the box's border, at its right end. A long name widens it to the left,
+		-- up to the box's own width, so the name, its ID and the HP % all fit
+		local TH = uiPartyList.TAB_H
+		local need = 36 + nameW + 6 + widthOf(self.soloId, 26) + 12 + widthOf(self.soloHpp, 34) + 8
+		local TW = math.max(uiPartyList.TAB_W, math.min(need, boxRight - SOLID_LEFT))
 		local tabX, tabY = boxRight - TW, self.solidTopNow - TH
 		x0, right, y = tabX + 36, boxRight - 8, tabY + 2
 		barY, barH = tabY + TH - 7, 4
@@ -339,13 +352,7 @@ function uiPartyList:updateSoloTarget(adjustY)
 
 	local dist = mob.distance and math.sqrt(mob.distance) or 0
 	local distText = ('%.1f'):format(dist)
-	-- where the name ends, so the ID can follow it (the width is known once the name has been drawn)
-	local nameW = 0
-	if self.soloName.wrappedText then
-		local w = self.soloName.wrappedText:extents()
-		local sx = self.absoluteScale and self.absoluteScale.x or 1
-		if w and sx > 0 then nameW = math.floor(w / sx + 0.5) end
-	end
+	-- (where the name ends, so the ID can follow it: measured above)
 	local sig = table.concat({ tostring(mob.id), tostring(mob.name), hpp, tostring(mob.claim_id), tostring(mob.spawn_type), x0, right, y, distText, nameW, tostring(Settings.solidTheme) }, ',')
 	if sig == self.soloSig then return end
 	self.soloSig = sig

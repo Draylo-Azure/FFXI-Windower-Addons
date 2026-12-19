@@ -77,9 +77,13 @@ function classes.class(baseclass)
 	classdef.class = classdef
 
 	-- Looks up a key 'k' by traversing up the inheritance tree until a match is found.
-	local function lookup(t, k, rootInstance, fromSuper)
+	-- known: the functions already found for this instance (added by Draylo). Every call used to wrap the function anew, some ten
+	-- thousand times a second, and all of that had to be cleaned out of memory again.
+	local function lookup(t, k, rootInstance, fromSuper, known)
 		-- Quick value lookup, usually anything that is not a function will be set on the root instance.
 		local val = rawget(rootInstance, k)
+		if val ~= nil then return val end
+		val = known[k]
 		if val ~= nil then return val end
 
 		-- When calling via the 'super' reference, we start traversing from that superclass.
@@ -96,9 +100,11 @@ function classes.class(baseclass)
 				if type(val) == 'function' and val ~= classes.Object.instanceOf then
 					-- Instead of returning the found function (which would be run with the original instance as self),
 					-- we pack it in another function which calls it with the 'current' level of the inheritance tree.
-					return function(tt, ...)
+					local found = function(tt, ...)
 						return val(current, ...)
 					end
+					known[k] = found
+					return found
 				else -- When calling instanceOf (which requires the root instance to work) or anything that's not function.
 					return val
 				end
@@ -122,8 +128,9 @@ function classes.class(baseclass)
 			super = { __base = baseclass.alloc(rootInstance) }
 		}
 
-		setmetatable(instance.super, {__index = function(t, k) return lookup(t, k, rootInstance, true) end, __newindex = rootInstance})
-		setmetatable(instance, {__index = function(t, k) return lookup(t, k, rootInstance, false) end, __newindex = rootInstance})
+		local known, knownSuper = {}, {}
+		setmetatable(instance.super, {__index = function(t, k) return lookup(t, k, rootInstance, true, knownSuper) end, __newindex = rootInstance})
+		setmetatable(instance, {__index = function(t, k) return lookup(t, k, rootInstance, false, known) end, __newindex = rootInstance})
 
 		return instance
 	end
@@ -142,8 +149,9 @@ function classes.class(baseclass)
 
 		-- Accesses/reads (__index) get redirected to a lookup function which will traverse up the inheritance tree.
 		-- Assignment/writes (__newindex) get directed to the root instance itself.
-		setmetatable(instance.super, { __index = function(t, k) return lookup(t, k, instance, true) end })
-		setmetatable(instance, {__index = function(t, k) return lookup(t, k, instance, false) end})
+		local known, knownSuper = {}, {}
+		setmetatable(instance.super, { __index = function(t, k) return lookup(t, k, instance, true, knownSuper) end })
+		setmetatable(instance, {__index = function(t, k) return lookup(t, k, instance, false, known) end})
 
 		-- Finally, init the object, it is up to the programmer to choose to call the super init method.
 		instance:init(...)

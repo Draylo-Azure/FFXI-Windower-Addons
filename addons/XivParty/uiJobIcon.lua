@@ -147,14 +147,20 @@ function uiJobIcon:update()
 			tshown = 1
 		end
 	end
-	for i = 1, trustfigures.FRAMES do self.tf[i]:visible(i == tshown, const.visFeature) end
+	if tshown ~= self.tfShown then
+		self.tfShown = tshown
+		for i = 1, trustfigures.FRAMES do self.tf[i]:visible(i == tshown, const.visFeature) end
+	end
 	-- show one moogle frame; each party member starts at a different frame so they don't bob in step
 	local shown = 0
 	if visibility and mog then
 		local offset = self.player.name and (#self.player.name * 5) or 0
 		shown = (math.floor(os.clock() * MOG_FPS) + offset) % MOG_FRAMES + 1
 	end
-	for i = 1, MOG_FRAMES do self.mog[i]:visible(i == shown, const.visFeature) end
+	if shown ~= self.mogShown then
+		self.mogShown = shown
+		for i = 1, MOG_FRAMES do self.mog[i]:visible(i == shown, const.visFeature) end
+	end
 	self.jobFrame:visible(visibility, const.visFeature)
 
 	self.super:update()

@@ -151,6 +151,9 @@ end
 
 function uiText:update(text)
     if not self.isEnabled then return end
+    -- the parent calls this on every child each frame, without a text: that isn't a change. (It used to count as one, so every
+    -- text on the list was written again on every update.)
+    if text == nil then return end
 
 	if private[self].text ~= text then
 		private[self].text = text

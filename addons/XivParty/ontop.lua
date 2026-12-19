@@ -171,7 +171,13 @@ function T.under(n)
     if T.right[n] then x = x - w end
     for _, c in ipairs(T.over) do
         if x < c.x2 and x + w > c.x1 and y < c.y2 and y + h > c.y1
-            and not (S.at >= c.at and inside(T.mine, x + w / 2, y + h / 2)) then return true end
+            and not (S.at >= c.at and inside(T.mine, x + w / 2, y + h / 2)) then
+            -- a big background with only a corner under the other window stays: taking it away would leave the whole
+            -- window see-through (AddonManager under MiniMap's small map). The other window is drawn over it anyway.
+            local ow = math.min(x + w, c.x2) - math.max(x, c.x1)
+            local oh = math.min(y + h, c.y2) - math.max(y, c.y1)
+            if w * h <= 4 * ow * oh or w * h < 20000 then return true end
+        end
     end
     return false
 end
@@ -198,6 +204,7 @@ function T.list(now, bye)
         end
     end
     if f then f:close() end
+    T.seen = over                                -- everyone else's open windows (for M.behind)
     T.over = S.above and {} or over
     if key ~= T.said or #us > 0 and now - T.said_t > 2 then
         T.said, T.said_t = key, now
@@ -219,6 +226,14 @@ function T.learn()                               -- texts made (with Windower's 
     for _, t in ipairs(windower.text.saved_texts or {}) do pcall(function() if t:visible() then t:visible(true) end end) end
 end
 
+-- is another addon's window, opened or clicked after ours, over this one of ours?
+function M.behind(r)
+    for _, c in ipairs(T.seen or {}) do
+        if c.at > S.at and r.x < c.x2 and r.x + r.w > c.x1 and r.y < c.y2 and r.y + r.h > c.y1 then return true end
+    end
+    return false
+end
+
 function M.wrap(handler, opts)
     o = opts
     if T.ok then T.learn() end
@@ -238,8 +253,9 @@ function M.wrap(handler, opts)
         S.away = false
         if click then
             if not over then S.focus = false
-            elseif not S.focus and not blocked then
+            elseif (not S.focus or M.behind(over)) and not blocked then      -- (also: focused, but another window came up over ours since)
                 M.focus(); claim(over)
+                if T.ok then T.check(os.clock()) end         -- our words come back at once
                 if o.raise then pcall(o.raise) end
                 raised()
             end

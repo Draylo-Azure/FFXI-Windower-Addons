@@ -142,7 +142,7 @@ function uiContainer:update()
     self.super:update()
 
     for child in self.children:it() do
-        child:update()
+        if rawget(child, 'atRest') ~= true then child:update() end -- (a picture that is simply there needs nothing)
     end
 end
 

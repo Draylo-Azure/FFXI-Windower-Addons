@@ -87,7 +87,13 @@ function uiRange:updateNumeric()
 
 	if Settings.rangeNumeric and not self.player.isMainPlayer and not self.player.isOutsideZone then
 		if self.player.distance then
-			distanceString = string.format("%.2f", self.player.distance)
+			-- five times a second is plenty to read, and drawing a new text costs something
+			local now = os.clock()
+			if self.distanceOf ~= self.player or now - self.distanceAt >= 0.2 then
+				self.distanceOf, self.distanceAt = self.player, now
+				self.distanceText = string.format("%.2f", self.player.distance)
+			end
+			distanceString = self.distanceText
 		else
 			distanceString = '?'
 		end

@@ -153,7 +153,12 @@ function player:update(member, target, subtarget)
 	self.isMainPlayer = self.name == mainPlayer.name
 
 	if self.isMainPlayer then -- set buffs and job info for main player
-		self:updateBuffs(mainPlayer.buffs)
+		-- sorted again only when they changed
+		local sig = mainPlayer.buffs and table.concat(mainPlayer.buffs, ',') or ''
+		if sig ~= self.buffSig or not self.filteredBuffs then
+			self.buffSig = sig
+			self:updateBuffs(mainPlayer.buffs)
+		end
 		self.job = res.jobs[mainPlayer.main_job_id].ens
 		self.jobLvl = mainPlayer.main_job_level
 
