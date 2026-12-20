@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.64.2'   -- 1.62.0: hidden spare texts made at load, so the menu and the bag window don't flash the screen the first time they open
+_addon.version = '1.64.3'   -- 1.62.0: hidden spare texts made at load, so the menu and the bag window don't flash the screen the first time they open
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
@@ -3880,9 +3880,9 @@ local pv = {};
     end
     local function title_case(t)                        -- Each Word Capitalised (not "x12", colour codes or numbers)
         if type(t) ~= 'string' then return t end
-        t = t:gsub('^(%l)(%w*)', function(a, b) if a == 'x' and b:match('^%d') then return a .. b end return a:upper() .. b end)
+        t = t:gsub('^(%l)(%w*)', function(a, b) if a == 'x' and (b == '' or b:match('^%d')) then return a .. b end return a:upper() .. b end)
         return (t:gsub('([%s%(%[\"/])(%l)(%w*)', function(sep, a, b)
-            if a == 'x' and b:match('^%d') then return sep .. a .. b end
+            if a == 'x' and (b == '' or b:match('^%d')) then return sep .. a .. b end
             return sep .. a:upper() .. b
         end))
     end
@@ -4482,7 +4482,10 @@ local pv = {};
         end
         if (r.stack or 1) > 1 then extra[#extra + 1] = ('Stack %d'):format(r.stack) end
         local sp = sell_price(it.id)
-        if sp then extra[#extra + 1] = ('NPC ~%sg each'):format(comma(sp)) elseif has_flag(it.id, 'No NPC Sale') then extra[#extra + 1] = 'no NPC sale' end
+        if sp then
+            local n = it.count or 1                     -- a stack: what all of it would fetch
+            extra[#extra + 1] = ('NPC ~%sg each'):format(comma(sp)) .. (n > 1 and ('  (%d x %s = ' .. '\\cr' .. cs(GREEN) .. '~%sg' .. '\\cr' .. cs(GREY) .. ')'):format(n, comma(sp), comma(sp * n)) or '')
+        elseif has_flag(it.id, 'No NPC Sale') then extra[#extra + 1] = 'no NPC sale' end
         if #extra > 0 then lines[#lines + 1] = cs(GREY) .. table.concat(extra, '   ') .. '\\cr' end
         if type(r.slots) == 'table' and next(r.slots) and BAG_ID[ibag(it)] then   -- gear: its augments, asked from the owner once
             local key = w.target .. ':' .. ibag(it) .. ':' .. it.slot .. ':' .. it.id
@@ -6200,7 +6203,7 @@ local pv = {};
                 save(); set_status(true, name .. (wl and ' is no longer watched.' or ' is watched: opening coffers stops when one comes out.'))
             end}
         end
-        if sp then table.insert(pop.entries, 2, {text = ('NPC: ~%sg each'):format(comma(sp)), note = true}) end   -- what a shop pays
+        if sp then table.insert(pop.entries, 2, {text = ('NPC: ~%sg each'):format(comma(sp)) .. ((it.count or 1) > 1 and ('  (%d x %s = ~%sg)'):format(it.count, comma(sp), comma(sp * it.count)) or ''), note = true}) end   -- what a shop pays
         if w.bag ~= 'recycle' and w.view == 'bag' then  -- up top, under Protect: this character gathers it into one bag
             for i, en in ipairs(pop.entries) do
                 if en.text == 'Protect (never drop)' or en.text == 'Unprotect' then

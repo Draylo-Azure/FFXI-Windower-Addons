@@ -30,6 +30,7 @@
 1.8.1 | Tells you in chat when a newer version is out and what changed. //hoxne updates off turns that off.
 
 [InvSpacePlus]
+1.64.3 | Hovering a stack shows what the whole stack sells to an NPC for, next to the price each (12 x 2 = 24g). The same total is on the right-click list.
 1.64.2 | Open coffers, pouches and cases in one go: all, some, with selling to an NPC, or on every character, with a summary of what came out. New Sell List, marks on every character with Toss All Marked, and capitalised menus.
 1.59.3 | If the old InvSpace is still in your addons folder, it asks once: //isp retire unloads it and renames its folder to InvSpaceOLD so it cannot be loaded by mistake. //isp retire undo puts it back.
 1.59.2 | Tells you in chat when a newer version is out and what changed. //isp updates off turns that off.
