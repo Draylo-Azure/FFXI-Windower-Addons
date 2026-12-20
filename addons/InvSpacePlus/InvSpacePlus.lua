@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.64.3'   -- 1.62.0: hidden spare texts made at load, so the menu and the bag window don't flash the screen the first time they open
+_addon.version = '1.64.5'   -- 1.62.0: hidden spare texts made at load, so the menu and the bag window don't flash the screen the first time they open
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
@@ -5732,10 +5732,10 @@ local pv = {};
                     job.why = (p and p.status == 1) and 'in a fight' or 'not standing idle'
                     break
                 end
-                if free0() < 1 then                     -- full: make room with the lists, then go on
-                    local before = free0()
-                    if oflag('room') then toss_junk(); sell_now(job.sell_all) end
-                    if free0() <= before then job.why = 'the inventory is full'; break end
+                if free0() < 3 then                     -- (nearly) full: make room with the lists, then go on
+                    local before = free0()            -- (a coffer with two things in it needs two spaces)
+                    if oflag('room') or job.sell_all then toss_junk(); sell_now(job.sell_all) end
+                    if free0() < 1 or (free0() <= before and free0() < 2) then job.why = 'the inventory is full'; break end
                 end
                 local have0 = inv_counts()[id] or 0
                 if have0 == 0 then                      -- the inventory ran out: more from the other bags
@@ -5756,7 +5756,7 @@ local pv = {};
                     tell('now', ('Opening %s (%d of %d)'):format(item_name(id), job.opened + 1, n))
                     windower.send_command(('input /item "%s" <me>'):format(en))
                     if owait(job, function() return (inv_counts()[id] or 0) < have0 end, wait_use) then
-                        fails = 0
+                        fails, job.roomed = 0, nil
                         job.opened = job.opened + 1
                         opause(job, 1.2)                -- what's inside arrives
                         local after = inv_counts()
@@ -5781,11 +5781,16 @@ local pv = {};
                         tell('ok', id)
                         if stop_for then job.why = (listed(st.open_watch, stop_for) and 'on the watch list: ' or 'something Rare came out: ') .. item_name(stop_for); break end
                         toss_junk()
-                        if free0() <= 3 then sell_now(false) end     -- sell-list things go before the room runs out
+                        if free0() <= 3 then sell_now(job.sell_all) end   -- sold before the room runs out (Open And Sell: all that came out)
                         opause(job, 0.8)
                     else
-                        fails = fails + 1
-                        if fails >= 2 then job.why = 'it wouldn\'t open'; break end
+                        if free0() < 3 and not job.roomed then   -- likely no room for what's inside: make room, try again
+                            job.roomed = true
+                            toss_junk(); sell_now(job.sell_all)
+                        else
+                            fails = fails + 1
+                            if fails >= 2 then job.why = free0() < 3 and 'the inventory is full' or 'it wouldn\'t open'; break end
+                        end
                         opause(job, 2)
                     end
                 end
@@ -6330,6 +6335,22 @@ local pv = {};
             kept > 0 and (' (%d can\'t be dropped and stay marked)'):format(kept) or '')) end
         pv.decorate()
     end
+    -- the marked items go on the sell list (sold to a shop NPC as they come out of coffers); protected ones are
+    -- left off, like the junk list
+    function pv.marked_to_sell()
+        local added, prot, seen = 0, 0, {}
+        st.sell = st.sell or {}
+        for _, e in pairs(marks() or {}) do
+            if not seen[e.id] then
+                seen[e.id] = true
+                if listed(st.protect, e.id) then prot = prot + 1
+                elseif not listed(st.sell, e.id) then st.sell[#st.sell + 1] = e.id; added = added + 1 end
+            end
+        end
+        save()
+        set_status(true, ('%d added to the sell list%s.'):format(added, prot > 0 and (' (%d protected, left off)'):format(prot) or ''))
+        pv.decorate()
+    end
     -- the marked items, every one not on the protect list, go on the junk list (1.60)
     function pv.marked_to_junk()
         local added, prot, seen = 0, 0, {}
@@ -6457,6 +6478,7 @@ local pv = {};
                 return {text = cs(RED) .. ('Toss all marked on every character (%d on %d)'):format(total, others + 1) .. '\\cr', act = function() pv.drop_everywhere() end, detail = detail}
             end)(),
             {text = ('Add %d to the junk list'):format(n), act = function() pv.marked_to_junk() end},
+            {text = ('Add %d to the sell list'):format(n), act = function() pv.marked_to_sell() end},
             {text = 'Gather them all into one bag...', act = function()
                 local ids, seen = {}, {}
                 for _, m in pairs(w.marked or {}) do if not seen[m.id] then seen[m.id] = true; ids[#ids + 1] = m.id end end
