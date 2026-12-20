@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.59.3'
+_addon.version = '1.64.2'   -- 1.62.0: hidden spare texts made at load, so the menu and the bag window don't flash the screen the first time they open
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
@@ -57,6 +57,21 @@ require('retire').setup({'InvSpace'})          -- offers to rename the old addon
 require('luau')
 local images = require('images')
 local texts = require('texts')
+-- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
+-- So 320 hidden spare texts are made when the addon loads, and every text made later lets one spare go first:
+-- the number of texts alive is reached at load (when a reload flashes anyway), not the first time a window opens.
+do
+    local real_new, spare = texts.new, {}
+    for i = 1, 320 do
+        local o = real_new('', {pos = {x = -6000, y = -6000}, text = {size = 1, alpha = 0}, bg = {visible = false, alpha = 0}, flags = {draggable = false}})
+        o:hide(); spare[i] = o
+    end
+    texts = setmetatable({new = function(...)
+        local o = table.remove(spare)
+        if o then o:destroy() end
+        return real_new(...)
+    end, spare_left = function() return #spare end}, {__index = texts})
+end
 local packets = require('packets')
 
 local PATH = windower.addon_path
@@ -218,6 +233,9 @@ local defaults = {
     menu = {x = -1, y = -1, scale = 1},     -- where the right-click menu was left (-1 = beside the panel) and its size
     peerwin = {x = -1, y = -1, scale = 1},  -- the window showing another character's bag: where it was left, its size
     junk = {},                  -- item ids "Toss junk" drops
+    sell = {},                  -- item ids sold to a shop NPC as they come out of coffers (the Sell list)
+    open_watch = {},            -- item ids that stop opening when they come out
+    open_auto = {},             -- item ids opened by themselves when they arrive (with that option on)
     protect = {},               -- item ids never dropped from the bag window
     alert = {mode = 'both', bags = 'inventory', at = 'full'},   -- mode off|chat|sound|both, bags inventory|carried|all, at full|warn
     bags = {inventory = true},
@@ -320,7 +338,7 @@ local function from_file(t)
             end
         end
     end
-    for _, k in ipairs({'junk', 'protect'}) do                  -- item id lists
+    for _, k in ipairs({'junk', 'protect', 'sell', 'open_watch', 'open_auto'}) do   -- item id lists
         s[k] = {}
         if type(t[k]) == 'table' then for _, id in ipairs(t[k]) do if tonumber(id) then s[k][#s[k] + 1] = tonumber(id) end end end
     end
@@ -2056,6 +2074,7 @@ local pv = {};
         for i, v in ipairs(list or {}) do if v == id then return i end end
         return nil
     end
+    LIST_WORD = {junk = 'junk', protect = 'protect', sell = 'sell'}
     local function send(to, m)                      -- to another window, or straight back to this one
         if to == me or to == me .. '#2' then pv.ipc(m) else windower.send_ipc_message(m) end   -- (me#2: its second bag window)
     end
@@ -2627,10 +2646,10 @@ local pv = {};
     -- file), and each window saves the copy in its own settings. The newest copy wins, so a character
     -- that logs in later asks the others and takes theirs if it's newer.
     local share = {sig = nil, got = {}}
-    local function lists_sig() return table.concat(st.junk or {}, ',') .. '|' .. table.concat(st.protect or {}, ',') end
+    local function lists_sig() return table.concat(st.junk or {}, ',') .. '|' .. table.concat(st.protect or {}, ',') .. '|' .. table.concat(st.sell or {}, ',') end
     local function share_send(stamp)
         if not stamp then st.lists_stamp = os.time(); save(); stamp = st.lists_stamp end
-        for _, which in ipairs({'junk', 'protect'}) do
+        for _, which in ipairs({'junk', 'protect', 'sell'}) do
             local ids = st[which] or {}
             local parts = math.max(1, math.ceil(#ids / 60))
             for p2 = 1, parts do
@@ -2666,7 +2685,7 @@ local pv = {};
         local lfrom, stamp, which, p2, parts, ids = m:match('^isp ls (%S+) (%d+) (%a+) (%d+) (%d+) (%S+)$')
         if lfrom then
             stamp, p2, parts = tonumber(stamp), tonumber(p2), tonumber(parts)
-            if lfrom == me or not st.share_lists or (which ~= 'junk' and which ~= 'protect') then return true end
+            if lfrom == me or not st.share_lists or (which ~= 'junk' and which ~= 'protect' and which ~= 'sell') then return true end
             if stamp < (st.lists_stamp or 0) then return true end      -- older than ours
             local key = lfrom .. stamp .. which
             local g = share.got[key] or {n = 0, parts = {}}
@@ -3013,7 +3032,7 @@ local pv = {};
         local nb = 0; for _ in pairs(bags) do nb = nb + 1 end
         return n, nb
     end
-    local LIST_LABEL = {junk = 'Junk list', protect = 'Protected'}
+    local LIST_LABEL = {junk = 'Junk list', protect = 'Protected', sell = 'Sell list (sold as it comes out of coffers)'}
     local function plain(str) return (str:gsub('\\cs%b()', ''):gsub('\\cr', '')) end
     local function row_text(r)                          -- a marked row shows by its red bar (and the status line)
         if r.it.add and w.view == 'slips' then
@@ -3037,7 +3056,7 @@ local pv = {};
         end
         if r.it.toggle == 'share_lists' then
             return cs(st.share_lists and GREEN or GREY) .. (st.share_lists and '[x]' or '[ ]') .. '\\cr'
-                .. ' Same junk and protect lists on all my characters'
+                .. ' Same junk, sell and protect lists on all my characters'
         end
         if r.it.toggle == 'autotoss' then
             return cs(st.autotoss and GREEN or GREY) .. (st.autotoss and '[x]' or '[ ]') .. '\\cr' .. ' Auto-toss junk when it arrives'
@@ -3089,10 +3108,10 @@ local pv = {};
 
     local function list_rows(which)
         local rows = {{slot = 0, id = 0, count = 1, status = 0, add = true}}
-        if (which == 'junk' or which == 'protect') and w.input then          -- suggestions while typing
+        if (which == 'junk' or which == 'protect' or which == 'sell') and w.input then   -- suggestions while typing
             for i, id in ipairs(suggest(w.input)) do rows[#rows + 1] = {slot = -i, id = id, count = 1, status = 0, sugg = true} end
         end
-        if which == 'junk' or which == 'protect' then                       -- share the lists with every character
+        if which == 'junk' or which == 'protect' or which == 'sell' then    -- share the lists with every character
             rows[#rows + 1] = {slot = -22, id = 0, count = 1, status = 0, toggle = 'share_lists'}
         end
         if which == 'junk' then                                              -- the auto-toss switches
@@ -3203,6 +3222,7 @@ local pv = {};
         for _, r in ipairs(retired) do r.frames = math.min(r.frames, 1) end   -- the old one goes next frame
     end
     local function destroy_P()
+        if P and P.side then for _, o in ipairs(P.side) do o:destroy() end end
         if P then for _, o in ipairs(P.all) do o:destroy() end end
         P = nil
     end
@@ -3448,8 +3468,8 @@ local pv = {};
         end
         -- the junk and protect lists, below Refresh
         local lw = math.floor(z.ms * 7)
-        local lx = ix + math.floor((iw - lw * 4 - p * 6) / 2)
-        for i, pair in ipairs({{U.ljunk, 'ljunk'}, {U.lprot, 'lprot'}, {U.lfind, 'lfind'}, {U.lslips, 'lslips'}}) do
+        local lx = ix + math.floor((iw - lw * 5 - p * 8) / 2)
+        for i, pair in ipairs({{U.ljunk, 'ljunk'}, {U.lsell, 'lsell'}, {U.lprot, 'lprot'}, {U.lfind, 'lfind'}, {U.lslips, 'lslips'}}) do
             local bx = lx + (i - 1) * (lw + p * 2)
             pair[1]:font(st.font); pair[1]:size(fs); place_text(pair[1], bx, fy + mh, mh, fs, lw); pair[1]:show()
             els[#els + 1] = {kind = pair[2], x = bx, y = fy + mh, w = lw, h = mh}
@@ -3550,6 +3570,7 @@ local pv = {};
             or (cs(#st.junk > 0 and TEAL or GREY) .. ('Toss junk (%d here%s, all %d bags)'):format(jn, jval > 0 and (', ~' .. comma(jval) .. 'g') or '', nb) .. '\\cr'))
         U.ljunk:text(cs(w.view == 'junk' and GOLD or TEAL) .. ('Junk list (%d)'):format(#st.junk) .. '\\cr')
         U.lprot:text(cs(w.view == 'protect' and GOLD or TEAL) .. ('Protected (%d)'):format(#st.protect) .. '\\cr')
+        U.lsell:text(cs(w.view == 'sell' and GOLD or TEAL) .. ('Sell List (%d)'):format(#(st.sell or {})) .. '\\cr')
         U.lfind:text(cs(w.view == 'find' and GOLD or TEAL) .. 'Find' .. '\\cr')
         U.lslips:text(cs(w.view == 'slips' and GOLD or TEAL) .. 'Slips' .. '\\cr')
         -- the dropped items so far (this character): "Dropped: [icon] Name x3  [icon] Name ...", newest on the
@@ -3721,7 +3742,7 @@ local pv = {};
         U.mdrop2 = k(label())                           -- the same two at the bottom right
         U.mmove2 = k(label())
         U.undo:text(cs(TEAL) .. '(Undo)' .. '\\cr')
-        U.ljunk, U.lprot, U.lfind, U.lslips = k(label()), k(label()), k(label()), k(label())
+        U.ljunk, U.lprot, U.lfind, U.lslips, U.lsell = k(label()), k(label()), k(label()), k(label()), k(label())
         U.sliphead = k(label())                          -- the Slips page: which slip, under the tabs
         -- the poof when an item is dropped: pictures, made last so they sit over the icons. Pictures are
         -- drawn under all text, so the list's background opens up around that line while it plays.
@@ -3756,7 +3777,7 @@ local pv = {};
     -- show the list it has now in the window's pieces (made first if the window isn't open yet)
     function pv.render()
         if not w.open then destroy_U(true); return end
-        local listing = w.view == 'junk' or w.view == 'protect' or w.view == 'find' or w.view == 'slips'
+        local listing = w.view == 'junk' or w.view == 'protect' or w.view == 'sell' or w.view == 'find' or w.view == 'slips'
         local items = listing and list_rows(w.view) or (w.items or {})
         if not listing and w.gone and not w.poof and not (w.fx and not w.fx.ended) then     -- the effect is over: the list closes up
             local kept = {}
@@ -3853,9 +3874,23 @@ local pv = {};
     end
 
     -- the small right-click list (bag chooser, or junk / protect for an item)
+    function pv.ui_sound(on)                            -- the junction sound to tick, the removal sound to untick
+        local f = windower.addon_path .. (on and '../AutoWS/sounds/click.wav' or '../AzureBook/sounds/remove.wav')
+        if windower.file_exists(f) then windower.play_sound(f) end
+    end
+    local function title_case(t)                        -- Each Word Capitalised (not "x12", colour codes or numbers)
+        if type(t) ~= 'string' then return t end
+        t = t:gsub('^(%l)(%w*)', function(a, b) if a == 'x' and b:match('^%d') then return a .. b end return a:upper() .. b end)
+        return (t:gsub('([%s%(%[\"/])(%l)(%w*)', function(sep, a, b)
+            if a == 'x' and b:match('^%d') then return sep .. a .. b end
+            return sep .. a:upper() .. b
+        end))
+    end
+    pv.title_case = title_case
     function pv.pop_build()
         destroy_P()
         if not pop then return end
+        for _, en in ipairs(pop.entries) do if en.text and not en.no_tc then en.text = title_case(en.text) end end
         local z = sizes()
         local mh, fs, p = z.mh, z.fs, z.p
         local ws = windower.get_windower_settings()
@@ -3892,11 +3927,80 @@ local pv = {};
         end
         pv.align_frames = 6
     end
+    -- beside the right-click list, while hovering a line that has one (Toss all marked on every character): each
+    -- character's name, and under it their items with icon, name and count (1.61)
+    local function side_clear()
+        if P and P.side then for _, o in ipairs(P.side) do o:destroy() end end
+        if P then P.side = nil end
+    end
+    local function side_build(en)
+        side_clear()
+        if not (P and pop and pop.geo and en and en.detail) then return end
+        local list = en.detail()
+        if #list == 0 then return end
+        local z = sizes()
+        local mh, fs, p = z.mh, z.fs, z.p
+        local ic = math.max(12, mh - 4)
+        local b = st.border
+        local ws = windower.get_windower_settings()
+        P.side = {}
+        local function k(o) P.side[#P.side + 1] = o; return o end
+        -- the lines: a header, then per character its name and its items
+        local lines, who_now = {{head = 'Will Be Tossed'}}, nil
+        local MAX = 30
+        local shown = 0
+        for _, e in ipairs(list) do
+            if shown >= MAX then break end
+            if e.who ~= who_now then
+                who_now = e.who
+                local c = 0
+                for _, e2 in ipairs(list) do if e2.who == e.who then c = c + 1 end end
+                lines[#lines + 1] = {who = shown_name(e.who) .. (' (%d)'):format(c)}
+            end
+            lines[#lines + 1] = {it = e}
+            shown = shown + 1
+        end
+        if #list > shown then lines[#lines + 1] = {note = ('+%d More'):format(#list - shown)} end
+        local longest = 0
+        for _, l in ipairs(lines) do
+            local t = l.head or l.who or l.note or (item_name(l.it.id) .. (l.it.n > 1 and (' x' .. l.it.n) or ''))
+            longest = math.max(longest, #t + (l.it and 4 or 0))
+        end
+        local cw = text_cw[fs] or fs * 0.62
+        local pw = math.floor(longest * cw + ic + p * 3 + 6)
+        local ph = p + #lines * mh
+        local g = pop.geo
+        local px = g.x + g.w + 4
+        if px + pw > ws.ui_x_res then px = math.max(0, g.x - pw - 4) end     -- no room on the right: on the left
+        local py = math.max(0, math.min(g.y, ws.ui_y_res - ph))
+        slab_put(k(slab()), px, py, pw, ph, {b.red, b.green, b.blue}, 255)
+        slab_put(k(slab()), px + 1, py + 1, pw - 2, ph - 2, {st.bg.red, st.bg.green, st.bg.blue}, 250)
+        local ey = py + math.floor(p / 2)
+        for _, l in ipairs(lines) do
+            local t = k(label())
+            t:font(st.font); t:size(fs)
+            if l.head then t:text(cs(RED) .. l.head .. '\\cr'); place_text(t, px + p, ey, mh, fs)
+            elseif l.who then t:text(cs(GOLD) .. l.who .. '\\cr'); place_text(t, px + p, ey, mh, fs)
+            elseif l.note then t:text(cs(GREY) .. l.note .. '\\cr'); place_text(t, px + p, ey, mh, fs)
+            else
+                local path = icon_path(l.it.id) or extract(l.it.id)
+                if path then
+                    local o = k(picture())
+                    o:path(path); o:size(ic, ic); o:pos(px + p + 4, ey + math.floor((mh - ic) / 2)); o:show()
+                end
+                t:text(item_name(l.it.id) .. (l.it.n > 1 and (cs(GREY) .. ' x' .. l.it.n .. '\\cr') or ''))
+                place_text(t, px + p + ic + 10, ey, mh, fs)
+            end
+            t:show()
+            ey = ey + mh
+        end
+    end
     local function pop_hover(i)
         if not P or pop.hover == i then return end
         pop.hover = i
         local e = i and P.els[i]
         if e then slab_put(P.hl, e.x, e.y, e.w, e.h, {255, 255, 255}, 40) else P.hl:hide() end
+        if e and e.en.detail then side_build(e.en) else side_clear() end
     end
     local function pop_close() pop = nil; destroy_P() end
 
@@ -3977,7 +4081,7 @@ local pv = {};
                     U.help:pos(U.inner.x + math.floor((U.inner.w - hw) / 2), U.fy + z.mh * 3 + math.floor((z.mh - hh) / 2))
                     if not help_w[hfs] or math.abs(help_w[hfs] - hw) > 2 then help_w[hfs] = hw; changed = true end
                 end
-                for _, pair in ipairs({{U.ljunk, 0}, {U.lprot, 1}, {U.lfind, 2}, {U.lslips, 3}}) do     -- the list buttons, centred in their places
+                for _, pair in ipairs({{U.ljunk, 0}, {U.lsell, 1}, {U.lprot, 2}, {U.lfind, 3}, {U.lslips, 4}}) do     -- the list buttons, centred in their places
                     local bw2, bh2 = pair[1]:extents()
                     if bw2 and bw2 > 0 and U.lgeo then
                         local bx = U.lgeo.x + pair[2] * (U.lgeo.w + U.lgeo.gap)
@@ -4035,6 +4139,7 @@ local pv = {};
         pv.sb_tick()                                    -- (learning to buy a slip)
         pv.sell_tick()                                  -- and its selling to an NPC
         pv.learn_tick()                                 -- and learning spells from scrolls
+        pv.open_tick()                                  -- and opening coffers and such
         if pv.frame and pv.frame % 3 == 0 then pv.sp_follow() end
         pv.sp_pulse()
         pv.side_tick()
@@ -4089,7 +4194,7 @@ local pv = {};
         if w.open then
             local now = os.clock()
             if U and U.anon ~= (st.anon == true) then pv.render() end      -- names hidden or shown from the menu
-            if w.marked and now - (w.marked_t or 0) > 180 then w.marked = nil; pv.decorate() end
+            if w.marked and now - (w.marked_t or 0) > 900 then w.marked = nil; w.marks_by = nil; pv.decorate() end   -- (15 minutes untouched)
             if w.junk_mark and now - w.junk_mark > MARK_TIME then w.junk_mark = nil; pv.decorate() end
             if w.cw_probe then                          -- the font measuring line (first opening)
                 local tw = w.cw_probe:extents()
@@ -4107,7 +4212,13 @@ local pv = {};
 
     local function request(name, bagkey)
         reqn = reqn + 1
-        if w.target ~= name then w.marked = nil end          -- (another bag of the same character keeps its marks)
+        if w.target ~= name then                             -- another character: this one's marks are kept for it, that one's come back
+            w.marks_by = w.marks_by or {}
+            if w.target and w.marked and w.marked_who == w.target and next(w.marked) then w.marks_by[w.target] = w.marked end
+            w.marked = w.marks_by[name]; w.marks_by[name] = nil
+            w.marked_who = w.marked and name or nil
+            w.marked_t = os.clock()
+        end
         w.open, w.target, w.bag, w.req = true, name, bagkey, tostring(reqn)
         w.items, w.got, w.parts, w.asked, w.max, w.count = nil, {}, nil, os.clock(), nil, nil
         w.junk_mark, w.hover = nil, nil
@@ -5160,6 +5271,24 @@ local pv = {};
         local ok, e = coroutine.resume(j.co)
         if ok and coroutine.status(j.co) ~= 'dead' then return end
         if not ok then j.err = type(e) == 'table' and e.say or tostring(e) end
+        if j.shop then                                  -- the shop it opened is closed, with Escape as you would by hand
+            coroutine.schedule(function()
+                local function key(k)
+                    windower.send_command('setkey ' .. k .. ' down'); coroutine.sleep(0.07)
+                    windower.send_command('setkey ' .. k .. ' up'); coroutine.sleep(0.08)
+                end
+                local reader = HV and HV.mem and HV.mem.name
+                if reader then                          -- until no menu is open (the shop, then the NPC's own menu)
+                    for _ = 1, 6 do
+                        local ok2, n = pcall(reader)
+                        if not ok2 or (n or '') == '' then break end
+                        key('escape'); coroutine.sleep(0.3)
+                    end
+                else
+                    key('escape'); coroutine.sleep(0.4); key('escape')
+                end
+            end, 0.5)
+        end
         if j.body then windower.send_command(('input /equip body "%s"'):format(j.body)) end
         sell_job, busy = nil, false
         local n = 0
@@ -5174,6 +5303,57 @@ local pv = {};
     end
     function pv.sell_stop(from) if sell_job then sell_job.halt = 'Stopped' .. (from and (' by ' .. from) or '') .. '.' end end
     pv.handle_sell = handle_sell
+    pv.shop_npc, pv.can_sell = shop_npc, can_sell
+    -- Selling from inside another job (opening coffers): talks to the shop NPC as above, sells these inventory
+    -- slots (never protected things), then closes the shop with Escape as you would, so items can be used again.
+    -- Returns {id = how many} and the gil, or nil and why.
+    function pv.sell_inline(job, slots, waitf)
+        local npc = shop_npc()
+        if not npc then return nil, 'no shop NPC within 6 yalms' end
+        local function key(k)
+            windower.send_command('setkey ' .. k .. ' down'); waitf(job, function() return false end, 0.07)
+            windower.send_command('setkey ' .. k .. ' up'); waitf(job, function() return false end, 0.08)
+        end
+        local function close()
+            local reader = HV and HV.mem and HV.mem.name
+            if reader then
+                for _ = 1, 6 do
+                    local ok2, n = pcall(reader)
+                    if not ok2 or (n or '') == '' then break end
+                    key('escape'); waitf(job, function() return false end, 0.3)
+                end
+            else
+                key('escape'); waitf(job, function() return false end, 0.4); key('escape')
+            end
+            shop_at = -999
+            waitf(job, function() return false end, 0.6)
+        end
+        if os.clock() - shop_at > 20 then
+            local t0 = os.clock()
+            if job.tell then job.tell('now', 'Talking to ' .. (npc.name or 'the NPC') .. ' to sell') end
+            packets.inject(packets.new('outgoing', 0x01A, {['Target'] = npc.id, ['Target Index'] = npc.index, ['Category'] = 0, ['Param'] = 0}))
+            if not waitf(job, function() return shop_at > t0 end, 5) then close(); return nil, (npc.name or 'That NPC') .. ' didn\'t open a shop' end
+            waitf(job, function() return false end, 0.5)
+        end
+        local sold, gil = {}, 0
+        for _, slot in ipairs(slots) do
+            local it = windower.ffxi.get_items(0, slot)
+            if it and (it.id or 0) > 0 and it.status == 0 and can_sell(it.id) and not listed(st.protect, it.id) then
+                local n, id = it.count or 1, it.id
+                if job.tell then job.tell('now', ('Selling %s%s'):format(item_name(id), n > 1 and (' x' .. n) or '')) end
+                windower.packets.inject_outgoing(0x084, string.char(0x84, 0x06, 0, 0, n % 256, math.floor(n / 256) % 256, 0, 0,
+                    id % 256, math.floor(id / 256) % 256, slot, 0))
+                windower.packets.inject_outgoing(0x085, string.char(0x85, 0x04, 0, 0, 1, 0, 0, 0))
+                if waitf(job, function() local x = windower.ffxi.get_items(0, slot); return not x or x.id ~= id end, 3) then
+                    sold[id] = (sold[id] or 0) + n
+                    gil = gil + (sell_price(id) or 0) * n
+                end
+                waitf(job, function() return false end, 0.3)
+            end
+        end
+        close()
+        return sold, gil
+    end
     end
 
     local function P_space(b) local i = windower.ffxi.get_bag_info(b); return i and i.enabled and (i.max - i.count) or 0 end
@@ -5401,6 +5581,411 @@ local pv = {};
     end
     end
 
+    do ---------------------------------------------------------- opening coffers, pouches, cases... one after another
+    -- Right-click something you open by using it (Old Case, coffers, pouches...): Open All, Open Some (pick how
+    -- many), Open All And Sell, or Open All On Every Character. That character uses them one at a time with /item,
+    -- as you would by hand, waiting for each to really open (one fewer) before the next. It brings more over from
+    -- the satchel, sack, case (and the Mog House bags where they're open) when the inventory runs out.
+    -- As things come out (each can be switched off, right-click > Opening Options):
+    --   junk-list items are tossed right away; sell-list items are sold to a shop NPC within 6 yalms;
+    --   a full inventory is cleared that way and opening goes on; something Rare, or on the watch list, stops it.
+    -- At the end a summary box shows everything that came out with its icon, how many, what it sold for,
+    -- and the augments of any gear (a capacity cape's bonus, for one).
+    local RES = nil
+    local function rs() if RES == nil then local ok, r2 = pcall(require, 'resources'); RES = ok and r2 or false end; return RES or nil end
+    local WORDS = {'coffer', 'pouch', 'case', 'box', 'bag', 'chest', 'crate', 'purse', 'satchel', 'sack', 'casket', 'parcel', 'packet', 'kit', 'tin', 'egg'}
+    local function openable(id)                         -- used on yourself to get what's inside
+        local R = rs()
+        local it = R and R.items and R.items[id]
+        if not it or it.category ~= 'Usable' or not (it.targets and it.targets.Self) then return false end
+        local d = R.item_descriptions and R.item_descriptions[id]
+        local txt = ((d and d.en) or ''):lower()
+        if txt:find('open') or txt:find('contain') then return true end
+        local nm = ((it.enl or it.en or '')):lower()
+        for _, w2 in ipairs(WORDS) do if nm:find(w2, 1, true) then return true end end
+        return false
+    end
+    pv.openable = openable
+    local function oflag(k) if st['open_' .. k] == nil then return k ~= 'auto_on' end; return st['open_' .. k] end   -- (all on, but auto-open)
+    local open_job = nil
+    local function owait(job, cond, secs)
+        local till = os.clock() + secs
+        while true do
+            if job.halt then error({say = job.halt}, 0) end
+            local v = cond()
+            if v then return v end
+            if os.clock() > till then return nil end
+            coroutine.yield()
+        end
+    end
+    local function opause(job, secs) owait(job, function() return false end, secs) end
+    local function free0() local i = windower.ffxi.get_bag_info(0); return i and (i.max - i.count) or 0 end
+    local function inv_counts()
+        local t = {}
+        for s2, it in ipairs(windower.ffxi.get_items(0) or {}) do
+            if type(it) == 'table' and (it.id or 0) > 0 then t[it.id] = (t[it.id] or 0) + (it.count or 1) end
+        end
+        return t
+    end
+    local function inv_slots()                          -- slot -> {id, count, status, extdata}
+        local t = {}
+        for s2, it in ipairs(windower.ffxi.get_items(0) or {}) do
+            if type(it) == 'table' and (it.id or 0) > 0 then t[it.slot or s2] = it end
+        end
+        return t
+    end
+    local function other_bags()
+        local l = {BAG_ID.satchel, BAG_ID.sack, BAG_ID.case}
+        for bk, ok in pairs(mh_here()) do if ok and BAG_ID[bk] then l[#l + 1] = BAG_ID[bk] end end
+        return l
+    end
+    local function total(id)                            -- how many it can reach
+        local n = inv_counts()[id] or 0
+        for _, b in ipairs(other_bags()) do
+            for _, it in ipairs(windower.ffxi.get_items(b) or {}) do
+                if type(it) == 'table' and it.id == id and it.status == 0 then n = n + (it.count or 1) end
+            end
+        end
+        return n
+    end
+    pv.open_total = total
+    local function augs_of(it)                          -- the augments of a piece of gear ('' when none)
+        local okx, ext = pcall(require, 'extdata')
+        if not (okx and ext) then return '' end
+        local okd, d = pcall(ext.decode, it)
+        if not (okd and type(d) == 'table') then return '' end
+        local l = {}
+        for _, a in ipairs(d.augments or {}) do
+            a = tostring(a or '')
+            if a ~= '' and a:lower() ~= 'none' then l[#l + 1] = a end
+        end
+        if d.path then l[#l + 1] = 'Path: ' .. tostring(d.path) end
+        return table.concat(l, ', ')
+    end
+    local function rare(id) local r = item(id); return r and r.flags and r.flags.Rare and true or false end
+    local function exclusive(id) local r = item(id); return r and r.flags and r.flags.Exclusive and true or false end
+    local function handle_open(to, id, want, mode)
+        local everyone = mode:find('q') ~= nil          -- asked of every character: no box of its own, no "has none"
+        local auto = mode:find('a') ~= nil
+        if busy or slip_job or open_job then return (not everyone and not auto) and reply(to, false, 'Still busy with the last request.') or nil end
+        if not openable(id) then return (not everyone) and reply(to, false, item_name(id) .. ' isn\'t something you open.') or nil end
+        local have = total(id)
+        if have == 0 then return (not everyone and not auto) and reply(to, false, me .. ' has no ' .. item_name(id) .. ' it can reach.') or nil end
+        local n = (want > 0 and want < have) and want or have
+        local sell_all = mode:find('s') ~= nil
+        if sell_all and not pv.shop_npc() then
+            return reply(to, false, 'Stand by a shop NPC to open and sell (none within 6 yalms of ' .. me .. ').')
+        end
+        if not everyone then
+            local ids = {}
+            for _ = 1, n do ids[#ids + 1] = id end
+            local parts = math.ceil(#ids / 60)
+            for p2 = 1, parts do
+                local chunk = {}
+                for k2 = (p2 - 1) * 60 + 1, math.min(#ids, p2 * 60) do chunk[#chunk + 1] = ids[k2] end
+                send(to, ('isp sp %s %s plan %d %d %s open'):format(to, me, p2, parts, table.concat(chunk, ',')))
+            end
+        end
+        busy = true
+        local job = {to = to, id = id, n = n, opened = 0, got = {}, order = {}, pieces = {}, sold = {}, tossed = {}, gil = 0,
+            sell_all = sell_all, quiet = everyone, auto = auto}
+        local function tell(what, x) if not job.quiet then send(to, ('isp sp %s %s %s %s'):format(to, me, what, x or '-')) end end
+        job.tell = tell
+        local function add(t, k2, c2) t[k2] = (t[k2] or 0) + c2 end
+        -- what came out that's on the junk list: tossed (never protected, Rare or Ex things)
+        local function toss_junk()
+            if not oflag('toss') then return end
+            for s2, it in pairs(inv_slots()) do
+                if job.got[it.id] and it.status == 0 and listed(st.junk, it.id) and not listed(st.protect, it.id) and not rare(it.id) and not exclusive(it.id) then
+                    tell('now', ('Tossing %s x%d (junk list)'):format(item_name(it.id), it.count or 1))
+                    packets.inject(packets.new('outgoing', 0x028, {['Count'] = it.count or 1, ['Bag'] = 0, ['Inventory Index'] = s2}))
+                    if owait(job, function() local x = windower.ffxi.get_items(0, s2); return not x or x.id ~= it.id end, 3) then add(job.tossed, it.id, it.count or 1) end
+                    opause(job, 0.3)
+                end
+            end
+        end
+        -- to the shop NPC: sell-list items (any in the inventory), and with Open And Sell everything that came out
+        local function sell_now(all_out)
+            if not pv.shop_npc() then return false end
+            local slots = {}
+            for s2, it in pairs(inv_slots()) do
+                if it.status == 0 and pv.can_sell(it.id) and not listed(st.protect, it.id) and it.id ~= id
+                    and ((oflag('sell') and listed(st.sell, it.id)) or (all_out and job.got[it.id])) then slots[#slots + 1] = s2 end
+            end
+            if #slots == 0 then return false end
+            local sold, gil = pv.sell_inline(job, slots, owait)
+            for k2, c2 in pairs(sold or {}) do add(job.sold, k2, c2) end
+            job.gil = job.gil + (gil or 0)
+            return sold and next(sold) ~= nil
+        end
+        job.co = coroutine.create(function()
+            local R = rs()
+            local en = R.items[id].en
+            local wait_use = (R.items[id].cast_time or 1) + 8
+            local fails = 0
+            while job.opened < n do
+                local p = windower.ffxi.get_player()
+                if not p or p.status ~= 0 then
+                    job.why = (p and p.status == 1) and 'in a fight' or 'not standing idle'
+                    break
+                end
+                if free0() < 1 then                     -- full: make room with the lists, then go on
+                    local before = free0()
+                    if oflag('room') then toss_junk(); sell_now(job.sell_all) end
+                    if free0() <= before then job.why = 'the inventory is full'; break end
+                end
+                local have0 = inv_counts()[id] or 0
+                if have0 == 0 then                      -- the inventory ran out: more from the other bags
+                    local from
+                    for _, b in ipairs(other_bags()) do
+                        for s2, it in ipairs(windower.ffxi.get_items(b) or {}) do
+                            if type(it) == 'table' and it.id == id and it.status == 0 then from = {b = b, slot = it.slot or s2, n = it.count or 1}; break end
+                        end
+                        if from then break end
+                    end
+                    if not from then job.why = 'no more to open'; break end
+                    tell('now', ('Bringing %s into the inventory'):format(item_name(id)))
+                    windower.ffxi.get_item(from.b, from.slot, from.n)
+                    if not owait(job, function() return (inv_counts()[id] or 0) > 0 end, 4) then job.why = 'couldn\'t bring more over'; break end
+                    opause(job, 0.5)
+                else
+                    local before, bslots = inv_counts(), inv_slots()
+                    tell('now', ('Opening %s (%d of %d)'):format(item_name(id), job.opened + 1, n))
+                    windower.send_command(('input /item "%s" <me>'):format(en))
+                    if owait(job, function() return (inv_counts()[id] or 0) < have0 end, wait_use) then
+                        fails = 0
+                        job.opened = job.opened + 1
+                        opause(job, 1.2)                -- what's inside arrives
+                        local after = inv_counts()
+                        local stop_for
+                        for k2, c2 in pairs(after) do
+                            local d = c2 - (before[k2] or 0)
+                            if k2 ~= id and d > 0 then
+                                if not job.got[k2] then job.order[#job.order + 1] = k2 end
+                                add(job.got, k2, d)
+                                if oflag('stop') and (rare(k2) or listed(st.open_watch, k2)) then stop_for = k2 end
+                            end
+                        end
+                        for s2, it in pairs(inv_slots()) do  -- new gear: each piece with its augments
+                            local was = bslots[s2]
+                            if (not was or was.id ~= it.id) and it.id ~= id then
+                                local r = item(it.id)
+                                if r and (r.category == 'Armor' or r.category == 'Weapon') then
+                                    job.pieces[#job.pieces + 1] = {id = it.id, aug = augs_of(it)}
+                                end
+                            end
+                        end
+                        tell('ok', id)
+                        if stop_for then job.why = (listed(st.open_watch, stop_for) and 'on the watch list: ' or 'something Rare came out: ') .. item_name(stop_for); break end
+                        toss_junk()
+                        if free0() <= 3 then sell_now(false) end     -- sell-list things go before the room runs out
+                        opause(job, 0.8)
+                    else
+                        fails = fails + 1
+                        if fails >= 2 then job.why = 'it wouldn\'t open'; break end
+                        opause(job, 2)
+                    end
+                end
+            end
+            if not job.halt then sell_now(job.sell_all) end   -- what's left to sell, at the end
+        end)
+        open_job = job
+    end
+    pv.handle_open = handle_open
+    function pv.open_tick()
+        local j = open_job
+        if not j then
+            if pv.open_auto_tick then pv.open_auto_tick() end
+            return
+        end
+        local ok, e = coroutine.resume(j.co)
+        if ok and coroutine.status(j.co) ~= 'dead' then return end
+        if not ok then j.why = type(e) == 'table' and e.say or tostring(e) end
+        open_job, busy = nil, false
+        if j.auto and j.why and j.why ~= 'no more to open' and pv.open_auto_hold then pv.open_auto_hold(j.id) end   -- stopped for a reason: left alone
+        for _ = j.opened + 1, j.n do j.tell('no', j.id) end
+        j.tell('end')
+        local got = {}
+        for _, k2 in ipairs(j.order) do got[#got + 1] = item_name(k2) .. (j.got[k2] > 1 and (' x' .. j.got[k2]) or '') end
+        local why = j.why and j.why ~= 'no more to open' and (' (stopped: ' .. j.why:gsub('%.$', '') .. ')') or ''
+        reply(j.to, j.opened > 0, ('Opened %d %s.%s%s%s'):format(j.opened, item_name(j.id), #got > 0 and (' Got: ' .. table.concat(got, ', ') .. '.') or '',
+            j.gil > 0 and (' Sold for ~' .. comma(j.gil) .. 'g.') or '', why))
+        -- the summary box: id~count~sold~tossed~gil~augments, ';' between (spaces as '_')
+        if j.opened > 0 then
+            local parts = {}
+            local function enc(s2) return (tostring(s2 or ''):gsub('[;~|]', ' '):gsub(' ', '_')) end
+            local pieced = {}
+            for _, pc in ipairs(j.pieces) do pieced[pc.id] = (pieced[pc.id] or 0) + 1 end
+            for _, k2 in ipairs(j.order) do
+                local gil = (j.sold[k2] or 0) * (sell_price(k2) or 0)
+                if (pieced[k2] or 0) > 0 and (j.sold[k2] or 0) == 0 and (j.tossed[k2] or 0) == 0 then
+                    for _, pc in ipairs(j.pieces) do if pc.id == k2 then parts[#parts + 1] = ('%d~1~0~0~0~%s'):format(k2, enc(pc.aug)) end end
+                else
+                    parts[#parts + 1] = ('%d~%d~%d~%d~%d~'):format(k2, j.got[k2], j.sold[k2] or 0, j.tossed[k2] or 0, gil)
+                end
+            end
+            local head = ('%d~%d~%d~%s'):format(j.id, j.opened, j.gil, enc(j.why and j.why ~= 'no more to open' and j.why or ''))
+            local chunks, cur = {}, {}
+            for _, p2 in ipairs(parts) do
+                cur[#cur + 1] = p2
+                if #table.concat(cur, ';') > 600 then chunks[#chunks + 1] = cur; cur = {} end
+            end
+            if #cur > 0 or #chunks == 0 then chunks[#chunks + 1] = cur end
+            for i2, c2 in ipairs(chunks) do
+                send(j.to, ('isp osum %s %s %d %d %s %s'):format(j.to, me, i2, #chunks, head, #c2 > 0 and table.concat(c2, ';') or '-'))
+            end
+        end
+    end
+    function pv.open_stop(from) if open_job then open_job.halt = 'Stopped' .. (from and (' by ' .. from) or '') .. '.' end end
+    -- auto-open: what's on the auto-open list is opened when it shows up in the inventory (each window its own)
+    local auto_next, auto_wait = 0, {}
+    function pv.open_auto_hold(id) auto_wait[id] = os.clock() + 1e9 end   -- (until the addon is reloaded or it's opened by hand)
+    function pv.open_auto_tick()
+        if not oflag('auto_on') or busy or slip_job or os.clock() < auto_next then return end
+        auto_next = os.clock() + 3
+        local p = windower.ffxi.get_player()
+        if not p or p.status ~= 0 or free0() < 1 then return end
+        for k2 in pairs(inv_counts()) do
+            if listed(st.open_auto, k2) and (auto_wait[k2] or 0) < os.clock() then
+                auto_wait[k2] = os.clock() + 60     -- (if it won't open, it isn't tried again for a minute)
+                handle_open(me, k2, 0, 'a')
+                return
+            end
+        end
+    end
+    -- the viewer: the summary box at the end
+    local sums = {}
+    function pv.open_summary(from, p2, parts, head, body)
+        local hid, hn, hgil, hwhy = head:match('^(%d+)~(%d+)~(%d+)~(.*)$')
+        if not hid then return end
+        local key = from .. hid
+        local s = sums[key]
+        if p2 == 1 or not s then s = {from = from, parts = {}, n = 0}; sums[key] = s end
+        if not s.parts[p2] then s.parts[p2] = body; s.n = s.n + 1 end
+        if s.n < parts then return end
+        sums[key] = nil
+        local everyone = w.open_all and os.clock() - w.open_all < 120
+        local j = everyone and w.sp and w.sp.osum and w.sp.owner == '*' and w.sp or nil
+        if not j then
+            j = {title = everyone and ('Opened ' .. item_name(tonumber(hid)) .. ' (everyone)') or ('Opened ' .. hn .. ' ' .. item_name(tonumber(hid))),
+                verb = 'got', owner = everyone and '*' or from, ids = {}, state = {}, lines = {}, counts = {}, tail = {}, done = true, osum = true,
+                opened = 0, gil = 0, who = {}}
+            w.sp_show = nil
+            w.sp = j
+            if pv.sp_keep then pv.sp_keep(j) end
+        end
+        j.opened = j.opened + tonumber(hn)
+        j.gil = j.gil + tonumber(hgil)
+        j.who[#j.who + 1] = shown_name(from)
+        if everyone then j.title = ('Opened %d %s (%s)'):format(j.opened, item_name(tonumber(hid)), table.concat(j.who, ', ')) end
+        local why = hwhy:gsub('_', ' ')
+        for i2 = 1, parts do
+            for ent in (s.parts[i2] or ''):gmatch('[^;]+') do
+                local id2, c2, sold, toss, gil, aug = ent:match('^(%d+)~(%d+)~(%d+)~(%d+)~(%d+)~(.*)$')
+                if id2 then
+                    id2, c2, sold, toss, gil = tonumber(id2), tonumber(c2), tonumber(sold), tonumber(toss), tonumber(gil)
+                    aug = aug:gsub('_', ' ')
+                    local at
+                    if aug == '' then for k3, v3 in ipairs(j.ids) do if v3 == id2 and not (j.augs and j.augs[k3]) then at = k3 end end end
+                    if at and not (j.augs and j.augs[at]) then
+                        j.counts[at] = j.counts[at] + c2
+                        j.sold_n[at], j.toss_n[at], j.gil_n[at] = j.sold_n[at] + sold, j.toss_n[at] + toss, j.gil_n[at] + gil
+                    else
+                        j.ids[#j.ids + 1] = id2; at = #j.ids
+                        j.state[at] = 'ok'
+                        j.counts[at] = c2
+                        j.sold_n, j.toss_n, j.gil_n, j.augs = j.sold_n or {}, j.toss_n or {}, j.gil_n or {}, j.augs or {}
+                        j.sold_n[at], j.toss_n[at], j.gil_n[at] = sold, toss, gil
+                        if aug ~= '' then j.augs[at] = aug end
+                    end
+                    local t = {}
+                    if j.augs[at] then t[#t + 1] = j.augs[at] end
+                    if j.sold_n[at] > 0 then t[#t + 1] = ('sold ~%sg'):format(comma(j.gil_n[at])) end
+                    if j.toss_n[at] > 0 then t[#t + 1] = 'tossed' .. (j.toss_n[at] < j.counts[at] and (' ' .. j.toss_n[at]) or '') end
+                    j.tail[at] = #t > 0 and table.concat(t, ', ') or 'kept'
+                end
+            end
+        end
+        if why ~= '' then j.lines[#j.lines + 1] = {text = shown_name(from) .. ': stopped, ' .. why, ok = false} end
+        j.subtext = ('Opened %d.  %d kinds%s'):format(j.opened, #j.ids, j.gil > 0 and ('.  Sold for ~' .. comma(j.gil) .. 'g') or '')
+        if w.open then pv.sp_draw() end
+    end
+    -- the viewer: asking
+    function pv.ask_open(id, n, mode)
+        if demo then set_status(true, 'Demo: nothing is opened.'); return pv.decorate() end
+        auto_wait[id] = nil                             -- opened by hand: auto-open may pick it up again
+        w.ask_id = id
+        mode = mode or '-'
+        if mode:find('q') then                          -- every character that has some
+            w.open_all = os.clock()
+            set_status(true, ('Asking every character to open their %s...'):format(item_name(id)))
+            local m = ('isp open * %s %d %d %s'):format(me, id, n, mode)
+            windower.send_ipc_message(m)
+            pv.ipc(m)
+            return pv.decorate()
+        end
+        w.open_all = nil
+        set_status(true, ('Asking %s to open %s %s%s...'):format(shown_name(w.target), n > 0 and tostring(n) or 'every', item_name(id),
+            mode:find('s') and ' and sell what comes out' or ''))
+        send(w.target, ('isp open %s %s %d %d %s'):format(w.target, me, id, n, mode))
+        pv.decorate()
+    end
+    function pv.open_pick(id, have, x, y, mode)         -- Open Some... (and sell): how many
+        pop = {x = x, y = y, entries = {{text = 'Open How Many ' .. item_name(id) .. (mode == 's' and ', Then Sell?' or '?'), head = true}}}
+        for _, k2 in ipairs({1, 5, 10, 25, 50, 100}) do
+            if not have or k2 < have then pop.entries[#pop.entries + 1] = {text = '  ' .. k2, act = function() pv.ask_open(id, k2, mode) end} end
+        end
+        pop.entries[#pop.entries + 1] = {text = '  All' .. (have and have > 0 and (' ' .. have) or ''), act = function() pv.ask_open(id, 0, mode) end}
+        pv.pop_build()
+    end
+    local OPTS = {
+        {'toss', 'Toss Junk-List Items As They Come Out'},
+        {'sell', 'Sell Sell-List Items As They Come Out (By A Shop NPC)'},
+        {'room', 'Make Room When Full (Toss / Sell), Then Go On'},
+        {'stop', 'Stop When Something Rare Or Watched Comes Out'},
+        {'auto_on', 'Open Auto-Open Items When They Arrive'},
+    }
+    function pv.open_options(x, y, id)                  -- Opening Options...: switches, and this item's lists
+        pop = {x = x, y = y, entries = {{text = 'Opening Options', head = true}}}
+        for _, o in ipairs(OPTS) do
+            local on = oflag(o[1])
+            pop.entries[#pop.entries + 1] = {text = (on and (cs(GREEN) .. '[x] ' .. '\\cr') or (cs(GREY) .. '[ ] ' .. '\\cr')) .. o[2], act = function()
+                st['open_' .. o[1]] = not on; save()
+                if pv.ui_sound then pv.ui_sound(not on) end
+                set_status(true, o[2] .. ': ' .. (not on and 'on' or 'off') .. '.')
+                pv.open_options(x, y, id)
+            end, keep = true}
+        end
+        if id then
+            pop.entries[#pop.entries + 1] = {sep = true}
+            local a = listed(st.open_auto, id)
+            pop.entries[#pop.entries + 1] = {text = (a and 'Stop Auto-Opening ' or 'Auto-Open ') .. item_name(id), act = function()
+                st.open_auto = st.open_auto or {}
+                if a then table.remove(st.open_auto, a) else st.open_auto[#st.open_auto + 1] = id end
+                save()
+                set_status(true, item_name(id) .. (a and ' won\'t be opened by itself any more.' or (' will be opened when it arrives' .. (oflag('auto_on') and '.' or ' (turn on "Open Auto-Open Items When They Arrive").'))))
+            end}
+        end
+        pv.pop_build()
+    end
+    function pv.open_entries(it, x, y)                  -- the menu lines for one item (nil: not something you open)
+        if not openable(it.id) then return nil end
+        local have = w.target == me and total(it.id) or nil
+        local nn = (have and have > 0) and (' ' .. have) or ''
+        local sell_ok = w.target ~= me or pv.shop_npc() ~= nil
+        return {
+            {text = 'Open All' .. nn, act = function() pv.ask_open(it.id, 0) end},
+            {text = 'Open Some...', act = function() pv.open_pick(it.id, have, x, y) end},
+            sell_ok and {text = 'Open All And Sell To The NPC', act = function() pv.ask_open(it.id, 0, 's') end}
+                or {text = cs(GREY) .. 'Open All And Sell (Stand By A Shop NPC)' .. '\\cr', note = true},
+            sell_ok and {text = 'Open Some And Sell To The NPC...', act = function() pv.open_pick(it.id, have, x, y, 's') end}
+                or {text = cs(GREY) .. 'Open Some And Sell (Stand By A Shop NPC)' .. '\\cr', note = true},
+            {text = 'Open All On Every Character', act = function() pv.ask_open(it.id, 0, 'q') end},
+            {text = 'Opening Options...', act = function() pv.open_options(x, y, it.id) end},
+        }
+    end
+    end
+
     -- right-click an item: "Gather it all into one bag": that character brings every stack of it into the bag
     -- picked (or the bag that already holds the most) and the game combines the split stacks there
     -- ids: one item id, or a list of them (the marked items); several are gathered one after another
@@ -5601,6 +6186,20 @@ local pv = {};
                 if p2 then set_status(true, name .. ' is no longer protected.', {list = 'protect', id = it.id, at = p2}) end
             end},
         }}
+        do                                              -- the sell list (sold as it comes out of coffers) and the watch list
+            local sl, wl = listed(st.sell, it.id), listed(st.open_watch, it.id)
+            table.insert(pop.entries, 3, {text = sl and 'Remove From Sell List' or 'Add To Sell List', act = function()
+                st.sell = st.sell or {}
+                if sl then table.remove(st.sell, sl) else st.sell[#st.sell + 1] = it.id end
+                save(); set_status(true, name .. (sl and ' taken off the sell list.' or ' added to the sell list: sold to a shop NPC when it comes out of coffers.'),
+                    sl and {list = 'sell', id = it.id, at = sl} or nil)
+            end})
+            pop.entries[#pop.entries + 1] = {text = wl and 'Stop Watching For It' or 'Watch For It (Stop Opening Coffers)', act = function()
+                st.open_watch = st.open_watch or {}
+                if wl then table.remove(st.open_watch, wl) else st.open_watch[#st.open_watch + 1] = it.id end
+                save(); set_status(true, name .. (wl and ' is no longer watched.' or ' is watched: opening coffers stops when one comes out.'))
+            end}
+        end
         if sp then table.insert(pop.entries, 2, {text = ('NPC: ~%sg each'):format(comma(sp)), note = true}) end   -- what a shop pays
         if w.bag ~= 'recycle' and w.view == 'bag' then  -- up top, under Protect: this character gathers it into one bag
             for i, en in ipairs(pop.entries) do
@@ -5608,8 +6207,10 @@ local pv = {};
                     table.insert(pop.entries, i + 1, {text = 'Gather it all into one bag...', act = function() pv.collect_pick(it.id, x, y) end})
                     local le2 = it.status == 0 and BAG_ID[ibag(it)] and pv.learn_entry(it)
                     if le2 then table.insert(pop.entries, i + 2, le2) end
+                    local oe2 = it.status == 0 and BAG_ID[ibag(it)] and not WARD_BAG[ibag(it)] and pv.open_entries(it, x, y)
+                    if oe2 then for k3, e3 in ipairs(oe2) do table.insert(pop.entries, i + 1 + (le2 and 1 or 0) + k3, e3) end end
                     local sn = slip_of(it.id)
-                    local at2 = i + 2 + (le2 and 1 or 0)
+                    local at2 = i + 2 + (le2 and 1 or 0) + (oe2 and #oe2 or 0)
                     local prot = listed(st.protect, it.id)
                     if sn and prot then table.insert(pop.entries, at2, {text = cs(GREY) .. ('Store on Storage Slip %02d (protected)'):format(sn) .. '\\cr', note = true}); at2 = at2 + 1
                     elseif sn then table.insert(pop.entries, at2, {text = ('Store on Storage Slip %02d'):format(sn), act = function() pv.ask_slip({it.id}) end}); at2 = at2 + 1 end
@@ -5628,7 +6229,7 @@ local pv = {};
             local e = pop.entries
             e[#e + 1] = {sep = true}
             e[#e + 1] = {text = 'Take out (to the inventory)', act = function() pv.ask_takeout(it) end}
-        elseif w.view ~= 'junk' and w.view ~= 'protect' and BAG_ID[ibag(it)] then   -- move it to another of that character's bags
+        elseif w.view ~= 'junk' and w.view ~= 'protect' and w.view ~= 'sell' and BAG_ID[ibag(it)] then   -- move it to another of that character's bags
             local e = pop.entries
             e[#e + 1] = {sep = true}
             e[#e + 1] = {text = 'Move to:', head = true}
@@ -5726,6 +6327,42 @@ local pv = {};
             kept > 0 and (' (%d can\'t be dropped and stay marked)'):format(kept) or '')) end
         pv.decorate()
     end
+    -- the marked items, every one not on the protect list, go on the junk list (1.60)
+    function pv.marked_to_junk()
+        local added, prot, seen = 0, 0, {}
+        for _, e in pairs(marks() or {}) do
+            if not seen[e.id] then
+                seen[e.id] = true
+                if listed(st.protect, e.id) then prot = prot + 1
+                elseif not listed(st.junk, e.id) then st.junk[#st.junk + 1] = e.id; added = added + 1 end
+            end
+        end
+        save()
+        set_status(true, ('%d added to the junk list%s.'):format(added, prot > 0 and (' (%d protected, left off)'):format(prot) or ''))
+        pv.decorate()
+    end
+    -- toss what's marked on every character at once (1.60): each character is sent its own list and drops its own items,
+    -- one after another; this window's character goes the usual way, with the poof and the "Dropped:" line
+    function pv.drop_everywhere()
+        local sent, n = 0, 0
+        for who, m in pairs(w.marks_by or {}) do
+            if who ~= w.target then
+                local parts = {}
+                for _, e in pairs(m) do
+                    if e.can ~= false and BAG_ID[e.bag] then parts[#parts + 1] = ('%s:%d:%d:%d'):format(e.bag, e.slot, e.id, e.count or 1) end
+                end
+                if #parts > 0 then
+                    if not demo then send(who, ('isp dl %s %s %s'):format(me, who, table.concat(parts, ';'))) end
+                    sent, n = sent + 1, n + #parts
+                end
+                w.marks_by[who] = nil
+            end
+        end
+        pv.drop_marked()
+        if sent > 0 then
+            windower.add_to_chat(207, ('[InvSpacePlus] %s%d marked items sent to toss on %d other character%s.'):format(demo and 'Demo: nothing tossed. ' or '', n, sent, sent == 1 and '' or 's'))
+        end
+    end
     -- move the items marked to move: pick a bag (with its free spaces); if it can't take them all, offer to move
     -- as many as fit. They go one at a time, the next when the owner answers the last.
     local function ask_move_mark(e, bk)
@@ -5794,6 +6431,29 @@ local pv = {};
         if n == 0 then return end
         pop = {x = x, y = y, entries = {{text = ('%d marked%s'):format(n, nb > 1 and (' in ' .. nb .. ' bags') or ''), head = true},
             {text = cs(RED) .. ('Toss %d'):format(n) .. '\\cr', act = function() pv.drop_marked() end},
+            (function()                                 -- marks on other characters too: all of them at once
+                local others, total = 0, n
+                for who, m in pairs(w.marks_by or {}) do
+                    local c = 0
+                    for _, e in pairs(m) do if e.can ~= false then c = c + 1 end end
+                    if c > 0 and who ~= w.target then others, total = others + 1, total + c end
+                end
+                if others == 0 then return false end
+                -- hovering it shows what goes, with icons, under each character's name
+                local function detail()
+                    local list = {}
+                    local function add(who, m) for _, e in pairs(m or {}) do if e.can ~= false then list[#list + 1] = {who = who, id = e.id, n = e.count or 1} end end end
+                    add(w.target, marks())
+                    for who, m in pairs(w.marks_by or {}) do if who ~= w.target then add(who, m) end end
+                    table.sort(list, function(a, b2)
+                        if a.who ~= b2.who then if a.who == w.target then return true elseif b2.who == w.target then return false end return a.who < b2.who end
+                        return item_name(a.id) < item_name(b2.id)
+                    end)
+                    return list
+                end
+                return {text = cs(RED) .. ('Toss all marked on every character (%d on %d)'):format(total, others + 1) .. '\\cr', act = function() pv.drop_everywhere() end, detail = detail}
+            end)(),
+            {text = ('Add %d to the junk list'):format(n), act = function() pv.marked_to_junk() end},
             {text = 'Gather them all into one bag...', act = function()
                 local ids, seen = {}, {}
                 for _, m in pairs(w.marked or {}) do if not seen[m.id] then seen[m.id] = true; ids[#ids + 1] = m.id end end
@@ -5923,7 +6583,7 @@ local pv = {};
         else
             list[#list + 1] = id
             save()
-            set_status(true, item_name(id) .. ' added to the ' .. (w.view == 'junk' and 'junk' or 'protect') .. ' list.')
+            set_status(true, item_name(id) .. ' added to the ' .. (LIST_WORD[w.view] or w.view) .. ' list.')
         end
         w.input = nil
         pv.render()
@@ -6056,7 +6716,8 @@ local pv = {};
             SP.newer_el = newer and {x = ox + ow + math.ceil(2 * cw), y = y + p + mh, w = ow, h = mh} or nil
         end
         local sub
-        if #j.ids > 0 then
+        if j.subtext then sub = cs(GREEN) .. j.subtext .. '\\cr'
+        elseif #j.ids > 0 then
             sub = j.done and (cs(nok > 0 and GREEN or RED) .. ('%d %s, %d not%s'):format(nok, j.verb, #j.ids - nok,
                 nback > 0 and (', ' .. nback .. ' back in their bags') or '') .. '\\cr')
                 or (cs(TEAL) .. ('%d of %d %s...'):format(nok, #j.ids, j.verb) .. '\\cr')
@@ -6091,12 +6752,13 @@ local pv = {};
             if e and e.line then
                 put(row.t, rx, ry, cs(e.line.ok and GREEN or RED) .. e.line.text:sub(1, math.floor((colw - p) / cw)) .. '\\cr'); row.icon:hide()
             elseif e then
-                local mark = e.s == 'ok' and (cs(GREEN) .. '  ' .. j.verb .. (e.where and (' to the ' .. e.where) or '') .. '\\cr') or e.s == 'no' and (cs(RED) .. '  not ' .. j.verb .. '\\cr')
+                local mark = (e.s == 'ok' and j.tail and j.tail[e.i]) and (cs(j.augs and j.augs[e.i] and GOLD or GREEN) .. '  ' .. j.tail[e.i] .. '\\cr')
+                    or e.s == 'ok' and (cs(GREEN) .. '  ' .. j.verb .. (e.where and (' to the ' .. e.where) or '') .. '\\cr') or e.s == 'no' and (cs(RED) .. '  not ' .. j.verb .. '\\cr')
                     or e.s == 'back' and (cs(GREY) .. '  back in its bag' .. '\\cr') or e.s == 'skip' and (cs(GREY) .. '  skipped (stopped)' .. '\\cr')
                     or e.s == 'off' and (cs(GREY) .. '  taken off the list' .. '\\cr')
                     or (cs(e.cur and GOLD or GREY) .. (e.cur and '  now...' or '  ...') .. '\\cr')
                 local slip = j.slips and slip_of(e.id)
-                local nm = item_name(e.id)
+                local nm = item_name(e.id) .. (j.counts and j.counts[e.i] and (' x' .. j.counts[e.i]) or '')
                 local tail = #plain(mark) + (slip and 5 or 0)
                 if #nm + tail > rroom2 then nm = nm:sub(1, math.max(6, rroom2 - tail - 1)) .. '.' end
                 put(row.t, rx + mh, ry, (e.s and e.s ~= 'ok' and (cs(GREY) .. nm .. '\\cr') or nm)
@@ -6149,8 +6811,26 @@ local pv = {};
             for i2 = 1, #j.ids do if not j.state[i2] then left = left + 1 end end
             if left == 0 then j.done = true end
         else
-            j.lines[#j.lines + 1] = {text = (j.owner == '*' and (shown_name(from) .. ': ') or '') .. text, ok = ok}
-            if j.owner ~= '*' then j.done = true end
+            -- tossed junk: each piece on its own line, with its icon ("Tossed Bone Chip x3, Wild Onion x12.")
+            local list = j.verb == 'tossed' and j.owner ~= '*' and text:match('^Tossed (.-)%.%s*') or nil
+            local byname = {}
+            if list then for _, id in ipairs(st.junk or {}) do byname[item_name(id):lower()] = id end end
+            local got = {}
+            for part in (list or ''):gmatch('[^,]+') do
+                local nm, c = part:match('^%s*(.-) x(%d+)%s*$')
+                local id = nm and byname[nm:lower()]
+                if id then got[#got + 1] = {id, tonumber(c)} else got = nil; break end
+            end
+            if got and #got > 0 then
+                j.counts = {}
+                for i2, q in ipairs(got) do j.ids[i2] = q[1]; j.state[i2] = 'ok'; j.counts[i2] = q[2] end
+                local skipped = text:match('Skipped: (.*)$')
+                if skipped then j.lines[#j.lines + 1] = {text = 'Skipped: ' .. skipped, ok = false} end
+                j.done = true
+            else
+                j.lines[#j.lines + 1] = {text = (j.owner == '*' and (shown_name(from) .. ': ') or '') .. text, ok = ok}
+                if j.owner ~= '*' then j.done = true end
+            end
         end
         if w.open then pv.sp_draw() end
     end
@@ -6162,6 +6842,7 @@ local pv = {};
                 w.sp_show = nil
                 w.sp = kind == 'sell' and {title = 'Selling to an NPC', verb = 'sold', owner = from, ids = {}, state = {}, lines = {}, remote = true, sell = true}
                     or kind == 'learn' and {title = 'Learning spells', verb = 'learned', owner = from, ids = {}, state = {}, lines = {}, remote = true, learn = true}
+                    or kind == 'open' and {title = 'Opening', verb = 'opened', owner = from, ids = {}, state = {}, lines = {}, remote = true, open = true}
                     or {title = 'Storing on Storage Slips', verb = 'stored', owner = from, ids = {}, state = {}, lines = {}, remote = true, slips = true}
             end
             for id in ids:gmatch('%d+') do w.sp.ids[#w.sp.ids + 1] = tonumber(id) end
@@ -6474,7 +7155,7 @@ local pv = {};
             else
                 list[#list + 1] = r.it.id
                 save()
-                set_status(true, item_name(r.it.id) .. ' added to the ' .. (w.view == 'junk' and 'junk' or 'protect') .. ' list.')
+                set_status(true, item_name(r.it.id) .. ' added to the ' .. (LIST_WORD[w.view] or w.view) .. ' list.')
             end
             w.input = nil
             return pv.render()
@@ -6485,7 +7166,7 @@ local pv = {};
         if at then
             table.remove(list, at)
             save()
-            set_status(true, item_name(r.it.id) .. ' taken off the ' .. (w.view == 'junk' and 'junk' or 'protect') .. ' list.',
+            set_status(true, item_name(r.it.id) .. ' taken off the ' .. (LIST_WORD[w.view] or w.view) .. ' list.',
                 {list = w.view, id = r.it.id, at = at})
             pv.render()
         end
@@ -6601,11 +7282,11 @@ local pv = {};
             if hv ~= w.hover or hx ~= w.hover_x then w.hover, w.hover_x = hv, hx; pv.decorate() end
         elseif t == 1 then
             if w.input and not el_at(x, y, els, {item = true}) then w.input = nil; pv.decorate() end
-            if not el_at(x, y, els, {item = true, tab = true, x = true, junk = true, refresh = true, ljunk = true, lprot = true, lfind = true, lslips = true, slipprev = true, slipnext = true, sliphead = true, sort = true, undo = true, undrop = true, mdrop = true, mmove = true}) then
+            if not el_at(x, y, els, {item = true, tab = true, x = true, junk = true, refresh = true, ljunk = true, lsell = true, lprot = true, lfind = true, lslips = true, slipprev = true, slipnext = true, sliphead = true, sort = true, undo = true, undrop = true, mdrop = true, mmove = true}) then
                 wdrag = {dx = x - geo_w.x, dy = y - geo_w.y, sx = x, sy = y}   -- not on anything: move the window
             end
         elseif t == 2 then
-            local e = el_at(x, y, els, {item = true, tab = true, x = true, junk = true, refresh = true, ljunk = true, lprot = true, lfind = true, lslips = true, slipprev = true, slipnext = true, sliphead = true, sort = true, undo = true, undrop = true, mdrop = true, mmove = true})
+            local e = el_at(x, y, els, {item = true, tab = true, x = true, junk = true, refresh = true, ljunk = true, lsell = true, lprot = true, lfind = true, lslips = true, slipprev = true, slipnext = true, sliphead = true, sort = true, undo = true, undrop = true, mdrop = true, mmove = true})
             if e then
                 if e.kind == 'x' then pv.close()
                 elseif e.kind == 'mdrop' then pv.drop_marked()
@@ -6637,11 +7318,12 @@ local pv = {};
                         pv.decorate()
                     end
                 elseif e.kind == 'ljunk' then show_list('junk')
+                elseif e.kind == 'lsell' then show_list('sell')
                 elseif e.kind == 'undo' and w.undo then      -- put back what was just taken off a list
                     local u = w.undo
                     local list = st[u.list]
                     if not listed(list, u.id) then table.insert(list, math.min(u.at, #list + 1), u.id); save() end
-                    set_status(true, item_name(u.id) .. (u.list == 'junk' and ' is back on the junk list.' or ' is protected again.'))
+                    set_status(true, item_name(u.id) .. (u.list == 'protect' and ' is protected again.' or (' is back on the ' .. (LIST_WORD[u.list] or u.list) .. ' list.')))
                     pv.render()
                 elseif e.kind == 'lprot' then show_list('protect')
                 elseif e.kind == 'lslips' then pv.open_slips()   -- what's on the Storage Slips
@@ -6697,7 +7379,7 @@ local pv = {};
                 if #w.input < 40 then w.input = w.input .. ch end
             end
         end
-        if w.view == 'junk' or w.view == 'protect' then pv.render() else pv.decorate() end   -- suggestions follow the typing
+        if w.view == 'junk' or w.view == 'protect' or w.view == 'sell' then pv.render() else pv.decorate() end   -- suggestions follow the typing
         return true                                     -- the game doesn't see keys while you type here
     end
 
@@ -6849,12 +7531,22 @@ local pv = {};
         end
         local sxwho, sxfrom = m:match('^isp sx (%S+) (%S+)$')
         if sxwho then                                                            -- Stop, from the progress box
-            if sxwho == me then pv.slip_stop(sxfrom); pv.sell_stop(sxfrom); pv.learn_stop(sxfrom) end
+            if sxwho == me then pv.slip_stop(sxfrom); pv.sell_stop(sxfrom); pv.learn_stop(sxfrom); pv.open_stop(sxfrom) end
             return true
         end
         local spto, spfrom, spwhat, sprest = m:match('^isp sp (%S+) (%S+) (%a+) ?(.*)$')
         if spto then                                                             -- how the storing goes
             if spto == me then pv.sp_msg(spfrom, spwhat, sprest) end
+            return true
+        end
+        local oswho, osfrom, osp, osparts, oshead, osbody = m:match('^isp osum (%S+) (%S+) (%d+) (%d+) (%S+) (%S+)$')
+        if oswho then                                                            -- what came out of the coffers: the summary box
+            if oswho == me then pv.open_summary(osfrom, tonumber(osp), tonumber(osparts), oshead, osbody == '-' and '' or osbody) end
+            return true
+        end
+        local opwho, opto, opid, opn, opmode = m:match('^isp open (%S+) (%S+) (%d+) (%d+) (%S+)$')
+        if opwho then                                                            -- open these one after another
+            if opwho == me or opwho == '*' then pv.handle_open(opto, tonumber(opid), tonumber(opn), opwho == '*' and (opmode:gsub('q', '') .. 'q') or opmode) end
             return true
         end
         local lewho, leto, lespec = m:match('^isp learn (%S+) (%S+) (%S+)$')
@@ -6969,6 +7661,16 @@ local pv = {};
         local dto, dfrom, dbk, slot, id, c = m:match('^isp d (%S+) (%S+) (%w+) (%d+) (%d+) (%d+)$')
         if dto then                                                              -- viewer asks owner to drop
             if dfrom == me and BAG_ID[dbk] then handle_drop(dto, dbk, tonumber(slot), tonumber(id), tonumber(c)) end
+            return true
+        end
+        local lto, lfrom, llist = m:match('^isp dl (%S+) (%S+) (%S+)$')
+        if lto then                                                              -- viewer asks owner to drop a whole list (marked on every character)
+            if lfrom == me then
+                local q = {}
+                for b, sl, i, c in llist:gmatch('(%w+):(%d+):(%d+):(%d+)') do if BAG_ID[b] then q[#q + 1] = {b, tonumber(sl), tonumber(i), tonumber(c)} end end
+                table.sort(q, function(a, b2) if a[1] ~= b2[1] then return a[1] < b2[1] end return a[2] > b2[2] end)   -- (last slots first: the others don't move)
+                for k, e in ipairs(q) do coroutine.schedule(function() handle_drop(lto, e[1], e[2], e[3], e[4]) end, (k - 1) * 0.9) end
+            end
             return true
         end
         local uto, ufrom = m:match('^isp un (%S+) (%S+)$')                    -- put back what was just dropped
