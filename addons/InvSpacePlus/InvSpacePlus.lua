@@ -48,10 +48,11 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.59.2'
+_addon.version = '1.59.3'
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
+require('retire').setup({'InvSpace'})          -- offers to rename the old addon this replaces (//<command> retire)
 
 require('luau')
 local images = require('images')
@@ -7956,6 +7957,7 @@ end
 
 windower.register_event('addon command', function(cmd, ...)
     if require('updatecheck').command(cmd, ...) then return end
+    if require('retire').command(cmd, ...) then return end
     if not st then msg('Log in to a character first.'); return end
     cmd = (cmd or ''):lower()
     local a = {...}

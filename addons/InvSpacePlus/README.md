@@ -141,6 +141,7 @@ The game only sends currency totals when you open its Currencies menu. InvSpaceP
 | `font <name>` / `size <14-60>` / `pad` / `gap` / `pos <x> <y>` | Look and placement |
 | `gil` / `gildelta` / `pulse` / `lock` / `hidelocked` / `hideonzone` / `hideoncutscene` | Toggles |
 | `slipbag <bag>` | Where Storage Slips go after storing: sack (default), satchel, case, inventory, safe, safe2, storage, locker, or off |
+| `retire` / `retire undo` / `retire no` | Unload the old InvSpace and rename its folder to InvSpaceOLD, so it can't be loaded by mistake (`undo` puts it back, `no` stops the question) |
 | `show` / `hide` / `demo` / `reset` / `sync` | `sync` copies all of this character's settings, position included, to your other characters. A character that isn't logged in picks it up when it next loads. AddonManager's `//adm sync invspaceplus` runs the same thing |
 
 ## Credits

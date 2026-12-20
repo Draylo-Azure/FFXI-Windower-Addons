@@ -142,11 +142,12 @@ position and options are saved per character in data/gui.xml. Tabs and notes
 you change are saved in data/catalog.txt (shared by all characters).
 ]]
 
-_addon.version = '3.0.3'
+_addon.version = '3.0.4'
 _addon.author = 'Byrth (GUI: Draylo)'
 _addon.name = 'AddonManager'
 _addon.commands = {'adm', 'pm', 'addonmanager'}   -- not 'am': Windower's AnsweringMachine uses that
 require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
+require('retire').setup({'plugin_manager', 'PluginManager'})          -- offers to rename the old addon this replaces (//<command> retire)
 
 require 'tables'
 local xml    = require 'xml'
@@ -2782,6 +2783,7 @@ end
 
 windower.register_event('addon command', function(cmd, ...)
     if require('updatecheck').command(cmd, ...) then return end
+    if require('retire').command(cmd, ...) then return end
     cmd = (cmd or ''):lower()
     local args = {...}
     local arg = args[1]

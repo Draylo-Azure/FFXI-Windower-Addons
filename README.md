@@ -15,6 +15,12 @@ When you log in or load one of these addons, it tells you in chat if a newer ver
 - `//<command> updates` looks now, for example `//isp updates`.
 - `//<command> updates off` turns it off for that addon, `//<command> updates offall` for all of them. `on` and `onall` turn it back on.
 
+### Old versions
+AddonManager, InvSpacePlus and EquipViewerPlus each replace an older addon (plugin_manager, InvSpace, EquipViewer). If the old one is still in your addons folder, the new one says so once in chat and asks. `//<command> retire` (for example `//isp retire`) unloads the old addon and renames its folder to `<name>OLD`, so it can't be loaded by mistake next to the new one. Nothing is deleted or changed unless you type it.
+
+- `//<command> retire undo` renames it back, `//<command> retire no` stops the question.
+- If the old addon is ticked in the Windower launcher, untick it there too, or the launcher downloads it again.
+
 ---
 
 ## AddonManager — pick which addons load on which character, in game
@@ -39,7 +45,7 @@ A rework of Byrth's plugin_manager with an in-game window, so you never have to 
 
 Commands: `//adm` · `find <text>` · `add|remove <addon> [who]` · `load` · `reload` · `reloadall` · `sync <addon>|all|on|off` · `theme <name>` · `all <command>` · `click single|double` · `cat <addon> <tab>` · `desc <addon> <text>` · `demo` · `size <n>` · `resetpos`. The full list is at the top of the lua file. `//pm` still works.
 
-`//adm demo` shows made-up characters and addons, which is what the pictures here show. Use `lua load AddonManager` in `init.txt` in place of plugin_manager. It unloads plugin_manager by itself so the two never run together; once you're happy, switch plugin_manager off in the launcher and delete its folder. **3.0 is new**, so please report anything odd in the Issues tab.
+`//adm demo` shows made-up characters and addons, which is what the pictures here show. Use `lua load AddonManager` in `init.txt` in place of plugin_manager. It unloads plugin_manager by itself so the two never run together; once you're happy, switch plugin_manager off in the launcher, and `//adm retire` renames its folder to plugin_managerOLD so it can't be loaded by mistake. **3.0 is new**, so please report anything odd in the Issues tab.
 
 *By Byrth (BSD 3-Clause); 3.0 window by Draylo.* [Download](downloads/AddonManager.zip)
 

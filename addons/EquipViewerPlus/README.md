@@ -43,6 +43,7 @@ It is a separate addon, so Windower's updater never overwrites it. If you use th
 //evp flash slots <all|weapons>                 //evp flash combat <on|off>          //evp flash test
 //evp tooltip | colormode | lock | ammocount | encumbrance | justify | hideonzone | hideoncutscene
 //evp show | hide | demo | reset | sync | help
+//evp retire | retire undo | retire no    (rename the old EquipViewer folder to equipviewerOLD, or back)
 ```
 
 Item icons are read from the game's own files the first time each item is seen and kept in `icons/`.
