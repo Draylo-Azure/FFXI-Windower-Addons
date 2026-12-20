@@ -1,0 +1,1746 @@
+--[[
+    BuffBar - your buffs as big as you like, for Windower 4.
+    Copyright (c) 2026, Draylo.
+
+    Draws your buffs with the bigger icons (XivParty's buff pictures), with the time left under each.
+    Line it up over the game's own small icons once and it covers them; with no buffs it draws nothing,
+    so that corner stays empty. Pick which buffs are shown big (your avatar's Favor, by default):
+    right-click a buff and choose Show Big.
+
+    Mouse:  drag the bar to move it, any time.  Ctrl + mouse wheel over it: bigger / smaller.
+            Right-click a buff (or the bar): its menu - Show Big / Show Small, Theme, Times, Demo.
+
+    //bb                          this help
+    //bb big <buff name or id>     show that buff big        //bb small <name or id>   back to small
+    //bb theme <name>|next|prev   the shared addon themes (also switched by //adm theme)
+    //bb times                    the time left under each icon on / off
+    //bb background               a theme box behind the icons on / off (off to start)
+    //bb gameicons                the game's own icons hidden (XIPivot pack HideStatus) or shown: say which you use
+    //bb size <0.5 - 3>           the size (or Ctrl + wheel)
+    //bb demo                     made-up buffs, to place it and take pictures
+    //bb snap                     straight over the game's own icons (where it starts, too)
+    //bb pos <x> <y>              where it goes        //bb reset   back over the game's icons
+
+    Credits: the buff pictures in icons/buffs are KenshiDRK's icons (github.com/KenshiDRK), made for the community
+    and also used by XivParty. Hiding the game's own icons uses XIPivot by Heals (github.com/HealsCodes/XIPivot):
+    the HideStatus pack for it is in the XIPivot folder here (see its README.txt).
+]]
+_addon.name = 'BuffBar'
+_addon.author = 'Draylo'
+_addon.version = '1.8.8'
+_addon.commands = {'bb', 'buffbar'}
+
+local config = require('config')
+local images = require('images')
+local texts = require('texts')
+local res = require('resources')
+local packets = require('packets')
+require('updatecheck')                          -- says when a newer version is out (//bb updates off: don't)
+
+local ICONS = windower.addon_path .. 'icons/buffs/'          -- (1.8.6) the buff pictures come with BuffBar (KenshiDRK's icons)
+local XIVP = windower.windower_path .. 'addons/XivParty/assets/buffIcons/'   -- XivParty's copy, if you have it: for any picture missing here
+-- (1.8.6) the pictures come packed in one file (icons/buffs.pack); the first load writes them out to icons/buffs/
+do
+    local pack = windower.addon_path .. 'icons/buffs.pack'
+    local f = not windower.file_exists(ICONS .. '0.png') and io.open(pack, 'rb')
+    if f then
+        local head = f:read('*l') or ''
+        local n = tonumber(head:match('^BUFFICONS (%d+)$'))
+        if n then
+            if not windower.dir_exists(ICONS) then windower.create_dir(ICONS) end
+            for _ = 1, n do
+                local name, len = (f:read('*l') or ''):match('^([%w_]+%.png)\t(%d+)$')
+                if not name then break end
+                local data = f:read(tonumber(len))
+                local o = io.open(ICONS .. name, 'wb')
+                if o then o:write(data); o:close() end
+            end
+        end
+        f:close()
+    end
+end
+local OWN = windower.addon_path .. 'icons/'                 -- (optional) own pictures, used first: icons/<buff id>.png
+local STYLES = windower.addon_path .. 'icons/styles/'       -- picture styles for the avatars' Favors: styles/<style>/<id>.png
+local FAVOR_IDS = {422, 423, 424, 425, 426, 427, 428, 429, 430, 577, 625}
+local IS_FAVOR = {}
+for _, id in ipairs(FAVOR_IDS) do IS_FAVOR[id] = true end
+-- {folder, name in the window}; 'xivparty' = whatever XivParty's own buffIcons folder has
+local STYLE_LIST = {{'xivparty', 'Same As XivParty'}, {'game', 'Game Original'}, {'menuorb', 'Menu Face On Orb'},
+    {'inorb', 'Headshot In Orb'}, {'ringbehind', 'Headshot, Ring Behind'}, {'headonly', 'Headshot Only'},
+    {'moving', 'Moving: The Avatar Itself'}}
+
+-- the shared theme set of the addons (the same 31 as AutoWS, EquipViewerPlus, InvSpacePlus...)
+local THEMES = {
+    {'classic',   {0,0,0,72},       nil,                   {38,48,78},   {50,130,210}},
+    {'slate',     {16,18,24,190},   {150,160,180,255,2},   {44,48,60},   {96,112,150}},
+    {'vanadiel',  {10,20,60,200},   {170,190,255,255,2},   {30,44,100},  {80,110,230}},
+    {'azure',     {4,22,40,200},    {60,180,230,255,2},    {18,52,80},   {40,150,210}},
+    {'gold',      {20,14,4,200},    {220,180,90,255,2},    {70,52,20},   {190,140,50}},
+    {'crimson',   {30,6,8,200},     {200,70,70,255,2},     {80,24,28},   {190,60,60}},
+    {'glass',     {255,255,255,28}, {255,255,255,120,1},   {60,62,72},   {90,130,190}},
+    {'sandoria',  {40,8,12,205},    {200,200,215,255,2},   {90,24,30},   {180,50,60}},
+    {'bastok',    {18,26,36,205},   {80,150,230,255,2},    {40,60,84},   {60,130,210}},
+    {'windurst',  {8,28,14,205},    {220,190,80,255,2},    {28,70,36},   {70,150,60}},
+    {'jeuno',     {30,12,34,205},   {225,185,90,255,2},    {70,34,78},   {160,90,170}},
+    {'ahturhgan', {4,32,34,205},    {215,180,110,255,2},   {16,76,78},   {40,160,150}},
+    {'adoulin',   {34,40,44,200},   {225,240,225,255,2},   {58,74,70},   {70,160,110}},
+    {'ffwindow',  {8,16,96,215},    {225,230,240,255,2},   {28,44,150},  {70,100,220}},
+    {'promathia', {8,6,12,215},     {190,170,230,255,2},   {36,28,48},   {110,90,150}},
+    {'abyssea',   {24,6,30,210},    {220,60,200,255,2},    {64,20,74},   {170,50,160}},
+    {'dynamis',   {16,2,4,215},     {170,20,30,255,2},     {60,10,14},   {150,25,35}},
+    {'moghouse',  {40,26,16,210},   {235,220,180,255,2},   {84,58,36},   {170,120,70}},
+    {'crystal',   {170,220,235,60}, {235,250,255,200,1},   {60,110,130}, {110,190,220}},
+    {'fire',      {36,8,4,205},     {240,90,40,255,2},     {90,26,12},   {210,70,30}},
+    {'ice',       {10,26,40,200},   {170,230,255,255,2},   {40,80,104},  {110,190,235}},
+    {'wind',      {6,30,16,200},    {90,220,120,255,2},    {24,80,44},   {60,180,90}},
+    {'earth',     {34,24,6,205},    {220,160,50,255,2},    {84,60,18},   {190,130,40}},
+    {'lightning', {24,8,40,205},    {190,120,255,255,2},   {60,30,100},  {140,80,230}},
+    {'water',     {4,12,40,205},    {50,120,240,255,2},    {16,40,100},  {40,100,220}},
+    {'light',     {40,36,24,190},   {255,245,200,255,2},   {96,88,60},   {220,200,120}},
+    {'dark',      {8,4,14,220},     {120,70,170,255,2},    {34,20,50},   {100,60,150}},
+    {'moogle',    {40,34,40,200},   {230,50,70,255,2},     {120,70,96},  {225,110,150}},
+    {'chocobo',   {44,36,6,205},    {250,210,60,255,2},    {110,90,20},  {220,180,40}},
+    {'mythril',   {28,32,38,200},   {200,210,225,255,2},   {70,78,92},   {140,155,180}},
+    {'tonberry',  {14,30,20,205},   {255,150,40,255,2},    {36,76,48},   {230,130,40}},
+}
+local THEME = {}
+for i, t in ipairs(THEMES) do THEME[t[1]] = {i = i, name = t[1], bg = t[2], border = t[3], btn = t[4], btn_on = t[5]} end
+
+-- the avatars' Favors (and Cait Sith's, Siren's) start big
+local DEFAULT_BIG = '422,423,424,425,426,427,428,429,430,431,577,625'
+
+local defaults = {
+    pos = {x = 20, y = 18},
+    size = 1,                       -- 1: small icons 24 px, big ones 44 px
+    small = 24, big = 44,
+    row = 16,                       -- small icons per row, then a new row under them (big ones stay at the front)
+    theme = 'classic',
+    times = true,
+    big_ids = DEFAULT_BIG,
+    panel = false,                  -- a theme box behind the icons (off: see-through, like the game's)
+    backs = true,
+    game_hidden = true,
+    menu_shrink = true,
+    shrink_menus = '',              -- (1.8.4) more game windows to go small in, by name, comma-separated (//bb shrinkhere adds the open one)
+    in_menus = 'small',             -- in the game's item and equipment menus: 'small' (the game's own size and spot), 'hide', or 'normal'
+    synced = 0,
+    favor_style = 'xivparty',       -- the avatars' Favor pictures (Icon Styles window)
+    groups = 'songs,rolls',         -- buff groups kept together with a border round them ('' = none)
+    glow_v = 0,                     -- (1: the blue glow default has been taken on)
+    group_color = 'blue',           -- the glow round a group: blue, gold, purple, green, own (each group its own) or theme
+    sty = {x = 300, y = 200, size = 1},             -- in the game's buff menu: drop to the game's own size and spots, so its cursor lines up
+    cover_timers = false,           -- dark covers over the game's own timers ((1.8.7) off to start: turn the game's timers off, Config > Misc. 3 > Timer Display)             -- the game's own icons are made see-through (XIPivot pack HideStatus): this bar can be any size                   -- a dark square behind each icon: the game's icons never show through
+    placed = false,
+    seen = '',                      -- buffs you've had: their pictures are loaded ahead of time                 -- moved by hand yet? (until then it sits over the game's own icons)
+}
+
+-- Where the game draws your status icons: its "buff" window starts at 142, 48 on the game's interface
+-- (found with XiProbe in the game's window list), and its first icon at about 145, 52. Addons are placed on
+-- that same interface grid, so the bar goes there, less its own edge, so its first icon sits on the game's.
+local GAME_ICONS = {x = 145, y = 52}
+local GAME_STEP, GAME_SIZE = 27.5, 20          -- the game's icons: one every 27.5, each 20 across (on the same grid)
+local function game_icons_at()
+    local edge = math.floor(4 * ((st and st.size) or 1) + 0.5)
+    return GAME_ICONS.x - edge, GAME_ICONS.y - edge
+end
+
+local st                             -- this character's settings (data/<Name>.xml: AddonManager's //adm sync copies it)
+local me                             -- whose settings
+local function msg(s) windower.add_to_chat(207, '[BuffBar] ' .. s) end
+local function round(n) return math.floor(n + 0.5) end
+
+local BIG = {}
+local function read_big()
+    BIG = {}
+    for id in tostring(type(st.big_ids) == 'table' and '' or st.big_ids or ''):gmatch('%d+') do BIG[tonumber(id)] = true end
+end
+-- for Libra: data/share_<character>.lua says which buffs are big and which Favor pictures to use
+local function share()
+    if not st or not me then return end
+    local l = {}
+    for id in pairs(BIG) do l[#l + 1] = id end
+    table.sort(l)
+    local f = io.open(windower.addon_path .. 'data/share_' .. me .. '.lua', 'w')
+    if f then f:write(('return {style = %q, big = {%s}}\n'):format(st.favor_style or 'xivparty', table.concat(l, ', '))); f:close() end
+end
+local function write_big()
+    local l = {}
+    for id in pairs(BIG) do l[#l + 1] = id end
+    table.sort(l)
+    st.big_ids = table.concat(l, ',')
+    config.save(st)
+    share()
+end
+
+---------------------------------------------------------------- the game's buff timers
+-- packet 0x063 part 9: your buffs, and when each ends (server time)
+local ends = {}                      -- {id, end_c (os.clock) or nil}, in the game's order
+local ends_t = nil                   -- when that list last came
+local cancelled = {}                 -- buff id -> when you asked to cancel it (kept off the bar for a few seconds)
+local function u16(d, o) local a, b = d:byte(o + 1, o + 2); return (a or 0) + (b or 0) * 256 end
+local function u32(d, o) local a, b, c, e = d:byte(o + 1, o + 4); return (a or 0) + (b or 0) * 256 + (c or 0) * 65536 + (e or 0) * 16777216 end
+local REFRESH = {}                   -- buff id -> recent times its timer was topped up
+-- the avatars' Favors: always auras (no countdown while the avatar is out)
+local AURA_IDS = {[422] = true, [423] = true, [424] = true, [425] = true, [426] = true, [427] = true, [428] = true,
+    [429] = true, [430] = true, [577] = true, [625] = true}
+local function take_buffs(data)
+    if not data or #data < 0xC8 or u16(data, 0x04) ~= 9 then return end
+    local now_c, now_t = os.clock(), os.time()
+    local seen_old = {}
+    local function old_of(id)
+        for i, e in ipairs(ends) do if not seen_old[i] and e.id == id then seen_old[i] = true; return e end end
+    end
+    local list = {}
+    for i = 0, 31 do
+        local id = u16(data, 0x08 + i * 2)
+        if id ~= 0 and id ~= 255 and id ~= 0xFFFF then
+            local raw = u32(data, 0x48 + i * 4)
+            local wrap = 4294967296 / 60
+            local t = raw / 60 + 572662306 + 1009810800
+            while t < now_t - wrap / 2 do t = t + wrap end
+            while t > now_t + wrap / 2 do t = t - wrap end
+            local left = t - now_t
+            local end_c = (left > 0 and left <= 6 * 3600) and (now_c + left) or nil
+            -- an aura (an avatar's Favor, a Geo bubble you stand in...) keeps topping up a short timer: refreshed
+            -- twice within half a minute = an aura, shown with no countdown (it lasts while its source does)
+            local o = old_of(id)
+            if end_c and o and o.raw and end_c > o.raw + 1.5 and left <= 120 then
+                local r = REFRESH[id] or {}
+                r[#r + 1] = now_c
+                while r[1] and now_c - r[1] > 30 do table.remove(r, 1) end
+                REFRESH[id] = r
+            end
+            local r_ = REFRESH[id]
+            while r_ and r_[1] and now_c - r_[1] > 60 do table.remove(r_, 1) end
+            local aura = AURA_IDS[id] or (r_ and #r_ >= 2 and left <= 120)
+            list[#list + 1] = {id = id, end_c = (not aura) and end_c or nil, raw = end_c}
+        end
+    end
+    ends, ends_t = list, os.clock()
+end
+local draw
+-- A buff you cancel (or that wears off) goes from the game's list at once, but the timer list above only comes
+-- again later: so the moment Windower says a buff was lost or gained, the list is changed here and drawn again.
+windower.register_event('lose buff', function(id)
+    for i, e in ipairs(ends) do
+        if e.id == id then table.remove(ends, i); break end
+    end
+    if draw then draw() end
+end)
+windower.register_event('gain buff', function(id)
+    cancelled[id] = nil
+    local have = 0
+    for _, e in ipairs(ends) do if e.id == id then have = have + 1 end end
+    local p = windower.ffxi.get_player()
+    local want = 0
+    for _, b in ipairs(p and p.buffs or {}) do if b == id then want = want + 1 end end
+    if have < math.max(1, want) then ends[#ends + 1] = {id = id}; ends_t = ends_t or os.clock() end
+    if draw then draw() end
+end)
+windower.register_event('incoming chunk', function(id, data)
+    if id == 0x063 and #data >= 0xC8 and u16(data, 0x04) == 9 then
+        take_buffs(data)
+        if draw then draw() end                          -- drawn right away, as the game draws its own
+    elseif id == 0x037 and #data >= 0x54 then
+        -- your character update: the game's own buff list, in the order it draws its icons. It often comes before
+        -- the timers (0x063), so a new buff's place in the row is taken from here at once; times follow with 0x063.
+        local list = {}
+        for i = 0, 31 do
+            local low = data:byte(0x04 + i + 1) or 255
+            local byte = data:byte(0x4C + math.floor(i / 4) + 1) or 0
+            local hi = math.floor(byte / 4 ^ (i % 4)) % 4
+            local b = low + 256 * hi
+            if b ~= 255 and b ~= 0 then list[#list + 1] = b end
+        end
+        local old, used = ends, {}
+        local new = {}
+        for _, b in ipairs(list) do
+            local found
+            for i, e in ipairs(old) do
+                if not used[i] and e.id == b then used[i] = true; found = e; break end
+            end
+            new[#new + 1] = found or {id = b}
+        end
+        local same = #new == #old
+        if same then for i = 1, #new do if new[i] ~= old[i] then same = false; break end end end
+        if not same then
+            ends, ends_t = new, os.clock()
+            if draw then draw() end
+        end
+    end
+end)
+
+---------------------------------------------------------------- what to draw
+local demo = nil                     -- the made-up buffs while //bb demo is on
+local DEMO = {{425, 0}, {40, 1721}, {41, 1719}, {33, 171}, {43, 132}, {42, 47}, {116, 90}, {251, 1445}, {39, 300}, {580, 85}}
+-- //bb demo debuffs: made-up debuffs shown big (Amnesia, Paralysis, Silence, Doom...) next to a few buffs
+local DEMO_BUFFS = DEMO
+local DEMO_DEBUFFS = {{425, 0}, {16, 58}, {15, 27}, {4, 115}, {6, 64}, {13, 172}, {3, 88}, {135, 41}, {40, 1721}, {41, 1719},
+    {33, 171}, {43, 132}, {116, 90}, {42, 74}, {37, 236}, {36, 290}, {39, 512}, {113, 3540}, {251, 1640},
+    {196, 141}, {196, 139}, {214, 143}, {198, 145}, {198, 144}, {199, 146}, {195, 147}, {200, 148}}
+local DEMO_KIND = nil                -- 'buffs' or 'debuffs' while a demo is on
+local DEMO_BIG = {}                   -- shown big only while that demo is on (your own big list isn't touched)
+
+local function current()             -- {{id, left}} in the game's order
+    if demo then
+        local now, out = os.clock(), {}
+        for _, b in ipairs(DEMO) do out[#out + 1] = {id = b[1], left = b[2] > 0 and math.max(0, b[2] - (now - demo)) or nil} end
+        return out
+    end
+    -- straight from the game's own buff list (packet 0x063), the moment it arrives: the same list, in the same
+    -- order and at the same time as the game draws its icons. (Your character's buff list catches up a little later.)
+    local now = os.clock()
+    for b, t in pairs(cancelled) do if now - t > 4 then cancelled[b] = nil end end
+    if ends_t and now - ends_t < 30 then
+        local out = {}
+        for _, e in ipairs(ends) do
+            if not cancelled[e.id] then out[#out + 1] = {id = e.id, left = e.end_c and math.max(0, e.end_c - now) or nil} end
+        end
+        return out
+    end
+    local p = windower.ffxi.get_player()
+    if not p then return {} end
+    local out, used = {}, {}
+    for _, id in ipairs(p.buffs or {}) do
+        if id and id ~= 255 and id > 0 and not cancelled[id] then
+            local left
+            for i, e in ipairs(ends) do                       -- the time of the same buff (in order, for buffs you have twice)
+                if not used[i] and e.id == id then
+                    used[i] = true
+                    left = e.end_c and math.max(0, e.end_c - os.clock()) or nil
+                    break
+                end
+            end
+            out[#out + 1] = {id = id, left = left}
+        end
+    end
+    return out
+end
+
+local function fmt(left)
+    if not left then return '' end
+    if left >= 3600 then return math.floor(left / 3600) .. 'h' end
+    if left >= 600 then return math.floor(left / 60) .. 'm' end
+    if left >= 60 then return ('%d:%02d'):format(math.floor(left / 60), math.floor(left % 60)) end
+    return tostring(math.floor(left))
+end
+
+local function style_file(style, id)
+    if style == 'xivparty' then
+        local p = XIVP .. id .. '.png'                       -- "Same As XivParty": your XivParty pictures, else BuffBar's own
+        if windower.file_exists(p) then return p end
+        return ICONS .. id .. '.png'
+    end
+    return STYLES .. style .. '/' .. id .. '.png'
+end
+local function picture(id)
+    local own = OWN .. id .. '.png'
+    if windower.file_exists(own) then return own end
+    if IS_FAVOR[id] and st and st.favor_style and st.favor_style ~= 'xivparty' then
+        local p = style_file(st.favor_style, id)
+        if windower.file_exists(p) then return p end
+    end
+    for _, p in ipairs({ICONS .. id .. '.png', XIVP .. id .. '.png', XIVP .. 'game/' .. id .. '.png'}) do
+        if windower.file_exists(p) then return p end
+    end
+    return nil
+end
+
+-- (1.8.6) Is the HideStatus pack (the see-through status icons, in BuffBar's XIPivot folder) set up in XIPivot?
+-- 'ok', 'noxipivot', 'nofolder' (not copied into XIPivot's DATs yet) or 'notlisted' (not in XIPivot's overlays)
+local function hidestatus_state()
+    local root = windower.windower_path .. 'addons/XIPivot/'
+    if not windower.file_exists(root .. 'XIPivot.lua') then return 'noxipivot' end
+    if not windower.file_exists(root .. 'data/DATs/HideStatus/ROM/119/57.DAT') then return 'nofolder' end
+    local f = io.open(root .. 'data/settings.xml', 'r')
+    local x = f and f:read('*a') or ''
+    if f then f:close() end
+    local list = x:match('<overlays>(.-)</overlays>') or ''
+    for name in list:gmatch('[^,]+') do
+        if name:match('^%s*(.-)%s*$') == 'HideStatus' then return 'ok' end
+    end
+    return 'notlisted'
+end
+local HIDE_HELP = {
+    noxipivot = 'The game\'s own small icons still show: hiding them needs the XIPivot addon (github.com/HealsCodes/XIPivot). See BuffBar\'s XIPivot folder, README.txt.',
+    nofolder  = 'The game\'s own small icons still show: copy BuffBar\'s XIPivot\\HideStatus folder into XIPivot\\data\\DATs, then //pivot a HideStatus and zone. (README.txt there.)',
+    notlisted = 'The game\'s own small icons still show: type //pivot a HideStatus and zone (or restart).',
+}
+
+---------------------------------------------------------------- buff groups
+-- Songs, rolls and runes are kept side by side, with a border round each group (Group Borders in the right-click menu).
+-- Which group a buff is in comes from its name, so new songs or rolls join by themselves.
+local GROUPS = {
+    {key = 'songs', label = 'Songs', color = {120, 200, 255}, words = {'paeon', 'ballad', 'minne', 'minuet', 'madrigal', 'prelude',
+        'mambo', 'aubade', 'pastoral', 'hum', 'fantasia', 'operetta', 'capriccio', 'serenade', 'round', 'gavotte', 'fugue',
+        'rhapsody', 'aria', 'march', 'etude', 'carol', 'hymnus', 'mazurka', 'sirvente', 'dirge', 'scherzo'}},
+    {key = 'rolls', label = 'Rolls', color = {235, 170, 80}, ends = ' roll'},
+    {key = 'runes', label = 'Runes', color = {160, 230, 140}, words = {'ignis', 'gelus', 'flabra', 'tellus', 'sulpor', 'unda', 'lux', 'tenebrae'}},
+}
+local GROUP_BY = {}
+for _, g in ipairs(GROUPS) do
+    GROUP_BY[g.key] = g
+    g.set = {}
+    for _, w in ipairs(g.words or {}) do g.set[w] = true end
+end
+local GROUP_OF = {}                  -- buff id -> group (false: none), worked out once
+local function group_of(id)
+    local g = GROUP_OF[id]
+    if g == nil then
+        g = false
+        local r = res.buffs[id]
+        local n = r and (r.en or r.english) and (r.en or r.english):lower() or ''
+        local last = n:match('(%a+)$') or ''
+        for _, gr in ipairs(GROUPS) do
+            if (gr.ends and n:sub(-#gr.ends) == gr.ends) or (gr.set[last] and n:match('^%a+ ?%a*$')) then g = gr; break end
+        end
+        GROUP_OF[id] = g
+    end
+    return g or nil
+end
+local function group_on(key)
+    for k in (type(st.groups) == 'string' and st.groups or ''):gmatch('[%a]+') do if k == key then return true end end
+    return false
+end
+local GLOW_COLORS = {{'blue', 'Blue Aura', {70, 170, 255}}, {'gold', 'Gold', {255, 200, 80}}, {'purple', 'Purple', {190, 110, 255}},
+    {'green', 'Green', {110, 240, 150}}, {'own', 'Each Group Its Own'}, {'theme', 'Theme Colour'}}
+function glow_color(g)
+    local want = st.group_color or 'blue'
+    if want == 'own' then return g.color end
+    if want == 'theme' then return (THEME[st.theme] or THEME.classic).border or {200, 200, 200} end
+    for _, c in ipairs(GLOW_COLORS) do if c[1] == want and c[3] then return c[3] end end
+    return GLOW_COLORS[1][3]
+end
+local function group_set(key, on)
+    local l = {}
+    for _, g in ipairs(GROUPS) do
+        if (g.key == key and on) or (g.key ~= key and group_on(g.key)) then l[#l + 1] = g.key end
+    end
+    st.groups = table.concat(l, ',')
+end
+
+---------------------------------------------------------------- drawing
+local UI = {slots = {}, ready = false, geo = nil, rects = {}}
+local FONT = {font = 'Arial', size = 9, alpha = 255, red = 255, green = 255, blue = 255, stroke = {width = 2, alpha = 220, red = 0, green = 0, blue = 0}}
+
+-- pictures and words only told what changed (Windower redraws on every call, which costs frames)
+local FAST = {'pos', 'size', 'path', 'text', 'color', 'alpha'}
+local function fast(o)
+    for _, n in ipairs(FAST) do
+        local orig = o[n]
+        if orig then
+            local key = '_c_' .. n
+            o[n] = function(self, a, b, c)
+                if a == nil then return orig(self) end
+                local k = c ~= nil and (tostring(a) .. ',' .. tostring(b) .. ',' .. tostring(c))
+                    or (b ~= nil and (tostring(a) .. ',' .. tostring(b)) or a)
+                if self[key] == k then return end
+                self[key] = k
+                return orig(self, a, b, c)
+            end
+        end
+    end
+    local show, hide = o.show, o.hide
+    o.show = function(self) if self._c_vis ~= true then self._c_vis = true; show(self) end end
+    o.hide = function(self) if self._c_vis ~= false then self._c_vis = false; hide(self) end end
+    return o
+end
+
+local function plain(color)          -- a solid rectangle (no picture)
+    local im = images.new({color = {alpha = color[4] or 255, red = color[1], green = color[2], blue = color[3]},
+        pos = {x = 0, y = 0}, size = {width = 1, height = 1}, draggable = false})
+    fast(im); im:hide()
+    return im
+end
+
+-- Each buff has its own picture object, loaded ahead of time (hidden) for the buffs you have big, the ones in the
+-- demo, and every buff you've had before; so a new buff's icon is ready the moment the game shows its own.
+local ICON = {}
+local function icon(id, n)
+    local key = (n and n > 1) and (id .. '#' .. n) or id          -- a buff you have twice (two bards' songs) gets a second one
+    local o = ICON[key]
+    if o == nil then
+        local p = picture(id)
+        if not p then ICON[key] = false; return nil end
+        o = images.new({color = {alpha = 255, red = 255, green = 255, blue = 255}, texture = {path = p, fit = false},
+            pos = {x = -200, y = -200}, size = {width = 24, height = 24}, draggable = false})
+        fast(o); o:hide()
+        o._wait, o._born = 2, os.clock()             -- a new picture shows white until loaded: it waits two frames
+        ICON[key] = o
+    end
+    return o or nil, key
+end
+local SEEN = {}
+local function preload()
+    for id in pairs(BIG) do icon(id) end
+    for _, b in ipairs(DEMO) do icon(b[1]) end
+    SEEN = {}
+    if type(st.seen) ~= 'string' then st.seen = '' end
+    for s_ in st.seen:gmatch('%d+') do local id = tonumber(s_); SEEN[id] = true; icon(id) end
+end
+local seen_dirty = false
+local function saw(id)
+    if SEEN[id] then return end
+    SEEN[id] = true
+    local l = {}
+    for x in (type(st.seen) == 'string' and st.seen or ''):gmatch('%d+') do l[#l + 1] = x end
+    l[#l + 1] = tostring(id)
+    while #l > 120 do table.remove(l, 1) end
+    st.seen = table.concat(l, ',')
+    seen_dirty = true
+end
+
+local function make()
+    local th = THEME[st.theme] or THEME.classic
+    UI.bg = plain(th.bg)
+    UI.edge = {}
+    for i = 1, 4 do UI.edge[i] = plain(th.border or {0, 0, 0, 0}) end
+    UI.cover = {}
+    for i = 1, 32 do UI.cover[i] = plain({16, 16, 22, 235}) end    -- over the game's own timers, when its icons are hidden
+    -- the glow round a group: a faint fill and three rings, brightest inside; made before any icon, so it stays behind them
+    UI.gb = {}
+    for i = 1, 8 * 13 do UI.gb[i] = plain({255, 255, 255, 255}) end
+    UI.glow = {}                                                     -- what's lit now: {image, its full alpha}
+    for i = 1, 32 do
+        local back = plain({12, 12, 16, 255})           -- behind the icon: hides the game's own icon under it
+        local plate = plain({16, 16, 22, 235})          -- under the icon: covers the game's own timer there
+        local t = texts.new('', {pos = {x = 0, y = 0}, text = FONT, bg = {visible = false}, flags = {bold = true, draggable = false}, padding = 0})
+        fast(t); t:hide()
+        UI.slots[i] = {t = t, plate = plate, back = back}
+    end
+end
+
+local function paint_theme()
+    local th = THEME[st.theme] or THEME.classic
+    local c = th.bg
+    UI.bg:color(c[1], c[2], c[3]); UI.bg:alpha(c[4])
+    local b = th.border
+    for i = 1, 4 do
+        if b then UI.edge[i]:color(b[1], b[2], b[3]); UI.edge[i]:alpha(b[4]) end
+    end
+end
+
+local function hide_all()
+    UI.bg:hide()
+    for i = 1, 4 do UI.edge[i]:hide() end
+    for _, s in ipairs(UI.slots) do s.t:hide(); s.plate:hide(); s.back:hide() end
+    for _, c in ipairs(UI.cover or {}) do c:hide() end
+    for _, c in ipairs(UI.gb or {}) do c:hide() end
+    UI.glow = {}
+    for _, o in pairs(ICON) do if o then o:hide() end end
+    UI.geo, UI.rects = nil, {}
+end
+
+local last_sig = nil
+---------------------------------------------------------------- the game's buff menu
+-- The game's cursor moves over its own (hidden) small icons, not these. While the game's buff menu is open, the icon
+-- here that the game's cursor is on gets a glowing frame. The menu's name is read from game memory (libs/_BuffMenu1.dll);
+-- the cursor itself is followed by the Left / Right keys (the game reopens the menu where its cursor was last).
+local MENU_DLL
+do
+    package.cpath = package.cpath .. ';' .. windower.addon_path .. 'libs/?.dll'
+    for _, n in ipairs({'_BuffMenu2', '_BuffMenu1'}) do       -- newest first (the game keeps a loaded one locked)
+        local ok, m = pcall(require, n)
+        if ok and type(m) == 'table' and m.name then MENU_DLL = m; break end
+    end
+end
+local CUR = {on = false, i = 1, bars = nil, keys = {}}
+function CUR.make()
+    CUR.kill()
+    CUR.bars = {}
+    for n = 1, 4 do                                  -- made when the menu opens: newest pictures draw on top
+        local im = images.new({color = {alpha = 255, red = 255, green = 225, blue = 120}, pos = {x = 0, y = 0},
+            size = {width = 1, height = 1}, draggable = false})
+        im:hide()
+        CUR.bars[n] = im
+    end
+end
+function CUR.kill()
+    for _, b in ipairs(CUR.bars or {}) do b:hide(); b:destroy() end
+    CUR.bars = nil
+end
+function CUR.place(list)
+    if not CUR.on or not CUR.bars then return end
+    local n = #list
+    if n == 0 then for _, b in ipairs(CUR.bars) do b:hide() end return end
+    if CUR.i > n then CUR.i = n end          -- fewer buffs than before: the game's cursor is on the last one
+    -- the buff the game's cursor is on (the k-th of its kind, for buffs you have twice), and its icon here
+    local id, k = list[CUR.i].id, 0
+    for j = 1, CUR.i do if list[j].id == id then k = k + 1 end end
+    local r
+    for _, q in ipairs(UI.rects or {}) do if q.id == id and q.occ == k then r = q; break end end
+    if not r then for _, b in ipairs(CUR.bars) do b:hide() end return end
+    local t = math.max(2, round(2 * st.size))
+    local x, y, sz = r.x - t, r.y - t, r.isize + 2 * t
+    CUR.bars[1]:pos(x, y);           CUR.bars[1]:size(sz, t)
+    CUR.bars[2]:pos(x, y + sz - t);  CUR.bars[2]:size(sz, t)
+    CUR.bars[3]:pos(x, y);           CUR.bars[3]:size(t, sz)
+    CUR.bars[4]:pos(x + sz - t, y);  CUR.bars[4]:size(t, sz)
+    for _, b in ipairs(CUR.bars) do b:show() end
+end
+
+function draw()
+    if not UI.ready or not st then return end
+    -- in a cutscene (or any event) the game hides its own interface: so does the bar
+    local pl = windower.ffxi.get_player()
+    if not demo and pl and (pl.status == 4 or pl.status == 33) then
+        if not UI.hidden_cs then UI.hidden_cs = true; hide_all(); last_sig = nil end
+        return
+    end
+    UI.hidden_cs = nil
+    if CUR.other and st.in_menus == 'hide' and not demo then         -- an item or equipment menu is open: out of its way
+        if not UI.hidden_menu then UI.hidden_menu = true; hide_all(); last_sig = nil end
+        return
+    end
+    UI.hidden_menu = nil
+    local list = current()
+    if #list == 0 then
+        -- no buffs: nothing drawn, but the spot still takes a right-click (menu) or a drag; it shows faintly
+        -- while the mouse is on it so you can find it
+        hide_all(); last_sig = nil
+        local k0 = st.size
+        local pad0 = round(4 * k0)
+        local x0, y0 = st.pos.x, st.pos.y
+        UI.geo = {x = x0, y = y0, w = pad0 * 2 + round(st.small * k0) * 3, h = pad0 * 2 + round(st.small * k0) + (st.times and round(11 * k0) or 0)}
+        UI.empty = true
+        if UI.hover_empty then
+            local th = THEME[st.theme] or THEME.classic
+            local c = th.btn_on or {80, 120, 200}
+            UI.bg:color(c[1], c[2], c[3]); UI.bg:alpha(90)
+            UI.bg:pos(UI.geo.x, UI.geo.y); UI.bg:size(UI.geo.w, UI.geo.h); UI.bg:show()
+        end
+        return
+    end
+    if UI.empty then UI.empty = false; paint_theme() end
+    -- in the game's buff menu (with Shrink In Buff Menu on): every icon at the game's own size and spot, in the
+    -- game's order, so the game's own cursor box sits around the right one
+    local shrink = (CUR.on and st.menu_shrink or CUR.other and st.in_menus == 'small') and not demo
+    local k = shrink and (GAME_SIZE / st.small) or st.size
+    local sm, bg_ = round(st.small * k), round(st.big * k)
+    if shrink then bg_ = sm end
+    local pad, gap = round(4 * k), round(3 * k)
+    local th_ = st.times and round(11 * k) or 0                  -- room for the time under each icon
+    -- the small icons wrap into rows of st.row (the big ones stay at the front, as tall as the rows beside them)
+    local per_row = shrink and 99 or math.max(1, st.row or 16)
+    -- the big ones first, then the small ones, each in the game's order
+    local order = {}
+    if shrink then for _, b in ipairs(list) do order[#order + 1] = {b = b, big = false} end
+    else
+            for _, b in ipairs(list) do if BIG[b.id] or (demo and DEMO_BIG[b.id]) then order[#order + 1] = {b = b, big = true} end end
+        -- the small ones in the game's order, except that a group's buffs all go where its first one is
+        local done, units = {}, {}
+        for i, b in ipairs(list) do
+            if not done[i] and not (BIG[b.id] or (demo and DEMO_BIG[b.id])) then
+                local g = group_of(b.id)
+                if g and group_on(g.key) then
+                    local u = {}
+                    for j = i, #list do
+                        local c = list[j]
+                        if not done[j] and group_of(c.id) == g and not (BIG[c.id] or (demo and DEMO_BIG[c.id])) then
+                            done[j] = true; u[#u + 1] = {b = c, big = false, g = g}
+                        end
+                    end
+                    units[#units + 1] = u
+                else done[i] = true; units[#units + 1] = {{b = b, big = false}} end
+            end
+        end
+        -- rows: a group is never split between two rows. When it won't fit in what's left of a row, the buffs after
+        -- it that do fit move up to fill that row, and the group starts the next one (only a group longer than a
+        -- whole row is split).
+        local rem = per_row
+        local function put(u) for _, o in ipairs(u) do order[#order + 1] = o end; rem = rem - #u end
+        while #units > 0 do
+            local u = units[1]
+            if #u <= rem then table.remove(units, 1); put(u)
+            elseif rem == per_row then                          -- longer than a whole row: split it
+                table.remove(units, 1)
+                for _, o in ipairs(u) do
+                    if rem == 0 then o.newrow = true; rem = per_row end
+                    order[#order + 1] = o; rem = rem - 1
+                end
+            else
+                local i = 2
+                while rem > 0 and i <= #units do
+                    if #units[i] <= rem then put(table.remove(units, i)) else i = i + 1 end
+                end
+                u[1].newrow = true; rem = per_row
+            end
+        end
+    end
+    local x0, y0 = st.pos.x, st.pos.y
+    if shrink then x0, y0 = GAME_ICONS.x - pad, GAME_ICONS.y - pad end
+    local x = x0 + pad
+    local h = 0
+    UI.pending = false
+    local shown, occ = {}, {}
+    UI.rects = {}
+    local nsmall, row, xs, maxx = 0, 0, nil, x
+    local row_h = sm + (st.times and round(11 * k) or 0) + round(2 * k)
+    -- group borders: a box round each run of a group's icons (one per row, if a group goes on to the next row)
+    local EX, IN = round(4 * k), round(2 * k)       -- room kept on each side of a group, and how far the box sits out
+    local segs, seg = {}, nil
+    local function seg_end()
+        if seg then segs[#segs + 1] = seg; seg = nil end
+    end
+    for i, o in ipairs(order) do
+        local s = UI.slots[i]
+        if not s then break end
+        local size = o.big and bg_ or sm
+        if not o.big then
+            nsmall = nsmall + 1
+            if not xs then xs = x end
+            if o.newrow and nsmall > 1 then row = row + 1; x = xs; seg_end() end
+            if seg and seg.g ~= o.g then seg_end(); x = x + EX end            -- leaving a group: room for its border
+            if o.g and not seg then
+                if x > xs then x = x + EX end                                   -- room before the group's border
+                seg = {g = o.g, x1 = x - IN, y1 = y0 + pad + row * row_h - IN}
+            end
+        end
+        local yy = y0 + pad + (o.big and 0 or row * row_h)
+        if seg and o.g then seg.x2 = x + size + IN; seg.y2 = yy + size + th_ + IN end
+        -- the game moves its own icons a frame or two before it tells anyone (when you cancel one, say), and
+        -- they'd show through this icon's see-through parts; a dark square behind each icon hides them
+        -- (the game's icons are a little smaller than these and start at the same left/top: the square covers
+        -- just their size, so it stays hidden behind this icon)
+        if st.backs and not st.game_hidden then
+            local gs = math.min(size, round(21 * k))
+            s.back:pos(x, yy); s.back:size(gs, gs); s.back:show()
+        else s.back:hide() end
+        occ[o.b.id] = (occ[o.b.id] or 0) + 1
+        local ic, key = icon(o.b.id, occ[o.b.id])
+        if ic then
+            ic:pos(x, yy); ic:size(size, size)
+            if (ic._wait or 0) > 0 and os.clock() - (ic._born or 0) > 1 then ic._wait = 0 end   -- loaded ahead of time
+            if (ic._wait or 0) > 0 then ic._wait = ic._wait - 1; ic:hide(); UI.pending = true else ic:show() end
+            shown[key] = true
+        end
+        saw(o.b.id)
+        if st.times and o.b.left then
+            local fs = round((o.big and 10 or 8) * k)
+            local str = fmt(o.b.left)
+            s.t:size(fs)
+            s.t:text(str)
+            -- centred under the icon. A new text's width is only known a frame later, so until then it's
+            -- worked out from its letters (bold Arial digits); otherwise a new buff's time jumps sideways at first
+            local w = s.t:extents()
+            local guess = 0
+            for ch in str:gmatch('.') do guess = guess + (ch == ':' and 0.36 or 0.74) * fs end
+            guess = round(guess + 2)
+            if not w or w <= 0 or math.abs(w - guess) > fs * 1.5 then w = guess end
+            s.t:pos(x + round((size - w) / 2), yy + size - round(1 * k))
+            s.t:show()
+        else
+            s.t:hide()
+        end
+        -- a strip under each icon, the height of the game's timer, so its numbers don't show through
+        -- (starts right under the icon, so no dark band shows behind the icon's own edge)
+        local ph = round(11 * k)
+        -- it reaches up a little behind the icon (the game's own icon is smaller, so its timer sits higher),
+        -- but only as wide as a time, so the icon's see-through corners don't show a dark band
+        local pw = math.min(size, round(size * 0.8))
+        local up = round(3 * k)
+        if st.game_hidden then s.plate:hide()                      -- (the game's timers get their own covers, below)
+        else s.plate:pos(x + round((size - pw) / 2), yy + size - up); s.plate:size(pw, ph + up); s.plate:show() end
+        UI.rects[#UI.rects + 1] = {x = x, y = yy, w = size, h = size + ph, id = o.b.id, occ = occ[o.b.id], isize = size}
+        x = shrink and round(GAME_ICONS.x + i * GAME_STEP) or (x + size + gap)
+        maxx = math.max(maxx, x)
+        h = math.max(h, (o.big and 0 or row * row_h) + size)
+    end
+    seg_end()
+    for i = #order + 1, #UI.slots do UI.slots[i].t:hide(); UI.slots[i].plate:hide(); UI.slots[i].back:hide() end
+    -- the group borders
+    local n_gb = 0
+    local lw = math.max(1, round(k))
+    UI.glow = {}
+    for _, sg in ipairs(segs) do
+        if n_gb + 13 > #UI.gb then break end
+        local c = glow_color(sg.g)
+        local function lit(x, y, w, h, a)
+            n_gb = n_gb + 1
+            local b = UI.gb[n_gb]
+            b:color(c[1], c[2], c[3]); b:pos(x, y); b:size(w, h); b:alpha(a); b:show()
+            UI.glow[#UI.glow + 1] = {b, a}
+        end
+        local x1, y1, x2, y2 = sg.x1, sg.y1, sg.x2, sg.y2
+        lit(x1, y1, x2 - x1, y2 - y1, 40)                            -- the faint fill behind the icons
+        for r, a in ipairs({230, 110, 45}) do                         -- the rings: sharp inside, softer outside
+            local o = (r - 1) * lw
+            local ax, ay, bx, by = x1 - o, y1 - o, x2 + o, y2 + o
+            lit(ax, ay, bx - ax, lw, a); lit(ax, by - lw, bx - ax, lw, a)
+            lit(ax, ay + lw, lw, by - ay - 2 * lw, a); lit(bx - lw, ay + lw, lw, by - ay - 2 * lw, a)
+        end
+        maxx = math.max(maxx, x2 + EX - IN)
+    end
+    for i = n_gb + 1, #UI.gb do UI.gb[i]:hide() end
+    for id, o in pairs(ICON) do if o and not shown[id] then o:hide() end end
+    -- the game still writes its own timer under each (now see-through) icon of its own: covered where it is
+    if st.game_hidden and st.cover_timers and not demo then
+        for n = 1, #UI.cover do
+            local b = list[n]
+            local c = UI.cover[n]
+            if b and b.left then
+                local gx = round(GAME_ICONS.x + (n - 1) * GAME_STEP)
+                c:pos(gx - 3, GAME_ICONS.y + GAME_SIZE - 1); c:size(GAME_SIZE + 6, 12); c:show()
+            else c:hide() end
+        end
+    else for _, c in ipairs(UI.cover) do c:hide() end end
+    CUR.place(list)
+    local w = math.max(x, maxx) - gap + pad - x0
+    local hh = pad + h + th_ + pad
+    UI.geo = {x = x0, y = y0, w = w, h = hh}
+    if st.panel then UI.bg:pos(x0, y0); UI.bg:size(w, hh); UI.bg:show() else UI.bg:hide() end
+    local b = (THEME[st.theme] or THEME.classic).border
+    if b and st.panel then
+        local bw = b[5] or 1
+        UI.edge[1]:pos(x0, y0); UI.edge[1]:size(w, bw)
+        UI.edge[2]:pos(x0, y0 + hh - bw); UI.edge[2]:size(w, bw)
+        UI.edge[3]:pos(x0, y0); UI.edge[3]:size(bw, hh)
+        UI.edge[4]:pos(x0 + w - bw, y0); UI.edge[4]:size(bw, hh)
+        for i = 1, 4 do UI.edge[i]:show() end
+    else
+        for i = 1, 4 do UI.edge[i]:hide() end
+    end
+end
+
+---------------------------------------------------------------- the right-click menu
+-- built from words with their own background when it opens, so no other addon's words show through it
+local MENU = {open = false, lines = {}, items = {}, hover = nil, geo = nil}
+
+local function menu_close()
+    for _, l in ipairs(MENU.lines) do l:hide(); l:destroy() end
+    MENU.lines, MENU.items, MENU.open, MENU.geo, MENU.hover = {}, {}, false, nil, nil
+end
+
+local function cap(s) return (s:gsub("(%a)([%w']*)", function(a, b) return a:upper() .. b end)) end
+local function buff_name(id) local r = res.buffs[id]; return r and cap(r.en or r.english or ('Buff ' .. id)) or ('Buff ' .. id) end
+
+-- the avatars' Favors, for the help page (the summoner's own is Avatar's Favor; the others are what the party gets)
+local FAVORS = {{431, "Avatar's Favor"}, {422, "Carbuncle's Favor"}, {423, "Ifrit's Favor"}, {424, "Shiva's Favor"},
+    {425, "Garuda's Favor"}, {426, "Titan's Favor"}, {427, "Ramuh's Favor"}, {428, "Leviathan's Favor"}, {429, "Fenrir's Favor"},
+    {430, "Diabolos's Favor"}, {577, "Cait Sith's Favor"}, {625, "Siren's Favor"}}
+-- buffs whose name doesn't say where they came from: {what gives it, the buff's name, its ids, other words for it}
+-- (the source's name and its other words can be typed too: //bb big hoxne works)
+local SOURCES = {
+    {'Hoxne Ampulla (and other item enchantments)', 'Enchantment', {162}, {'hoxne', 'ampulla'}},
+    {'Any food', 'Food', {251}, {'meal', 'eat'}},
+    {'Utsusemi (by shadows left)', 'Copy Image', {66, 444, 445, 446}, {'utsusemi', 'utsu', 'shadows'}},
+    {'Reraise items and spells', 'Reraise', {113}, {'hairpin', 'raiseearring'}},
+    {'Signet (nation guards)', 'Signet', {253}, {}},
+    {'Sanction (Aht Urhgan)', 'Sanction', {256}, {}},
+    {'Sigil (Wings of the Goddess)', 'Sigil', {268}, {}},
+    {'Ionis (Adoulin)', 'Ionis', {512}, {'adoulin'}},
+    {'Abyssea time', 'Visitant', {285}, {'abyssea'}},
+    {'Atmas (Abyssea)', 'Atma', {287}, {}},
+    {'Inside a battlefield (BCNM etc.)', 'Battlefield', {254}, {'bcnm', 'ksnm'}},
+    {'Level cap / level sync', 'Level Restriction', {143}, {'levelsync', 'levelcap', 'sync'}},
+    {'Echad Ring and other EXP rings', 'Dedication', {249}, {'echad', 'expring'}},
+    {'Capacity Ring and other CP rings', 'Commitment', {579}, {'capacityring', 'cpring', 'trizek', 'vocation', 'facility'}},
+    {'Costume items', 'Costume', {127}, {}},
+    {'Chocobo / mount', 'Mounted', {252}, {'chocobo', 'mount'}},
+    {'Domain Invasion', 'Elvorseal', {603}, {'domain'}},
+    {'Reives', 'Reive Mark', {511}, {'reive'}},
+    {'Voidwatch', 'Voidwatcher', {475}, {}},
+    {'Geomancer Indi- spell (on the caster)', 'Colure Active', {612}, {'indi', 'colure'}},
+    {'After being raised', 'Weakness', {1}, {'raised'}},
+}
+-- the debuffs, for //bb big debuffs (all at once): ailments, -Down effects, DoTs and songs on you
+local DEBUFFS = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20, 21, 28, 29, 31, 128, 129, 130, 131, 132,
+    133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 144, 145, 146, 147, 148, 149, 156, 167, 168, 174, 175, 186, 189, 192,
+    193, 194, 217, 223, 259, 404, 540, 557, 558, 559, 560, 561, 562, 563, 564, 565, 566, 567, 572, 597}
+local function debuffs_big()
+    for _, b in ipairs(DEBUFFS) do if not BIG[b] then return false end end
+    return true
+end
+local function set_debuffs(big)
+    for _, b in ipairs(DEBUFFS) do BIG[b] = big or nil end
+    write_big(); draw()
+end
+local menu_open
+local function menu_items(kind, id)
+    local items = {}
+    if kind == 'theme' then
+        items[#items + 1] = {label = '< Back', act = function(x, y) menu_open('main', id, x, y) end}
+        for _, t in ipairs(THEMES) do
+            items[#items + 1] = {label = cap(t[1]), on = st.theme == t[1], act = function() windower.send_command('bb theme ' .. t[1]) end}
+        end
+        return items
+    end
+    if kind == 'inmenus' then
+        items[#items + 1] = {label = '< Back', act = function(x, y) menu_open('main', id, x, y) end}
+        items[#items + 1] = {label = 'While The Item Or Equipment Menu Is Open', title = true}
+        for _, q in ipairs({{'small', 'Small: The Game\'s Own Size And Spot'}, {'hide', 'Hide: Out Of The Menu\'s Way'}, {'normal', 'Normal: Stays As It Is'}}) do
+            items[#items + 1] = {label = q[2], on = (st.in_menus or 'small') == q[1], act = function(x, y) st.in_menus = q[1]; config.save(st); last_sig = nil; draw(); menu_open('inmenus', id, x, y) end}
+        end
+        return items
+    end
+    if kind == 'groups' then
+        items[#items + 1] = {label = '< Back', act = function(x, y) menu_open('main', id, x, y) end}
+        items[#items + 1] = {label = 'Kept Together, With A Border Round Them', title = true}
+        for _, g in ipairs(GROUPS) do
+            local on = group_on(g.key)
+            items[#items + 1] = {label = g.label .. ': ' .. (on and 'On' or 'Off'), on = on,
+                act = function(x, y) group_set(g.key, not on); config.save(st); draw(); menu_open('groups', id, x, y) end}
+        end
+        items[#items + 1] = {label = 'Glow Colour', title = true}
+        for _, gc in ipairs(GLOW_COLORS) do
+            items[#items + 1] = {label = gc[2], on = (st.group_color or 'blue') == gc[1],
+                act = function(x, y) st.group_color = gc[1]; config.save(st); draw(); menu_open('groups', id, x, y) end}
+        end
+        items[#items + 1] = {label = 'Type: //bb group songs|rolls|runes', title = true, dim = true}
+        return items
+    end
+    if kind == 'help2' then
+        items[#items + 1] = {label = '< Back', act = function(x, y) menu_open('main', id, x, y) end}
+        items[#items + 1] = {label = 'Buffs Named Differently (Click: Big / Small)', title = true}
+        for _, src in ipairs(SOURCES) do
+            local big = BIG[src[3][1]]
+            items[#items + 1] = {label = (big and '[Big]    ' or '[Small] ') .. src[1] .. '  ->  ' .. src[2], on = big,
+                act = function(x, y)
+                    for _, b in ipairs(src[3]) do BIG[b] = (not big) or nil end
+                    write_big(); draw(); menu_open('help2', id, x, y)
+                end}
+        end
+        items[#items + 1] = {label = 'Type the buff name or the source: //bb big hoxne', title = true, dim = true}
+        return items
+    end
+    if kind == 'help' then
+        items[#items + 1] = {label = '< Back', act = function(x, y) menu_open('main', id, x, y) end}
+        items[#items + 1] = {label = 'Avatar Favors (Click: Big / Small)', title = true}
+        for _, f in ipairs(FAVORS) do
+            local fid, name = f[1], f[2]
+            local typed = name:lower():gsub('[^%w]', '')
+            items[#items + 1] = {label = (BIG[fid] and '[Big]    ' or '[Small] ') .. name .. '  -  ' .. typed, on = BIG[fid],
+                act = function(x, y) BIG[fid] = (not BIG[fid]) or nil; write_big(); draw(); menu_open('help', id, x, y) end}
+        end
+        items[#items + 1] = {label = 'Type: //bb big <name>  or  //bb small <name>', title = true, dim = true}
+        items[#items + 1] = {label = 'Spaces and \' don\'t matter; the start of a name is enough', title = true, dim = true}
+        return items
+    end
+    if id then
+        items[#items + 1] = {label = buff_name(id), title = true}
+        items[#items + 1] = {label = 'Cancel This Buff', act = function()
+            packets.inject(packets.new('outgoing', 0x0F1, {['Buff'] = id}))
+            if st.game_hidden then cancelled[id] = os.clock(); draw() end      -- gone from the bar at once (see below)
+        end}
+        if BIG[id] then items[#items + 1] = {label = 'Show Small', act = function() BIG[id] = nil; write_big(); draw() end}
+        else items[#items + 1] = {label = 'Show Big', act = function() BIG[id] = true; write_big(); draw() end} end
+    end
+    items[#items + 1] = {label = 'Theme: ' .. cap(st.theme) .. ' >', act = function(x, y) menu_open('theme', id, x, y) end, keep = true}
+    items[#items + 1] = {label = 'Group Borders >', act = function(x, y) menu_open('groups', id, x, y) end, keep = true}
+    items[#items + 1] = {label = 'Background: ' .. (st.panel and 'On' or 'Off'), act = function() st.panel = not st.panel; config.save(st); draw() end}
+    items[#items + 1] = {label = 'Game Icons: ' .. (st.game_hidden and 'Hidden' or 'Shown'), act = function() windower.send_command('bb gameicons') end}
+    if st.game_hidden then
+        items[#items + 1] = {label = 'Cover Game Timers: ' .. (st.cover_timers and 'On' or 'Off'), act = function() st.cover_timers = not st.cover_timers; config.save(st); draw() end}
+    end
+    items[#items + 1] = {label = 'Solid Backs: ' .. (st.backs and 'On' or 'Off'), act = function() st.backs = not st.backs; config.save(st); draw() end}
+    items[#items + 1] = {label = 'Times: ' .. (st.times and 'On' or 'Off'), act = function() st.times = not st.times; config.save(st); draw() end}
+    items[#items + 1] = {label = 'All Debuffs: ' .. (debuffs_big() and 'Big' or 'Small'), act = function() set_debuffs(not debuffs_big()) end}
+    items[#items + 1] = {label = 'Shrink In Buff Menu: ' .. (st.menu_shrink and 'On' or 'Off'), act = function() st.menu_shrink = not st.menu_shrink; config.save(st); draw() end}
+    items[#items + 1] = {label = 'In Item / Equipment Menus: ' .. cap(st.in_menus or 'small') .. ' >', act = function(x, y) menu_open('inmenus', id, x, y) end, keep = true}
+    items[#items + 1] = {label = 'Demo: ' .. (demo and 'On' or 'Off'), act = function() windower.send_command('bb demo') end}
+    items[#items + 1] = {label = 'Snap Over Game Icons', act = function() windower.send_command('bb snap') end}
+    items[#items + 1] = {label = 'Reset Size', act = function() st.size = 1; config.save(st); draw() end}
+    items[#items + 1] = {label = 'Avatar Favor Icons...', act = function() sty_open() end}
+    items[#items + 1] = {label = 'Help: Avatar Favor Names >', act = function(x, y) menu_open('help', id, x, y) end, keep = true}
+    items[#items + 1] = {label = 'Help: Buffs Named Differently >', act = function(x, y) menu_open('help2', id, x, y) end, keep = true}
+    return items
+end
+
+function menu_open(kind, id, x, y)
+    menu_close()
+    local th = THEME[st.theme] or THEME.classic
+    local items = menu_items(kind, id)
+    local fs = 10
+    local lh = round(fs * 1.75)
+    local w = 0
+    for _, it in ipairs(items) do w = math.max(w, #it.label) end
+    w = round(w * fs * 0.62) + 16
+    local sw = windower.get_windower_settings().ui_x_res or 1920
+    local sh = windower.get_windower_settings().ui_y_res or 1080
+    if x + w > sw then x = sw - w end
+    if y + lh * #items > sh then y = math.max(0, sh - lh * #items) end
+    for i, it in ipairs(items) do
+        local c = it.title and {20, 20, 26} or (it.on and th.btn_on or th.btn)
+        local l = texts.new(' ' .. it.label .. string.rep(' ', 2), {
+            pos = {x = x, y = y + (i - 1) * lh},
+            text = {font = 'Arial', size = fs, red = it.dim and 190 or it.title and 255 or 235, green = it.dim and 190 or it.title and 220 or 235, blue = it.dim and 200 or it.title and 140 or 235,
+                stroke = {width = 1, alpha = 200, red = 0, green = 0, blue = 0}},
+            bg = {alpha = 235, red = c[1], green = c[2], blue = c[3], visible = true},
+            flags = {bold = (it.title and not it.dim) or false, draggable = false},
+            padding = 3})
+        l:show()
+        MENU.lines[i] = l
+        MENU.items[i] = it
+        it.c = c
+    end
+    MENU.geo = {x = x, y = y, w = w, h = lh * #items, lh = lh}
+    MENU.open, MENU.kind, MENU.id = true, kind, id
+    pcall(function() require('ontop').focus() end)
+end
+
+local function menu_line(x, y)
+    local g = MENU.geo
+    if not g or x < g.x or x >= g.x + g.w or y < g.y or y >= g.y + g.h then return nil end
+    return math.floor((y - g.y) / g.lh) + 1
+end
+
+local function menu_hover(n)
+    if MENU.hover == n then return end
+    local th = THEME[st.theme] or THEME.classic
+    if MENU.hover and MENU.lines[MENU.hover] then
+        local c = MENU.items[MENU.hover].c
+        MENU.lines[MENU.hover]:bg_color(c[1], c[2], c[3])
+    end
+    MENU.hover = n
+    if n and MENU.lines[n] and not MENU.items[n].title then
+        local c = th.btn_on
+        MENU.lines[n]:bg_color(math.min(255, c[1] + 30), math.min(255, c[2] + 30), math.min(255, c[3] + 30))
+    end
+end
+
+---------------------------------------------------------------- the Icon Styles window
+-- Pick how the avatars' Favors look: one row per style with all eleven pictures. Click a row to use it.
+-- Drag it anywhere, Ctrl + wheel to resize, x (or //bb styles) to close.
+local STY = {open = false, parts = {}, geo = nil, rows = {}, hover = nil}
+local function sty_close()
+    for _, o in ipairs(STY.parts) do o:hide(); o:destroy() end
+    STY.parts, STY.rows, STY.open, STY.geo, STY.hover = {}, {}, false, nil, nil
+end
+local function forget_favor_icons()
+    for key, o in pairs(ICON) do
+        local id = tonumber(tostring(key):match('^(%d+)'))
+        if id and IS_FAVOR[id] then if o then o:hide(); o:destroy() end; ICON[key] = nil end
+    end
+end
+local sty_open
+local function sty_build()
+    for _, o in ipairs(STY.parts) do o:hide(); o:destroy() end
+    STY.parts, STY.rows = {}, {}
+    local th = THEME[st.theme] or THEME.classic
+    local k = st.sty.size or 1
+    local R = function(n) return math.floor(n * k + 0.5) end
+    local ic, gap, lw, rh, top, pad = R(26), R(4), R(160), R(34), R(26), R(8)
+    local W = pad + lw + #FAVOR_IDS * (ic + gap) + pad
+    local H = top + #STYLE_LIST * rh + R(22) + pad
+    local x0, y0 = st.sty.x, st.sty.y
+    local function rect(x, y, w, h, c, a)
+        local im = images.new({color = {alpha = a or 255, red = c[1], green = c[2], blue = c[3]}, pos = {x = x, y = y},
+            size = {width = w, height = h}, draggable = false})
+        im:show(); STY.parts[#STY.parts + 1] = im; return im
+    end
+    local function word(txt, x, y, size, col, bold)
+        local t = texts.new(txt, {pos = {x = x, y = y}, text = {font = 'Arial', size = size, red = col[1], green = col[2], blue = col[3],
+            stroke = {width = 1, alpha = 200, red = 0, green = 0, blue = 0}}, bg = {visible = false}, flags = {bold = bold or false, draggable = false}, padding = 0})
+        t:show(); STY.parts[#STY.parts + 1] = t; return t
+    end
+    rect(x0, y0, W, H, th.bg, 240)
+    local b = th.border or {200, 200, 200}
+    rect(x0, y0, W, 1, b); rect(x0, y0 + H - 1, W, 1, b); rect(x0, y0, 1, H, b); rect(x0 + W - 1, y0, 1, H, b)
+    rect(x0, y0, W, top - R(4), th.btn, 255)
+    word('BuffBar - Avatar Favor Icons', x0 + pad, y0 + R(4), R(10), {255, 225, 140}, true)
+    STY.close = {x = x0 + W - R(22), y = y0, w = R(22), h = top - R(4)}
+    word('X', STY.close.x + R(6), y0 + R(3), R(10), {255, 255, 255}, true)
+    for r, sdef in ipairs(STYLE_LIST) do
+        local ry = y0 + top + (r - 1) * rh
+        local on = (st.favor_style or 'xivparty') == sdef[1]
+        local hl = rect(x0 + R(3), ry, W - R(6), rh - R(2), on and th.btn_on or th.btn, on and 255 or 120)
+        word((on and '> ' or '   ') .. sdef[2], x0 + pad, ry + math.floor((rh - R(12)) / 2), R(9), on and {255, 235, 150} or {230, 230, 235}, on)
+        for i, id in ipairs(FAVOR_IDS) do
+            local p = sdef[1] == 'moving' and MV and MV.still(MV.KEY[id]) or style_file(sdef[1], id)
+            if windower.file_exists(p) then
+                local im = images.new({color = {alpha = 255, red = 255, green = 255, blue = 255}, texture = {path = p, fit = false},
+                    pos = {x = x0 + pad + lw + (i - 1) * (ic + gap), y = ry + math.floor((rh - R(2) - ic) / 2)},
+                    size = {width = ic, height = ic}, draggable = false})
+                im:show(); STY.parts[#STY.parts + 1] = im
+            end
+        end
+        STY.rows[r] = {x = x0, y = ry, w = W, h = rh, style = sdef[1], hl = hl, on = on}
+    end
+    word('Click a row to use it.  Drag to move, Ctrl + wheel to resize.', x0 + pad, y0 + top + #STYLE_LIST * rh + R(4), R(8), {190, 190, 200})
+    STY.geo = {x = x0, y = y0, w = W, h = H}
+end
+function sty_open()
+    STY.open = true
+    sty_build()
+    pcall(function() require('ontop').focus() end)
+end
+local function sty_pick(style)
+    st.favor_style = style
+    config.save(st)
+    share()
+    forget_favor_icons()
+    preload(); draw()
+    sty_build()
+    local nm = style
+    for _, sdef in ipairs(STYLE_LIST) do if sdef[1] == style then nm = sdef[2] end end
+    msg('Avatar Favor icons: ' .. nm)
+end
+
+---------------------------------------------------------------- the mouse
+local ctrl = false
+windower.register_event('keyboard', function(dik, down) if dik == 29 or dik == 157 then ctrl = down end end)
+
+local drag = nil
+local function on_bar(x, y)
+    local g = UI.geo
+    return g and x >= g.x and x < g.x + g.w and y >= g.y and y < g.y + g.h
+end
+local function icon_at(x, y)
+    for _, r in ipairs(UI.rects) do
+        if x >= r.x and x < r.x + r.w and y >= r.y and y < r.y + r.h then return r.id end
+    end
+end
+
+local sty_drag = nil
+local function in_sty(x, y) local g = STY.geo; return STY.open and g and x >= g.x and x < g.x + g.w and y >= g.y and y < g.y + g.h end
+local EAT = {}     -- a press taken here has its release taken too (the game acting on a lone release walked you off)
+local function mouse_inner(t, x, y, delta, blocked)
+    if not st then return end
+    -- the Icon Styles window first (it's on top of the bar)
+    if sty_drag then
+        if t == 0 then st.sty.x, st.sty.y = x - sty_drag.dx, y - sty_drag.dy; sty_build(); return true end
+        if t == 2 then sty_drag = nil; config.save(st); return true end
+    end
+    if in_sty(x, y) and not MENU.open then
+        if t == 1 then
+            local c = STY.close
+            if x >= c.x and x < c.x + c.w and y >= c.y and y < c.y + c.h then sty_close(); return true end
+            for _, r in ipairs(STY.rows) do
+                if y >= r.y and y < r.y + r.h then if not r.on then sty_pick(r.style) end; return true end
+            end
+            sty_drag = {dx = x - st.sty.x, dy = y - st.sty.y}
+            return true
+        elseif t == 10 and ctrl then
+            st.sty.size = math.max(0.6, math.min(2.5, (st.sty.size or 1) + (delta > 0 and 0.05 or -0.05)))
+            sty_build(); config.save(st)
+            return true
+        elseif t == 2 or t == 4 or t == 5 or t == 10 then return true end
+        return
+    end
+    if t == 0 then
+        if drag then
+            st.pos.x, st.pos.y = x - drag.dx, y - drag.dy
+            draw()
+            return true
+        end
+        if MENU.open then menu_hover(menu_line(x, y)) end
+        if UI.empty or UI.hover_empty then
+            local on = UI.empty and on_bar(x, y) or false
+            if on ~= (UI.hover_empty or false) then
+                UI.hover_empty = on
+                if not on then UI.bg:hide(); paint_theme() end
+                draw()
+            end
+        end
+        return
+    end
+    if MENU.open and (t == 1 or t == 4) then
+        local n = menu_line(x, y)
+        if n then
+            local it = MENU.items[n]
+            if it and it.act and not it.title then
+                local gx, gy = MENU.geo.x, MENU.geo.y
+                if not it.keep and it.label ~= '< Back' then menu_close() end
+                it.act(gx, gy)
+            end
+            return true
+        end
+        menu_close()
+        if not on_bar(x, y) then return end
+    end
+    if MENU.open and (t == 2 or t == 5) and menu_line(x, y) then return true end
+    if blocked then return end
+    -- while one of the game's own menus is open (the buff menu, its "cancel this?" question...), clicks on the
+    -- bar are the game's: the bar sits over the game's icons, and taking them would start a drag instead
+    if not drag and CUR.last_name and CUR.last_name ~= '' and (t == 1 or t == 2 or t == 4 or t == 5) then return end
+    if t == 1 and on_bar(x, y) then
+        drag = {dx = x - st.pos.x, dy = y - st.pos.y}
+        return true
+    elseif t == 2 and drag then
+        drag = nil
+        st.placed = true
+        config.save(st)
+        return true
+    elseif t == 4 and on_bar(x, y) then
+        menu_open('main', icon_at(x, y), x + 4, y + 4)
+        return true
+    elseif t == 5 and on_bar(x, y) then
+        return true
+    elseif t == 10 and ctrl and on_bar(x, y) then
+        st.size = math.max(0.5, math.min(3, st.size + (delta > 0 and 0.05 or -0.05)))
+        draw()
+        config.save(st)
+        return true
+    end
+end
+windower.register_event('mouse', require('ontop').wrap(function(t, x, y, delta, blocked)
+    if (t == 2 or t == 5) and EAT[t] then
+        EAT[t] = nil
+        mouse_inner(t, x, y, delta, blocked)
+        return true
+    end
+    local r = mouse_inner(t, x, y, delta, blocked)
+    if r and (t == 1 or t == 4) then EAT[t + 1] = true end
+    return r
+end, {
+    windows = function()
+        local w = {}
+        if MENU.open and MENU.geo then w[#w + 1] = MENU.geo end
+        if STY.open and STY.geo then w[#w + 1] = STY.geo end
+        return #w > 0 and w or nil
+    end,
+    panel = function(x, y) return on_bar(x, y) end,
+    busy = function() return drag ~= nil or sty_drag ~= nil end,
+}))
+
+---------------------------------------------------------------- //bb sync (and //adm sync buffbar)
+-- This character's setup is copied to the others: each keeps its own file; data/_sync.lua holds the setup and
+-- who sent it when. Windows that are open take it on at once, the rest the next time they load. The list of
+-- buffs each character has seen stays its own.
+local LIVE = {on = false, t = 0}     -- see //bb live (at the end)
+local SYNC_KEYS = {'groups', 'group_color', 'size', 'small', 'big', 'row', 'theme', 'times', 'panel', 'backs', 'game_hidden', 'cover_timers',
+    'menu_shrink', 'in_menus', 'favor_style', 'big_ids', 'placed'}
+local SYNC_PATH = windower.addon_path .. 'data/_sync.lua'
+local function sync_write()
+    local l = {}
+    for _, k in ipairs(SYNC_KEYS) do
+        local v = st[k]
+        if type(v) == 'string' then l[#l + 1] = ('%s = %q'):format(k, v)
+        elseif type(v) == 'number' or type(v) == 'boolean' then l[#l + 1] = ('%s = %s'):format(k, tostring(v)) end
+    end
+    l[#l + 1] = ('pos = {x = %d, y = %d}'):format(st.pos.x, st.pos.y)
+    l[#l + 1] = ('sty = {x = %d, y = %d, size = %s}'):format(st.sty.x, st.sty.y, tostring(st.sty.size or 1))
+    local f = io.open(SYNC_PATH, 'w')
+    if not f then return false end
+    f:write(('return {from = %q, t = %d, st = {%s}}\n'):format(me, st.synced, table.concat(l, ', ')))
+    f:close()
+    return true
+end
+local function sync_adopt()
+    local fn = loadfile(SYNC_PATH)
+    if not fn or not st then return false end
+    local ok, t = pcall(fn)
+    if not ok or type(t) ~= 'table' or type(t.st) ~= 'table' or t.from == me or (tonumber(st.synced) or 0) >= (t.t or 0) then return false end
+    for _, k in ipairs(SYNC_KEYS) do if t.st[k] ~= nil and type(t.st[k]) ~= 'table' then st[k] = t.st[k] end end
+    if t.st.pos then st.pos.x, st.pos.y = t.st.pos.x, t.st.pos.y end
+    if t.st.sty then st.sty.x, st.sty.y, st.sty.size = t.st.sty.x, t.st.sty.y, t.st.sty.size end
+    st.synced = t.t
+    config.save(st)
+    return t.from
+end
+
+---------------------------------------------------------------- loading
+local function load_for(name)
+    if not name then return end
+    if me == name and st then return end
+    me = name
+    st = config.load('data/' .. name .. '.xml', defaults)
+    -- an empty setting is saved as <seen /> and Windower reads that back as a table, not text: with nothing seen
+    -- yet, the next load stopped right here and the bar never drew (every character but Draylo, Dec 18 2026)
+    for _, k in ipairs({'seen', 'big_ids', 'theme', 'favor_style', 'groups', 'group_color'}) do
+        if type(st[k]) ~= 'string' and type(st[k]) ~= 'number' then st[k] = defaults[k] end
+    end
+    if type(st.big_ids) == 'number' then st.big_ids = tostring(st.big_ids) end
+    if (tonumber(st.glow_v) or 0) < 1 then st.glow_v = 1; st.group_color = 'blue'; config.save(st) end   -- 1.8.1's plain borders -> the blue glow
+    sync_adopt()                                      -- a //bb sync made while this character was logged out
+    if not THEME[st.theme] then st.theme = 'classic' end
+    read_big()
+    share()
+    if not st.placed then st.pos.x, st.pos.y = game_icons_at() end
+    if not UI.bg then make() end
+    preload()
+    paint_theme()
+    -- drawn only once the pictures had a moment to load, so nothing flashes white
+    UI.ready = false
+    hide_all()
+    coroutine.schedule(function() UI.ready = true; draw() end, 0.6)
+    if st.game_hidden then                            -- (1.8.6) the see-through pack isn't set up yet: say how, once a load
+        local hs = hidestatus_state()
+        if hs ~= 'ok' then coroutine.schedule(function() msg(HIDE_HELP[hs]) end, 3) end
+    end
+end
+
+windower.register_event('load', function()
+    local p = windower.ffxi.get_player()
+    if p then
+        load_for(p.name)
+        take_buffs(windower.packets.last_incoming(0x063))
+    end
+end)
+windower.register_event('login', function(name) coroutine.schedule(function() load_for(name) end, 2) end)
+windower.register_event('logout', function() if UI.bg then hide_all() end; menu_close(); st, me = nil, nil end)
+
+local tick, seen_at = 0, 0
+-- the glow round a group breathes in and out (about every two seconds)
+local glow_t = 0
+windower.register_event('prerender', function()
+    local g = UI.glow
+    if not g or #g == 0 then return end
+    local c = os.clock()
+    if c - glow_t < 0.05 then return end
+    glow_t = c
+    local f = 0.35 + 0.65 * (0.5 + 0.5 * math.sin(c * 3))
+    for _, e in ipairs(g) do e[1]:alpha(math.floor(e[2] * f)) end
+end)
+
+windower.register_event('prerender', function()
+    if not st or not UI.ready or drag then return end
+    local c = os.clock()
+    if UI.pending then draw() return end             -- a new icon is loading: drawn again next frame
+    if c - tick < 0.25 then return end
+    tick = c
+    if seen_dirty and c - (seen_at or 0) > 20 then seen_dirty, seen_at = false, c; config.save(st) end
+    draw()
+end)
+
+---------------------------------------------------------------- commands
+-- a buff by number or by name, typed loosely: case, spaces, apostrophes and dashes don't matter
+-- ("altanas favor" = Altana's Favor); a whole name first, then one that starts with it, then one that has it
+local function squash(t) return (t or ''):lower():gsub('[^%w]', '') end
+local function find_buff(s)
+    local n = tonumber(s)
+    if n then return n end
+    local want = squash(s)
+    if want == '' then return nil end
+    local starts, has, exact
+    for id, b in pairs(res.buffs) do
+        local name = squash(b.en)
+        if name == want and (not exact or id < exact) then exact = id end   -- (two buffs with one name: the usual, lower one)
+        -- of several, the shortest name: "altana" means Altana's Favor, not a longer name that also starts so
+        local function better(cur) local cn = #squash(res.buffs[cur].en); return #name < cn or (#name == cn and id < cur) end
+        if name:sub(1, #want) == want and (not starts or better(starts)) then starts = id end
+        if name:find(want, 1, true) and (not has or better(has)) then has = id end
+    end
+    if exact then return exact end
+    -- a source's name or one of its words ("hoxne" = Enchantment); all its ids (Copy Image has four)
+    if #want >= 3 then
+        local best, bl
+        for _, src in ipairs(SOURCES) do
+            local words = {(squash(src[1]))}
+            for _, w in ipairs(src[4]) do words[#words + 1] = w end
+            for _, w in ipairs(words) do
+                if w == want then return src[3][1], nil, src[3] end
+                if w:sub(1, #want) == want and (not bl or #w < bl) then best, bl = src, #w end
+            end
+        end
+        if best and not starts then return best[3][1], nil, best[3] end
+    end
+    if starts or has then return starts or has end
+    -- nothing spelt like it: the closest name, if it's close enough (a typo or two)
+    local function dist(a, b)
+        local prev = {}
+        for j = 0, #b do prev[j] = j end
+        for i = 1, #a do
+            local cur = {[0] = i}
+            for j = 1, #b do
+                cur[j] = math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a:byte(i) == b:byte(j) and 0 or 1))
+            end
+            prev = cur
+        end
+        return prev[#b]
+    end
+    local l = {}
+    for id, b in pairs(res.buffs) do
+        local name = squash(b.en)
+        if name ~= '' then l[#l + 1] = {id = id, d = dist(want, name), n = #name, name = name} end
+    end
+    table.sort(l, function(x, y) if x.d ~= y.d then return x.d < y.d end if x.n ~= y.n then return x.n < y.n end return x.id < y.id end)
+    for i = #l, 2, -1 do if l[i].name == l[1].name then table.remove(l, i) end end   -- the same name twice counts once
+    -- only a clear winner (a typo or two, and nothing else nearly as close); otherwise the nearest few, to choose from
+    if l[1] and l[1].d <= math.max(1, math.floor(#want * 0.3)) and (not l[2] or l[2].d >= l[1].d + 2) then return l[1].id end
+    local near = {}
+    for i = 1, math.min(3, #l) do near[#near + 1] = res.buffs[l[i].id].en end
+    return nil, near
+end
+
+windower.register_event('addon command', function(cmd, ...)
+    if require('updatecheck').command(cmd, ...) then return end
+    cmd = (cmd or 'help'):lower()
+    local args = {...}
+    if not st then return msg('Log in first.') end
+    if (cmd == 'big' or cmd == 'small') and (args[1] or ''):lower():match('^debuff') then
+        local big = cmd == 'big' and not debuffs_big()        -- (//bb big debuffs again undoes it)
+        set_debuffs(big)
+        msg('All debuffs (' .. #DEBUFFS .. ') are shown ' .. (big and 'big.' or 'small.'))
+    elseif cmd == 'big' or cmd == 'small' then
+        local id, near, ids = find_buff(table.concat(args, ' '))
+        if not id then return msg('No buff by that name.' .. (near and #near > 0 and ('  Did you mean: ' .. table.concat(near, ', ') .. '?') or '')) end
+        -- //bb big on one that's already big turns it back to small (so the same command undoes it)
+        local make_big = cmd == 'big' and not BIG[id]
+        for _, b in ipairs(ids or {id}) do BIG[b] = make_big or nil; icon(b) end
+        cmd = make_big and 'big' or 'small'
+        write_big(); draw()
+        msg(buff_name(id) .. (cmd == 'big' and ' is shown big.' or ' is shown small.'))
+    elseif cmd == 'theme' then
+        local want = (args[1] or ''):lower()
+        local cur = (THEME[st.theme] or THEME.classic).i
+        if want == 'next' then want = THEMES[cur % #THEMES + 1][1]
+        elseif want == 'prev' then want = THEMES[(cur - 2) % #THEMES + 1][1] end
+        if not THEME[want] then
+            local l = {}
+            for _, t in ipairs(THEMES) do l[#l + 1] = t[1] end
+            return msg('Themes: ' .. table.concat(l, ' ') .. '  (now ' .. st.theme .. ')')
+        end
+        st.theme = want
+        config.save(st)
+        paint_theme(); draw()
+        msg('Theme: ' .. want)
+    elseif cmd == 'group' or cmd == 'groups' then
+        local key = (args[1] or ''):lower()
+        if key:sub(-1) ~= 's' then key = key .. 's' end              -- (//bb group song works too)
+        local g = GROUP_BY[key]
+        if not g then
+            local l = {}
+            for _, gr in ipairs(GROUPS) do l[#l + 1] = gr.key .. (group_on(gr.key) and ' (on)' or ' (off)') end
+            return msg('Groups: ' .. table.concat(l, ', ') .. '.  //bb group <name> turns one on or off.')
+        end
+        group_set(g.key, not group_on(g.key)); config.save(st); draw()
+        msg(g.label .. ' border ' .. (group_on(g.key) and 'on.' or 'off.'))
+    elseif cmd == 'background' or cmd == 'bg' then
+        st.panel = not st.panel; config.save(st); draw()
+        msg('Background ' .. (st.panel and 'on.' or 'off: see-through, like the game\'s.'))
+    elseif cmd == 'gameicons' then
+        st.game_hidden = not st.game_hidden; config.save(st); draw()
+        msg(st.game_hidden and 'Game icons hidden: needs the HideStatus pack in XIPivot (it comes in BuffBar\'s XIPivot folder). Resize and move freely.'
+            or 'Game icons shown: //pivot r HideStatus, zone (or restart), then //bb snap.')
+        local hs = st.game_hidden and hidestatus_state()
+        if hs and hs ~= 'ok' then msg(HIDE_HELP[hs]) end
+    elseif cmd == 'row' then
+        local n = tonumber(args[1] or '')
+        if not n then return msg('Small icons per row: ' .. (st.row or 16) .. '  (//bb row <number>)') end
+        st.row = math.max(1, math.min(32, math.floor(n))); config.save(st); draw()
+        msg('Small icons per row: ' .. st.row)
+    elseif cmd == 'live' then                      -- (from Libra's //libra demo bb) write what's shown, every second
+        LIVE.on = (args[1] or 'on') ~= 'off'
+        LIVE.t = -10
+    elseif cmd == 'sync' then
+        st.synced = os.time()
+        config.save(st)
+        if not sync_write() then return msg('Could not write data/_sync.lua.') end
+        windower.send_ipc_message(('buffbar sync %s %d'):format(me, st.synced))
+        msg('Copied this character\'s BuffBar setup to your other characters. Ones that are logged out take it on when they next load.')
+    elseif cmd == 'styles' or cmd == 'style' or cmd == 'icons' then
+        local want = (args[1] or ''):lower()
+        for _, sdef in ipairs(STYLE_LIST) do if want == sdef[1] then sty_pick(want); return end end
+        if STY.open then sty_close() else sty_open() end
+    elseif cmd == 'menushrink' then
+        st.menu_shrink = not st.menu_shrink; config.save(st); draw()
+        msg('In the game\'s buff menu: ' .. (st.menu_shrink and 'shrinks to the game\'s own size and spots.' or 'stays as it is (gold frame only).'))
+    elseif cmd == 'cursorlog' then
+        if CUR.log then CUR.log:close(); CUR.log = nil; msg('Cursor log stopped.') return end
+        if not (MENU_DLL and MENU_DLL.dump) then msg('Needs libs/_BuffMenu2.dll: restart the game once (the old one stays loaded until then).') return end
+        local dir = windower.addon_path .. 'data/'
+        local p = windower.ffxi.get_player()
+        CUR.log = io.open(dir .. 'cursorlog_' .. (p and p.name or 'x') .. '.txt', 'w')
+        msg('Cursor log on. Open the buff menu and TAP Left / Right slowly, one at a time (no holding), about 10 times. Then //bb cursorlog again.')
+    elseif cmd == 'shrinkhere' then
+        -- (1.8.4) the game window open right now: the bar goes small whenever it's open, from now on
+        local low = (CUR.last_name or ''):lower()
+        if low == '' then return msg('Open the game window first (e.g. examine someone), then //bb shrinkhere.') end
+        if type(st.shrink_menus) ~= 'string' then st.shrink_menus = '' end
+        local list = {}
+        for n in st.shrink_menus:gmatch('[^,]+') do if n ~= low then list[#list + 1] = n end end
+        local was = #list
+        for n in st.shrink_menus:gmatch('[^,]+') do if n == low then was = -1 end end
+        if was == -1 then st.shrink_menus = table.concat(list, ','); config.save(st); last_sig = nil; draw(); return msg('The bar no longer goes small in "' .. low .. '".') end
+        list[#list + 1] = low
+        st.shrink_menus = table.concat(list, ','); config.save(st); last_sig = nil; draw()
+        msg('The bar now goes small while "' .. low .. '" is open. (//bb shrinkhere again in it to undo.)')
+    elseif cmd == 'menudebug' then
+        CUR.debug = not CUR.debug
+        msg('Game menu names ' .. (CUR.debug and 'shown as they change.' or 'no longer shown.') .. (MENU_DLL and '' or '  (libs/_BuffMenu1.dll did not load!)'))
+    elseif cmd == 'covers' then
+        st.cover_timers = not st.cover_timers; config.save(st); draw()
+        msg('Covers over the game\'s timers ' .. (st.cover_timers and 'on.' or 'off (for when the game\'s timers are turned off in its config).'))
+    elseif cmd == 'backs' then
+        st.backs = not st.backs; config.save(st); draw()
+        msg('Solid backs ' .. (st.backs and 'on: the game\'s icons never show through.' or 'off.'))
+    elseif cmd == 'times' then
+        st.times = not st.times; config.save(st); draw()
+        msg('Times ' .. (st.times and 'on.' or 'off.'))
+    elseif cmd == 'size' then
+        local n = tonumber(args[1])
+        if not n then return msg('Size now ' .. st.size .. ' (0.5 - 3). Or Ctrl + mouse wheel over the bar.') end
+        st.size = math.max(0.5, math.min(3, n)); config.save(st); draw()
+    elseif cmd == 'demo' then
+        -- //bb demo, //bb demo debuffs: on, and the same again turns it off; "off" (anywhere) or "stop" always
+        -- turns it off; the other kind while one is on switches to it
+        local words = table.concat(args, ' '):lower()
+        local deb = words:match('debuff') ~= nil
+        local off = words:match('off') or words:match('stop')
+        local kind = deb and 'debuffs' or 'buffs'
+        if off or (demo and DEMO_KIND == kind) then demo = nil; DEMO_KIND = nil
+        else
+            DEMO_KIND = kind
+            demo = os.clock()
+            DEMO = deb and DEMO_DEBUFFS or DEMO_BUFFS
+            DEMO_BIG = {}
+            if deb then for _, d in ipairs({16, 15}) do DEMO_BIG[d] = true end end      -- Amnesia and Doom
+            for _, b in ipairs(DEMO) do icon(b[1]) end
+        end
+        draw()
+        msg('Demo ' .. (demo and (deb and 'on: made-up debuffs (Amnesia and Doom big) and two rows of buffs and songs. Same command again (or //bb demo off) stops it.' or 'on: made-up buffs. //bb demo again (or //bb demo off) stops it.') or 'off.'))
+    elseif cmd == 'pos' then
+        local x, y = tonumber(args[1]), tonumber(args[2])
+        if not (x and y) then return msg(('At %d %d.'):format(st.pos.x, st.pos.y)) end
+        st.pos.x, st.pos.y, st.placed = x, y, true; config.save(st); draw()
+    elseif cmd == 'snap' or cmd == 'reset' then
+        st.pos.x, st.pos.y = game_icons_at()
+        st.placed = false
+        if cmd == 'reset' then st.size = 1 end
+        config.save(st); draw()
+        msg(('Over the game\'s own icons, at %d %d.'):format(st.pos.x, st.pos.y))
+    else
+        msg('v' .. _addon.version .. '  //bb big|small <buff>  theme <name>|next|prev  times  size <n>  demo  snap  pos <x> <y>  reset')
+        msg('Drag the bar to move it; Ctrl + mouse wheel to resize; right-click a buff for its menu.')
+    end
+end)
+
+-- (1.8.5) examining someone (yourself too): the server's answer (0x0C9, only ever for a player) says the window is
+-- coming. The bar goes small at once, and the window's name, whatever the game calls it, is learned and kept in
+-- shrink_menus, so it goes small there by name from then on.
+local EX = {}
+windower.register_event('incoming chunk', function(id)
+    if id ~= 0x0C9 or not st then return end
+    local now = os.clock()
+    if not EX.at or now - EX.at > 2 then EX.base = CUR.last_name or '' end
+    EX.at = now
+    if not CUR.other then CUR.other = true; CUR.other_away = nil; last_sig = nil; if draw then draw() end end
+end)
+-- the game's buff menu: open / closed (checked a few times a second), the glow pulses, and Left / Right move it
+local cur_next, LEFT_K, RIGHT_K = 0, {[203] = true, [75] = true}, {[205] = true, [77] = true}
+windower.register_event('prerender', function()
+    if not MENU_DLL or not st then return end
+    local now = os.clock()
+    if now >= cur_next then
+        cur_next = now + 0.05
+        local ok, name = pcall(MENU_DLL.name)
+        name = ok and name or ''
+        if CUR.debug and name ~= CUR.last_name then msg('menu: "' .. name .. '"') end
+        CUR.last_name = name
+        local open = name == 'buff'
+        -- the item and equipment menus: the bar goes small (or away) while one is open, as the game's own icons are
+        local low = name:lower()
+        local other = (low:find('equip', 1, true) and not low:find('blu', 1, true)) or low:find('invent', 1, true) or low:find('item', 1, true)
+            or low:find('iuse', 1, true) or low:find('sort', 1, true) or low:find('wardrob', 1, true) or low:find('satchel', 1, true) or low:find('sack', 1, true) or low:find('case', 1, true)
+            -- (1.8.4) examining someone (their equipment window) and /checkparam: small there too
+            or low:find('insp', 1, true) or low:find('exam', 1, true) or low:find('check', 1, true)
+        if not other and low ~= '' and type(st.shrink_menus) == 'string' and st.shrink_menus ~= '' then
+            for n in st.shrink_menus:gmatch('[^,]+') do if low == n then other = true end end
+        end
+        -- (1.8.5) just examined someone: the first new window name is the examine window's, learned once
+        if EX.at then
+            if low ~= '' and low ~= (EX.base or ''):lower() then
+                if not other and not low:find(',', 1, true) then
+                    if type(st.shrink_menus) ~= 'string' then st.shrink_menus = '' end
+                    st.shrink_menus = st.shrink_menus == '' and low or (st.shrink_menus .. ',' .. low)
+                    config.save(st)
+                    msg('Learned the examine window ("' .. low .. '"): the bar goes small there from now on.')
+                end
+                other, EX.at, EX.open = true, nil, nil
+            elseif now - EX.at < 2 then other = true                            -- (the window's name can come a moment later)
+            else EX.open, EX.at = EX.base or '', nil end                        -- no name of its own: small until the menu changes
+        end
+        if EX.open then
+            if low ~= EX.open:lower() then EX.open = nil else other = true end
+        end
+        other = other and true or false
+        if other then CUR.other_away = nil elseif CUR.other then CUR.other_away = CUR.other_away or now end
+        if other ~= (CUR.other or false) and (other or now - CUR.other_away > 0.5) then CUR.other = other or nil; last_sig = nil; draw() end
+        -- moving the cursor briefly brings up the buff's description line (another window): only a menu gone for
+        -- a moment counts as closed, or every move would start over from the first buff
+        if open then
+            CUR.away = nil
+            -- the game's own cursor: a byte in the open menu (found with //bb cursorlog, Dec 18 2026: menu + 0x4C,
+            -- the buff's place counted from 1). When it reads well the keys aren't needed (holding a key works too).
+            if CUR.on and MENU_DLL.dump then
+                local ok2, d = pcall(MENU_DLL.dump, 0x50)
+                local hex = ok2 and d and d:match('^%x+ %x+ (%x+)|')
+                local v = hex and tonumber(hex:sub(0x4C * 2 + 1, 0x4C * 2 + 2), 16)
+                local n = #current()
+                if v and v >= 1 and v <= n then
+                    CUR.read = true
+                    if v ~= CUR.i then CUR.i = v; draw() end
+                end
+            end
+            if not CUR.on then CUR.on = true; CUR.make(); draw(); if CUR.log then CUR.log_at = now + 0.3 end end     -- (the game opens it where its cursor was last)
+        elseif CUR.on then
+            CUR.away = CUR.away or now
+            if now - CUR.away > 0.5 then CUR.on = false; CUR.kill(); draw() end
+        end
+    end
+    -- //bb cursorlog: writes the open buff menu's memory on each move, to find where the game keeps its cursor
+    if CUR.log and CUR.on and MENU_DLL.dump and CUR.log_at and now >= CUR.log_at then
+        CUR.log_at = nil
+        local ok, d = pcall(MENU_DLL.dump, 0x400)
+        if ok and d then
+            CUR.log:write(('%.3f i=%d n=%d %s\n'):format(now, CUR.i, #current(), d)); CUR.log:flush()
+        end
+    end
+    if CUR.on and CUR.bars then
+        local a = 170 + math.floor(85 * (0.5 + 0.5 * math.sin(now * 6)))
+        for _, b in ipairs(CUR.bars) do b:alpha(a) end
+    end
+end)
+windower.register_event('keyboard', function(dik, down)
+    if dik == 1 and down and EX.open then EX.open = nil end              -- (1.8.5) Escape closes an examine window with no name
+    if not (LEFT_K[dik] or RIGHT_K[dik]) then return end
+    local was = CUR.keys[dik]
+    CUR.keys[dik] = down
+    if not down or was or not CUR.on or CUR.read then return end   -- (read from the game when it can; else one step per press)
+    local info = windower.ffxi.get_info()
+    if info and info.chat_open then return end
+    -- past either end it goes round to the other, like the game's own cursor
+    local n = #current()
+    CUR.i = CUR.i + (RIGHT_K[dik] and 1 or -1)
+    if n > 0 then CUR.i = (CUR.i - 1) % n + 1 end
+    if CUR.log then CUR.log_at = os.clock() + 0.2 end
+    draw()
+end)
+windower.register_event('unload', function() CUR.kill(); if MV then MV.clear() end end)
+
+-- another window ran //bb sync: take on its setup
+windower.register_event('ipc message', function(m)
+    local from = m:match('^buffbar sync (%S+) %d+$')
+    if not from or not st then return end
+    local who = sync_adopt()
+    if who then
+        read_big(); share(); forget_favor_icons(); preload(); paint_theme(); draw()
+        msg('Took on ' .. who .. '\'s BuffBar setup.')
+    end
+end)
+
+-- Cancelling a buff (here, or in the game's buff menu): with the game's own icons hidden, nothing has to wait for
+-- the server's answer to stay in step with them, so the icon goes at once. If the server keeps the buff
+-- (it can't be cancelled), it comes back after a few seconds.
+windower.register_event('outgoing chunk', function(id, data)
+    if id ~= 0x0F1 or not st or not st.game_hidden or not data or #data < 6 then return end
+    local b = data:byte(5) + data:byte(6) * 256
+    if b > 0 and b ~= 0xFFFF then cancelled[b] = os.clock(); if draw then draw() end end
+end)
+
+---------------------------------------------------------------- moving Favors
+-- With the "Moving: The Avatar Itself" style, each Favor shows that avatar standing and moving (Avatar's Favor: the one
+-- you have out), and its Astral Flow move while the mouse is on it. The frames are AvatarHUD's own (addons/AvatarHUD/anim),
+-- taken out into BuffBar/frames the first time they're needed; without AvatarHUD the usual pictures stay.
+MV = {lists = {}, n = 0, mx = -1, my = -1, hover = {}}
+MV.KEY = {[422] = 'Carbuncle', [423] = 'Ifrit', [424] = 'Shiva', [425] = 'Garuda', [426] = 'Titan', [427] = 'Ramuh', [428] = 'Leviathan',
+    [429] = 'Fenrir', [430] = 'Diabolos', [577] = 'CaitSith', [625] = 'Siren'}
+MV.FLOW = {Carbuncle = 518, Fenrir = 536, Ifrit = 552, Titan = 568, Leviathan = 584, Garuda = 600, Shiva = 616, Ramuh = 632, Diabolos = 664,
+    CaitSith = 527, Siren = 960, Odin = 670, Alexander = 671, Atomos = 668}
+MV.HUD = windower.windower_path .. 'addons/AvatarHUD/'
+MV.DIR = windower.addon_path .. 'frames/'
+function MV.frames()                                     -- AvatarHUD's list of frames, read once
+    if MV.index == nil then
+        MV.index = false
+        local f = loadfile(MV.HUD .. 'anims.lua')
+        local ok, t = pcall(function() return f and f() end)
+        if ok and type(t) == 'table' then MV.index = t end
+    end
+    return MV.index or nil
+end
+function MV.key_of(id)
+    if id == 431 then                                    -- Avatar's Favor: whoever is out
+        local p = windower.ffxi.get_mob_by_target('pet')
+        return p and p.name and (p.name:gsub(' ', '')) or nil
+    end
+    return MV.KEY[id]
+end
+function MV.file(key, set, i)                            -- one frame as a file of its own
+    local t = MV.frames()
+    local at = t and t[key] and t[key][set] and t[key][set][i]
+    if not at or at.play then return nil end
+    local to = MV.DIR .. key .. '_' .. set .. '_' .. i .. '.png'
+    if windower.file_exists(to) then return to end
+    local src = io.open(MV.HUD .. 'anim/anim' .. t[key].pack .. '.pack', 'rb')
+    if not src then return nil end
+    src:seek('set', at[1]); local b = src:read(at[2]); src:close()
+    if not b or #b ~= at[2] or b:sub(2, 4) ~= 'PNG' then return nil end
+    if not windower.dir_exists(MV.DIR) then windower.create_dir(MV.DIR) end
+    local tmp = to .. '.' .. (me or 'x') .. '.tmp'       -- each game window writes its own, then moves it into place
+    local out = io.open(tmp, 'wb'); if not out then return nil end
+    out:write(b); out:close()
+    if not os.rename(tmp, to) then os.remove(tmp) end
+    return to
+end
+function MV.still(key) return key and MV.file(key, 'idle', 1) or nil end
+function MV.list(key, set, step)
+    local t = MV.frames()
+    local f = t and t[key] and t[key][set]
+    if not f then return nil end
+    local id = key .. ':' .. set
+    local l = MV.lists[id]
+    if not l then l = {key = key, set = set, f = f, step = step, n = math.ceil(#f / step), q = {}}; MV.lists[id] = l end
+    l.used, l.wanted = os.clock(), MV.n
+    return l
+end
+function MV.frame(key, set, t, step)                     -- the picture t seconds into a looping set (or the nearest one ready)
+    local l = MV.list(key, set, step)
+    if not l then return nil end
+    local i = (math.floor(t * l.f.fps / l.step)) % l.n + 1
+    for j = math.min(i, #l.q), 1, -1 do local q = l.q[j]; if os.clock() - q._born > 0.15 then return q end end
+end
+function MV.tick()
+    local c = os.clock()
+    local on = st and UI.ready and st.favor_style == 'moving' and MV.frames()
+    local used = {}
+    if on then
+        for _, r in ipairs(UI.rects or {}) do
+            local key = MV.key_of(r.id)
+            if key then
+                local over = MV.mx >= r.x and MV.mx < r.x + r.isize and MV.my >= r.y and MV.my < r.y + r.isize
+                local h = MV.hover[key]
+                if over and not h then h = c; MV.hover[key] = c elseif not over then MV.hover[key] = nil end
+                local flow = over and MV.FLOW[key] and MV.frames()[key]['p' .. MV.FLOW[key]] and 'p' .. MV.FLOW[key]
+                local q = flow and MV.frame(key, flow, c - h, 1) or MV.frame(key, 'idle', c + r.id * 0.37, 2)
+                if q and not used[q] then
+                    used[q] = true
+                    q:pos(r.x, r.y); q:size(r.isize, r.isize); q:show()
+                    local ic = ICON[(r.occ and r.occ > 1) and (r.id .. '#' .. r.occ) or r.id]
+                    if ic then ic:hide() end
+                end
+            end
+        end
+    end
+    local budget = 2
+    for id, l in pairs(MV.lists) do
+        for _, q in ipairs(l.q) do if not used[q] then q:hide() end end
+        if l.wanted == MV.n then
+            while budget > 0 and #l.q < l.n do
+                local path = MV.file(l.key, l.set, #l.q * l.step + 1)
+                if not path then l.n = #l.q; break end
+                local q = images.new({color = {alpha = 255, red = 255, green = 255, blue = 255}, texture = {path = path, fit = false},
+                    pos = {x = -300, y = -300}, size = {width = 1, height = 1}, draggable = false})
+                fast(q); q:hide(); q._born = c
+                l.q[#l.q + 1] = q
+                budget = budget - 1
+            end
+        elseif c - l.used > 60 then                      -- not wanted for a minute: let go
+            for _, q in ipairs(l.q) do q:destroy() end
+            MV.lists[id] = nil
+        end
+    end
+    MV.n = MV.n + 1
+end
+function MV.clear()
+    for _, l in pairs(MV.lists) do for _, q in ipairs(l.q) do q:destroy() end end
+    MV.lists = {}
+end
+windower.register_event('prerender', function() MV.tick() end)
+windower.register_event('mouse', function(t, x, y) if t == 0 then MV.mx, MV.my = x, y end end)
+
+
+-- //bb live on|off (Libra's demo asks for it): what the bar shows, written to data/live_<character>.lua each second
+windower.register_event('prerender', function()
+    if not LIVE.on or not st or not me then return end
+    local now = os.clock()
+    if now - LIVE.t < 1 then return end
+    LIVE.t = now
+    local l = {}
+    for _, b in ipairs(current()) do
+        local big = BIG[b.id] or (demo and DEMO_BIG[b.id])
+        l[#l + 1] = ('{%d, %d, %s}'):format(b.id, b.left and math.floor(b.left) or -1, big and 'true' or 'false')
+    end
+    local f = io.open(windower.addon_path .. 'data/live_' .. me .. '.lua', 'w')
+    if f then f:write(('return {at = %d, list = {%s}}\n'):format(os.time(), table.concat(l, ', '))); f:close() end
+end)

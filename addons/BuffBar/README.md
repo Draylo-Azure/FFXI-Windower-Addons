@@ -1,0 +1,86 @@
+# BuffBar
+
+Your buffs and debuffs with bigger, clearer icons, and the time left under each one. Make the ones that matter big (your avatar's Favor, Doom, Amnesia...), keep the rest small, and resize the whole bar with Ctrl + mouse wheel.
+
+![Right-click a buff and pick Show Big](../../previews/buffbar_show_big.gif)
+
+## Before you start: two important things
+
+**1. Turn off the game's own status timers.** In the game: **Config > Misc. 3 > Timer Display: Off**.
+BuffBar shows the time left itself, read from the same data the server sends the game, so you lose nothing. If the game's timers stay on, they keep drawing their numbers where the game's icons are, and those numbers show through or next to BuffBar.
+
+**2. Use TimersPlus alongside BuffBar.** BuffBar is your status icons, made bigger and easier to read. [TimersPlus](../TimersPlus) does the rest: your recasts, debuffs on your target, party buffs such as songs, rolls and Geo/Indi spells, and shadow counts. The two are made to work together.
+
+## Big and small
+
+- **Right-click any buff > Show Big** (or `//bb big <name>`). It moves to the front at full size. **Show Small**, or the same command again, puts it back.
+- **Debuffs too:** make Doom, Amnesia or Paralysis big one at a time the same way, or make **all debuffs big at once** (right-click > **All Debuffs: Big**, or `//bb big debuffs`). Then a new debuff lands at full size at the front of the bar, where you'll notice it.
+- Your avatar's Favor starts big. Every other buff starts small.
+- **Ctrl + mouse wheel** over the bar resizes everything (or `//bb size 0.5` to `3`). Small icons are 24 pixels and big ones 44 pixels at size 1.
+- `//bb row <n>`: how many small icons go in a row before a new row starts. Big ones stay at the front.
+
+![Debuffs shown big as they land](../../previews/buffbar_debuffs.gif)
+
+![Ctrl + mouse wheel to resize](../../previews/buffbar_resize.gif)
+
+## More
+
+- **Groups:** songs, rolls and runes stay side by side with a glowing border round each group. Right-click > Group Borders to pick which groups and their colour.
+- **Drag** the bar anywhere at any time.
+- **Cancel This Buff** in a buff's right-click menu.
+- **In the game's buff menu** the bar drops to the game's own size and spots, so the game's cursor lines up. The icon under the cursor gets a gold frame. In item and equipment menus it goes small, hides or stays as it is (your pick).
+- It hides in cutscenes, like the game's own interface.
+- **Avatar Favor pictures:** pick a style for the Favor icons (Avatar Favor Icons... in the menu).
+- **Help for odd names:** some buffs are named differently from what gives them (Hoxne Ampulla gives "Enchantment"). The menu lists them, and `//bb big hoxne` works.
+- 31 colour themes (`//bb theme <name>|next|prev`), shared with my other addons and AddonManager's `//adm theme`.
+- Settings are saved per character, so several game windows never share a file. `//bb sync` copies one character's setup to your others.
+- `//bb demo` and `//bb demo debuffs` show made-up buffs, for placing the bar and taking screenshots.
+
+![Songs, rolls and runes in glowing groups](../../previews/buffbar_groups.png)
+
+## Hiding the game's own icons (optional, recommended)
+
+A Windower addon can only draw on top of the game; it can't remove anything the game draws. So when BuffBar is bigger than the game's small icons, or somewhere else, the game's icons would still show underneath.
+
+The game's status icons all come from one file, `ROM\119\57.DAT`. BuffBar comes with a copy where every picture is empty, in `XIPivot\HideStatus`. [XIPivot](https://github.com/HealsCodes/XIPivot) (by Heals) loads that file instead of the game's own, without changing anything in your game install. Remove it and the game's icons are back.
+
+1. Install XIPivot if you don't have it.
+2. Copy BuffBar's `XIPivot\HideStatus` folder into `Windower\addons\XIPivot\data\DATs\`.
+3. In game: `//pivot a HideStatus`, then zone or restart.
+4. If you use another icon mod (XiView, FFXI Icons HD...), put `HideStatus` **first** in the overlays line of `XIPivot\data\settings.xml`.
+
+BuffBar checks this when it loads and tells you in chat if a step is missing. Full details, and how to undo it, are in `XIPivot\HideStatus\README.txt`.
+
+**Without it:** type `//bb gameicons` and leave BuffBar at its starting spot and size (`//bb snap`). It then sits right over the game's icons and covers them.
+
+## Commands
+
+| Command | |
+|---|---|
+| `//bb big <buff>` / `//bb small <buff>` | show a buff big or small (name or ID; a typo or two is fine) |
+| `//bb big debuffs` | every debuff big (again: all small) |
+| `//bb size <0.5 - 3>` | the size (or Ctrl + mouse wheel) |
+| `//bb row <n>` | small icons per row |
+| `//bb times` | the time under each icon on or off |
+| `//bb theme <name>\|next\|prev` | colour themes |
+| `//bb background` | a theme box behind the icons on or off |
+| `//bb groups` | group borders |
+| `//bb styles` | the Avatar Favor picture styles |
+| `//bb gameicons` | tell BuffBar whether you hide the game's icons |
+| `//bb covers` | dark covers over the game's timers, if you can't turn them off |
+| `//bb snap` / `//bb reset` | back over the game's own icons |
+| `//bb pos <x> <y>` | move it by typing |
+| `//bb sync` | copy this character's setup to your other characters |
+| `//bb demo` / `//bb demo debuffs` | made-up buffs to try it out |
+
+## How it reads things
+
+Your buffs and their times come from the buff list the server sends the game. BuffBar sends nothing to the server, except when you click **Cancel This Buff** (the same request as cancelling it in the game's menu).
+
+To line up with the game's buff menu, BuffBar reads which game menu is open with a small library (`libs/_BuffMenu2.dll`). It only reads; its source is in `src/BuffMenu.cpp`. It finds its spot in memory by searching for it when it loads, checks the memory can be read first, and does nothing if it isn't found (for example after a game update).
+
+## Credits
+
+- **Buff icons:** [KenshiDRK](https://github.com/KenshiDRK), made for the community and also used by XivParty. Thank you!
+- **XIPivot:** Heals, [github.com/HealsCodes/XIPivot](https://github.com/HealsCodes/XIPivot).
+- BuffBar by Draylo.

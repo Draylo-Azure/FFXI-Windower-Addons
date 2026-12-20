@@ -317,10 +317,50 @@ Unzip it anywhere and open `FFXI Sound Browser.exe` (Windows 10 or 11). Windows 
 
 ---
 
+## BuffBar — bigger buff and debuff icons, the important ones big
+![BuffBar](previews/buffbar_show_big.gif)
+
+Your buffs and debuffs with bigger icons and the time left under each one. Right-click a buff > **Show Big** to put it at the front at full size (your avatar's Favor starts big). Debuffs too: one at a time, or **all debuffs big** at once (`//bb big debuffs`). Ctrl + mouse wheel resizes the bar, and you can drag it any time.
+
+**Important:** turn off the game's own status timers (**Config > Misc. 3 > Timer Display: Off**), and use [TimersPlus](addons/TimersPlus) alongside BuffBar for recasts, target debuffs and party buffs.
+
+- Songs, rolls and runes kept together in glowing groups
+- Cancel a buff from its right-click menu. In the game's buff menu the bar lines up with the game's cursor
+- Hides in cutscenes. 31 themes, per-character settings, `//bb sync`, `//bb demo`
+- Comes with an empty status icon file for [XIPivot](https://github.com/HealsCodes/XIPivot), to hide the game's own small icons (optional; see the addon README)
+
+![Debuffs shown big](previews/buffbar_debuffs.gif)
+
+Commands: `//bb big|small <buff>` · `//bb big debuffs` · `//bb size <0.5-3>` · `//bb row <n>` · `//bb theme <name>|next|prev` · `//bb sync` · `//bb demo` · the full list is in the [addon README](addons/BuffBar/README.md).
+
+*Buff icons by KenshiDRK. By Draylo.* [Download](downloads/BuffBar.zip)
+
+---
+
+## TimersPlus — buff, recast, target and party timers, set up with the mouse
+![TimersPlus](previews/timersplus_preview.gif)
+
+A Lua replacement for Windower's Timers plugin. Buffs and debuffs on you, what you cast on others (songs, rolls, Haste, Geo...), debuffs on your target (yours and others', greyed), and your recasts. Each kind goes in the main panel, in a box of its own, or nowhere; drag anything any time, Ctrl + mouse wheel resizes it, and `//tmr setup` opens a settings window where everything is a click.
+
+- Learns real durations: when a song or debuff wears off, its time is remembered, so your gear's bonus is picked up by itself
+- Shows where a buff came from (`Blink (Occultation)`, `Haste (Haste II)`), shadow counts, Stoneskin and other buff strengths
+- Sleeping mobs, immunities, missing-buff and READY alerts, a recast box beside the game's magic menu
+- Takes over the Timers plugin's commands, so GearSwap files that make timers keep working
+- 31 themes, per-character settings, `//tmr sync`, `//tmr demo`
+- Goes with [BuffBar](addons/BuffBar): BuffBar is your status icons, TimersPlus is everything else
+
+![Target debuffs and recasts](previews/timersplus_target_and_menu.gif)
+
+Commands: `//tmr setup` · `//tmr dur <name> <seconds>` · `//tmr theme <name>|next|prev` · `//tmr sync` · `//tmr demo` · the full list is in the [addon README](addons/TimersPlus/README.md).
+
+*Recast icons from KenshiDRK's XiView; icon_extractor by Rubenator. By Draylo.* [Download](downloads/TimersPlus.zip)
+
+---
+
 ## Notes
 
-- **Terms of service:** like all Windower addons, these are against Square Enix's terms of service in principle. LimbusTarget changes your target and can disengage on its own, Hoxne equips and uses the Ampulla on its own, PeculiarFoes sets and removes Records of Eminence objectives (the same request the RoE menu sends), AvatarHUD uses blood pacts, Avatar's Favor and summons when you click them, and InvSpacePlus drops, moves and sorts items when you ask it to (the same requests the item menus send; its inventory Sort presses that character's own menu keys). InvSpacePlus' small helper (`libs/_ISPMenu5.dll`, source in `src/`) only reads the game's memory, never writes to it. AvatarHUD's helper (`libs/_AvatarLook4.dll`, source in `src/`) only reads the game's model files. Use them at your own risk.
+- **Terms of service:** like all Windower addons, these are against Square Enix's terms of service in principle. LimbusTarget changes your target and can disengage on its own, Hoxne equips and uses the Ampulla on its own, PeculiarFoes sets and removes Records of Eminence objectives (the same request the RoE menu sends), AvatarHUD uses blood pacts, Avatar's Favor and summons when you click them, and InvSpacePlus drops, moves and sorts items when you ask it to (the same requests the item menus send; its inventory Sort presses that character's own menu keys). BuffBar cancels a buff when you click Cancel This Buff (the same request as the game's own menu). InvSpacePlus' small helper (`libs/_ISPMenu5.dll`, source in `src/`), BuffBar's (`libs/_BuffMenu2.dll`) and TimersPlus' (`libs/_TimersMenu3.dll`) only read the game's memory, never write to it. AvatarHUD's helper (`libs/_AvatarLook4.dll`, source in `src/`) only reads the game's model files. Use them at your own risk.
 - **Built with AI help:** written with Claude and tested on my own multibox setup. Bug reports are welcome in the Issues tab.
 - **Licence:** LimbusTarget and Draylo's additions are BSD 3-Clause (see [`LICENSE`](LICENSE)). AddonManager (Byrth's plugin_manager), WyvHUD (Nalfey), Reraise (DTR), TreasurePool and InvSpacePlus (Kenshi), SkillchainsPlus (Ivaar's Skillchains), XivParty (Tylas) and AvatarHUD's SMN-HUD parts (Nalfey) keep their original authors' licences, which are in their files.
-- **Credits:** thanks to Byrth (plugin_manager), Nalfey, DTR, Kenshi, Ivaar and Nsane (Skillchains), Tylas (XivParty), Key (Bars, the idea for party actions), Rubenator (icon_extractor), LandSandBoat and BG-Wiki (PeculiarFoes' footprint positions, objective names and routes; InvSpacePlus' sell prices), Remapster (LimbusScout's floor maps, via BG Wiki), Soverance Studios (Vanalytics, which AvatarHUD's model reader learned from), MogSafe and Broguypal (TargetLines and SceneHook, LimbusScout's in-game line to the ???) and the Windower team.
+- **Credits:** thanks to Byrth (plugin_manager), Nalfey, DTR, Kenshi, Ivaar and Nsane (Skillchains), Tylas (XivParty), KenshiDRK (the buff icons in BuffBar and XivParty, XiView), Heals (XIPivot), Key (Bars, the idea for party actions), Rubenator (icon_extractor), LandSandBoat and BG-Wiki (PeculiarFoes' footprint positions, objective names and routes; InvSpacePlus' sell prices), Remapster (LimbusScout's floor maps, via BG Wiki), Soverance Studios (Vanalytics, which AvatarHUD's model reader learned from), MogSafe and Broguypal (TargetLines and SceneHook, LimbusScout's in-game line to the ???) and the Windower team.
 - **Item icons:** Reraise and TreasurePool pull icons from your own game files the first time they're needed. SkillchainsPlus is the exception: it includes weapon skill icons and effect frames rendered from the game files.

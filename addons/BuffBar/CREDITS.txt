@@ -1,0 +1,17 @@
+BuffBar - credits
+=================
+
+Buff icons (icons\buffs)
+    KenshiDRK - github.com/KenshiDRK
+    His status icons, made for the community and also used by XivParty (Tylas).
+    Thank you for sharing them.
+
+    If XivParty is installed, BuffBar also uses its buffIcons folder for any picture missing
+    here (and for the newer buffs XivParty pulls from your game files).
+
+Hiding the game's own icons (XIPivot\HideStatus)
+    XIPivot by Heals - github.com/HealsCodes/XIPivot
+    BuffBar only includes the see-through status icon file for it; XIPivot itself is
+    installed separately. See XIPivot\HideStatus\README.txt.
+
+BuffBar by Draylo.
