@@ -87,3 +87,6 @@
 
 [RandomMountPlus]
 2.2.3 | First public version: every mount in a window with its own moving picture, random mounts for everyone, favourites per area, a block list, music while riding, and your collection.
+
+[Vanish]
+1.6.0 | First public version: hide players, NPCs, other people's trusts and pets, dead or idle monsters, Geomancer circles and others' effects; //van <name>, //van <t>, //van only for lottery NMs, entrances, focus and peek.

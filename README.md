@@ -406,6 +406,18 @@ An update of RandomMount by Xurion of Bismarck. `//rm` opens a window with every
 
 *Based on RandomMount by Xurion of Bismarck; song names from setbgm. By Draylo.* [Download](downloads/RandomMountPlus.zip)
 
+## Vanish — hide players, NPCs, pets and monsters on your own screen
+`//van` opens a small window to hide other players, town NPCs, other people's trusts and pets, dead or idle monsters, Geomancer circles and other people's spell effects: always, only while you fight, or only near entrances and confluxes.
+
+- `//van <name>` hides one player next to you; `//van <t>` hides your target (a monster alone, by its ID)
+- `//van only <t>` hides every monster except the ones you pick, for lottery NMs
+- `//van entry`, `//van focus`, `//van peek`; your party, your other characters and useful NPCs always stay unless you change that
+- Per-character settings, `//van sync`, `//van help` for everything
+
+**What it sends to the server:** hiding is on your screen only. To show someone again it asks the server for that character's details, with the same request the game itself sends (at most five a second).
+
+*Entrance positions from LandSandBoat. By Draylo.* [Download](downloads/Vanish.zip)
+
 ## Notes
 
 - **Terms of service:** like all Windower addons, these are against Square Enix's terms of service in principle. LimbusTarget changes your target and can disengage on its own, Hoxne equips and uses the Ampulla on its own, PeculiarFoes sets and removes Records of Eminence objectives (the same request the RoE menu sends), AvatarHUD uses blood pacts, Avatar's Favor and summons when you click them, and InvSpacePlus drops, moves and sorts items when you ask it to (the same requests the item menus send; its inventory Sort presses that character's own menu keys). BuffBar cancels a buff when you click Cancel This Buff (the same request as the game's own menu). InvSpacePlus' small helper (`libs/_ISPMenu5.dll`, source in `src/`), BuffBar's (`libs/_BuffMenu2.dll`) and TimersPlus' (`libs/_TimersMenu3.dll`) only read the game's memory, never write to it. AvatarHUD's helper (`libs/_AvatarLook4.dll`, source in `src/`) only reads the game's model files. Libra only displays things and sends nothing to the server; its helper (`libs/_LibraEyes6.dll`, source in `src/`) only works out where things are drawn on screen. Use them at your own risk.
