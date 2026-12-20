@@ -80,3 +80,9 @@
 2.1.0-draylo.4 | Much less lag: the list only redraws what changed. No more screen flash when other windows open later. A long name widens the party tab so the name, ID and HP all fit. Better at staying on top of, and behind, other addons.
 2.1.0-draylo.2.2 | Buff timers now match the game: minutes are rounded down, so a buff with 4:59 left shows 4m instead of 5m (they read a minute long before). Thanks to the player who spotted it.
 2.1.0-draylo.2.1 | Sharper trust pictures, in full color from the front. Tells you in chat when a newer version is out and what changed. //xp updates off turns that off.
+
+[MiniMap]
+5.21.0 | First public version: a map of your zone with monsters drawn from their own models, your party in their lockstyles, routes on the big map, loot lists and Abyssea NM spots.
+
+[RandomMountPlus]
+2.2.3 | First public version: every mount in a window with its own moving picture, random mounts for everyone, favourites per area, a block list, music while riding, and your collection.

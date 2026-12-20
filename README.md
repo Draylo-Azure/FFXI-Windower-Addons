@@ -379,6 +379,33 @@ Commands: `//tmr setup` · `//tmr dur <name> <seconds>` · `//tmr theme <name>|n
 
 ---
 
+## MiniMap — a map of your zone, with everyone on it
+![MiniMap](https://raw.githubusercontent.com/Draylo-Azure/FFXI-Windower-Addons/minimap-previews/previews/minimap_preview.gif)
+
+A map of the zone you're in, in the spirit of Windower's FFXIDB minimap, with new code. Monsters are drawn from their own models (turning, walking, fighting and falling), your party in your lockstyles, mounts ridden the way each is ridden, and your other characters in their own colour.
+
+- Double-click for the big map: every kind of monster on it, with its loot, and `//mmp find <name>`
+- Double-click a spot on the big map for the shortest walk there (confluxes, portals and waypoints when quicker)
+- Abyssea: NMs where they usually pop, the time left, buttons to hide chests
+- Maps from your own game files (XIPivot map packs like Remapster if you have them); six shapes, 31 themes, per-character settings, `//mmp sync`, `//mmp demo`
+
+**Two downloads** (GitHub takes no file over 100 MB): unzip both into `Windower/addons/`, they fill the same MiniMap folder. Without part 2, monsters stay still.
+
+*Navmeshes, places and drops from LandSandBoat; map details from ffxidb-minimap-patches; avatar pictures from SMN-HUD by Nalfey; zone scenery from Bryenne's Tourist. By Draylo.* [Download](downloads/MiniMap.zip) · [Download part 2](downloads/MiniMap_part2.zip)
+
+## RandomMountPlus — your mounts in a window, random mounts for everyone
+![RandomMountPlus](previews/randommountplus/rmp_mounts.gif)
+
+An update of RandomMount by Xurion of Bismarck. `//rm` opens a window with every mount and its own moving picture; Random: Everyone puts each of your characters on a different random mount.
+
+- `//rm moogle` (or mog, pot, chair...) calls a mount by name, for everyone or just this character (`here`)
+- Favourite mounts per area, a block list, and music while riding (any song in the game, heard first)
+- Collection: which mounts each character owns, and how often each was called
+- Drag any time, Ctrl + wheel to resize, 31 themes, per-character settings, `//rm sync`, `//rm demo`
+- If the old RandomMount is still there, `//rm retire` renames its folder to RandomMountOLD
+
+*Based on RandomMount by Xurion of Bismarck; song names from setbgm. By Draylo.* [Download](downloads/RandomMountPlus.zip)
+
 ## Notes
 
 - **Terms of service:** like all Windower addons, these are against Square Enix's terms of service in principle. LimbusTarget changes your target and can disengage on its own, Hoxne equips and uses the Ampulla on its own, PeculiarFoes sets and removes Records of Eminence objectives (the same request the RoE menu sends), AvatarHUD uses blood pacts, Avatar's Favor and summons when you click them, and InvSpacePlus drops, moves and sorts items when you ask it to (the same requests the item menus send; its inventory Sort presses that character's own menu keys). BuffBar cancels a buff when you click Cancel This Buff (the same request as the game's own menu). InvSpacePlus' small helper (`libs/_ISPMenu5.dll`, source in `src/`), BuffBar's (`libs/_BuffMenu2.dll`) and TimersPlus' (`libs/_TimersMenu3.dll`) only read the game's memory, never write to it. AvatarHUD's helper (`libs/_AvatarLook4.dll`, source in `src/`) only reads the game's model files. Libra only displays things and sends nothing to the server; its helper (`libs/_LibraEyes6.dll`, source in `src/`) only works out where things are drawn on screen. Use them at your own risk.
