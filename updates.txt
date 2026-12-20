@@ -41,6 +41,7 @@
 1.59.2 | Tells you in chat when a newer version is out and what changed. //isp updates off turns that off.
 
 [Libra]
+1.92.18 | New installs start with a ready-made look: the Water theme, a bit bigger, bigger hit effects, what took each HP chunk, and the HP bars over heads on. Change any of it in //libra setup. Your saved settings stay as they are.
 1.92.17 | First public version. Your target big and clear with FocusTarget's look: what it is doing, its debuffs with timers, hit effects that match the attack, an aggro list, Dynamis jobs and optional HP bars over heads.
 
 [LimbusScout]

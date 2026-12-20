@@ -27,7 +27,7 @@
     The target's level and ID are shown by InfoBarPlus, next to its name.
 ]]
 _addon.name = 'Libra'
-_addon.version = '1.92.17'
+_addon.version = '1.92.18'
 _addon.author = 'Draylo'
 _addon.commands = {'libra'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
@@ -152,11 +152,11 @@ local WHITE, GREY, DIM, ORANGE, RED = {235, 235, 235}, {150, 150, 155}, {175, 17
 ----------------------------------------------------------------------------- settings (one file per character)
 local defaults = {
     x = 700, y = 120,
-    scale = 1,                  -- Ctrl + wheel over it
+    scale = 1.2,                -- Ctrl + wheel over it
     width = 380,                -- at scale 1
     font = 'Arial',
-    theme = 'classic',
-    bg = {0, 0, 0, 72}, border = false, cells = false, btn = {38, 48, 78}, btn_on = {50, 130, 210},
+    theme = 'water',            -- (1.92.18) Draylo's own setup as the starting look; //libra setup changes any of it
+    bg = {4, 12, 40, 205}, border = {50, 120, 240, 255, 2}, cells = {90, 150, 255, 24}, btn = {16, 40, 100}, btn_on = {40, 100, 220},
     panel = false,              -- a theme background behind it (off: just the text and bar, like FocusTarget)
     hpp = true,                 -- HP % at the right of the name
     dist = true,                -- distance at the left end, small
@@ -166,7 +166,7 @@ local defaults = {
     lock_target = false,        -- the main target bar locked in place: no dragging or resizing, clicks go to the game
     windows = 'top',            -- 'hide' = the whole target bar steps aside while you're using another addon's window over it
     over_windows = true,        -- true: its words are drawn over other addons' windows; off: an open window covers them
-    chunk_src = false,          -- what took each HP chunk, after its number: -12,345 (SB)
+    chunk_src = true,           -- what took each HP chunk, after its number: -12,345 (SB)
     abbr = {},                  -- your own short names: weapon skill / spell (lower case) -> short
     debuffs = true,
     party_buffs = true,         -- targeting a party member or a trust: their buffs, like a mob's debuffs
@@ -182,15 +182,15 @@ local defaults = {
     locked = false,
     visible = true,
     show_self = true,           -- the bar of your own actions
-    cast_look = 'tag',
+    cast_look = 'bar',
     bar_style = 'classic',      -- the target's HP bar: classic, crystal, cells, trail, gold, ring, pulse
     heal_fx = 'rise',           -- healing on bars over heads: 'rise' (the piece floats up) or 'motes' (green motes gather into the bar)
     match = {},                 -- Match The Attack, your own pick per kind of hit (Hit Effects tab): kind -> effect; missing = the usual one
-    anim_size = 100,            -- Animated effects (1.77): their size, in percent
+    anim_size = 200,            -- Animated effects (1.77): their size, in percent
     sound_on = true,            -- (1.80) click sounds in the settings window, like AutoWS: sounds/click.wav (a choice), sounds/remove.wav (off / removed)
     -- moments on the bars (1.78, Moments tab): a Resist bouncing off, a miss's whoosh, parry/block/counter marks,
     -- Stoneskin/Phalanx soaking a hit, the killing blow bursting the bar, an enfeeble's icon stamped on, cures and songs glowing
-    moments = {resist = true, miss = true, guard = true, shield = true, kill = true, stamp = true, cure = true, song = true},
+    moments = {resist = true, miss = true, guard = true, shield = true, kill = true, stamp = true, cure = true, song = true, blu_caster = true},
     chunk_fx = 'match',         -- how the HP a hit takes comes off (target bar and bars over heads): fall, match (by what hit it), or one of
                                 --   split, shatter, slash, impact, pierce, flame, ice, wind, earth, lightning, water, light, dark, azure, skillchain
     move_clips = true,          -- a monster's TP move shown as a moving picture (AzureBook's clips) when there is one
@@ -200,8 +200,8 @@ local defaults = {
     self_idle_hide = true,      -- ...shown only while you're casting, readying or waiting to act again
     self = {x = 760, y = 700, scale = 1, width = 300},
     show_sub = true,            -- the smaller sub target bar
-    show_over = false,          -- little HP bars over your party members' heads (needs libs/_LibraEyes.dll)
-    over = {scale = 1, lift = 0.1, self = true, names = false, below = true, pbar_up = 0, mobs = true, mob_lift = 0, fx_y = 0,
+    show_over = true,           -- little HP bars over your party members' heads (needs libs/_LibraEyes.dll)
+    over = {scale = 1, lift = 0.1, self = true, names = false, below = true, pbar_up = 0, mobs = true, mob_lift = 0, fx_y = 0, pbar_w = 'fixed',
         mob_h = {},             -- monster name (lower case) -> how high its + / - sits, set with //libra overhead mobheight
         idle_h = {},            -- monster name (lower case), or 'm' .. its model, -> the game's height while idle, learned
         grow = {},              -- monster name or 'm' .. model -> how much taller the game makes it while fighting
@@ -215,7 +215,7 @@ local defaults = {
         fx_max = '6',           -- debuff icons under a monster's bar: '4', '6', '8' or 'all'
         fx_wrap = 'row'},       -- 'row': all in one row; 'two': 6 a row, the rest on rows under it   -- fx_y: + / - icons, pixels lower (negative = higher)
     sub = {x = 760, y = 280, scale = 0.75, width = 300},
-    aggro = {show = true, x = 40, y = 300, scale = 1, width = 300, max = 8, grow = 'down', bg = true, jobs = true,
+    aggro = {show = false, x = 40, y = 300, scale = 1, width = 300, max = 8, grow = 'down', bg = false, jobs = false,
         face = {none = 0}},     -- every monster on you and yours, and who it's on. face: how often each place the game says who one faces was right (aggro.lua)
     jobs = true,                -- a monster's job after its name (Dynamis - Divergence and other listed ones)
     job_where = 'dynamis',      -- dynamis: only there | all: anywhere a listed name turns up
