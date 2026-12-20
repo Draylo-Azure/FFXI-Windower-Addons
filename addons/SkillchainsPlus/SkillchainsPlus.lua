@@ -25,15 +25,16 @@ ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-Skillchains by Ivaar, additional features by Nsane.
+Skillchains by Ivaar, additional features by Nsane. SkillchainsPlus is the reworked version.
 Styled box, property icons, skillchain effects, blue magic tests, profiles and
 per-character settings by Draylo.
 ]]
 _addon.author  = 'Ivaar, additional features by Nsane, UI and effects by Draylo'
 _addon.command = 'sc'
-_addon.name    = 'Skillchains'
-_addon.version = '2026.12.17'
+_addon.name    = 'SkillchainsPlus'
+_addon.version = '2026.12.20'
 require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
+require('retire').setup({'Skillchains'})        -- offers to rename the old Skillchains this replaces (//sc retire)
 
 -- Dependencies (Windower environment)
 require('luau')
@@ -61,6 +62,7 @@ default.Show = { burst=STATIC_JOBS, pet=S{'BST','SMN'}, props=STATIC_JOBS, spell
 default.UpdateFrequency = 0.1
 default.aeonic = false
 default.color = true
+default.partyonly = true   -- //sc partyonly: only your party/alliance's weapon skills, on monsters not claimed by others
 default.icons = true   -- //sc icons: property icons next to each WS (added)
 default.theme = true   -- //sc theme: styled box (gradient, border, skillchain symbol, timer bar)
 default.fx = { show = true, width = 1.0, height = 1.0, style = 'elements' }   -- //sc fx: skillchain effect behind the box
@@ -81,10 +83,42 @@ local function copy_into(dst, src, shape)
         end
     end
 end
+-- Coming from the older Skillchains (Draylo edition)? The first time a character loads SkillchainsPlus, its settings
+-- file and the saved profiles are copied from that folder (or from SkillchainsOLD.. once it has been retired).
+local function copy_file(from, to)
+    local f = io.open(from, 'rb')
+    if not f then return false end
+    local data = f:read('*a'); f:close()
+    local o = io.open(to, 'wb')
+    if not o then return false end
+    o:write(data); o:close()
+    return true
+end
+local function from_old_skillchains(rel)
+    local here = windower.addon_path
+    if windower.file_exists(here .. rel) then return end
+    local olds = {'Skillchains', 'SkillchainsOLD'}
+    for n = 2, 5 do olds[#olds + 1] = 'SkillchainsOLD' .. n end
+    for _, old in ipairs(olds) do
+        local dir = here .. '../' .. old .. '/'
+        if windower.file_exists(dir .. rel) then
+            if not windower.dir_exists(here .. 'data') then windower.create_dir(here .. 'data') end
+            copy_file(dir .. rel, here .. rel)
+            if windower.dir_exists(dir .. 'data/profiles') and not windower.dir_exists(here .. 'data/profiles') then
+                windower.create_dir(here .. 'data/profiles')
+                for _, f in ipairs(windower.get_dir(dir .. 'data/profiles') or {}) do
+                    if f:match('%.lua$') then copy_file(dir .. 'data/profiles/' .. f, here .. 'data/profiles/' .. f) end
+                end
+            end
+            return
+        end
+    end
+end
 local function load_settings()
     local p = windower.ffxi.get_player()
     if not (windower.ffxi.get_info().logged_in and p and p.name) then return config.load(default) end
     local rel = ('data/settings_%s.xml'):format(p.name:lower())
+    pcall(from_old_skillchains, rel)
     local fresh = not windower.file_exists(windower.addon_path .. rel)
     local s = config.load(rel, default)
     per_char_settings = true
@@ -964,6 +998,30 @@ windower.register_event('prerender', function()
     if not ok then icon_err = err end
 end)
 
+-- Party only: you, your party and alliance (trusts included) and their pets. Looked up at most once a second.
+local ours_at, ours_ids = -1, {}
+local function ours()
+    local now = os.clock()
+    if now - ours_at < 1 then return ours_ids end
+    ours_at, ours_ids = now, {}
+    local function add(m)
+        if not m then return end
+        if m.id then ours_ids[m.id] = true end
+        local pet = m.pet_index and m.pet_index > 0 and windower.ffxi.get_mob_by_index(m.pet_index)
+        if pet and pet.id then ours_ids[pet.id] = true end
+    end
+    local p = windower.ffxi.get_player()
+    if p then ours_ids[p.id] = true; add(windower.ffxi.get_mob_by_index(p.index)) end
+    for _, m in pairs(windower.ffxi.get_party() or {}) do
+        if type(m) == 'table' and m.mob then add(m.mob) end
+    end
+    return ours_ids
+end
+-- a monster claimed by someone outside your alliance
+local function foreign(mob)
+    return mob and mob.claim_id and mob.claim_id ~= 0 and not ours()[mob.claim_id] or false
+end
+
 -- Render loop ----------------------------------------------------------------
 local visible
 local next_frame = os.clock()
@@ -980,6 +1038,7 @@ windower.register_event('prerender', function()
 
     local targ = windower.ffxi.get_mob_by_target('t', 'bt')
     local targ_id = targ and targ.id
+    if settings.partyonly and foreign(targ) then targ_id = nil end   -- someone else's monster: nothing to show for it
 
     if targ and targ.hpp == 0 then
         if resonating[targ.id] then resonating[targ.id] = nil end
@@ -1073,6 +1132,7 @@ local function action_handler(act)
     if not categories:contains(category) or act.param == 0 then return end
 
     local actor   = actionpacket:get_id()
+    if settings.partyonly and not ours()[actor] then return end    -- someone else's weapon skill or spell
     local target  = actionpacket:get_targets()()
     local action  = target:get_actions()()
     local msg_id  = action:get_message_id()
@@ -1418,6 +1478,7 @@ end)
 
 windower.register_event('addon command', function(cmd, ...)
     if require('updatecheck').command(cmd, ...) then return end
+    if require('retire').command(cmd, ...) then return end
     cmd = cmd and cmd:lower()
     local args = {...}
 
@@ -1502,6 +1563,13 @@ windower.register_event('addon command', function(cmd, ...)
 
     elseif type(default[cmd]) == 'boolean' then
         settings[cmd] = not settings[cmd]
+        if cmd == 'partyonly' then
+            config.save(settings)
+            windower.add_to_chat(207, ('%s: %s'):format(_addon.name, settings.partyonly
+                and 'only your party and alliance\'s weapon skills and spells count, and monsters claimed by others show nothing.'
+                or 'everyone\'s weapon skills and spells count again, on any monster.'))
+            return
+        end
         if cmd == 'icons' then invalidate_disp_info(); for _, r in pairs(resonating) do if type(r) == 'table' then r.icon_props = nil end end end
         windower.add_to_chat(207, ('%s: %s %s'):format(_addon.name, cmd, settings[cmd] and 'on' or 'off'))
 
@@ -1551,7 +1619,7 @@ windower.register_event('addon command', function(cmd, ...)
         simulate_ws_on_self(ws, sc, kind)
 
     else
-        windower.add_to_chat(207, ('%s: valid commands [save | move | center | test | simulate | burst | weapon | spell | pet | props | step | timer | colors (on|off|toggle) | aeonic | icons | theme | fx]\nUsage:\n  sc test "weaponskill"\n  sc test "skillchain"\n  sc test "weaponskill" "skillchain"\nExamples:\n  sc test "Savage Blade"\n  sc test "Fragmentation"   (or just: sc test frag)\n  sc test {Savage Blade} {Fragmentation}\n  sc test spell "Sinker Drill"\n  sc test spell {Sinker Drill} {Distortion}\n  sc test spell   (lists your set blue magic)'):format(_addon.name))
+        windower.add_to_chat(207, ('%s: valid commands [save | move | partyonly | center | test | simulate | burst | weapon | spell | pet | props | step | timer | colors (on|off|toggle) | aeonic | icons | theme | fx]\nUsage:\n  sc test "weaponskill"\n  sc test "skillchain"\n  sc test "weaponskill" "skillchain"\nExamples:\n  sc test "Savage Blade"\n  sc test "Fragmentation"   (or just: sc test frag)\n  sc test {Savage Blade} {Fragmentation}\n  sc test spell "Sinker Drill"\n  sc test spell {Sinker Drill} {Distortion}\n  sc test spell   (lists your set blue magic)'):format(_addon.name))
     end
 end)
 
@@ -1596,7 +1664,7 @@ end)
 -- Loaded before login (e.g. from init at game start): switch to this
 -- character's own settings file by reloading once the character is known.
 windower.register_event('login', function()
-    if not per_char_settings then windower.send_command('wait 2; lua r skillchains') end
+    if not per_char_settings then windower.send_command('wait 2; lua r skillchainsplus') end
 end)
 
 windower.register_event('logout', function()

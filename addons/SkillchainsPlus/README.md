@@ -1,8 +1,8 @@
-# Skillchains (Draylo edition)
+# SkillchainsPlus
 
-![Skillchains](../../previews/skillchains.gif)
+![SkillchainsPlus](../../previews/skillchains.gif)
 
-Shows which weapon skill, spell or pet ability continues or closes the current skillchain, with a timer, the step number and the magic burst elements. This version keeps everything from Ivaar's original and Nsane's Prema/Aeonic additions, and adds:
+Shows which weapon skill, spell or pet ability continues or closes the current skillchain, with a timer, the step number and the magic burst elements. SkillchainsPlus is a reworked Skillchains: it keeps everything from Ivaar's original and Nsane's Prema/Aeonic additions, and adds:
 
 - **Styled box**: gradient background, border and header band in the skillchain's colour, and a timer bar.
 - **Property icons** next to every weapon skill, plus the game's own weapon skill menu icons.
@@ -11,11 +11,14 @@ Shows which weapon skill, spell or pet ability continues or closes the current s
 - **Blue magic tests**: try any blue magic spell as the opener or the closer.
 - **Short names in tests**: `frag`, `grav`, `trans`, `dist` and so on.
 - **Setting profiles** that you can save once and load on every character.
+- **Only your party's skillchains**: weapon skills and spells from you, your party, your alliance and their pets and trusts count. A monster claimed by someone else shows nothing, so other people's chains don't pop up when you target their monster. `//sc partyonly` switches this off.
 - **Multibox safe**: every character has its own settings file, so several windows loading at once don't clash.
 
 ## Install
 
-Unzip into `Windower/addons/` so you end up with `Windower/addons/Skillchains/Skillchains.lua`, then `//lua load skillchains`. Use `//sc move` to show the box and drag it into place.
+Unzip into `Windower/addons/` so you end up with `Windower/addons/SkillchainsPlus/SkillchainsPlus.lua`, then `//lua load skillchainsplus`. Use `//sc move` to show the box and drag it into place. The command is still `//sc`.
+
+**Coming from Skillchains?** SkillchainsPlus replaces it, so don't load both. If the old Skillchains folder is still in your addons folder, SkillchainsPlus asks once in chat: `//sc retire` unloads it and renames its folder to `SkillchainsOLD` (or `SkillchainsOLD2` if that name is taken), so it can't be loaded by mistake. Nothing is deleted: `//sc retire undo` puts it back, `//sc retire no` stops the question. If you used the earlier Draylo edition of Skillchains, each character's settings and saved profiles are copied over the first time it loads SkillchainsPlus. Then load SkillchainsPlus in place of Skillchains in your auto-load list.
 
 ## Commands
 
@@ -30,6 +33,8 @@ Unzip into `Windower/addons/` so you end up with `Windower/addons/Skillchains/Sk
 | `//sc fx elements` / `simple` | Full effects or the lighter style |
 | `//sc fx size <n>` · `width <n>` · `height <n>` | Resize the effect (1 = default) |
 | `//sc fx bigger` / `smaller` · `//sc fx reset` | Nudge the size, or go back to defaults |
+| `//sc partyonly` | Only your party/alliance's skillchains (on, the default), or everyone's on any monster (off) |
+| `//sc retire` · `retire undo` · `retire no` | Rename the old Skillchains folder so it can't be loaded by mistake, put it back, or stop asking |
 | `//sc theme` | Styled box on or off |
 | `//sc icons` | Property icons on or off |
 | `//sc profile save <name> [all]` | Save this character's settings as a profile (`all` also loads it on your other characters) |
@@ -42,7 +47,7 @@ Unzip into `Windower/addons/` so you end up with `Windower/addons/Skillchains/Sk
 
 Short skillchain names work anywhere a skillchain is expected: any start of the name with at least 3 letters that only matches one skillchain.
 
-Profiles keep everything except where the box sits, so each window can keep its own position. Loading with `all` reaches every character that has Skillchains loaded.
+Profiles keep everything except where the box sits, so each window can keep its own position. Loading with `all` reaches every character that has SkillchainsPlus loaded.
 
 ## Notes
 
@@ -52,7 +57,7 @@ Profiles keep everything except where the box sits, so each window can keep its 
 
 ## Credits
 
-- **Ivaar**: original author (BSD 3-Clause, see the top of `Skillchains.lua`)
+- **Ivaar**: original author (BSD 3-Clause, see the top of `SkillchainsPlus.lua`)
 - **Nsane**: additional features (Prema and Aeonic weapon detection, and more)
 - **Rubenator**: `icon_extractor.lua` (BSD 3-Clause)
 - **Draylo**: styled box, icons, effects, blue magic tests, profiles and per-character settings

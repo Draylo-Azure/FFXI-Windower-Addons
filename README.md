@@ -16,7 +16,7 @@ When you log in or load one of these addons, it tells you in chat if a newer ver
 - `//<command> updates off` turns it off for that addon, `//<command> updates offall` for all of them. `on` and `onall` turn it back on.
 
 ### Old versions
-AddonManager, InvSpacePlus and EquipViewerPlus each replace an older addon (plugin_manager, InvSpace, EquipViewer). If the old one is still in your addons folder, the new one says so once in chat and asks. `//<command> retire` (for example `//isp retire`) unloads the old addon and renames its folder to `<name>OLD`, so it can't be loaded by mistake next to the new one. Nothing is deleted or changed unless you type it.
+AddonManager, InvSpacePlus, EquipViewerPlus and SkillchainsPlus each replace an older addon (plugin_manager, InvSpace, EquipViewer, Skillchains). If the old one is still in your addons folder, the new one says so once in chat and asks. `//<command> retire` (for example `//isp retire`) unloads the old addon and renames its folder to `<name>OLD`, so it can't be loaded by mistake next to the new one. Nothing is deleted or changed unless you type it.
 
 - `//<command> retire undo` renames it back, `//<command> retire no` stops the question.
 - If the old addon is ticked in the Windower launcher, untick it there too, or the launcher downloads it again.
@@ -226,22 +226,24 @@ Commands:
 
 All the moogles and monsters were rendered by Draylo from the game's own models, so the download is about 45 MB. Sheol maps drawn by Deridjian for BG Wiki, used with credit; floor positions from ffxicreator's Minimaps addon. Item icons are read by icon_extractor (Rubenator, BSD). Each character keeps its own file. [Download](downloads/Segments.zip)
 
-## Skillchains — styled skillchain helper with in-game effects
-![Skillchains](previews/skillchains.gif)
+## SkillchainsPlus — styled skillchain helper with in-game effects
+![SkillchainsPlus](previews/skillchains.gif)
 
-Ivaar's Skillchains (with Nsane's Prema/Aeonic features), reworked. It shows which weapon skill, spell or pet ability continues or closes the current skillchain, now in a styled box with property icons, the game's weapon skill icons and a timer bar. Behind the box, each skillchain plays its own effect: Liquefaction burns, Scission throws up rock pillars, Distortion freezes into ice spikes and shatters, and Light and Darkness get Holy and Nether Blast rune circles. Lv.3 and Lv.4 chains are bigger.
+Ivaar's Skillchains (with Nsane's Prema/Aeonic features), reworked and now called SkillchainsPlus. It shows which weapon skill, spell or pet ability continues or closes the current skillchain, now in a styled box with property icons, the game's weapon skill icons and a timer bar. Behind the box, each skillchain plays its own effect: Liquefaction burns, Scission throws up rock pillars, Distortion freezes into ice spikes and shatters, and Light and Darkness get Holy and Nether Blast rune circles. Lv.3 and Lv.4 chains are bigger.
 
 ![All skillchain effects](previews/skillchains_effects.png)
 
+- **Only your party's skillchains:** it counts weapon skills and spells from you, your party, your alliance and their pets and trusts, and shows nothing on a monster someone else has claimed. `//sc partyonly` switches it off
+- **Replaces Skillchains:** if the old Skillchains folder is still there, it asks once: `//sc retire` renames it to `SkillchainsOLD` so it can't be loaded by mistake (`//sc retire undo` puts it back). If you used my earlier Skillchains, your settings and profiles come along
 - `//sc test savage` · `//sc test frag` · `//sc test savage frag` try a weapon skill and/or skillchain (short names work)
 - `//sc test spell {Sinker Drill} dist` blue magic tests · `//sc test spell` lists your set blue magic
 - `//sc fx elements|simple` full effects or a lighter style · `//sc fx size|width|height <n>` · `//sc fx off`
 - `//sc profile save <name> all` save your settings and load them on every character · `//sc profile load <name> [all]`
 - Ctrl + mouse wheel over the box (or `//sc size <n>`) to resize · `//sc center` brings it back if it's off screen
 
-Full command list in the addon's [README](addons/Skillchains/README.md). The effect frames were rendered from FFXI's own effect files, so the download is about 45 MB.
+Full command list in the addon's [README](addons/SkillchainsPlus/README.md). The effect frames were rendered from FFXI's own effect files, so the download is about 45 MB.
 
-*By Ivaar (BSD 3-Clause), additional features by Nsane; UI and effects by Draylo.* [Download](downloads/Skillchains.zip)
+*By Ivaar (BSD 3-Clause), additional features by Nsane; UI and effects by Draylo.* [Download](downloads/SkillchainsPlus.zip)
 
 ---
 
@@ -318,6 +320,6 @@ Unzip it anywhere and open `FFXI Sound Browser.exe` (Windows 10 or 11). Windows 
 
 - **Terms of service:** like all Windower addons, these are against Square Enix's terms of service in principle. LimbusTarget changes your target and can disengage on its own, Hoxne equips and uses the Ampulla on its own, PeculiarFoes sets and removes Records of Eminence objectives (the same request the RoE menu sends), AvatarHUD uses blood pacts, Avatar's Favor and summons when you click them, and InvSpacePlus drops, moves and sorts items when you ask it to (the same requests the item menus send; its inventory Sort presses that character's own menu keys). InvSpacePlus' small helper (`libs/_ISPMenu5.dll`, source in `src/`) only reads the game's memory, never writes to it. AvatarHUD's helper (`libs/_AvatarLook4.dll`, source in `src/`) only reads the game's model files. Use them at your own risk.
 - **Built with AI help:** written with Claude and tested on my own multibox setup. Bug reports are welcome in the Issues tab.
-- **Licence:** LimbusTarget and Draylo's additions are BSD 3-Clause (see [`LICENSE`](LICENSE)). AddonManager (Byrth's plugin_manager), WyvHUD (Nalfey), Reraise (DTR), TreasurePool and InvSpacePlus (Kenshi), Skillchains (Ivaar), XivParty (Tylas) and AvatarHUD's SMN-HUD parts (Nalfey) keep their original authors' licences, which are in their files.
+- **Licence:** LimbusTarget and Draylo's additions are BSD 3-Clause (see [`LICENSE`](LICENSE)). AddonManager (Byrth's plugin_manager), WyvHUD (Nalfey), Reraise (DTR), TreasurePool and InvSpacePlus (Kenshi), SkillchainsPlus (Ivaar's Skillchains), XivParty (Tylas) and AvatarHUD's SMN-HUD parts (Nalfey) keep their original authors' licences, which are in their files.
 - **Credits:** thanks to Byrth (plugin_manager), Nalfey, DTR, Kenshi, Ivaar and Nsane (Skillchains), Tylas (XivParty), Key (Bars, the idea for party actions), Rubenator (icon_extractor), LandSandBoat and BG-Wiki (PeculiarFoes' footprint positions, objective names and routes; InvSpacePlus' sell prices), Remapster (LimbusScout's floor maps, via BG Wiki), Soverance Studios (Vanalytics, which AvatarHUD's model reader learned from), MogSafe and Broguypal (TargetLines and SceneHook, LimbusScout's in-game line to the ???) and the Windower team.
-- **Item icons:** Reraise and TreasurePool pull icons from your own game files the first time they're needed. Skillchains is the exception: it includes weapon skill icons and effect frames rendered from the game files.
+- **Item icons:** Reraise and TreasurePool pull icons from your own game files the first time they're needed. SkillchainsPlus is the exception: it includes weapon skill icons and effect frames rendered from the game files.

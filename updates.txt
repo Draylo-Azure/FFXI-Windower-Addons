@@ -51,7 +51,11 @@
 3.2.1 | Tells you in chat when a newer version is out and what changed. //seg updates off turns that off.
 
 [Skillchains]
+2026.12.20 | Skillchains is now called SkillchainsPlus. Download SkillchainsPlus: it keeps your settings and profiles, offers to retire this folder with //sc retire, and only shows your party's skillchains (other people's monsters show nothing).
 2026.12.17 | Tells you in chat when a newer version is out and what changed. //sc updates off turns that off.
+
+[SkillchainsPlus]
+2026.12.20 | First version under the new name (it was Skillchains). Only your party and alliance's weapon skills and spells count, and monsters claimed by others show nothing; //sc partyonly switches that off. //sc retire renames the old Skillchains folder. Settings and profiles are copied over.
 
 [TreasurePool]
 3.5.1 | Tells you in chat when a newer version is out and what changed. //tpool updates off turns that off.
