@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.64.5'   -- 1.62.0: hidden spare texts made at load, so the menu and the bag window don't flash the screen the first time they open
+_addon.version = '1.64.6'   -- 1.62.0: hidden spare texts made at load, so the menu and the bag window don't flash the screen the first time they open
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
@@ -3464,8 +3464,16 @@ local pv = {};
                 local bx = ix + iw - p - tw
                 tb.t:font(st.font); tb.t:size(fs); place_text(tb.t, bx, fy, mh, fs); tb.t:show()
                 els[#els + 1] = {kind = 'tab', x = bx, y = fy, w = tw, h = mh, bag = tb.bag}
+                U.recycle_x = bx
             end
         end
+        pv.sellhere_text()
+        if #(st.sell or {}) > 0 and w.view == 'bag' and BAG_ID[w.bag] then   -- Sell Here (the sell list), left of the Recycle Bin
+            local sw = math.ceil((#plain(U.sellhere:text()) + 2) * (text_cw[fs] or fs * 0.62))
+            local sx = (U.recycle_x or (ix + iw - p)) - sw - p * 3
+            U.sellhere:font(st.font); U.sellhere:size(fs); place_text(U.sellhere, sx, fy, mh, fs); U.sellhere:show()
+            els[#els + 1] = {kind = 'sellhere', x = sx, y = fy, w = sw, h = mh}
+        else U.sellhere:hide() end
         -- the junk and protect lists, below Refresh
         local lw = math.floor(z.ms * 7)
         local lx = ix + math.floor((iw - lw * 5 - p * 8) / 2)
@@ -3571,6 +3579,7 @@ local pv = {};
         U.ljunk:text(cs(w.view == 'junk' and GOLD or TEAL) .. ('Junk list (%d)'):format(#st.junk) .. '\\cr')
         U.lprot:text(cs(w.view == 'protect' and GOLD or TEAL) .. ('Protected (%d)'):format(#st.protect) .. '\\cr')
         U.lsell:text(cs(w.view == 'sell' and GOLD or TEAL) .. ('Sell List (%d)'):format(#(st.sell or {})) .. '\\cr')
+        pv.sellhere_text()
         U.lfind:text(cs(w.view == 'find' and GOLD or TEAL) .. 'Find' .. '\\cr')
         U.lslips:text(cs(w.view == 'slips' and GOLD or TEAL) .. 'Slips' .. '\\cr')
         -- the dropped items so far (this character): "Dropped: [icon] Name x3  [icon] Name ...", newest on the
@@ -3743,6 +3752,7 @@ local pv = {};
         U.mmove2 = k(label())
         U.undo:text(cs(TEAL) .. '(Undo)' .. '\\cr')
         U.ljunk, U.lprot, U.lfind, U.lslips, U.lsell = k(label()), k(label()), k(label()), k(label()), k(label())
+        U.sellhere = k(label())
         U.sliphead = k(label())                          -- the Slips page: which slip, under the tabs
         -- the poof when an item is dropped: pictures, made last so they sit over the icons. Pictures are
         -- drawn under all text, so the list's background opens up around that line while it plays.
@@ -5307,6 +5317,40 @@ local pv = {};
     function pv.sell_stop(from) if sell_job then sell_job.halt = 'Stopped' .. (from and (' by ' .. from) or '') .. '.' end end
     pv.handle_sell = handle_sell
     pv.shop_npc, pv.can_sell = shop_npc, can_sell
+    -- Sell Here: everything on the sell list this character can reach (inventory, satchel, sack, case, and the
+    -- Mog House bags where they're open; never protected things) goes to the shop NPC it's standing by
+    function pv.handle_sellist(to)
+        local spec = {}
+        local bags = {'inventory', 'satchel', 'sack', 'case'}
+        for bk, ok in pairs(mh_here()) do if ok and BAG_ID[bk] then bags[#bags + 1] = bk end end
+        for _, bk in ipairs(bags) do
+            for s2, it in ipairs(windower.ffxi.get_items(BAG_ID[bk]) or {}) do
+                if type(it) == 'table' and (it.id or 0) > 0 and it.status == 0 and listed(st.sell, it.id) and not listed(st.protect, it.id) and can_sell(it.id) then
+                    spec[#spec + 1] = ('%s:%d:%d:%d'):format(bk, it.slot or s2, it.id, it.count or 1)
+                end
+            end
+        end
+        if #spec == 0 then return reply(to, false, me .. ' has nothing from the sell list to sell.') end
+        handle_sell(to, table.concat(spec, ','))
+    end
+    function pv.sellhere_text()                         -- Sell Here (N, ~gil): the sell-list items in this bag
+        if not (U and U.sellhere) then return end
+        local sn, sval = 0, 0
+        for _, it in ipairs(w.items or {}) do
+            if listed(st.sell, it.id) and not listed(st.protect, it.id) then sn = sn + 1; sval = sval + (sell_price(it.id) or 0) * (it.count or 1) end
+        end
+        U.sellhere:text(cs({90, 150, 255}) .. ('Sell Here (%d%s)'):format(sn, sval > 0 and (', ~' .. comma(sval) .. 'g') or '') .. '\\cr')
+    end
+    function pv.ask_sellist()
+        if demo then set_status(true, 'Demo: nothing is sold.'); return pv.decorate() end
+        if w.target == me and not shop_npc() then
+            set_status(true, 'Stand by a shop NPC first (none within 6 yalms).'); return pv.decorate()
+        end
+        if pv.ui_sound then pv.ui_sound(true) end
+        set_status(true, ('Asking %s to sell everything on the sell list...'):format(shown_name(w.target)))
+        send(w.target, ('isp sellist %s %s'):format(w.target, me))
+        pv.decorate()
+    end
     -- Selling from inside another job (opening coffers): talks to the shop NPC as above, sells these inventory
     -- slots (never protected things), then closes the shop with Escape as you would, so items can be used again.
     -- Returns {id = how many} and the gil, or nil and why.
@@ -7307,11 +7351,11 @@ local pv = {};
             if hv ~= w.hover or hx ~= w.hover_x then w.hover, w.hover_x = hv, hx; pv.decorate() end
         elseif t == 1 then
             if w.input and not el_at(x, y, els, {item = true}) then w.input = nil; pv.decorate() end
-            if not el_at(x, y, els, {item = true, tab = true, x = true, junk = true, refresh = true, ljunk = true, lsell = true, lprot = true, lfind = true, lslips = true, slipprev = true, slipnext = true, sliphead = true, sort = true, undo = true, undrop = true, mdrop = true, mmove = true}) then
+            if not el_at(x, y, els, {item = true, tab = true, x = true, junk = true, refresh = true, sellhere = true, ljunk = true, lsell = true, lprot = true, lfind = true, lslips = true, slipprev = true, slipnext = true, sliphead = true, sort = true, undo = true, undrop = true, mdrop = true, mmove = true}) then
                 wdrag = {dx = x - geo_w.x, dy = y - geo_w.y, sx = x, sy = y}   -- not on anything: move the window
             end
         elseif t == 2 then
-            local e = el_at(x, y, els, {item = true, tab = true, x = true, junk = true, refresh = true, ljunk = true, lsell = true, lprot = true, lfind = true, lslips = true, slipprev = true, slipnext = true, sliphead = true, sort = true, undo = true, undrop = true, mdrop = true, mmove = true})
+            local e = el_at(x, y, els, {item = true, tab = true, x = true, junk = true, refresh = true, sellhere = true, ljunk = true, lsell = true, lprot = true, lfind = true, lslips = true, slipprev = true, slipnext = true, sliphead = true, sort = true, undo = true, undrop = true, mdrop = true, mmove = true})
             if e then
                 if e.kind == 'x' then pv.close()
                 elseif e.kind == 'mdrop' then pv.drop_marked()
@@ -7364,6 +7408,7 @@ local pv = {};
                 elseif e.kind == 'item' and w.view ~= 'bag' then click_list_row(e.r)
                 elseif e.kind == 'refresh' then local s1, s2 = w.status, w.status_ok; pv.open(w.target, w.bag); w.status, w.status_ok = s1, s2
                 elseif e.kind == 'junk' then click_junk()
+                elseif e.kind == 'sellhere' then pv.ask_sellist()
                 elseif e.kind == 'item' then click_item(e.r) end
             end
         elseif t == 4 then
@@ -7562,6 +7607,11 @@ local pv = {};
         local spto, spfrom, spwhat, sprest = m:match('^isp sp (%S+) (%S+) (%a+) ?(.*)$')
         if spto then                                                             -- how the storing goes
             if spto == me then pv.sp_msg(spfrom, spwhat, sprest) end
+            return true
+        end
+        local slwho, slto = m:match('^isp sellist (%S+) (%S+)$')
+        if slwho then                                                            -- Sell Here: the sell list to the NPC
+            if slwho == me then pv.handle_sellist(slto) end
             return true
         end
         local oswho, osfrom, osp, osparts, oshead, osbody = m:match('^isp osum (%S+) (%S+) (%d+) (%d+) (%S+) (%S+)$')

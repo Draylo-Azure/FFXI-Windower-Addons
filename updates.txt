@@ -30,6 +30,7 @@
 1.8.1 | Tells you in chat when a newer version is out and what changed. //hoxne updates off turns that off.
 
 [InvSpacePlus]
+1.64.6 | A blue Sell Here button at the bottom of the bag window sells everything on your Sell List to the shop NPC you are standing by, from all your bags.
 1.64.5 | Marked items can go on the Sell List in one go. Open And Sell now sells as it goes and makes room before the inventory is full, so it no longer stops on a coffer with two things inside.
 1.64.3 | Hovering a stack shows what the whole stack sells to an NPC for, next to the price each (12 x 2 = 24g). The same total is on the right-click list.
 1.64.2 | Open coffers, pouches and cases in one go: all, some, with selling to an NPC, or on every character, with a summary of what came out. New Sell List, marks on every character with Toss All Marked, and capitalised menus.
