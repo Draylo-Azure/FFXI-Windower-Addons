@@ -267,6 +267,52 @@ local function applySolo(layout, on, boxRight)
 	return k, squeeze(nameX)
 end
 
+-- big portraits (//xp portraits big|small), added by Draylo: in a party (not the solo card) the job picture grows
+-- to a framed portrait. The rows get taller to fit it, everything else on the row moves down to stay centred, and
+-- is squeezed a little to the right (like the solo card), so the box keeps its usual width. The frame itself is
+-- drawn by uiListItem (listItem.portraitFrame tells it to). Runs after applySolo, which resets what it changes.
+local PORTRAIT_SCALE = 1.75          -- 36 -> 63 pixels
+local PORTRAIT_EXTRA = 20            -- extra row height
+local function applyPortraits(layout, on, boxRight)
+	local li = layout and layout.listItem
+	if not li then return end
+	li.portraitFrame = on or nil
+	if not on or not li.jobIcon or not li.jobIcon.pos then return end
+	local jp = utils:coord(li.jobIcon.pos)
+	local base = 36
+	local grow = math.floor(base * PORTRAIT_SCALE + 0.5) - base       -- 27 pixels wider and taller
+	local shift = grow                                                 -- room for the wider picture and its frame
+	local down = PORTRAIT_EXTRA / 2
+	layout.rowHeight = (tonumber(layout.rowHeight) or 46) + PORTRAIT_EXTRA
+	li.jobIcon.pos = L{ jp.x - 3, jp.y - 2 }
+	li.jobIcon.scale = L{ PORTRAIT_SCALE, PORTRAIT_SCALE }
+	if li.leader and li.leader.pos then
+		local lp = utils:coord(li.leader.pos)
+		li.leader.pos = L{ lp.x - 3, lp.y - 2 }
+	end
+	local newLeft = SOLO_LEFT + shift
+	local k = (boxRight - newLeft) / (boxRight - SOLO_LEFT)
+	local function squeeze(x) return newLeft + (x - SOLO_LEFT) * k end
+	for _, key in ipairs(SOLO_KEYS) do
+		local el = li[key]
+		local leftBuffs = (key == 'buffIcons' and (Settings.buffsLeft or el and el.alignRight))   -- buffs on the left sit outside the box
+		if el and el.pos then
+			local p = utils:coord(el.pos)
+			if key == 'hover' or key == 'cursor' then
+				el.pos = L{ p.x, p.y }
+				if el.size then local s = utils:coord(el.size); el.size = L{ s.x, s.y + PORTRAIT_EXTRA } end
+			elseif leftBuffs then
+				el.pos = L{ p.x, p.y + down }
+			else
+				el.pos = L{ squeeze(p.x), p.y + down }
+				local sc = el.scale and utils:coord(el.scale) or { x = 1, y = 1 }
+				el.scale = L{ sc.x * k, sc.y * k }
+			end
+		end
+	end
+	if li.txtAction and li.txtAction.startX then li.txtAction.startX = squeeze(li.txtAction.startX) end
+end
+
 local function applyBuffSide(layout)
 	local b = layout and layout.listItem and layout.listItem.buffIcons
 	if not b then return end
@@ -334,6 +380,7 @@ function uiView:reload()
 	uiPartyList.soloOn = soloNow
 	local _, soloNameX = applySolo(self.layout.partyList, soloNow, 402 + uiPartyList.extraRight)
 	uiPartyList.soloTextX = soloNameX           -- the target's name lines up with your name
+	applyPortraits(self.layout.partyList, Settings.portraits and not soloNow, 402 + uiPartyList.extraRight)
 	if self.layoutAlliance ~= self.layout then
 		applyBuffSide(self.layoutAlliance.partyList)
 		applyActionColumn(self.layoutAlliance.partyList)

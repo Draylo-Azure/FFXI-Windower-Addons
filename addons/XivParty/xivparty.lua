@@ -28,7 +28,7 @@
 
 _addon.name = 'XivParty'
 _addon.author = 'Tylas'
-_addon.version = '2.1.0-draylo.4' -- XivParty 2.1.0 by Tylas, with Draylo's changes
+_addon.version = '2.1.0-draylo.5' -- XivParty 2.1.0 by Tylas, with Draylo's changes
 _addon.commands = {'xp', 'xivparty'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
 -- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
@@ -295,6 +295,7 @@ local function showHelp()
 	log('hideCutscene - hides the UI during cutscenes')
 	log('mouseTargeting - toggles targeting party members using the mouse')
 	log('trusts - toggles trusts\' own animated figures (needs Hunter\'s files) instead of job moogles')
+	log('portraits big|small - big framed portraits in a party, in place of the small job pictures')
 	log('moogles - toggles the animated moogles in AF1 hats as job icons (off = AF helmets)')
 	log('anon - shows party names as Player1, Player2 ... for videos and screenshots (until the addon reloads)')
 	log('solid - toggles a solid background box that can cover the game\'s own party list')
@@ -544,6 +545,14 @@ windower.register_event('addon command', function(...)
 		Settings.menuRoom = (v == 'on') or (v == nil and not Settings.menuRoom)
 		Settings:save()
 		log('Make room for game menus: ' .. (Settings.menuRoom and 'on (note: the game also counts its target window as a menu)' or 'off'))
+	elseif command == 'portraits' or command == 'portrait' then
+		local v = args[2] and args[2]:lower()
+		if v == 'big' or v == 'on' then Settings.portraits = true
+		elseif v == 'small' or v == 'off' then Settings.portraits = false
+		else Settings.portraits = not Settings.portraits end
+		Settings:save()
+		view:reload()
+		log('Portraits: ' .. (Settings.portraits and 'big (framed, in a party; the solo card keeps its own picture)' or 'small'))
 	elseif command == 'solo' then
 		local v = args[2] and args[2]:lower()
 		Settings.soloCard = (v == 'on') or (v == nil and Settings.soloCard == false)

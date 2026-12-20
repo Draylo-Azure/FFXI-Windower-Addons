@@ -50,6 +50,12 @@ local uiListItem = classes.class(uiContainer)
 -- (which sits at -11,-2 and is 36x36), an inner ring and a softer outer ring; alpha pulses between lo and hi
 local LEADER_RING = { x = -11, y = -2, w = 36, h = 36, t = 2, lo = 110, hi = 255 }
 
+-- big portraits (//xp portraits big): a frame in the solid box's theme colour round the picture (uiView sets
+-- layout.portraitFrame); the party leader keeps the gold ring instead
+local solidThemes = require('solidthemes')
+local PORTRAIT_T = 2
+local socket = require('socket')   -- real time for the leader's pulse (os.clock jumps unevenly)
+
 local isDebug = false
 
 function uiListItem:init(layout, player, isUiLocked, itemWidth, itemHeight)
@@ -88,6 +94,18 @@ function uiListItem:init(layout, player, isUiLocked, itemWidth, itemHeight)
 				img:hide(const.visFeature)
 				img.ringOuter = (ring == 2)
 				self.leaderRing[#self.leaderRing + 1] = img
+			end
+		end
+
+		-- portrait frame (big portraits only): same place as the leader's inner ring
+		self.portraitRing = {}
+		if layout.portraitFrame then
+			local x0, y0, w, h = R.x - PORTRAIT_T, R.y - PORTRAIT_T, R.w + 2 * PORTRAIT_T, R.h + 2 * PORTRAIT_T
+			local t = PORTRAIT_T
+			for _, b in ipairs({ {x0, y0, w, t}, {x0, y0 + h - t, w, t}, {x0, y0 + t, t, h - 2 * t}, {x0 + w - t, y0 + t, t, h - 2 * t} }) do
+				local img = self:addChild(uiImage.create('', b[3], b[4], b[1], b[2]))
+				img:hide(const.visFeature)
+				self.portraitRing[#self.portraitRing + 1] = img
 			end
 		end
 
@@ -302,11 +320,24 @@ function uiListItem:updateLeader()
 	local lead = self.player.isLeader and true or false
 	local a = 0
 	if lead then   -- slow pulse
-		a = math.floor(LEADER_RING.lo + (LEADER_RING.hi - LEADER_RING.lo) * (0.5 + 0.5 * math.sin(os.clock() * 2.5)))
+		a = math.floor(LEADER_RING.lo + (LEADER_RING.hi - LEADER_RING.lo) * (0.5 + 0.5 * math.sin(socket.gettime() * 2.5)))
 	end
 	for _, img in ipairs(self.leaderRing) do
 		img:visible(lead, const.visFeature)
 		if lead then img:alpha(img.ringOuter and math.floor(a * 0.4) or a) end
+	end
+	if #self.portraitRing > 0 then
+		local show = not lead and self.player.job ~= nil and not self.player.isOutsideZone
+		if show and self.portraitTheme ~= Settings.solidTheme then      -- colour follows the box's theme
+			self.portraitTheme = Settings.solidTheme
+			local th = solidThemes[Settings.solidTheme or ''] or solidThemes.ffwindow
+			local c = th.border or { 150, 160, 180, 255 }
+			for _, img in ipairs(self.portraitRing) do img:color(c[1], c[2], c[3]); img:alpha(c[4] or 255) end
+		end
+		if show ~= self.portraitShown then
+			self.portraitShown = show
+			for _, img in ipairs(self.portraitRing) do img:visible(show, const.visFeature) end
+		end
 	end
 end
 

@@ -52,6 +52,7 @@ local defaults = {
 	actionSpace = 'normal', -- room for party actions with the buffs on the left: normal | line | wide (//xp actions)
 	coverTarget = false, -- the solid box also hides the game's target box above its party list (//xp cover target on|off)
 	coverTargetHeight = 40, -- how far up it reaches for that (//xp cover target <height>)
+	portraits = false, -- in a party: big framed portraits in place of the small job pictures, rows made taller to fit (//xp portraits big|small)
 	soloCard = true, -- when solo: a taller box with a bigger job picture and your target's name and HP (//xp solo on|off)
 	menuRoom = false, -- solo / two in party: the box steps aside while a game menu is open (//xp menuroom on|off)
 	buffsLeft = false, -- buff icons left of the job picture, growing leftwards (for a list in the lower right corner)

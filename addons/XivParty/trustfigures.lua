@@ -63,8 +63,25 @@ function trustfigures.spellFor(name, model)
 	if not index then loadIndex() end
 	local id = model and byModel[model]
 	if id and index[('%s%d_00'):format(PREFIX, id)] then return id end
-	for _, cand in ipairs(byName[(name or ''):lower()] or {}) do
+	local key = (name or ''):lower()
+	for _, cand in ipairs(byName[key] or {}) do
 		if index[('%s%d_00'):format(PREFIX, cand)] then return cand end
+	end
+	-- the party list can use a longer name than Windower's spell list ("BabbanMheillea" for Babban): take the one
+	-- trust whose name the party name starts with (at least 5 letters, and only if exactly one fits)
+	if #key >= 5 then
+		local found
+		for pn, ids in pairs(byName) do
+			if #pn >= 5 and key:sub(1, #pn) == pn then
+				for _, cand in ipairs(ids) do
+					if index[('%s%d_00'):format(PREFIX, cand)] then
+						if found and found ~= cand then return nil end
+						found = cand
+					end
+				end
+			end
+		end
+		return found
 	end
 	return nil
 end

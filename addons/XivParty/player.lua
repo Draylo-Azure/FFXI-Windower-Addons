@@ -102,6 +102,30 @@ function player:merge(other)
 	return self
 end
 
+-- Shared jobs (added by Draylo): after a reload XivParty only learns other players' jobs when the game next sends a
+-- party update, so their rows had no job or picture until then. Each window writes its own character's job to
+-- data/jobs/<name>.txt (only that window ever writes that file), and the other windows read it for anyone whose
+-- job they don't know yet. The game's own party update still wins when it comes.
+local JOB_DIR = windower.addon_path .. 'data/jobs/'
+local jobDirMade = false
+local function publishJob(name, sig)
+	if not jobDirMade then windower.create_dir(JOB_DIR); jobDirMade = true end
+	local final, tmp = JOB_DIR .. name .. '.txt', JOB_DIR .. name .. '.tmp'
+	local f = io.open(tmp, 'w')
+	if not f then return end
+	f:write(sig); f:close()
+	os.remove(final)
+	os.rename(tmp, final)
+end
+local function readJob(name)
+	local f = io.open(JOB_DIR .. name .. '.txt', 'r')
+	if not f then return nil end
+	local s = f:read('*a') or ''; f:close()
+	local j, jl, sj, sl = s:match('^(%u%u%u) (%d+) (%u*) (%d+)')
+	if not j then return nil end
+	return j, tonumber(jl), sj ~= '' and sj or nil, tonumber(sl)
+end
+
 function player:update(member, target, subtarget)
 	self.name = member.name
 
@@ -165,6 +189,21 @@ function player:update(member, target, subtarget)
 		if mainPlayer.sub_job_id then -- only if subjob is set
 			self.subJob = res.jobs[mainPlayer.sub_job_id].ens
 			self.subJobLvl = mainPlayer.sub_job_level
+		end
+		local sig = ('%s %d %s %d'):format(self.job or '', self.jobLvl or 0, self.subJob or '', self.subJobLvl or 0)
+		if sig ~= self.publishedJob and self.job and self.name then
+			self.publishedJob = sig
+			publishJob(self.name, sig)
+		end
+	elseif not self.isTrust and self.job == nil and self.name then
+		-- another of your characters: take the job its own window shared (looked up every few seconds until known)
+		local t = os.time()
+		if not self.jobLookAt or t - self.jobLookAt >= 3 then
+			self.jobLookAt = t
+			local j, jl, sj, sl = readJob(self.name)
+			if j and res.jobs:with('ens', j) then
+				self.job, self.jobLvl, self.subJob, self.subJobLvl = j, jl, sj, sl
+			end
 		end
 	end
 end

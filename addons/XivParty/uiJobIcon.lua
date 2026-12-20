@@ -35,6 +35,9 @@ local const = require('const')
 local afhelmets_ok, afhelmets = pcall(require, 'afhelmets')   -- random AF helmets (added)
 local trustfigures = require('trustfigures')                     -- trusts' own animated figures (added)
 local TRUST_FPS = 6
+-- animation clock: real time (os.clock counts the game's processor time, which jumps unevenly and made them stutter)
+local socket = require('socket')
+local function now() return socket.gettime() end
 
 -- Animated job moogles (added by Draylo): a moogle wearing the job's AF1 hat, 16 idle frames rendered from the
 -- game's own models, in assets/jobIcons/moogle/<JOB>/00-15.png. Each icon loads its job's 16 frames once and
@@ -142,7 +145,7 @@ function uiJobIcon:update()
 	if visibility and trust then
 		if self.tfLoaded >= trustfigures.FRAMES then
 			local offset = self.player.name and (#self.player.name * 3) or 0
-			tshown = (math.floor(os.clock() * TRUST_FPS) + offset) % trustfigures.FRAMES + 1
+			tshown = (math.floor(now() * TRUST_FPS) + offset) % trustfigures.FRAMES + 1
 		else
 			tshown = 1
 		end
@@ -155,7 +158,7 @@ function uiJobIcon:update()
 	local shown = 0
 	if visibility and mog then
 		local offset = self.player.name and (#self.player.name * 5) or 0
-		shown = (math.floor(os.clock() * MOG_FPS) + offset) % MOG_FRAMES + 1
+		shown = (math.floor(now() * MOG_FPS) + offset) % MOG_FRAMES + 1
 	end
 	if shown ~= self.mogShown then
 		self.mogShown = shown
