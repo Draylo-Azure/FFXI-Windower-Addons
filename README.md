@@ -257,7 +257,7 @@ A target display with FocusTarget's clean look and claim colours and the target 
 - **Learns real debuff durations,** handy for Blue Magic: it keeps your last 8 real times per spell and per monster kind, learns Stun by cast number, and shows a +seconds counter while a guessed time runs over
 - **Aggro list** with who each monster is on, and **monsters' jobs** in Dynamis - Divergence
 - **Your actions bar** with cast times, a **sub target bar**, your buffs and your party's, and what took each HP chunk: `-12,345 (SB)`
-- **HP bars over heads** (optional): over party members, yourself and monsters, with the same effects. `//libra overhead`, then `//libra overhead setup` to drag them into place
+- **HP bars over heads:** over party members, yourself and monsters, with the same effects. On from the start; `//libra overhead` turns them off, `//libra overhead setup` drags them into place
 
 ![Hit effects](previews/libra_hit_effects.gif) ![Over-head bars](previews/libra_overhead_chunks.gif)
 

@@ -21,10 +21,10 @@ The animated effects come packed in `fx_pack.bin` and `fx_pack_2.bin`. The first
 ## It learns real debuff durations
 When a debuff wears off, Libra remembers how long it really lasted: your last 8 times for each spell, and for each spell on each kind of monster, using the middle one. A guessed time stays on screen until the game says it wore off, with a +seconds counter. Stun is learned by cast number on each monster, Sleep and Petrify only when they wear off on their own. `//libra dur <debuff> <seconds>` sets one yourself.
 
-## HP bars over heads (optional, off by default)
+## HP bars over heads (on by default)
 Lua can't see the game's camera, so a small helper (`libs/_LibraEyes6.dll`) works out where heads are on screen. It's built on Broguypal's SceneHook (as TargetRing is); the source is in `src/`. It only reads where things are drawn. If it ever gives you trouble, delete it and the rest of Libra keeps working. `libs/_WindowerMemory.dll` reads the camera's distance (from XICamera), so the bars can move above names when you zoom out; if the camera can't be read, that part just turns itself off.
 
-`//libra overhead` turns them on, `//libra overhead setup` lets you drag them into place.
+`//libra overhead` turns them off or on again, `//libra overhead setup` lets you drag them into place.
 
 ## Commands
 Drag any of its bars any time; Ctrl + mouse wheel over one makes it bigger or smaller.
@@ -48,7 +48,7 @@ Drag any of its bars any time; Ctrl + mouse wheel over one makes it bigger or sm
 - `sync` - copy this character's setup to your other characters
 - `updates` - look for a new version now; `updates off | on`
 
-Settings are kept per character in `data/<name>.lua`, and each game window only acts for itself.
+A new install starts with the Water theme, a little bigger than normal, with big hit effects, what took each HP chunk and the bars over heads on; change any of it in `//libra setup`. Settings are kept per character in `data/<name>.lua`, and each game window only acts for itself.
 
 ## Credits
 - Look, claim colours and element icons (`img/elements`) from FocusTarget by Dean James (Xurion of Bismarck)
