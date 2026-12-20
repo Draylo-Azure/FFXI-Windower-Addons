@@ -1,0 +1,89 @@
+# MiniMap (//mmp)
+
+A map of the zone you're in, with everyone on it. Made in the spirit of Windower's FFXIDB minimap, with new code.
+
+**Install:** download both `MiniMap.zip` and `MiniMap_part2.zip` and unzip both into `Windower/addons/`: they fill the same MiniMap folder (GitHub takes no file over 100 MB). Part 2 holds the monsters walking, fighting and falling; without it they stay still. Then `//lua load minimap`. The FFXIDB plugin is unloaded when MiniMap loads, so there's only one map (`//load ffxidb` brings it back). MiniMap tells you in chat when a newer version is out (`//mmp updates off` turns that off).
+
+- **Maps** come from your own game: the sharpest version in your XIPivot map packs, else the game's own map. No map pictures are included.
+- **Dots point the way they face.** You (white arrow), party (blue), alliance (teal), other players (grey), monsters (yellow; red = your party's claim; purple = someone else's), NPCs (green squares), pets (orange diamonds), avatars, ??? and chests.
+- **Places:** home points, survival guides, waypoints, portals, maws, auction houses, books and zone exits with where they lead.
+- **Floors** switch by themselves. Wide scan results and the monster you're tracking show too.
+
+**Monsters show as themselves:** about 410 looks drawn from the game's own models, with an arrow on the side they're facing. Notorious Monsters
+are bigger, and move. They turn the way they face (you see their backs as they walk away), walk when they walk and fight when they fight. When one dies it falls, and lies there until its body is gone. Any that are attacking you or your party pulse red (`//mmp pulse` turns that off). `//mmp moving` keeps ordinary monsters still. Prefer simpler icons? Right-click the map and pick Change Icons, or use your own picture (`data/icons/aggro.png` and so on).
+
+**The big map has a list** underneath: every kind of monster on the map, moving, with its name and IDs. Point at one to ring it on the map,
+right-click it to track it. `//mmp legend` turns the list on or off.
+
+**Loot:** each monster in that list shows what it may drop, with the items' own pictures. Point at one for the whole list, with how likely each is and
+what can be stolen. Most chances are [LandSandBoat](https://github.com/LandSandBoat/server)'s estimates, before Treasure Hunter. Escha, Reisenjima and
+most Adoulin areas come from FFXIclopedia, Gamer Escape, ffxidb.com and the FFXI Legendary Geas Fete guide, often without a chance. Some zones have no loot.
+`//mmp loot` turns it on or off. Item pictures are read from your own game files (icon_extractor.lua by Rubenator, BSD licence in the file).
+
+**Avatars, pets, chests and places** (home points, telepoints, survival guides, field manuals, maws, waypoints, moogles) show as their own game models too.
+Your own picture in `data/icons` (`Ifrit.png` and so on) comes first. `//mmp icon places game` or `badge` brings the simple ones back. (Spare avatar pictures
+in `img/avatars` are from Nalfey's SMN-HUD addon, BSD licence there.)
+
+**Zone banner:** the zone's name over a strip of its scenery. The pictures are from Bryenne's Tourist addon and are read from your copy of it (`addons/tourist`; none are
+included here, and it needn't be loaded). Without it the banner is plain. `//mmp banner` turns it off. The character or monster in each picture is in the banner too, from the head down (`//mmp figure`).
+
+**Special NPCs** (Oboro, Monisette, the Gobbie Mystery Box goblins, moogles, Unity and Records of Eminence people and so on) show as themselves; point at one for what
+it's for. The list is in `npcs.lua`, and `//mmp special` turns it off.
+
+**Gathering points** show the tool they take: a pickaxe for mining and excavation, a sickle for harvesting, a hatchet for logging (`//mmp gather`).
+
+**Doors, levers and elevators** have small icons of their own (`//mmp doors`). **Shops** show a piece of what they sell, guilds their craft, and there are icons for chocobo stables and delivery boxes (`//mmp shops`). Teleporters, clamming points and the ??? that take an item (with the item, and what it pops) go with the other places (`//mmp places`).
+
+**Your trusts** show as themselves; other people's stay small arrows (`//mmp trusts`).
+
+**Pets shown as monsters:** when DressUpPlus shows a pet, avatar or trust as a monster, the map shows that monster, facing and walking as it does, with the monster's
+name when you point at it. Those pictures are drawn from your own game files the first time they're needed (`libs/_MiniLook.dll`, source in `src`) and kept in `data/mobs`.
+
+**You and your party in your lockstyles:** right-click the map and pick Show Party In Lockstyle (or `//mmp wear`). Each of you is drawn from
+your game files as the game shows you, on a small arrow of your colour, facing your way, and ready to fight when you are. Weapon kinds come
+from DressUpPlus's gear list (LandSandBoat's item tables, GPL-3.0), in `kinds.lua`.
+On a mount, you're drawn as the mount, running (on a chocobo, the chocobo badge for now).
+
+**Abyssea NMs:** in every Abyssea zone, each NM shows faintly where it usually is (from the spawn list), under a small silver crown;
+point at one for its name. When the real one is in sight (or one of your windows has seen it), it takes over. `//mmp nmspots` turns them on or off.
+
+**Too many of one kind:** where there are lots of one thing about (chests in Abyssea, a crowd of the same monster), a small button for it
+shows just outside the map's corner, with how many. Click it to hide that kind (the button stays, crossed out; click again to bring them back).
+Your target and monsters you're fighting always show. Right-click, Show Every Kind Again, brings them all back.
+
+**Clearer paths:** on Abyssea - Attohwa's map, everywhere you can't walk is darkened, with a dark edge along the ground you can, so the paths
+through the hills stand out. Right-click, Plain Map (or `//mmp paths`) turns it off. Made from the same walking maps as the routes (`walk`, see `src/walkmask.py`).
+
+**The way there:** open the big map and double-click a spot: a gold dotted line shows the shortest walk from you to a flag there, round walls and
+buildings, up and down stairs, and it follows you as you go, on the small map too. Right-click someone for Route To, or anywhere on the big map for
+Route Here. Double-click the flag (or `//mmp route clear`) to drop it; it goes by itself when you get there. In Abyssea, Escha/Reisenjima and Adoulin's zones the route takes a conflux, portal or waypoint when that's quicker (both ends
+show a swirl; it uses the one you'd take with SuperWarp, //sw ab 7 and so on). Where the way goes on to another floor's
+map, a gold diamond marks the spot. It doesn't know about gates you need a key for, or Home Points and other warps. The ground of each zone, in
+`nav`, is made from [LandSandBoat](https://github.com/LandSandBoat/xiNavmeshes)'s navmeshes (GPL-2.0); `libs/_MiniPath.dll` (source in `src`) finds the walk.
+
+**Find a monster:** `//mmp find <name>` (part of it will do) or right-click, Find a Monster. It shows where each one is, where it was last seen, or its usual spot, and which way the nearest is. `//mmp find` alone stops.
+
+**Last seen:** NMs wear a gold crown. Where you last saw one it stays on the map as itself under a silver crown, lying down if it died there; point at it for when (`//mmp seen`, and `//mmp nms` for a list). Nothing is sent to the game for any of this.
+
+**Size:** Shift + scroll over the map makes the models bigger or smaller, separately for the small and the big map. Or `//mmp models 150`, or right-click, Model Size.
+
+**Shapes:** square, rounded, circle, octagon, hexagon or diamond (`//mmp shape circle`, or right-click the map and pick Change shape).
+
+Drag to move, scroll to zoom, Ctrl + scroll to resize, right-drag to look around, double-click for the big map.
+Commands are listed at the top of MiniMap.lua.
+
+Right-click a monster or NPC on the map to track it with wide scan.
+
+It only shows things, apart from that menu: Track and Wide scan ask the game for what its own Wide Scan menu does, when you click them. Settings are kept per character, and it is multibox safe.
+
+Thanks: place positions and which monsters are aggressive from [LandSandBoat](https://github.com/LandSandBoat/server); how map spots, map files and the
+grid work was checked against the notes in [ffxidb-minimap-patches](https://github.com/delphyne/ffxidb-minimap-patches).
+
+**Abyssea time left (5.13):** the visitant time under the map stays a calm, steady blue while you have over 10 minutes,
+warms to amber from 10 minutes, and only turns into the flickering red flame for the last five minutes.
+
+**Abyssea timer (5.15):** centred under the map, in one of four styles (right-click the map > Abyssea Timer, or
+`//mmp abystyle duo|plate|stone|plain`): **Duo** (default) has the zone's boss on the left and its Caturae / Iron Giants on the
+right, changing every 8 seconds; **Plate** puts the time on a plate in the zone's colour with the boss; **Stone** shows a small
+traverser stone; **Plain** is just the time. `//mmp demo` shows the zone you're in (or each Abyssea zone in turn elsewhere).
+`//mmp abycheck` shows the time from the game's lines and from the Visitant buff.
