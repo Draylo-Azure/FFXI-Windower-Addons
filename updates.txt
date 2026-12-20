@@ -67,9 +67,6 @@
 [SkillchainsPlus]
 2026.12.20 | First version under the new name (it was Skillchains). Only your party and alliance's weapon skills and spells count, and monsters claimed by others show nothing; //sc partyonly switches that off. //sc retire renames the old Skillchains folder. Settings and profiles are copied over.
 
-[SuperWarpPlus]
-2.0.0 | First public version: superwarp with a window to pick destinations, favorites, //sw last and back, Abyssea zones by name, //sw exit for the Mog Garden, a group readout that says why someone could not warp, themes and per-character settings. //sw retire renames the old superwarp folder.
-
 [TimersPlus]
 1.7.3 | First public version. Buff, recast, target debuff and party buff timers set up with the mouse, a replacement for the Timers plugin. Never uses a see-through status icon file (like BuffBar's HideStatus pack) for its icons.
 
