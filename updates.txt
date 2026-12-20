@@ -40,6 +40,9 @@
 1.59.3 | If the old InvSpace is still in your addons folder, it asks once: //isp retire unloads it and renames its folder to InvSpaceOLD so it cannot be loaded by mistake. //isp retire undo puts it back.
 1.59.2 | Tells you in chat when a newer version is out and what changed. //isp updates off turns that off.
 
+[Libra]
+1.92.17 | First public version. Your target big and clear with FocusTarget's look: what it is doing, its debuffs with timers, hit effects that match the attack, an aggro list, Dynamis jobs and optional HP bars over heads.
+
 [LimbusScout]
 1.23.1 | Tells you in chat when a newer version is out and what changed. //ls updates off turns that off.
 

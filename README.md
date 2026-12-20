@@ -245,6 +245,28 @@ Full command list in the addon's [README](addons/SkillchainsPlus/README.md). The
 
 *By Ivaar (BSD 3-Clause), additional features by Nsane; UI and effects by Draylo.* [Download](downloads/SkillchainsPlus.zip)
 
+## Libra — your target, big and clear
+![Libra](previews/libra_moments_ingame.gif)
+
+A target display with FocusTarget's clean look and claim colours and the target parts of Bars: the monster's name big and centred with its HP, what it's casting or readying and on whom, and every debuff on it with a timer. Every hit also gets its own effect on the bar, matched to the attack.
+
+![Libra in a fight](previews/libra_fight.jpg)
+
+- **Hit effects:** the HP a hit takes comes off by element for spells, by slash, blunt or pierce for weapon skills, by property for skillchains, with Meteor, Comet, drains and Blue Magic getting their own. Seven bar styles, or the plain falling chunk
+- **Moments:** Resist, Miss, Evade, Parry, Block, Counter, Stoneskin, Phalanx, an enfeeble landing, No Effect, Cure, Song and the Killing Blow pop up on the bar
+- **Learns real debuff durations,** handy for Blue Magic: it keeps your last 8 real times per spell and per monster kind, learns Stun by cast number, and shows a +seconds counter while a guessed time runs over
+- **Aggro list** with who each monster is on, and **monsters' jobs** in Dynamis - Divergence
+- **Your actions bar** with cast times, a **sub target bar**, your buffs and your party's, and what took each HP chunk: `-12,345 (SB)`
+- **HP bars over heads** (optional): over party members, yourself and monsters, with the same effects. `//libra overhead`, then `//libra overhead setup` to drag them into place
+
+![Hit effects](previews/libra_hit_effects.gif) ![Over-head bars](previews/libra_overhead_chunks.gif)
+
+Commands: `//libra` (settings window) · `theme <name>` · `size <n>` · `self` · `sub` · `overhead` · `aggro` · `jobs` · `chunknames` · `dur <debuff> <seconds>` · `demo` · `anon` · `sync`. The full list is in the addon's [README](addons/Libra/README.md). Drag it anywhere, Ctrl + mouse wheel resizes it, settings are per character.
+
+The effects were rendered from FFXI's own effect files and come packed in two files that Libra unpacks the first time it loads, so the download is about 50 MB. The bars over heads need a small helper (`libs/_LibraEyes6.dll`, source in `src/`); delete it if it ever gives you trouble and the rest keeps working.
+
+*Look and element icons from FocusTarget by Xurion; target and aggro ideas and the Dynamis job list from Bars by Keylesta; helper built on Broguypal's SceneHook (BSD 3-Clause); everything else by Draylo.* [Download](downloads/Libra.zip)
+
 ---
 
 ## PeculiarFoes — Peculiar Foes RoE helper
@@ -359,8 +381,8 @@ Commands: `//tmr setup` · `//tmr dur <name> <seconds>` · `//tmr theme <name>|n
 
 ## Notes
 
-- **Terms of service:** like all Windower addons, these are against Square Enix's terms of service in principle. LimbusTarget changes your target and can disengage on its own, Hoxne equips and uses the Ampulla on its own, PeculiarFoes sets and removes Records of Eminence objectives (the same request the RoE menu sends), AvatarHUD uses blood pacts, Avatar's Favor and summons when you click them, and InvSpacePlus drops, moves and sorts items when you ask it to (the same requests the item menus send; its inventory Sort presses that character's own menu keys). BuffBar cancels a buff when you click Cancel This Buff (the same request as the game's own menu). InvSpacePlus' small helper (`libs/_ISPMenu5.dll`, source in `src/`), BuffBar's (`libs/_BuffMenu2.dll`) and TimersPlus' (`libs/_TimersMenu3.dll`) only read the game's memory, never write to it. AvatarHUD's helper (`libs/_AvatarLook4.dll`, source in `src/`) only reads the game's model files. Use them at your own risk.
+- **Terms of service:** like all Windower addons, these are against Square Enix's terms of service in principle. LimbusTarget changes your target and can disengage on its own, Hoxne equips and uses the Ampulla on its own, PeculiarFoes sets and removes Records of Eminence objectives (the same request the RoE menu sends), AvatarHUD uses blood pacts, Avatar's Favor and summons when you click them, and InvSpacePlus drops, moves and sorts items when you ask it to (the same requests the item menus send; its inventory Sort presses that character's own menu keys). BuffBar cancels a buff when you click Cancel This Buff (the same request as the game's own menu). InvSpacePlus' small helper (`libs/_ISPMenu5.dll`, source in `src/`), BuffBar's (`libs/_BuffMenu2.dll`) and TimersPlus' (`libs/_TimersMenu3.dll`) only read the game's memory, never write to it. AvatarHUD's helper (`libs/_AvatarLook4.dll`, source in `src/`) only reads the game's model files. Libra only displays things and sends nothing to the server; its helper (`libs/_LibraEyes6.dll`, source in `src/`) only works out where things are drawn on screen. Use them at your own risk.
 - **Built with AI help:** written with Claude and tested on my own multibox setup. Bug reports are welcome in the Issues tab.
 - **Licence:** LimbusTarget and Draylo's additions are BSD 3-Clause (see [`LICENSE`](LICENSE)). AddonManager (Byrth's plugin_manager), WyvHUD (Nalfey), Reraise (DTR), TreasurePool and InvSpacePlus (Kenshi), SkillchainsPlus (Ivaar's Skillchains), XivParty (Tylas) and AvatarHUD's SMN-HUD parts (Nalfey) keep their original authors' licences, which are in their files.
-- **Credits:** thanks to Byrth (plugin_manager), Nalfey, DTR, Kenshi, Ivaar and Nsane (Skillchains), Tylas (XivParty), KenshiDRK (the buff icons in BuffBar and XivParty, XiView), Heals (XIPivot), Key (Bars, the idea for party actions), Rubenator (icon_extractor), LandSandBoat and BG-Wiki (PeculiarFoes' footprint positions, objective names and routes; InvSpacePlus' sell prices), Remapster (LimbusScout's floor maps, via BG Wiki), Soverance Studios (Vanalytics, which AvatarHUD's model reader learned from), MogSafe and Broguypal (TargetLines and SceneHook, LimbusScout's in-game line to the ???) and the Windower team.
+- **Credits:** thanks to Byrth (plugin_manager), Nalfey, DTR, Kenshi, Ivaar and Nsane (Skillchains), Tylas (XivParty), KenshiDRK (the buff icons in BuffBar and XivParty, XiView), Heals (XIPivot), Key / Keylesta (Bars, the idea for party actions and Libra's target and aggro parts), Xurion (FocusTarget, Libra's look), Rubenator (icon_extractor), LandSandBoat and BG-Wiki (PeculiarFoes' footprint positions, objective names and routes; InvSpacePlus' sell prices), Remapster (LimbusScout's floor maps, via BG Wiki), Soverance Studios (Vanalytics, which AvatarHUD's model reader learned from), MogSafe and Broguypal (TargetLines and SceneHook, LimbusScout's in-game line to the ???) and the Windower team.
 - **Item icons:** Reraise and TreasurePool pull icons from your own game files the first time they're needed. SkillchainsPlus is the exception: it includes weapon skill icons and effect frames rendered from the game files.
