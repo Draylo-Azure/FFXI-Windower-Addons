@@ -19,13 +19,33 @@ BuffBar shows the time left itself, read from the same data the server sends the
 - **Ctrl + mouse wheel** over the bar resizes everything (or `//bb size 0.5` to `3`). Small icons are 24 pixels and big ones 44 pixels at size 1.
 - `//bb row <n>`: how many small icons go in a row before a new row starts. Big ones stay at the front.
 
+## Settings window
+
+**Right-click the bar > Settings...** (or `//bb setup`) opens a window with every setting, in four tabs: **Look**, **Borders**, **Order** and **Game**. Click a setting to pick from a list; point at one to read what it does at the bottom. Drag the window anywhere, Ctrl + mouse wheel resizes it.
+
+## Group borders
+
+Songs, rolls and runes stay side by side with a border round each group. In Settings > Borders (or `//bb border ...`):
+
+- **Look:** Soft Glow, Solid Line, Double Line, Corners Only, Line Underneath or No Border.
+- **Effect:** Still, Pulse, Slow Breathe, Shimmer (a bright spark running round) or Rainbow.
+- **Colour:** Blue Aura, Gold, Purple, Green, each group its own, the bar's theme, or any of the 31 themes' colours.
+- **Thickness** (thin, medium, thick) and a **tint** behind the icons (off, faint, strong).
+
+## Icon order
+
+By default the small icons go: your everyday buffs, the rolls right after Refresh, then the songs, then the rest, with Aftermath last. Rolls and songs always fit on the top row.
+
+- **Right-click > Icon Order** to change where rolls, songs, runes and Aftermath go: First, Right After Refresh, In The Game's Order or Last (songs can also go Right After The Rolls). Keep Rolls And Songs On The Top Row can be turned off there too.
+- **Any single buff:** right-click it > **Put It First** or **Put It Last** (Back To Its Usual Place undoes it).
+- Typed: `//bb order rolls first`, `//bb order songs rolls`, `//bb order aftermath game`, `//bb first <buff>`, `//bb last <buff>`, `//bb unpin <buff>`, `//bb order reset`.
+
 ![Debuffs shown big as they land](../../previews/buffbar_debuffs.gif)
 
 ![Ctrl + mouse wheel to resize](../../previews/buffbar_resize.gif)
 
 ## More
 
-- **Groups:** songs, rolls and runes stay side by side with a glowing border round each group. Right-click > Group Borders to pick which groups and their colour.
 - **Drag** the bar anywhere at any time.
 - **Cancel This Buff** in a buff's right-click menu.
 - **In the game's buff menu** the bar drops to the game's own size and spots, so the game's cursor lines up. The icon under the cursor gets a gold frame. In item and equipment menus it goes small, hides or stays as it is (your pick).
@@ -61,6 +81,10 @@ BuffBar checks this when it loads and tells you in chat if a step is missing. Fu
 | `//bb big debuffs` | every debuff big (again: all small) |
 | `//bb size <0.5 - 3>` | the size (or Ctrl + mouse wheel) |
 | `//bb row <n>` | small icons per row |
+| `//bb setup` | the Settings window |
+| `//bb border <look\|effect\|colour\|thickness\|tint> <value>` | the group borders (e.g. `//bb border effect shimmer`) |
+| `//bb order <rolls\|songs\|runes\|aftermath> <first\|refresh\|game\|last>` | where each kind goes (songs can also be `rolls`); `//bb order reset` |
+| `//bb first <buff>` / `//bb last <buff>` / `//bb unpin <buff>` | put one buff first or last, or back |
 | `//bb times` | the time under each icon on or off |
 | `//bb theme <name>\|next\|prev` | colour themes |
 | `//bb background` | a theme box behind the icons on or off |

@@ -27,7 +27,7 @@
 ]]
 _addon.name = 'BuffBar'
 _addon.author = 'Draylo'
-_addon.version = '1.9.1'
+_addon.version = '1.9.3'
 _addon.commands = {'bb', 'buffbar'}
 
 local config = require('config')
@@ -115,6 +115,11 @@ local defaults = {
     size = 1,                       -- 1: small icons 24 px, big ones 44 px
     small = 24, big = 44,
     row = 16,                       -- small icons per row, then a new row under them (big ones stay at the front)
+    -- (1.9.2) where each kind of small icon goes: first | refresh (right after Refresh) | game (the game's order) | last;
+    -- songs can also be 'rolls' (right after the rolls). pins: single buffs put first or last ("id:first,id:last")
+    order_rolls = 'refresh', order_songs = 'rolls', order_runes = 'game', order_am = 'last',
+    order_top = true,               -- rolls and songs placed after Refresh still always fit on the top row
+    pins = '',
     theme = 'classic',
     times = true,
     big_ids = DEFAULT_BIG,
@@ -128,7 +133,10 @@ local defaults = {
     favor_style = 'xivparty',       -- the avatars' Favor pictures (Icon Styles window)
     groups = 'songs,rolls',         -- buff groups kept together with a border round them ('' = none)
     glow_v = 0,                     -- (1: the blue glow default has been taken on)
-    group_color = 'blue',           -- the glow round a group: blue, gold, purple, green, own (each group its own) or theme
+    group_color = 'blue',           -- the glow round a group: blue, gold, purple, green, own (each group its own), theme, or th_<theme>
+    -- (1.9.3) the border round a group: its look, its effect, how thick, and the tint behind the icons
+    gb_style = 'glow', gb_effect = 'pulse', gb_size = 1, gb_fill = 'faint',
+    setw = {x = 320, y = 160, size = 1},      -- the Settings window
     sty = {x = 300, y = 200, size = 1},             -- in the game's buff menu: drop to the game's own size and spots, so its cursor lines up
     cover_timers = false,           -- dark covers over the game's own timers ((1.8.7) off to start: turn the game's timers off, Config > Misc. 3 > Timer Display)             -- the game's own icons are made see-through (XIPivot pack HideStatus): this bar can be any size                   -- a dark square behind each icon: the game's icons never show through
     placed = false,
@@ -273,7 +281,8 @@ end)
 
 ---------------------------------------------------------------- what to draw
 local demo = nil                     -- the made-up buffs while //bb demo is on
-local DEMO = {{425, 0}, {40, 1721}, {41, 1719}, {33, 171}, {43, 132}, {42, 47}, {116, 90}, {251, 1445}, {39, 300}, {580, 85}}
+local DEMO = {{425, 0}, {40, 1721}, {41, 1719}, {33, 171}, {43, 132}, {42, 47}, {116, 90}, {251, 1445}, {39, 300}, {580, 85},
+    {198, 145}, {317, 290}, {198, 144}, {321, 288}, {214, 143}, {523, 88}, {523, 87}, {272, 95}}     -- (1.9.3) songs, rolls, runes, Aftermath
 -- //bb demo debuffs: made-up debuffs shown big (Amnesia, Paralysis, Silence, Doom...) next to a few buffs
 local DEMO_BUFFS = DEMO
 local DEMO_DEBUFFS = {{425, 0}, {16, 58}, {15, 27}, {4, 115}, {6, 64}, {13, 172}, {3, 88}, {135, 41}, {40, 1721}, {41, 1719},
@@ -387,7 +396,38 @@ local GROUPS = {
     {key = 'rolls', label = 'Rolls', color = {235, 170, 80}, ends = ' roll'},
     {key = 'runes', label = 'Runes', color = {160, 230, 140}, words = {'ignis', 'gelus', 'flabra', 'tellus', 'sulpor', 'unda', 'lux', 'tenebrae'}},
 }
-local AFTERMATH = {[270] = true, [271] = true, [272] = true, [273] = true}     -- (1.8.9) always the very last small icon
+local AFTERMATH = {[270] = true, [271] = true, [272] = true, [273] = true}     -- (1.8.9) Last by default (see Icon Order)
+-- (1.9.2) buffs put first or last by hand: st.pins = "id:first,id:last"
+local PINS, PINS_SRC = {}, nil
+local function pins_now()
+    if st.pins ~= PINS_SRC then
+        PINS, PINS_SRC = {}, st.pins
+        for id, w in tostring(st.pins or ''):gmatch('(%d+):(%a+)') do
+            if w == 'first' or w == 'last' then PINS[tonumber(id)] = w end
+        end
+    end
+    return PINS
+end
+local function pin_set(id, w)
+    local p = pins_now()
+    p[id] = w
+    local l = {}
+    for k, v in pairs(p) do l[#l + 1] = k .. ':' .. v end
+    table.sort(l)
+    st.pins = table.concat(l, ',')
+    PINS_SRC = st.pins
+    config.save(st)
+end
+local ORDER_CHOICES = {
+    {'first', 'First'}, {'refresh', 'Right After Refresh'}, {'game', 'In The Game\'s Order'}, {'last', 'Last'},
+}
+local ORDER_KINDS = {{'rolls', 'Rolls'}, {'songs', 'Songs'}, {'runes', 'Runes'}, {'am', 'Aftermath'}}
+local function order_label(kind)
+    local v = st['order_' .. kind]
+    if kind == 'songs' and v == 'rolls' then return 'Right After The Rolls' end
+    for _, c in ipairs(ORDER_CHOICES) do if c[1] == v then return c[2] end end
+    return v
+end
 local GROUP_BY = {}
 for _, g in ipairs(GROUPS) do
     GROUP_BY[g.key] = g
@@ -414,13 +454,48 @@ local function group_on(key)
     return false
 end
 local GLOW_COLORS = {{'blue', 'Blue Aura', {70, 170, 255}}, {'gold', 'Gold', {255, 200, 80}}, {'purple', 'Purple', {190, 110, 255}},
-    {'green', 'Green', {110, 240, 150}}, {'own', 'Each Group Its Own'}, {'theme', 'Theme Colour'}}
+    {'green', 'Green', {110, 240, 150}}, {'own', 'Each Group Its Own'}, {'theme', 'Same As The Bar\'s Theme'}}
+-- (1.9.3) the 31 themes' border colours, for the borders alone
+for _, t in ipairs(THEMES) do
+    local b = t[3] or t[5]
+    if b then GLOW_COLORS[#GLOW_COLORS + 1] = {'th_' .. t[1], t[1]:sub(1, 1):upper() .. t[1]:sub(2) .. ' Theme', {b[1], b[2], b[3]}} end
+end
 function glow_color(g)
     local want = st.group_color or 'blue'
     if want == 'own' then return g.color end
     if want == 'theme' then return (THEME[st.theme] or THEME.classic).border or {200, 200, 200} end
     for _, c in ipairs(GLOW_COLORS) do if c[1] == want and c[3] then return c[3] end end
     return GLOW_COLORS[1][3]
+end
+local GB_STYLES = {{'glow', 'Soft Glow'}, {'solid', 'Solid Line'}, {'double', 'Double Line'}, {'corners', 'Corners Only'},
+    {'under', 'Line Underneath'}, {'none', 'No Border'}}
+local GB_EFFECTS = {{'still', 'Still'}, {'pulse', 'Pulse'}, {'slow', 'Slow Breathe'}, {'shimmer', 'Shimmer'}, {'rainbow', 'Rainbow'}}
+local GB_FILLS = {{'off', 'Off', 0}, {'faint', 'Faint', 40}, {'strong', 'Strong', 85}}
+-- the pieces of one group's border: {x, y, w, h, alpha}, the fill first (pieces = 'fill' or 'ring')
+local function gb_pieces(x1, y1, x2, y2, lw)
+    local out = {}
+    local fa = 40
+    for _, f in ipairs(GB_FILLS) do if f[1] == (st.gb_fill or 'faint') then fa = f[3] end end
+    if fa > 0 then out[#out + 1] = {x1, y1, x2 - x1, y2 - y1, fa, 'fill'} end
+    local function ring(o, a)
+        local ax, ay, bx, by = x1 - o, y1 - o, x2 + o, y2 + o
+        out[#out + 1] = {ax, ay, bx - ax, lw, a}; out[#out + 1] = {ax, by - lw, bx - ax, lw, a}
+        out[#out + 1] = {ax, ay + lw, lw, by - ay - 2 * lw, a}; out[#out + 1] = {bx - lw, ay + lw, lw, by - ay - 2 * lw, a}
+    end
+    local style = st.gb_style or 'glow'
+    if style == 'glow' then
+        for r, a in ipairs({230, 110, 45}) do ring((r - 1) * lw, a) end           -- sharp inside, softer outside
+    elseif style == 'solid' then ring(0, 255)
+    elseif style == 'double' then ring(0, 255); ring(2 * lw, 190)
+    elseif style == 'corners' then
+        local L = math.max(3 * lw, math.floor(math.min(x2 - x1, y2 - y1) / 3))
+        for _, c in ipairs({{x1, y1, 1, 1}, {x2, y1, -1, 1}, {x1, y2, 1, -1}, {x2, y2, -1, -1}}) do
+            local cx, cy, sx, sy = c[1], c[2], c[3], c[4]
+            out[#out + 1] = {sx > 0 and cx or cx - L, sy > 0 and cy or cy - lw, L, lw, 255}
+            out[#out + 1] = {sx > 0 and cx or cx - lw, sy > 0 and cy or cy - L, lw, L, 255}
+        end
+    elseif style == 'under' then out[#out + 1] = {x1, y2 - lw, x2 - x1, lw, 255} end
+    return out
 end
 local function group_set(key, on)
     local l = {}
@@ -510,7 +585,7 @@ local function make()
     for i = 1, 32 do UI.cover[i] = plain({16, 16, 22, 235}) end    -- over the game's own timers, when its icons are hidden
     -- the glow round a group: a faint fill and three rings, brightest inside; made before any icon, so it stays behind them
     UI.gb = {}
-    for i = 1, 8 * 13 do UI.gb[i] = plain({255, 255, 255, 255}) end
+    for i = 1, 8 * 17 do UI.gb[i] = plain({255, 255, 255, 255}) end
     UI.glow = {}                                                     -- what's lit now: {image, its full alpha}
     for i = 1, 32 do
         local back = plain({12, 12, 16, 255})           -- behind the icon: hides the game's own icon under it
@@ -655,34 +730,70 @@ function draw()
                 else done[i] = true; units[#units + 1] = {{b = b, big = false}} end
             end
         end
-        -- (1.9.0) the order of the small icons: everyday buffs first, then the rolls, then the songs, then the other
-        -- buffs, and Aftermath very last. The rolls go right after Refresh (without Refresh, as late as they can),
-        -- but always early enough that the rolls and songs fit on the top row.
+        -- (1.9.2) the order of the small icons, set in the right-click menu (Icon Order) or with //bb order:
+        -- buffs you put first, then each kind set to First, the everyday buffs in the game's order with the kinds
+        -- set to After Refresh right after Refresh (or, without Refresh, as late as fits), then the kinds set to
+        -- Last, the buffs you put last, and Aftermath (Last by default). Songs set to After The Rolls go right
+        -- after the rolls, wherever those are.
         do
-            local normal, rolls, songs, last = {}, {}, {}, {}
-            local after                                         -- how many everyday buffs come before the rolls
+            local pins = pins_now()
+            local KINDS = {'rolls', 'songs', 'runes', 'am'}
+            local where = {rolls = st.order_rolls or 'refresh', songs = st.order_songs or 'rolls',
+                runes = st.order_runes or 'game', am = st.order_am or 'last'}
+            local by = {rolls = {}, songs = {}, runes = {}, am = {}}
+            local pin_f, pin_l, normal = {}, {}, {}
             for _, u in ipairs(units) do
                 local g, id = u[1].g, u[1].b.id
-                if g and g.key == 'rolls' then rolls[#rolls + 1] = u
-                elseif g and g.key == 'songs' then songs[#songs + 1] = u
-                elseif AFTERMATH[id] then u.last = true; last[#last + 1] = u
-                else
-                    normal[#normal + 1] = u
-                    if id == 43 and not after then after = #normal end      -- Refresh
+                local kind = (g and by[g.key] and g.key) or (AFTERMATH[id] and 'am') or nil
+                if pins[id] == 'first' then pin_f[#pin_f + 1] = u
+                elseif pins[id] == 'last' then pin_l[#pin_l + 1] = u
+                elseif kind then by[kind][#by[kind] + 1] = u
+                else normal[#normal + 1] = u end
+            end
+            local follow = where.songs == 'rolls'
+            if follow then where.songs = (#by.rolls > 0) and 'attached' or (where.rolls == 'refresh' and 'refresh' or where.rolls) end
+            local F, A, L = {}, {}, {}
+            local function add(t, l) for _, u in ipairs(l) do t[#t + 1] = u end end
+            local function place(kind, bucket)
+                add(bucket, by[kind])
+                if kind == 'rolls' and where.songs == 'attached' then add(bucket, by.songs) end
+            end
+            add(F, pin_f)
+            for _, k in ipairs(KINDS) do if where[k] == 'first' then place(k, F) end end
+            for _, k in ipairs(KINDS) do if where[k] == 'refresh' then place(k, A) end end
+            for _, k in ipairs(KINDS) do if where[k] == 'last' and k ~= 'am' then place(k, L) end end
+            add(L, pin_l)
+            if where.am == 'last' then place('am', L) end
+            -- kinds left in the game's order go back in among the everyday buffs, where the game has them
+            local N = {}
+            for _, u in ipairs(units) do
+                local g, id = u[1].g, u[1].b.id
+                local kind = (g and by[g.key] and g.key) or (AFTERMATH[id] and 'am') or nil
+                if not pins[id] then
+                    if not kind then N[#N + 1] = u
+                    elseif where[kind] == 'game' and not u.placed then
+                        u.placed = true; N[#N + 1] = u
+                        if kind == 'rolls' and where.songs == 'attached' then
+                            for _, su in ipairs(by.songs) do if not su.placed then su.placed = true; N[#N + 1] = su end end
+                        end
+                    end
                 end
             end
-            -- never so many before them that the rolls and songs would spill onto a second row
+            -- where the After Refresh ones go
+            local after
+            for i, u in ipairs(N) do if u[1].b.id == 43 then after = i; break end end
             local n = 0
-            for _, u in ipairs(rolls) do n = n + #u end
-            for _, u in ipairs(songs) do n = n + #u end
-            local room = math.max(0, math.min(#normal, per_row - n))
-            after = math.min(after or room, room)
+            for _, u in ipairs(F) do n = n + #u end
+            for _, u in ipairs(A) do n = n + #u end
+            local room = math.max(0, math.min(#N, per_row - n))
+            if not after then after = room
+            elseif st.order_top ~= false and #A > 0 then after = math.min(after, room) end
             local out = {}
-            local function add(l) for _, u in ipairs(l) do out[#out + 1] = u end end
-            for i = 1, after do out[#out + 1] = normal[i] end
-            add(rolls); add(songs)
-            for i = after + 1, #normal do out[#out + 1] = normal[i] end
-            add(last)
+            add(out, F)
+            for i = 1, after do out[#out + 1] = N[i] end
+            add(out, A)
+            for i = after + 1, #N do out[#out + 1] = N[i] end
+            for _, u in ipairs(L) do u.last = true; out[#out + 1] = u end
             units = out
         end
         -- rows: a group is never split between two rows. When it won't fit in what's left of a row, the buffs after
@@ -791,24 +902,21 @@ function draw()
     for i = #order + 1, #UI.slots do UI.slots[i].t:hide(); UI.slots[i].plate:hide(); UI.slots[i].back:hide() end
     -- the group borders
     local n_gb = 0
-    local lw = math.max(1, round(k))
-    UI.glow = {}
+    local glw = math.max(1, round(k * (tonumber(st.gb_size) or 1)))
+    UI.glow, UI.shim = {}, {}
     for _, sg in ipairs(segs) do
-        if n_gb + 13 > #UI.gb then break end
+        if n_gb + 17 > #UI.gb then break end
         local c = glow_color(sg.g)
-        local function lit(x, y, w, h, a)
+        local x1, y1, x2, y2 = sg.x1, sg.y1, sg.x2, sg.y2
+        for _, pc in ipairs(gb_pieces(x1, y1, x2, y2, glw)) do               -- (1.9.3) the look picked in the settings
             n_gb = n_gb + 1
             local b = UI.gb[n_gb]
-            b:color(c[1], c[2], c[3]); b:pos(x, y); b:size(w, h); b:alpha(a); b:show()
-            UI.glow[#UI.glow + 1] = {b, a}
+            b:color(c[1], c[2], c[3]); b:pos(pc[1], pc[2]); b:size(math.max(1, pc[3]), math.max(1, pc[4])); b:alpha(pc[5]); b:show()
+            UI.glow[#UI.glow + 1] = {b, pc[5], c, pc[6] == 'fill'}
         end
-        local x1, y1, x2, y2 = sg.x1, sg.y1, sg.x2, sg.y2
-        lit(x1, y1, x2 - x1, y2 - y1, 40)                            -- the faint fill behind the icons
-        for r, a in ipairs({230, 110, 45}) do                         -- the rings: sharp inside, softer outside
-            local o = (r - 1) * lw
-            local ax, ay, bx, by = x1 - o, y1 - o, x2 + o, y2 + o
-            lit(ax, ay, bx - ax, lw, a); lit(ax, by - lw, bx - ax, lw, a)
-            lit(ax, ay + lw, lw, by - ay - 2 * lw, a); lit(bx - lw, ay + lw, lw, by - ay - 2 * lw, a)
+        if (st.gb_effect or 'pulse') == 'shimmer' and (st.gb_style or 'glow') ~= 'none' then     -- a bright spark running round
+            n_gb = n_gb + 1
+            UI.shim[#UI.shim + 1] = {UI.gb[n_gb], x1, y1, x2, y2, glw, c}
         end
         maxx = math.max(maxx, x2 + EX - IN)
     end
@@ -846,10 +954,12 @@ end
 ---------------------------------------------------------------- the right-click menu
 -- built from words with their own background when it opens, so no other addon's words show through it
 local MENU = {open = false, lines = {}, items = {}, hover = nil, geo = nil}
+local SET = {open = false, parts = {}, rows = {}, tabs = {}, tab = 'look', hover = nil}     -- (1.9.3) the Settings window
 
 local function menu_close()
     for _, l in ipairs(MENU.lines) do l:hide(); l:destroy() end
-    MENU.lines, MENU.items, MENU.open, MENU.geo, MENU.hover = {}, {}, false, nil, nil
+    for _, l in ipairs(MENU.extra or {}) do l:hide(); l:destroy() end
+    MENU.lines, MENU.items, MENU.open, MENU.geo, MENU.hover, MENU.extra = {}, {}, false, nil, nil, {}
 end
 
 local function cap(s) return (s:gsub("(%a)([%w']*)", function(a, b) return a:upper() .. b end)) end
@@ -914,6 +1024,49 @@ local function menu_items(kind, id)
         end
         return items
     end
+    if kind == 'pick' then                                      -- (1.9.3) a choice opened from the Settings window
+        local sp = SET.pick or {}
+        items[#items + 1] = {label = sp.title or 'Pick One', title = true}
+        local cur = sp.get and sp.get()
+        for _, o in ipairs(sp.list or {}) do
+            local sw = sp.list == GLOW_COLORS and type(o[3]) == 'table' and o[3] or nil         -- colours get a swatch
+            items[#items + 1] = {label = (sw and '      ' or '') .. o[2], on = cur == o[1], swatch = sw, act = function() SET.choose(sp, o[1]) end}
+        end
+        return items
+    end
+    if kind == 'order' then
+        items[#items + 1] = {label = '< Back', act = function(x, y) menu_open('main', id, x, y) end}
+        items[#items + 1] = {label = 'Where Each Kind Of Icon Goes', title = true}
+        for _, k in ipairs(ORDER_KINDS) do
+            items[#items + 1] = {label = k[2] .. ': ' .. order_label(k[1]) .. ' >', act = function(x, y) menu_open('order_' .. k[1], id, x, y) end, keep = true}
+        end
+        items[#items + 1] = {label = 'Keep Rolls And Songs On The Top Row: ' .. (st.order_top ~= false and 'On' or 'Off'), on = st.order_top ~= false,
+            act = function(x, y) st.order_top = (st.order_top == false); config.save(st); last_sig = nil; draw(); menu_open('order', id, x, y) end}
+        local np = 0
+        for _ in pairs(pins_now()) do np = np + 1 end
+        if np > 0 then
+            items[#items + 1] = {label = 'Clear Buffs Put First / Last (' .. np .. ')', act = function(x, y) st.pins = ''; config.save(st); last_sig = nil; draw(); menu_open('order', id, x, y) end}
+        end
+        items[#items + 1] = {label = 'Reset Order', act = function(x, y) windower.send_command('bb order reset'); menu_open('order', id, x, y) end}
+        items[#items + 1] = {label = 'Right-click a buff to put it first or last', title = true, dim = true}
+        items[#items + 1] = {label = 'Type: //bb order rolls|songs|runes|aftermath <place>', title = true, dim = true}
+        return items
+    end
+    if kind:sub(1, 6) == 'order_' then
+        local k = kind:sub(7)
+        local name
+        for _, q in ipairs(ORDER_KINDS) do if q[1] == k then name = q[2] end end
+        items[#items + 1] = {label = '< Back', act = function(x, y) menu_open('order', id, x, y) end}
+        items[#items + 1] = {label = 'Where ' .. name .. ' Go', title = true}
+        local list = {}
+        for _, c in ipairs(ORDER_CHOICES) do list[#list + 1] = c end
+        if k == 'songs' then table.insert(list, 3, {'rolls', 'Right After The Rolls'}) end
+        for _, c in ipairs(list) do
+            items[#items + 1] = {label = c[2], on = st['order_' .. k] == c[1],
+                act = function(x, y) st['order_' .. k] = c[1]; config.save(st); last_sig = nil; draw(); menu_open(kind, id, x, y) end}
+        end
+        return items
+    end
     if kind == 'groups' then
         items[#items + 1] = {label = '< Back', act = function(x, y) menu_open('main', id, x, y) end}
         items[#items + 1] = {label = 'Kept Together, With A Border Round Them', title = true}
@@ -965,9 +1118,15 @@ local function menu_items(kind, id)
         end}
         if BIG[id] then items[#items + 1] = {label = 'Show Small', act = function() BIG[id] = nil; write_big(); draw() end}
         else items[#items + 1] = {label = 'Show Big', act = function() BIG[id] = true; write_big(); draw() end} end
+        local pin = pins_now()[id]
+        if pin ~= 'first' then items[#items + 1] = {label = 'Put It First', act = function() pin_set(id, 'first'); last_sig = nil; draw() end} end
+        if pin ~= 'last' then items[#items + 1] = {label = 'Put It Last', act = function() pin_set(id, 'last'); last_sig = nil; draw() end} end
+        if pin then items[#items + 1] = {label = 'Back To Its Usual Place', act = function() pin_set(id, nil); last_sig = nil; draw() end} end
     end
+    items[#items + 1] = {label = 'Settings...', act = function() SET.show() end}
     items[#items + 1] = {label = 'Theme: ' .. cap(st.theme) .. ' >', act = function(x, y) menu_open('theme', id, x, y) end, keep = true}
     items[#items + 1] = {label = 'Group Borders >', act = function(x, y) menu_open('groups', id, x, y) end, keep = true}
+    items[#items + 1] = {label = 'Icon Order >', act = function(x, y) menu_open('order', id, x, y) end, keep = true}
     items[#items + 1] = {label = 'Background: ' .. (st.panel and 'On' or 'Off'), act = function() st.panel = not st.panel; config.save(st); draw() end}
     items[#items + 1] = {label = 'Game Icons: ' .. (st.game_hidden and 'Hidden' or 'Shown'), act = function() windower.send_command('bb gameicons') end}
     if st.game_hidden then
@@ -1012,6 +1171,14 @@ function menu_open(kind, id, x, y)
         l:show()
         MENU.lines[i] = l
         MENU.items[i] = it
+        if it.swatch then                                       -- (1.9.3) a little square of the colour
+            local q = it.swatch
+            local im = images.new({color = {alpha = 255, red = q[1], green = q[2], blue = q[3]}, pos = {x = x + 6, y = y + (i - 1) * lh + 4},
+                size = {width = lh - 7, height = lh - 7}, draggable = false})
+            im:show()
+            MENU.extra = MENU.extra or {}
+            MENU.extra[#MENU.extra + 1] = im
+        end
         it.c = c
     end
     MENU.geo = {x = x, y = y, w = w, h = lh * #items, lh = lh}
@@ -1119,6 +1286,256 @@ end
 
 ---------------------------------------------------------------- the mouse
 local ctrl = false
+---------------------------------------------------------------- the Settings window (1.9.3)
+-- Every setting in one place, in tabs: Look, Borders, Order and Game. Each row shows its setting; click it to pick
+-- from a list (or to do it, for the buttons). Point at a row to read what it does at the bottom. Drag the window
+-- anywhere, Ctrl + wheel to resize it, X (or //bb setup) to close it.
+SET.SND_ON = windower.addon_path .. 'sounds/click.wav'
+SET.SND_OFF = windower.addon_path .. 'sounds/remove.wav'
+function SET.sound(off)
+    local f = off and SET.SND_OFF or SET.SND_ON
+    if windower.file_exists(f) then windower.play_sound(f) end
+end
+function SET.onoff(key, on_label, off_label)
+    return {{true, on_label or 'On'}, {false, off_label or 'Off'}}
+end
+local function opt_label(list, v)
+    for _, o in ipairs(list) do if o[1] == v then return o[2] end end
+    return tostring(v)
+end
+local function changed() config.save(st); share(); last_sig = nil; draw() end
+-- the rows of each tab: {label, list = {{value, label}...}, get, set, help} or {label, button = function, help}
+function SET.rows_of(tab)
+    local R = {}
+    local function pick(label, list, get, set, help, icon) R[#R + 1] = {label = label, list = list, get = get, set = set, help = help, icon = icon} end
+    local function button(label, fn, help, icon) R[#R + 1] = {label = label, button = fn, help = help, icon = icon} end
+    local function on_off(label, key, help, icon, inv)
+        pick(label, {{true, 'On'}, {false, 'Off'}}, function() if inv then return st[key] == false and false or true end return st[key] and true or false end,
+            function(v) st[key] = v end, help, icon)
+    end
+    if tab == 'look' then
+        local themes = {}
+        for _, t in ipairs(THEMES) do themes[#themes + 1] = {t[1], cap(t[1])} end
+        pick('Theme', themes, function() return st.theme end, function(v) st.theme = v; paint_theme() end,
+            'The colours of the bar\'s box and its menus. Shared with your other addons: //adm theme <name>.')
+        local sizes = {}
+        for _, v in ipairs({0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3}) do sizes[#sizes + 1] = {v, tostring(v)} end
+        pick('Size', sizes, function() return st.size end, function(v) st.size = v end,
+            'How big everything is (Ctrl + mouse wheel over the bar does it too). At 1, small icons are 24 pixels and big ones 44.')
+        local rows = {}
+        for _, v in ipairs({6, 8, 10, 12, 14, 16, 20, 24, 32}) do rows[#rows + 1] = {v, tostring(v)} end
+        pick('Small Icons Per Row', rows, function() return st.row end, function(v) st.row = v end,
+            'How many small icons go in a row before a new row starts. Big ones stay at the front.')
+        on_off('Time Under Each Icon', 'times', 'The time left under each buff.')
+        on_off('Background Box', 'panel', 'A box in the theme\'s colours behind the icons. Off: see-through, like the game\'s own.')
+        on_off('Dark Square Behind Icons', 'backs', 'A dark square behind each icon, so the game\'s own icon never shows through.')
+        pick('All Debuffs', {{true, 'Big'}, {false, 'Small'}}, function() return debuffs_big() end, function(v) set_debuffs(v) end,
+            'Show every debuff big, at the front of the bar, so you notice it when it lands. One at a time: right-click a debuff > Show Big.')
+        button('Avatar Favor Icons...', function() sty_open() end, 'Pick a picture style for the avatars\' Favors.')
+    elseif tab == 'borders' then
+        for _, g in ipairs(GROUPS) do
+            pick(g.label .. ' Kept Together', {{true, 'On, With A Border'}, {false, 'Off'}}, function() return group_on(g.key) end,
+                function(v) group_set(g.key, v) end, 'Keep the ' .. g.label:lower() .. ' side by side with a border round them.',
+                ({songs = 198, rolls = 317, runes = 523})[g.key])
+        end
+        pick('Border Look', GB_STYLES, function() return st.gb_style or 'glow' end, function(v) st.gb_style = v end,
+            'What the border looks like: a soft glow, a solid or double line, just the corners, a line underneath, or no border at all.')
+        pick('Effect', GB_EFFECTS, function() return st.gb_effect or 'pulse' end, function(v) st.gb_effect = v end,
+            'How the border moves: still, pulsing, breathing slowly, a bright spark running round it, or cycling through the rainbow.')
+        pick('Colour', GLOW_COLORS, function() return st.group_color or 'blue' end, function(v) st.group_color = v end,
+            'The border\'s colour: a few of its own, each group its own colour, the bar\'s theme, or any of the 31 themes\' colours.')
+        pick('Thickness', {{1, 'Thin'}, {2, 'Medium'}, {3, 'Thick'}}, function() return tonumber(st.gb_size) or 1 end, function(v) st.gb_size = v end,
+            'How thick the border\'s lines are.')
+        pick('Tint Behind The Icons', GB_FILLS, function() return st.gb_fill or 'faint' end, function(v) st.gb_fill = v end,
+            'A light wash of the border\'s colour behind the group\'s icons.')
+    elseif tab == 'order' then
+        local icons = {rolls = 317, songs = 198, runes = 523, am = 272}
+        for _, kq in ipairs(ORDER_KINDS) do
+            local k = kq[1]
+            local list = {}
+            for _, c in ipairs(ORDER_CHOICES) do list[#list + 1] = c end
+            if k == 'songs' then table.insert(list, 3, {'rolls', 'Right After The Rolls'}) end
+            pick(kq[2], list, function() return st['order_' .. k] end, function(v) st['order_' .. k] = v end,
+                'Where the ' .. kq[2]:lower() .. ' go among the small icons: first, right after Refresh, in the game\'s order, or last.', icons[k])
+        end
+        on_off('Keep Rolls And Songs On The Top Row', 'order_top', 'Rolls and songs placed after Refresh move earlier when needed, so they always fit on the top row.', nil, true)
+        button('Clear Buffs Put First / Last', function() st.pins = '' end, 'Single buffs you put first or last (right-click a buff) go back to their usual place.')
+        button('Reset Order', function() windower.send_command('bb order reset') end, 'Back to: everyday buffs, rolls right after Refresh, songs, the rest, Aftermath last.')
+    elseif tab == 'game' then
+        pick('Game\'s Own Icons', {{true, 'Hidden (XIPivot Pack)'}, {false, 'Shown'}}, function() return st.game_hidden and true or false end,
+            function(v) if (st.game_hidden and true or false) ~= v then windower.send_command('bb gameicons') end end,
+            'Hidden: you use BuffBar\'s HideStatus pack in XIPivot, so BuffBar can be any size, anywhere. Shown: BuffBar sits over the game\'s icons.')
+        on_off('Cover The Game\'s Timers', 'cover_timers', 'Small dark covers over the game\'s own timer numbers. Best: turn the game\'s timers off (Config > Misc. 3 > Timer Display: Off).')
+        on_off('Shrink In The Buff Menu', 'menu_shrink', 'In the game\'s buff menu, the bar drops to the game\'s own size and spots, so the game\'s cursor lines up.')
+        pick('In Item / Equipment Menus', {{'small', 'Small'}, {'hide', 'Hide'}, {'normal', 'Stay As It Is'}}, function() return st.in_menus or 'small' end,
+            function(v) st.in_menus = v end, 'What the bar does while the game\'s item or equipment menu is open.')
+        button('Snap Over Game Icons', function() windower.send_command('bb snap') end, 'Put the bar back over the game\'s own icons, at their size.')
+        button('Reset Size', function() st.size = 1 end, 'Size back to 1.')
+        button('Demo: ' .. (demo and 'On' or 'Off'), function() windower.send_command('bb demo') end, 'Made-up buffs (songs, rolls, runes...) to try the settings and take screenshots.')
+    end
+    return R
+end
+SET.TABS = {{'look', 'Look', 40}, {'borders', 'Borders', 198}, {'order', 'Order', 317}, {'game', 'Game', 33}}
+function SET.close()
+    for _, o in ipairs(SET.parts) do o:hide(); o:destroy() end
+    SET.parts, SET.rows, SET.tabs, SET.open, SET.geo, SET.hover = {}, {}, {}, false, nil, nil
+end
+function SET.build()
+    for _, o in ipairs(SET.parts) do o:hide(); o:destroy() end
+    SET.parts, SET.rows, SET.tabs = {}, {}, {}
+    local th = THEME[st.theme] or THEME.classic
+    st.setw = type(st.setw) == 'table' and st.setw or {x = 320, y = 160, size = 1}
+    local k = tonumber(st.setw.size) or 1
+    local Rn = function(n) return math.floor(n * k + 0.5) end
+    local W, pad, top, tabh, rh, foot = Rn(440), Rn(10), Rn(26), Rn(28), Rn(24), Rn(46)
+    local rows = SET.rows_of(SET.tab)
+    local H = top + tabh + Rn(6) + #rows * rh + Rn(6) + foot
+    local x0, y0 = st.setw.x, st.setw.y
+    local function rect(x, y, w, h, c, a)
+        local im = images.new({color = {alpha = a or 255, red = c[1], green = c[2], blue = c[3]}, pos = {x = x, y = y},
+            size = {width = math.max(1, w), height = math.max(1, h)}, draggable = false})
+        im:show(); SET.parts[#SET.parts + 1] = im; return im
+    end
+    local function pic(path, x, y, size)
+        if not path or not windower.file_exists(path) then return end
+        local im = images.new({color = {alpha = 255, red = 255, green = 255, blue = 255}, texture = {path = path, fit = false},
+            pos = {x = x, y = y}, size = {width = size, height = size}, draggable = false})
+        im:show(); SET.parts[#SET.parts + 1] = im
+    end
+    local function word(txt, x, y, size, col, bold)
+        local t = texts.new(txt, {pos = {x = x, y = y}, text = {font = 'Arial', size = size, red = col[1], green = col[2], blue = col[3],
+            stroke = {width = 1, alpha = 200, red = 0, green = 0, blue = 0}}, bg = {visible = false}, flags = {bold = bold or false, draggable = false}, padding = 0})
+        t:show(); SET.parts[#SET.parts + 1] = t; return t
+    end
+    local bg = th.bg
+    rect(x0, y0, W, H, {math.max(bg[1], 14), math.max(bg[2], 14), math.max(bg[3], 20)}, 248)
+    local b = th.border or th.btn_on
+    rect(x0, y0, W, 1, b); rect(x0, y0 + H - 1, W, 1, b); rect(x0, y0, 1, H, b); rect(x0 + W - 1, y0, 1, H, b)
+    rect(x0 + 1, y0 + 1, W - 2, top - 2, th.btn, 255)
+    pic(picture(43), x0 + Rn(6), y0 + Rn(4), Rn(18))
+    word('BuffBar Settings', x0 + Rn(30), y0 + Rn(5), Rn(10), {255, 225, 140}, true)
+    SET.xbtn = {x = x0 + W - Rn(26), y = y0 + 1, w = Rn(25), h = top - 2}
+    SET.xhl = rect(SET.xbtn.x, SET.xbtn.y, SET.xbtn.w, SET.xbtn.h, {160, 40, 40}, 0)
+    word('X', SET.xbtn.x + Rn(8), y0 + Rn(5), Rn(10), {255, 255, 255}, true)
+    -- the tabs
+    local tw = math.floor((W - 2 * pad) / #SET.TABS)
+    for i, tdef in ipairs(SET.TABS) do
+        local tx, ty = x0 + pad + (i - 1) * tw, y0 + top + Rn(4)
+        local on = SET.tab == tdef[1]
+        local hl = rect(tx + 1, ty, tw - 2, tabh - Rn(4), on and th.btn_on or th.btn, on and 255 or 150)
+        if on then rect(tx + 1, ty + tabh - Rn(6), tw - 2, Rn(2), {255, 225, 140}, 255) end
+        pic(picture(tdef[3]), tx + Rn(8), ty + Rn(3), Rn(18))
+        word(tdef[2], tx + Rn(32), ty + Rn(5), Rn(10), on and {255, 235, 150} or {225, 225, 232}, on)
+        SET.tabs[i] = {x = tx, y = ty, w = tw, h = tabh - Rn(4), key = tdef[1], hl = hl, on = on}
+    end
+    -- the rows
+    local ry0 = y0 + top + tabh + Rn(6)
+    local vw = Rn(196)
+    for i, r in ipairs(rows) do
+        local ry = ry0 + (i - 1) * rh
+        local hl = rect(x0 + Rn(4), ry, W - Rn(8), rh - Rn(2), th.btn, i % 2 == 0 and 70 or 40)
+        local lx = x0 + pad
+        if r.icon then pic(picture(r.icon), lx, ry + Rn(2), Rn(18)); lx = lx + Rn(24) end
+        word(r.label, lx, ry + Rn(4), Rn(9), {235, 235, 240})
+        local vx = x0 + W - pad - vw
+        local vb = rect(vx, ry + Rn(2), vw, rh - Rn(6), r.button and th.btn_on or th.btn, r.button and 200 or 230)
+        local val = r.button and r.label:gsub('%.%.%.$', '') or opt_label(r.list, r.get())
+        if r.button then val = 'Do It' end
+        if r.list == GLOW_COLORS then                           -- a swatch of the colour
+            local cc = glow_color(GROUPS[1])
+            if (st.group_color or 'blue') == 'own' then cc = {200, 200, 200} end
+            rect(vx + Rn(4), ry + Rn(5), Rn(12), rh - Rn(12), cc, 255)
+            word(val, vx + Rn(22), ry + Rn(4), Rn(9), {255, 255, 255})
+        else word(val, vx + Rn(8), ry + Rn(4), Rn(9), {255, 255, 255}, r.button) end
+        if not r.button then word('v', vx + vw - Rn(14), ry + Rn(3), Rn(9), {200, 210, 230}) end
+        SET.rows[i] = {x = x0, y = ry, w = W, h = rh, row = r, hl = hl, a = i % 2 == 0 and 70 or 40, vx = vx, vy = ry + rh}
+    end
+    -- the help line at the bottom
+    local fy = y0 + H - foot
+    rect(x0 + Rn(4), fy, W - Rn(8), 1, b, 160)
+    SET.help = word('Point at a setting to see what it does.', x0 + pad, fy + Rn(6), Rn(8), {200, 205, 215})
+    SET.help2 = word('Drag the window anywhere, Ctrl + mouse wheel to resize it.', x0 + pad, fy + Rn(24), Rn(8), {150, 155, 170})
+    SET.geo = {x = x0, y = y0, w = W, h = H}
+    SET.k = k
+end
+-- the help text wraps onto two lines
+function SET.say(txt)
+    if not SET.help then return end
+    local max = math.floor(78 / (SET.k or 1) * (SET.k or 1))
+    local a, b2 = txt, nil
+    if #txt > max then
+        local cut = txt:sub(1, max):match('^.*() ') or max
+        a, b2 = txt:sub(1, cut - 1), txt:sub(cut + 1)
+    end
+    SET.help:text(a)
+    SET.help2:text(b2 or 'Drag the window anywhere, Ctrl + mouse wheel to resize it.')
+end
+function SET.show()
+    SET.open = true
+    SET.build()
+    pcall(function() require('ontop').focus() end)
+end
+function SET.choose(sp, v)
+    local old = sp.get and sp.get()
+    sp.set(v)
+    changed()
+    SET.sound(v == false or v == 'off' or v == 'none')
+    if SET.open then SET.build() end
+    if old ~= v then msg(sp.title .. ': ' .. opt_label(sp.list, v)) end
+end
+function SET.inside(x, y) local g = SET.geo; return SET.open and g and x >= g.x and x < g.x + g.w and y >= g.y and y < g.y + g.h end
+function SET.hover_at(x, y)
+    local n
+    for i, r in ipairs(SET.rows) do if y >= r.y and y < r.y + r.h then n = i end end
+    if n == SET.hover then return end
+    local th = THEME[st.theme] or THEME.classic
+    if SET.hover and SET.rows[SET.hover] then SET.rows[SET.hover].hl:alpha(SET.rows[SET.hover].a) end
+    SET.hover = n
+    if n then
+        local r = SET.rows[n]
+        r.hl:color(th.btn_on[1], th.btn_on[2], th.btn_on[3]); r.hl:alpha(150)
+        SET.say(r.row.help or '')
+    else SET.say('Point at a setting to see what it does.') end
+end
+-- a press in the window: true when it took it
+function SET.mouse(t, x, y, delta)
+    if SET.drag then
+        if t == 0 then st.setw.x, st.setw.y = x - SET.drag.dx, y - SET.drag.dy; SET.build(); return true end
+        if t == 2 then SET.drag = nil; config.save(st); return true end
+    end
+    if not SET.inside(x, y) or MENU.open then return nil end
+    if t == 0 then SET.hover_at(x, y); return true end
+    if t == 1 then
+        local c = SET.xbtn
+        if x >= c.x and x < c.x + c.w and y >= c.y and y < c.y + c.h then SET.sound(true); SET.close(); return true end
+        for _, tb in ipairs(SET.tabs) do
+            if x >= tb.x and x < tb.x + tb.w and y >= tb.y and y < tb.y + tb.h then
+                if not tb.on then SET.tab = tb.key; SET.hover = nil; SET.sound(); SET.build() end
+                return true
+            end
+        end
+        for _, r in ipairs(SET.rows) do
+            if y >= r.y and y < r.y + r.h then
+                local row = r.row
+                if row.button then row.button(); changed(); SET.sound(); SET.build()
+                else
+                    SET.pick = {title = row.label, list = row.list, get = row.get, set = row.set}
+                    menu_open('pick', nil, r.vx, r.vy)
+                end
+                return true
+            end
+        end
+        SET.drag = {dx = x - st.setw.x, dy = y - st.setw.y}
+        return true
+    elseif t == 10 and ctrl then
+        st.setw.size = math.max(0.7, math.min(2, (tonumber(st.setw.size) or 1) + (delta > 0 and 0.05 or -0.05)))
+        SET.build(); config.save(st)
+        return true
+    elseif t == 2 or t == 4 or t == 5 or t == 10 then return true end
+    return true
+end
+
+
 windower.register_event('keyboard', function(dik, down) if dik == 29 or dik == 157 then ctrl = down end end)
 
 local drag = nil
@@ -1137,6 +1554,11 @@ local function in_sty(x, y) local g = STY.geo; return STY.open and g and x >= g.
 local EAT = {}     -- a press taken here has its release taken too (the game acting on a lone release walked you off)
 local function mouse_inner(t, x, y, delta, blocked)
     if not st then return end
+    -- (1.9.3) the Settings window first
+    if SET.open or SET.drag then
+        local r = SET.mouse(t, x, y, delta)
+        if r then return true end
+    end
     -- the Icon Styles window first (it's on top of the bar)
     if sty_drag then
         if t == 0 then st.sty.x, st.sty.y = x - sty_drag.dx, y - sty_drag.dy; sty_build(); return true end
@@ -1228,6 +1650,7 @@ end, {
         local w = {}
         if MENU.open and MENU.geo then w[#w + 1] = MENU.geo end
         if STY.open and STY.geo then w[#w + 1] = STY.geo end
+        if SET.open and SET.geo then w[#w + 1] = SET.geo end
         return #w > 0 and w or nil
     end,
     panel = function(x, y) return on_bar(x, y) end,
@@ -1240,7 +1663,8 @@ end, {
 -- buffs each character has seen stays its own.
 local LIVE = {on = false, t = 0}     -- see //bb live (at the end)
 local SYNC_KEYS = {'groups', 'group_color', 'size', 'small', 'big', 'row', 'theme', 'times', 'panel', 'backs', 'game_hidden', 'cover_timers',
-    'menu_shrink', 'in_menus', 'favor_style', 'big_ids', 'placed'}
+    'menu_shrink', 'in_menus', 'favor_style', 'big_ids', 'placed',
+    'order_rolls', 'order_songs', 'order_runes', 'order_am', 'order_top', 'pins', 'gb_style', 'gb_effect', 'gb_size', 'gb_fill'}
 local SYNC_PATH = windower.addon_path .. 'data/_sync.lua'
 local function sync_write()
     local l = {}
@@ -1260,6 +1684,7 @@ end
 local function sync_adopt()
     local fn = loadfile(SYNC_PATH)
     if not fn or not st then return false end
+    setfenv(fn, {})                                   -- (1.9.3) data only: the file can't reach anything else
     local ok, t = pcall(fn)
     if not ok or type(t) ~= 'table' or type(t.st) ~= 'table' or t.from == me or (tonumber(st.synced) or 0) >= (t.t or 0) then return false end
     for _, k in ipairs(SYNC_KEYS) do if t.st[k] ~= nil and type(t.st[k]) ~= 'table' then st[k] = t.st[k] end end
@@ -1320,8 +1745,34 @@ windower.register_event('prerender', function()
     local c = os.clock()
     if c - glow_t < 0.05 then return end
     glow_t = c
-    local f = 0.35 + 0.65 * (0.5 + 0.5 * math.sin(c * 3))
-    for _, e in ipairs(g) do e[1]:alpha(math.floor(e[2] * f)) end
+    -- (1.9.3) the border's effect: still, pulse, slow breathe, shimmer (a spark running round) or rainbow
+    local fx = st.gb_effect or 'pulse'
+    if fx == 'pulse' or fx == 'slow' then
+        local f = 0.35 + 0.65 * (0.5 + 0.5 * math.sin(c * (fx == 'slow' and 1.2 or 3)))
+        for _, e in ipairs(g) do e[1]:alpha(math.floor(e[2] * f)) end
+    elseif fx == 'rainbow' then
+        local h = (c * 0.12) % 1
+        local i, f = math.floor(h * 6), h * 6 - math.floor(h * 6)
+        local q, t = math.floor(255 * (1 - f)), math.floor(255 * f)
+        local rgb = ({{255, t, 0}, {q, 255, 0}, {0, 255, t}, {0, q, 255}, {t, 0, 255}, {255, 0, q}})[i + 1]
+        for _, e in ipairs(g) do e[1]:color(rgb[1], rgb[2], rgb[3]) end
+    elseif fx == 'shimmer' then
+        for _, sh in ipairs(UI.shim or {}) do
+            local im, x1, y1, x2, y2, lw, col = sh[1], sh[2], sh[3], sh[4], sh[5], sh[6], sh[7]
+            local w, h = x2 - x1, y2 - y1
+            local per = 2 * (w + h)
+            local L = math.max(6, math.floor(per / 10))
+            local p = (c * per * 0.35) % per
+            local x, y, sw, sh_
+            if p < w then x, y, sw, sh_ = x1 + p, y1, L, lw
+            elseif p < w + h then x, y, sw, sh_ = x2 - lw, y1 + (p - w), lw, L
+            elseif p < 2 * w + h then x, y, sw, sh_ = x2 - (p - w - h) - L, y2 - lw, L, lw
+            else x, y, sw, sh_ = x1, y2 - (p - 2 * w - h) - L, lw, L end
+            x, y = math.max(x1, math.min(x, x2 - sw)), math.max(y1, math.min(y, y2 - sh_))
+            im:color(math.min(255, col[1] + 120), math.min(255, col[2] + 120), math.min(255, col[3] + 120))
+            im:pos(x, y); im:size(sw, sh_); im:alpha(255); im:show()
+        end
+    end
 end)
 
 windower.register_event('prerender', function()
@@ -1412,6 +1863,34 @@ windower.register_event('addon command', function(cmd, ...)
         cmd = make_big and 'big' or 'small'
         write_big(); draw()
         msg(buff_name(id) .. (cmd == 'big' and ' is shown big.' or ' is shown small.'))
+    elseif cmd == 'order' then                                -- (1.9.2) where each kind of small icon goes
+        local k = (args[1] or ''):lower()
+        if k == 'aftermath' or k == 'am' then k = 'am' elseif k ~= '' and k:sub(-1) ~= 's' then k = k .. 's' end
+        if k == 'resets' or k == 'reset' then
+            st.order_rolls, st.order_songs, st.order_runes, st.order_am, st.order_top = 'refresh', 'rolls', 'game', 'last', true
+            config.save(st); last_sig = nil; draw()
+            return msg('Icon order back to normal: everyday buffs, rolls right after Refresh, songs, the rest, Aftermath last.')
+        end
+        if k == 'tops' or k == 'top' then
+            st.order_top = (st.order_top == false); config.save(st); last_sig = nil; draw()
+            return msg('Keep rolls and songs on the top row: ' .. (st.order_top and 'on' or 'off'))
+        end
+        if not ({rolls = 1, songs = 1, runes = 1, am = 1})[k] then
+            local l = {}
+            for _, q in ipairs(ORDER_KINDS) do l[#l + 1] = q[2] .. ': ' .. order_label(q[1]) end
+            return msg('Icon order - ' .. table.concat(l, ' | ') .. '.  //bb order <rolls|songs|runes|aftermath> <first|refresh|game|last' ..
+                '|rolls (songs only)>, //bb order top, //bb order reset, //bb first|last|unpin <buff>')
+        end
+        local v = (args[2] or ''):lower()
+        local ok = ({first = 1, refresh = 1, game = 1, last = 1})[v] or (k == 'songs' and v == 'rolls')
+        if not ok then return msg('Places: first, refresh, game, last' .. (k == 'songs' and ', rolls' or '') .. '.') end
+        st['order_' .. k] = v; config.save(st); last_sig = nil; draw()
+        msg((k == 'am' and 'Aftermath' or (k:sub(1, 1):upper() .. k:sub(2))) .. ': ' .. order_label(k))
+    elseif cmd == 'first' or cmd == 'last' or cmd == 'unpin' then
+        local id = find_buff(table.concat(args, ' '))
+        if not id then return msg('No buff by that name.') end
+        pin_set(id, cmd ~= 'unpin' and cmd or nil); last_sig = nil; draw()
+        msg(buff_name(id) .. (cmd == 'unpin' and ' is back in its usual place.' or (' always goes ' .. cmd .. '.')))
     elseif cmd == 'theme' then
         local want = (args[1] or ''):lower()
         local cur = (THEME[st.theme] or THEME.classic).i
@@ -1460,6 +1939,25 @@ windower.register_event('addon command', function(cmd, ...)
         if not sync_write() then return msg('Could not write data/_sync.lua.') end
         windower.send_ipc_message(('buffbar sync %s %d'):format(me, st.synced))
         msg('Copied this character\'s BuffBar setup to your other characters. Ones that are logged out take it on when they next load.')
+    elseif cmd == 'setup' or cmd == 'settings' or cmd == 'config' then        -- (1.9.3) the Settings window
+        if SET.open then SET.close() else SET.show() end
+    elseif cmd == 'border' or cmd == 'borders' then                            -- (1.9.3) //bb border <look|effect|colour|thickness|tint> <value>
+        local what, v = (args[1] or ''):lower(), (args[2] or ''):lower()
+        local spec = ({look = {'gb_style', GB_STYLES}, style = {'gb_style', GB_STYLES}, effect = {'gb_effect', GB_EFFECTS},
+            colour = {'group_color', GLOW_COLORS}, color = {'group_color', GLOW_COLORS}, tint = {'gb_fill', GB_FILLS}, fill = {'gb_fill', GB_FILLS}})[what]
+        if what == 'thickness' or what == 'size' then
+            local n = tonumber(v)
+            if not n or n < 1 or n > 3 then return msg('Thickness: 1, 2 or 3.') end
+            st.gb_size = math.floor(n); config.save(st); last_sig = nil; draw()
+            return msg('Border thickness: ' .. st.gb_size)
+        end
+        if not spec then return msg('//bb border look|effect|colour|thickness|tint <value>  (or //bb setup, Borders tab)') end
+        local names = {}
+        for _, o in ipairs(spec[2]) do
+            names[#names + 1] = o[1]
+            if o[1] == v or o[1] == 'th_' .. v then st[spec[1]] = o[1]; config.save(st); last_sig = nil; draw(); return msg('Border ' .. what .. ': ' .. o[2]) end
+        end
+        msg('Choices: ' .. table.concat(names, ', '))
     elseif cmd == 'styles' or cmd == 'style' or cmd == 'icons' then
         local want = (args[1] or ''):lower()
         for _, sdef in ipairs(STYLE_LIST) do if want == sdef[1] then sty_pick(want); return end end
