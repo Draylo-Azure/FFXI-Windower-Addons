@@ -23,6 +23,7 @@
 1.17.0 | First public version.
 
 [BuffBar]
+1.9.1 | New order for the small icons: everyday buffs, then rolls right after Refresh, then songs, then the rest, with Aftermath last. Rolls and songs always fit on the top row.
 1.8.9 | Newer buffs the icon set doesn't have (Limbus ones, for example) now show their real icon, pulled from your game files or icon pack instead of the gold placeholder. Songs and rolls always go first so they stay on the top row, and Aftermath goes very last.
 1.8.8 | First public version. Bigger buff and debuff icons with the time under each; show any buff or all debuffs big, Ctrl + wheel to resize. Turn off the game's own status timers (Config, Misc. 3, Timer Display: Off) and use TimersPlus with it.
 

@@ -27,7 +27,7 @@
 ]]
 _addon.name = 'BuffBar'
 _addon.author = 'Draylo'
-_addon.version = '1.8.9'
+_addon.version = '1.9.1'
 _addon.commands = {'bb', 'buffbar'}
 
 local config = require('config')
@@ -655,19 +655,35 @@ function draw()
                 else done[i] = true; units[#units + 1] = {{b = b, big = false}} end
             end
         end
-        -- (1.8.9) songs and rolls go first, so they stay on the top row, and Aftermath goes very last; the rest
-        -- keep the game's order
+        -- (1.9.0) the order of the small icons: everyday buffs first, then the rolls, then the songs, then the other
+        -- buffs, and Aftermath very last. The rolls go right after Refresh (without Refresh, as late as they can),
+        -- but always early enough that the rolls and songs fit on the top row.
         do
-            local first, rest, last = {}, {}, {}
+            local normal, rolls, songs, last = {}, {}, {}, {}
+            local after                                         -- how many everyday buffs come before the rolls
             for _, u in ipairs(units) do
                 local g, id = u[1].g, u[1].b.id
-                if g and (g.key == 'songs' or g.key == 'rolls') then first[#first + 1] = u
+                if g and g.key == 'rolls' then rolls[#rolls + 1] = u
+                elseif g and g.key == 'songs' then songs[#songs + 1] = u
                 elseif AFTERMATH[id] then u.last = true; last[#last + 1] = u
-                else rest[#rest + 1] = u end
+                else
+                    normal[#normal + 1] = u
+                    if id == 43 and not after then after = #normal end      -- Refresh
+                end
             end
-            for _, u in ipairs(rest) do first[#first + 1] = u end
-            for _, u in ipairs(last) do first[#first + 1] = u end
-            units = first
+            -- never so many before them that the rolls and songs would spill onto a second row
+            local n = 0
+            for _, u in ipairs(rolls) do n = n + #u end
+            for _, u in ipairs(songs) do n = n + #u end
+            local room = math.max(0, math.min(#normal, per_row - n))
+            after = math.min(after or room, room)
+            local out = {}
+            local function add(l) for _, u in ipairs(l) do out[#out + 1] = u end end
+            for i = 1, after do out[#out + 1] = normal[i] end
+            add(rolls); add(songs)
+            for i = after + 1, #normal do out[#out + 1] = normal[i] end
+            add(last)
+            units = out
         end
         -- rows: a group is never split between two rows. When it won't fit in what's left of a row, the buffs after
         -- it that do fit move up to fill that row, and the group starts the next one (only a group longer than a
