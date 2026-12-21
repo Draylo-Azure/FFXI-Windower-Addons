@@ -2,7 +2,8 @@
 -- Lists the Notorious Monsters you can pop in this Sheol, the item each one takes,
 -- how many you have (inventory + satchel/sack/case) and how many it needs. Clicking one
 -- (or //seg pop <name>) moves the items into your inventory if they're elsewhere and trades
--- them to the numbered Ethereal Junction you're standing next to.
+-- them to the numbered Ethereal Junction or ??? you're standing next to. It doesn't need to be targeted:
+-- the nearest one within 6 yalms is used.
 --
 -- How many items an NM takes goes down the more you've killed it, and the game doesn't say
 -- the number. So the first time, it trades the floor's starting amount; if the junction
@@ -435,12 +436,15 @@ function P.toggle() if box.open then P.close() else P.open() end end
 function P.is_open() return box.open end
 
 ---------------------------------------------------------------- popping
+-- (4.6) the numbered Ethereal Junction or ??? nearest to you: it doesn't need to be targeted
 local function junction()
     local me = windower.ffxi.get_mob_by_target('me')
     if not me then return nil end
     local best, bd
     for _, m in pairs(windower.ffxi.get_mob_array()) do
-        if m.name and m.name:find('Ethereal Junction', 1, true) and m.name:find('#', 1, true) and m.valid_target ~= false then
+        local n = m.name or ''
+        local spot = n:find('Ethereal Junction', 1, true) and n:find('#', 1, true) or n == '???' and m.spawn_type == 2
+        if spot and m.valid_target ~= false and m.x and me.x then
             local dd = (m.x - me.x) ^ 2 + (m.y - me.y) ^ 2
             if not bd or dd < bd then best, bd = m, dd end
         end
@@ -532,8 +536,8 @@ function P.pop(L, e)
     if box.popped[nm] then return ctx.msg(nm .. ' was already popped this run.') end
     local j, dist = junction()
     if not j then
-        return ctx.msg(dist and ('Get closer to the Ethereal Junction (%.0f yalms away).'):format(dist)
-            or 'Stand next to a numbered Ethereal Junction (one that was there from the start).')
+        return ctx.msg(dist and ('Get closer to the Ethereal Junction or ??? (%.0f yalms away).'):format(dist)
+            or 'Stand next to a numbered Ethereal Junction (one that was there from the start) or a ???.')
     end
     local fl = floor_now()
     local n, start = P.need(L, nm, fl)
@@ -549,7 +553,7 @@ function P.pop(L, e)
             local ok, why = gather(item, n)
             if not ok then box.busy = nil; return say(why or ('Could not move enough ' .. item .. ' to your inventory.')), P.done() end
             local before = count_item(item).inv
-            say(('Trading %d %s to the junction for %s...'):format(n, item, nm))
+            say(('Trading %d %s to the %s for %s...'):format(n, item, j.name == '???' and '???' or 'junction', nm))
             if not trade(j, item, n) then box.busy = nil; return say('Could not put the trade together.'), P.done() end
             local after, waited = before, 0
             while waited < 3.5 or (in_event() and waited < 30) do   -- never re-trade while a screen is up

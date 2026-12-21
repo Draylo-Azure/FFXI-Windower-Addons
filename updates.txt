@@ -58,6 +58,7 @@
 1.1.1 | Tells you in chat when a newer version is out and what changed. //rr updates off turns that off.
 
 [Segments]
+4.6 | The //seg pop box also trades to a ??? (not only a numbered Ethereal Junction): whichever is nearest within 6 yalms, no need to target it.
 4.5 | New: Agon corner with the floor beastmen, //seg pop box to pop NMs at the junction, //seg map Sheol floor maps, Moogle Mastery, and //seg main so your other windows only tally. Fixed: it no longer opens in other Walk of Echoes fights such as Lilith.
 3.2.1 | Tells you in chat when a newer version is out and what changed. //seg updates off turns that off.
 

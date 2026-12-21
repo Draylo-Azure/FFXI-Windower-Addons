@@ -209,7 +209,7 @@ Counts your Moogle Segments in Odyssey (Sheol A, B and C). It stays hidden every
 - **Monster parade:** a little train runs along the bottom of the panel. Mamool Ja, Lamia, Orc, Yagudo and friends chase a panicking moogle to one side. After a short pause the moogle in sunglasses comes back the other way, chasing Medusa, a Troll, the Mamool Ja king, a Skeleton, a Quadav, a Flan, a Soulflayer and a Wyrm, and lobbing Mog Bombs at their heels.
 - **Agon Halo:** the halo from the game turns in the corner of the panel.
 - **Agon corner:** under "Last", a little animated picture of the floor's Agon beastmen once one is near (the kings on the last floor too), with Unbroken / Breached / Shattered. The picture falls over when they're all defeated.
-- **Pop box (`//seg pop`):** the Notorious Monsters you can pop in this Sheol, the item each takes, how many you have and how many it needs. Click one to move the items to your inventory and trade them at the Ethereal Junction. It learns how many items each NM takes as you kill it more.
+- **Pop box (`//seg pop`):** the Notorious Monsters you can pop in this Sheol, the item each takes, how many you have and how many it needs. Click one to move the items to your inventory and trade them at the nearest Ethereal Junction or ??? (no need to target it). It learns how many items each NM takes as you kill it more.
 - **Sheol map (`//seg map`):** each floor's map with where you are, the halo, the Ethereal Junctions, the confluxes and your party. Scroll over it to zoom.
 - **Moogle Mastery:** your mastery for each Sheol, read from the game's messages.
 - **Back in Rabao:** when Odyssey sends you back, a moogle walks up to the camera and throws a Mog Bomb at you. The POW shows the run's segments and your new total.
