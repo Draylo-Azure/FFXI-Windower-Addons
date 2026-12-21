@@ -41,6 +41,8 @@
 1.59.2 | Tells you in chat when a newer version is out and what changed. //isp updates off turns that off.
 
 [Libra]
+1.92.27 | Big speed fix: Libra re-sent every bar and icon to Windower on every frame and reloaded icon pictures constantly; it now only sends what changed (about 4x faster). //libra perf shows what Libra costs each frame.
+1.92.21 | //libra lite now only turns the effects off; the HP bars over heads stay on.
 1.92.20 | Much less lag: hidden animation frames are switched off instead of drawn see-through. New //libra lite turns the effects off on a character (kept through //libra sync). Safer sync and file reading.
 1.92.18 | New installs start with a ready-made look: the Water theme, a bit bigger, bigger hit effects, what took each HP chunk, and the HP bars over heads on. Change any of it in //libra setup. Your saved settings stay as they are.
 1.92.17 | First public version. Your target big and clear with FocusTarget's look: what it is doing, its debuffs with timers, hit effects that match the attack, an aggro list, Dynamis jobs and optional HP bars over heads.

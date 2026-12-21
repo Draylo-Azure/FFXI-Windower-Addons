@@ -27,7 +27,7 @@
     The target's level and ID are shown by InfoBarPlus, next to its name.
 ]]
 _addon.name = 'Libra'
-_addon.version = '1.92.20'
+_addon.version = '1.92.27'
 _addon.author = 'Draylo'
 _addon.commands = {'libra'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
@@ -81,6 +81,26 @@ end
 
 
 require('luau')
+-- (1.92.22) //libra perf: how long each part of Libra takes, to find what lags. Every event handler is timed while a
+-- sample runs (10 seconds), then the slowest are said in the chat log, in milliseconds per frame.
+do
+    local P = {on = false, t = {}, c = {}, frames = 0}
+    rawset(_G, 'LIBRA_PERF', P)
+    local reg, clock, getinfo = windower.register_event, os.clock, debug.getinfo
+    windower.register_event = function(ev, fn, ...)
+        if type(ev) ~= 'string' or type(fn) ~= 'function' then return reg(ev, fn, ...) end
+        local i = getinfo(fn, 'S')
+        local key = ev .. ' (line ' .. tostring(i and i.linedefined or '?') .. ')'
+        return reg(ev, function(...)
+            if not P.on then return fn(...) end
+            local t0 = clock()
+            local r = {fn(...)}
+            P.t[key] = (P.t[key] or 0) + clock() - t0
+            P.c[key] = (P.c[key] or 0) + 1
+            return unpack(r)
+        end, ...)
+    end
+end
 require('updatecheck')                          -- says when a newer version is out (//libra updates off: don't)
 local images = require('images')
 local texts = require('texts')
@@ -221,7 +241,7 @@ local defaults = {
     job_where = 'dynamis',      -- dynamis: only there | all: anywhere a listed name turns up
     win = {x = -1, y = -1, scale = 1, sm = {cw = 0}},   -- the settings window; sm: how big its background's characters are on this screen
     synced = 0,
-    lite = false,               -- (1.92.19) //libra lite: this character shows the bar plainly, no effects or bars over heads (kept through //libra sync)
+    lite = false,               -- (1.92.19) //libra lite: no animations on this character; its HP bars (over heads too) stay, plain (kept through //libra sync)
 }
 
 local st, me = nil, nil
@@ -282,11 +302,13 @@ function S.read_table(path)
     if ok and type(t) == 'table' then return t end
     return nil
 end
--- (1.92.19) //libra lite: the effects that cost the most (bars over heads, animated hits, moments) off on this character
-S.LITE_KEYS = {'show_over', 'chunk_fx', 'anim_size', 'deb_fx', 'move_clips', 'target_arrows', 'moments'}
+-- (1.92.19) //libra lite: the animations (animated hits, moments, debuff bursts, moving clips) off on this character.
+-- (1.92.21) The HP bars, over heads too, stay: just plain, a falling chunk instead of an effect
+S.LITE_KEYS = {'chunk_fx', 'anim_size', 'deb_fx', 'move_clips', 'target_arrows', 'moments'}
 function S.apply_lite()
     if not st.lite then return end
-    st.show_over, st.chunk_fx, st.anim_size, st.deb_fx, st.move_clips, st.target_arrows = false, 'fall', 100, false, false, false
+    if not st.lite_v2 then st.show_over, st.lite_v2 = true, true end   -- (1.92.21) lite used to turn the bars over heads off: back on, once
+    st.chunk_fx, st.anim_size, st.deb_fx, st.move_clips, st.target_arrows = 'fall', 100, false, false, false
     for k in pairs(st.moments) do st.moments[k] = false end
     st.moments.noeffect, st.moments.blu_caster, st.moments.blu_mode = false, false, 'off'
 end
@@ -1947,6 +1969,19 @@ end
 ----------------------------------------------------------------------------- drawing
 local FAST = {'text', 'size', 'font', 'pos', 'path', 'alpha', 'color', 'stroke_color', 'stroke_alpha', 'stroke_width'}
 local function fast(o)
+    -- (1.92.25) Windower's pictures and texts swallow any new field set on them (they keep it as a text placeholder
+    -- and redo the whole object), so the wrappers below and every note Libra keeps on a picture (_want, _wait, _n,
+    -- _on_t, ...) were lost: nothing was cached, every position/size/alpha went to Windower each frame and every icon
+    -- reloaded its picture file each frame. Each object now gets a copy of its class's metatable that stores new
+    -- fields plainly. Libra uses no ${...} text placeholders, so nothing else changes.
+    local mt = getmetatable(o)
+    local cache = images._libra_mt or {}; images._libra_mt = cache
+    local own = mt and cache[mt]
+    if mt and not own then
+        own = {}; for k, v in pairs(mt) do own[k] = v end
+        own.__newindex = rawset; cache[mt] = own
+    end
+    if own then setmetatable(o, own) end
     for _, n in ipairs(FAST) do
         local orig = o[n]
         if orig then
@@ -1957,13 +1992,19 @@ local function fast(o)
                     or (b ~= nil and (tostring(a) .. ',' .. tostring(b)) or a)
                 if self[key] == k then return end
                 self[key] = k
-                return orig(self, a, b, c)
+                local PF = LIBRA_PERF
+                if PF.on then if self._is_text then PF.texts = (PF.texts or 0) + 1 else PF.prims = (PF.prims or 0) + 1 end end
+                -- (1.92.26) pass on only what was given: texts.font takes extra names as fallback fonts, and nils there error
+                if c ~= nil then return orig(self, a, b, c) elseif b ~= nil then return orig(self, a, b) end
+                return orig(self, a)
             end
         end
     end
     local show, hide = o.show, o.hide
-    o.show = function(self) if self._c_vis ~= true then self._c_vis = true; show(self) end end
-    o.hide = function(self) if self._c_vis ~= false then self._c_vis = false; hide(self) end end
+    o.show = function(self) if self._c_vis ~= true then self._c_vis = true; images._libra_vis = (images._libra_vis or 0) + 1; show(self) end end
+    o.hide = function(self) if self._c_vis ~= false then if self._c_vis then images._libra_vis = (images._libra_vis or 0) - 1 end self._c_vis = false; hide(self) end end
+    local dst = o.destroy
+    if dst then o.destroy = function(self, ...) if self._c_vis then images._libra_vis = (images._libra_vis or 0) - 1 end self._c_vis = false; return dst(self, ...) end end
     images._libra_n = (images._libra_n or 0) + 1; o._n = images._libra_n      -- (1.81.1) the order it was made in: newer ones are drawn on top
     return o
 end
@@ -1988,7 +2029,7 @@ local function label(right, bold)
         flags = {draggable = false, bold = bold or false, right = right or false},
         padding = 0,
     })
-    fast(o); o:hide()
+    fast(o); o._is_text = true; o:hide()                  -- (1.92.24) counted apart in //libra perf
     return o
 end
 local function box_at(o, x, y, w, h, c, a)
@@ -3060,6 +3101,9 @@ end
 -- (1.81.1) a set made before the bar it plays on would be drawn under it: made again, so it's on top
 -- The old pictures keep playing until the new ones are loaded, so the animation doesn't start late. Once a hit at most.
 function G.anim_on_top(a, newest, now, dr)
+    -- (1.92.26) off: it never actually ran before 1.92.25 (the _n notes were lost), so Libra has always looked this way,
+    -- and once it could run it rebuilt 16 pictures per hit. Kept for later.
+    if true then return end
     if not a or (a.born or 0) >= (newest or 0) or (dr and a.remade_for == dr) then return end
     a.remade_for = dr
     if a.old then for _, pic in ipairs(a.old) do pic:destroy() end end
@@ -3141,13 +3185,13 @@ function G.drop_piece(holder, o1, o2, x1, x2, y, h, p, k, amul, dr)
                 ax, ay = U.round(x1 + wd / 2 - aw / 2), U.round(y + h - ah * 0.78)
                 if p < 0.6 then R(x1 - 3 * k, y - 2 * k, wd + 6 * k, h + 4 * k, {90, 150, 255}, 120 * (1 - p / 0.6)) end   -- a blue glow under it
             end
+            -- (1.92.26) only the frame on show is moved and sized (before it shows); the 15 hidden ones are left alone
+            local al = math.floor(U.clamp(255 * amul, 0, 255))
             for i, pic in ipairs(a.pics) do
-                pic:pos(ax, ay); pic:size(aw, ah)
-                pic:alpha((ready and i == fi) and math.floor(U.clamp(255 * amul, 0, 255)) or 0)
+                if ready and i == fi then pic:pos(ax, ay); pic:size(aw, ah); pic:alpha(al) else pic:alpha(0) end
             end
             for i, pic in ipairs(a.old or {}) do         -- (1.81.1) still loading the new ones: the old ones play meanwhile
-                pic:pos(ax, ay); pic:size(aw, ah)
-                pic:alpha(i == fi and math.floor(U.clamp(255 * amul, 0, 255)) or 0)
+                if i == fi then pic:pos(ax, ay); pic:size(aw, ah); pic:alpha(al) else pic:alpha(0) end
             end
         end
     elseif fx == 'split' then
@@ -3553,8 +3597,9 @@ function G.mark_anim(holder, m, cx, cy, k, pa, amul, now)
     local ax, ay = U.round(cx - aw / 2), U.round(cy - ah / 2)
     local fi = math.min(#a.pics, math.floor(pa * #a.pics) + 1)
     local al = math.floor(U.clamp(255 * (amul or 1), 0, 255))
-    for i, pic in ipairs(a.pics) do pic:pos(ax, ay); pic:size(aw, ah); pic:alpha((ready and i == fi) and al or 0) end
-    for i, pic in ipairs(a.old or {}) do pic:pos(ax, ay); pic:size(aw, ah); pic:alpha(i == fi and al or 0) end
+    -- (1.92.26) only the frame on show is moved and sized
+    for i, pic in ipairs(a.pics) do if ready and i == fi then pic:pos(ax, ay); pic:size(aw, ah); pic:alpha(al) else pic:alpha(0) end end
+    for i, pic in ipairs(a.old or {}) do if i == fi then pic:pos(ax, ay); pic:size(aw, ah); pic:alpha(al) else pic:alpha(0) end end
 end
 function G.mark_anim_off(holder)
     local hh = holder.mk_an
@@ -4213,8 +4258,9 @@ function G.deb_frame(a, h, cx, cy, size, p, c, al, now)
     local sz = U.round(size)
     local ax, ay = U.round(cx - sz / 2), U.round(cy - sz / 2)
     local fi = math.min(#a.pics, math.floor(p * #a.pics) + 1)
-    for i, pic in ipairs(a.pics) do pic:pos(ax, ay); pic:size(sz, sz); pic:color(c[1], c[2], c[3]); pic:alpha((ready and i == fi) and al or 0) end
-    for i, pic in ipairs(a.old or {}) do pic:pos(ax, ay); pic:size(sz, sz); pic:color(c[1], c[2], c[3]); pic:alpha(i == fi and al or 0) end
+    -- (1.92.26) only the frame on show is moved, sized and coloured
+    for i, pic in ipairs(a.pics) do if ready and i == fi then pic:pos(ax, ay); pic:size(sz, sz); pic:color(c[1], c[2], c[3]); pic:alpha(al) else pic:alpha(0) end end
+    for i, pic in ipairs(a.old or {}) do if i == fi then pic:pos(ax, ay); pic:size(sz, sz); pic:color(c[1], c[2], c[3]); pic:alpha(al) else pic:alpha(0) end end
 end
 function G.deb_burst(u, key, b, now)
     u.deb_h = u.deb_h or {}
@@ -6557,6 +6603,34 @@ windower.register_event('prerender', function()
     if st.show_over then
         O.draw(now)                                       -- every frame: heads move with the camera
     end
+    local PF = LIBRA_PERF
+    if PF.on then
+        PF.frames = PF.frames + 1
+        if now >= PF.till then
+            PF.on = false
+            for _, o in ipairs(PF.orig or {}) do o[1][o[2]] = o[3] end     -- (1.92.23) the timed functions put back
+            PF.orig = nil
+            local list = {}
+            for k, v in pairs(PF.t) do list[#list + 1] = {k, v} end
+            table.sort(list, function(a, b) return a[2] > b[2] end)
+            local total = 0
+            for _, e in ipairs(list) do if not e[1]:find('%.') then total = total + e[2] end end      -- (events only: functions are inside them)
+            local f = math.max(PF.frames, 1)
+            msg(('Perf: %d frames in %.0f s (%.0f fps). Libra used %.2f ms a frame in all. Pictures on screen: %d.'):format(
+                f, PF.secs, f / PF.secs, total * 1000 / f, images._libra_vis or 0))
+            for i = 1, math.min(6, #list) do
+                msg(('  %.2f ms a frame - %s, %d calls'):format(list[i][2] * 1000 / f, list[i][1], PF.c[list[i][1]] or 0))
+            end
+            local own = {}
+            for k2, v in pairs(PF.self or {}) do own[#own + 1] = {k2, v} end
+            table.sort(own, function(a, b) return a[2] > b[2] end)
+            msg(('Own time (without what they call). Changes sent to Windower: %.0f pictures, %.0f texts a frame.'):format(
+                (PF.prims or 0) / f, (PF.texts or 0) / f))
+            for i = 1, math.min(10, #own) do
+                msg(('  %.2f ms a frame - %s, %d calls'):format(own[i][2] * 1000 / f, own[i][1], PF.c[own[i][1]] or 0))
+            end
+        end
+    end
     if #R.queue > 0 and now - last.extract > 0.05 then last.extract = now; R.extract_next() end
     if S.save_at and now >= S.save_at then S.save_at = nil; S.save() end
 end)
@@ -7220,18 +7294,49 @@ windower.register_event('addon command', function(cmd, ...)
         if f then f:write(('return {from = %q, t = %d}\n'):format(me, st.synced)); f:close() end
         windower.send_ipc_message(('libra sync %s %d'):format(me, st.synced))
         msg('Copied this character\'s setup to your other characters. Ones that are logged out take it on when they next load.')
+    elseif cmd == 'perf' then                        -- (1.92.22) //libra perf [seconds]: time each part, then say the slowest
+        local PF = LIBRA_PERF
+        PF.t, PF.c, PF.frames = {}, {}, 0
+        PF.secs = math.max(3, math.min(60, tonumber(args[1]) or 10))
+        PF.till = os.clock() + PF.secs
+        PF.on = true
+        -- (1.92.23) every function of Libra's own parts timed too (time inside it, what it calls included)
+        PF.orig, PF.self, PF.stack, PF.prims, PF.texts = {}, {}, {0}, 0, 0
+        local clock = os.clock
+        for tn, tbl in pairs({G = G, O = O, D = D, W = W, S = S, R = R, M = M}) do
+            for fname, fn in pairs(tbl) do
+                if type(fn) == 'function' and type(fname) == 'string' then
+                    local key = tn .. '.' .. fname
+                    PF.orig[#PF.orig + 1] = {tbl, fname, fn}
+                    tbl[fname] = function(...)
+                        local stk = PF.stack
+                        stk[#stk + 1] = 0
+                        local t0 = clock()
+                        local r = {fn(...)}
+                        local dt = clock() - t0
+                        local child = table.remove(stk)
+                        if #stk > 0 then stk[#stk] = stk[#stk] + dt end
+                        PF.t[key] = (PF.t[key] or 0) + dt
+                        PF.self[key] = (PF.self[key] or 0) + dt - child      -- (1.92.24) its own time, without what it called
+                        PF.c[key] = (PF.c[key] or 0) + 1
+                        return unpack(r)
+                    end
+                end
+            end
+        end
+        msg(('Timing Libra for %d seconds: play as usual (a fight is best)...'):format(PF.secs))
     elseif cmd == 'lite' then                        -- (1.92.19) //libra lite [on|off]: no effects on this character
         local v = (args[1] or ''):lower()
         local on = (v == 'on') or (v ~= 'off' and not st.lite)
         st.lite = on
-        if on then S.apply_lite()
+        if on then st.lite_v2 = true; S.apply_lite()          -- (turned on now: the bars over heads are left as they are)
         else for _, k in ipairs(S.LITE_KEYS) do st[k] = type(defaults[k]) == 'table' and U.copy(defaults[k]) or defaults[k] end end
         S.save()
         G.destroy(); G.build()
         if st.show_over then O.start() else O.stop() end
         M.dirty = true
         if W.open then W.use(); W.dirty = true end
-        msg(on and 'Lite on this character: just the bar, no effects or bars over heads (//libra lite off brings them back).'
+        msg(on and 'Lite on this character: no animations, the HP bars stay plain (//libra lite off brings the animations back).'
                or 'Lite off: effects back to the usual ones.')
     elseif cmd == 'dupmove' then
         -- from DressUpPlus: //libra dupmove <id> <name>, the monster move it really showed for that one's last move (silent)
