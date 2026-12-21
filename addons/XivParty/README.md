@@ -28,6 +28,7 @@ This is Tylas's XivParty 2.1.0 with these changes. The original is at https://gi
 * **`//xp cover target on|off|<height>`:** in a party, grow the box upward to hide the game's target box while you have a target. **`//xp menuroom on|off`:** step aside for game menus' info boxes (off by default; the game also counts its target window as a menu).
 * **Trusts:** a trust in the party shows its own animated head and chest, moving in its idle pose, instead of a job moogle (122 trusts, from the game's own models). `//xp trusts on|off`.
 * **`//xp portraits big|small`:** in a party, big portraits in place of the small job pictures, framed in the box's theme colour (the party leader keeps the gold ring). Rows get taller to fit; the solo card keeps its own picture.
+* **`//xp release trusts`:** releases all your trusts at once (also `//xp disband` or `//xp dismiss`). `//xp release <name>` releases just one; the start of the name is enough, e.g. `//xp release babban`.
 * **Your other characters' jobs:** each game window shares its own character's job, so your other characters' rows show their job and moogle right after a reload instead of waiting for the game's next party update.
 * **Party leader:** the leader's job picture gets a pulsing gold border. The leader is read from the game all the time, so it shows straight after a reload.
 * **`//xp anon`:** shows everyone as Player1, Player2... for videos and screenshots. Not saved; type it again to go back.

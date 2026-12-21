@@ -79,6 +79,7 @@
 1.9.1 | Tells you in chat when a newer version is out and what changed. //wyv updates off turns that off.
 
 [XivParty]
+2.1.0-draylo.6 | New: //xp release trusts (or disband) releases all your trusts; //xp release <name> just one. The first trust you summon no longer shows the solo card's big picture for a moment. Trusts with fewer frames (Adelheid) no longer blink blank.
 2.1.0-draylo.5 | New: //xp portraits big - big framed portraits in a party. Smoother trust and moogle animations. Your own characters' jobs show right after a reload. Trusts with a longer party name (Babban Mheillea) get their own figure.
 2.1.0-draylo.4 | Much less lag: the list only redraws what changed. No more screen flash when other windows open later. A long name widens the party tab so the name, ID and HP all fit. Better at staying on top of, and behind, other addons.
 2.1.0-draylo.2.2 | Buff timers now match the game: minutes are rounded down, so a buff with 4:59 left shows 4m instead of 5m (they read a minute long before). Thanks to the player who spotted it.

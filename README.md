@@ -313,6 +313,7 @@ What you get over the game's menu: HP, MP and TP as bars and numbers, every memb
 - Drag to move at any time (a quick click still targets) · CTRL while dragging for grid snap · CTRL + mouse wheel to resize
 - `//xp moogles off` job helmets instead of moogles: random Artifact, Relic or Empyrean ones each zone, from your own game files
 - `//xp portraits big|small` big framed portraits in a party, rows made taller to fit (the leader keeps the gold ring)
+- `//xp release trusts` releases all your trusts at once (or `//xp disband`) · `//xp release <name>` just one
 - `//xp anon` shows everyone as Player1, Player2... for videos · `//xp showcase` a sample party for screenshots
 - Solo, the box is taller with a doubled job picture and a target line: name, distance, ID and HP (`//xp solo on|off`); in a party the same target line sits on a small tab above the box
 - Settings are saved per character, so multiboxed windows never overwrite each other, and AddonManager's sync copies one character's look to the rest

@@ -109,14 +109,17 @@ function uiJobIcon:update()
 		mog = not trust and Settings.moogles and mogPath(self.player.job)
 		if trust then
 			if self.tfSpell ~= trust then                  -- a new trust: its frames are unpacked a couple at a time
-				self.tfSpell, self.tfLoaded = trust, 0
+				self.tfSpell, self.tfLoaded, self.tfGood = trust, 0, {}
 			end
 			if self.tfLoaded < trustfigures.FRAMES then
 				for _ = 1, 2 do
 					if self.tfLoaded >= trustfigures.FRAMES then break end
 					local p = trustfigures.frame(trust, self.tfLoaded)
 					self.tfLoaded = self.tfLoaded + 1
-					if p then self.tf[self.tfLoaded]:path(p) end
+					if p then                              -- some trusts have fewer than 12 frames: only real ones play
+						self.tf[self.tfLoaded]:path(p)
+						self.tfGood[#self.tfGood + 1] = self.tfLoaded
+					end
 				end
 			end
 		elseif mog then
@@ -143,11 +146,12 @@ function uiJobIcon:update()
 	-- a trust's figure: once all its frames are ready it plays them, until then it holds the first
 	local tshown = 0
 	if visibility and trust then
-		if self.tfLoaded >= trustfigures.FRAMES then
+		local good = self.tfGood or {}
+		if self.tfLoaded >= trustfigures.FRAMES and #good > 0 then
 			local offset = self.player.name and (#self.player.name * 3) or 0
-			tshown = (math.floor(now() * TRUST_FPS) + offset) % trustfigures.FRAMES + 1
+			tshown = good[(math.floor(now() * TRUST_FPS) + offset) % #good + 1]
 		else
-			tshown = 1
+			tshown = good[1] or 1
 		end
 	end
 	if tshown ~= self.tfShown then
@@ -169,4 +173,4 @@ function uiJobIcon:update()
 	self.super:update()
 end
 
-return uiJobIcon
+return uiJobIcon

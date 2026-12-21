@@ -290,7 +290,17 @@ end
 function uiPartyList:checkSolo(count)
 	if self.partyIndex ~= 0 then return end
 	local solo = (count == 1) and Settings.soloCard ~= false
-	if solo == uiPartyList.soloOn then self.soloSince = nil return end
+	if solo == uiPartyList.soloOn then self.soloSince, self.soloSent = nil, nil return end
+	-- leaving solo (a trust or player joined): switch straight away, so the solo card's big picture doesn't hang
+	-- around for a moment with the new member squeezed under it. Going back to solo still waits, as zoning can
+	-- briefly show you alone.
+	if not solo then
+		if not self.soloSent or os.clock() - self.soloSent > 1 then
+			self.soloSent = os.clock()
+			windower.send_command('xp solorefresh')
+		end
+		return
+	end
 	if self.soloSeen ~= solo then self.soloSeen, self.soloSince = solo, os.clock() return end
 	if self.soloSince and os.clock() - self.soloSince > 1.5 then
 		self.soloSince = nil
@@ -593,4 +603,4 @@ function uiPartyList:handleWindowerMouse(type, x, y, delta, blocked)
 	return false
 end
 
-return uiPartyList
+return uiPartyList
