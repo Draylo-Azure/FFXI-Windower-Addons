@@ -46,6 +46,7 @@ Drag any of its bars any time; Ctrl + mouse wheel over one makes it bigger or sm
 - `dur <debuff name> <seconds>` - set a debuff's duration yourself (0 = forget it)
 - `show` | `hide` | `demo` (made-up targets for testing and screenshots) | `anon` (no player names, for videos)
 - `sync` - copy this character's setup to your other characters
+- `lite [on|off]` - just the bar on this character: no animated effects, moments or bars over heads (handy on alts; kept through `sync`)
 - `updates` - look for a new version now; `updates off | on`
 
 A new install starts with the Water theme, a little bigger than normal, with big hit effects, what took each HP chunk and the bars over heads on; change any of it in `//libra setup`. Settings are kept per character in `data/<name>.lua`, and each game window only acts for itself.

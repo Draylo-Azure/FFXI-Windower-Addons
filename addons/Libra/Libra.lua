@@ -27,7 +27,7 @@
     The target's level and ID are shown by InfoBarPlus, next to its name.
 ]]
 _addon.name = 'Libra'
-_addon.version = '1.92.18'
+_addon.version = '1.92.20'
 _addon.author = 'Draylo'
 _addon.commands = {'libra'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
@@ -221,6 +221,7 @@ local defaults = {
     job_where = 'dynamis',      -- dynamis: only there | all: anywhere a listed name turns up
     win = {x = -1, y = -1, scale = 1, sm = {cw = 0}},   -- the settings window; sm: how big its background's characters are on this screen
     synced = 0,
+    lite = false,               -- (1.92.19) //libra lite: this character shows the bar plainly, no effects or bars over heads (kept through //libra sync)
 }
 
 local st, me = nil, nil
@@ -272,13 +273,27 @@ function S.save()
 end
 S.save_at = nil
 function S.later() S.save_at = os.clock() + 3 end
+-- (1.92.19) a settings file read as data only: no globals, so it can only build tables
+function S.read_table(path)
+    local fn = loadfile(path)
+    if not fn then return nil end
+    setfenv(fn, {})
+    local ok, t = pcall(fn)
+    if ok and type(t) == 'table' then return t end
+    return nil
+end
+-- (1.92.19) //libra lite: the effects that cost the most (bars over heads, animated hits, moments) off on this character
+S.LITE_KEYS = {'show_over', 'chunk_fx', 'anim_size', 'deb_fx', 'move_clips', 'target_arrows', 'moments'}
+function S.apply_lite()
+    if not st.lite then return end
+    st.show_over, st.chunk_fx, st.anim_size, st.deb_fx, st.move_clips, st.target_arrows = false, 'fall', 100, false, false, false
+    for k in pairs(st.moments) do st.moments[k] = false end
+    st.moments.noeffect, st.moments.blu_caster, st.moments.blu_mode = false, false, 'off'
+end
 function S.load()
     st = U.copy(defaults)
-    local fn = loadfile(DATA .. me .. '.lua')
-    if fn then
-        local ok, t = pcall(fn)
-        if ok and type(t) == 'table' then U.overlay(st, t) end
-    end
+    local t = S.read_table(DATA .. me .. '.lua')
+    if t then U.overlay(st, t) end
     if not st.ontop_v1 then                                                  -- 1.62.2: the target bar on top of other addons' windows
         st.over_windows, st.windows, st.ontop_v1 = true, 'top', true
     end
@@ -305,6 +320,7 @@ function S.load()
         b.width = U.clamp(math.floor(tonumber(b.width) or defaults[k].width), 150, 900)
     end
     st.win.scale = U.clamp(tonumber(st.win.scale) or 1, 0.6, 2)
+    S.apply_lite()
 end
 function S.apply_theme(name)
     local t = themes[name]
@@ -322,21 +338,19 @@ end
 local SYNC_PATH = DATA .. '_sync.lua'
 function S.adopt(from, stamp)
     if not st or not me or from == me or (st.synced or 0) >= stamp then return false end
-    local fn = loadfile(DATA .. from .. '.lua')
-    if not fn then return false end
-    local ok, t = pcall(fn)
-    if not ok or type(t) ~= 'table' then return false end
-    local keep_learned, keep_dur, keep_hist, keep_ct = st.learned, st.dur, st.lhist, st.ctime
+    if type(from) ~= 'string' or not from:match('^%a+$') then return false end     -- (1.92.19) a character's name, nothing else
+    local t = S.read_table(DATA .. from .. '.lua')
+    if not t then return false end
+    local keep_learned, keep_dur, keep_hist, keep_ct, keep_lite = st.learned, st.dur, st.lhist, st.ctime, st.lite
     st = U.overlay(U.copy(defaults), t)
-    st.learned, st.dur, st.lhist, st.synced, st.ctime = keep_learned, keep_dur, keep_hist, stamp, keep_ct
+    st.learned, st.dur, st.lhist, st.synced, st.ctime, st.lite = keep_learned, keep_dur, keep_hist, stamp, keep_ct, keep_lite
+    S.apply_lite()
     S.save()
     return true
 end
 function S.adopt_pending()
-    local fn = loadfile(SYNC_PATH)
-    if not fn then return false end
-    local ok, t = pcall(fn)
-    if ok and type(t) == 'table' and type(t.from) == 'string' and type(t.t) == 'number' then return S.adopt(t.from, t.t) end
+    local t = S.read_table(SYNC_PATH)
+    if type(t) == 'table' and type(t.from) == 'string' and type(t.t) == 'number' then return S.adopt(t.from, t.t) end
     return false
 end
 function S.step_theme(dir)
@@ -450,10 +464,7 @@ function BB.get()
     if now - BB.t > 3 then
         BB.t = now
         local p = windower.ffxi.get_player()
-        local fn = p and loadfile(BB_DIR .. 'data/share_' .. p.name .. '.lua')
-        local ok, d = false, nil
-        if fn then ok, d = pcall(fn) end
-        BB.d = ok and type(d) == 'table' and d or nil
+        BB.d = p and S.read_table(BB_DIR .. 'data/share_' .. p.name .. '.lua') or nil   -- (1.92.19) read as data only
         if BB.d then
             local b = {}
             for _, id in ipairs(BB.d.big or {}) do b[id] = true end
@@ -1784,10 +1795,8 @@ end
 -- buffs): BuffBar writes the list to data/live_<character>.lua every second while asked to
 function D.bb_list(now)
     local p = windower.ffxi.get_player()
-    local fn = p and loadfile(BB_DIR .. 'data/live_' .. p.name .. '.lua')
-    local ok, d = false, nil
-    if fn then ok, d = pcall(fn) end
-    if not ok or type(d) ~= 'table' or type(d.list) ~= 'table' then return {} end
+    local d = p and S.read_table(BB_DIR .. 'data/live_' .. p.name .. '.lua')       -- (1.92.19) read as data only
+    if type(d) ~= 'table' or type(d.list) ~= 'table' then return {} end
     local gone = os.time() - (d.at or os.time())
     local list = {}
     for i, b in ipairs(d.list) do
@@ -2796,6 +2805,21 @@ function G.demo_an(kind, n, el)
     if kind == 'breath' then return 'sp_' .. (ELN[el or (n % 8)] or 'fire') end
     return nil
 end
+-- (1.92.20) an animation frame that's see-through is switched off, not just made clear: Windower draws every picture
+-- that's on, clear or not, every frame, and the preloaded animations are well over a thousand pictures. A new frame
+-- stays on for its first second (its picture loads meanwhile, so the first hit doesn't start late), then goes off
+-- whenever it's clear and back on when it plays.
+function G.anim_vis(pic)
+    local al = pic.alpha
+    pic._on_t = os.clock()
+    pic.alpha = function(self, a, ...)
+        if a ~= nil then
+            if a > 0 then self:show() elseif os.clock() - self._on_t > 1 then self:hide() end
+        end
+        return al(self, a, ...)
+    end
+    return pic
+end
 local function anim_set(style, key, holder, now, frames)
     local full = style .. '/' .. key
     local list = AN[full]
@@ -2810,7 +2834,7 @@ local function anim_set(style, key, holder, now, frames)
         local pic = picture()
         a.paths[i] = frames and frames[i] or ('%s%s/%02d.png'):format(FX_DIR, full, i)
         pic:path(a.paths[i]); pic:pos(0, 0); pic:size(8, 8); pic:alpha(0); pic:show()
-        a.pics[i] = pic
+        a.pics[i] = G.anim_vis(pic)
     end
     a.born = images._libra_n or 0
     list[#list + 1] = a
@@ -2856,6 +2880,14 @@ function G.anim_preload(now)
     want['deb/land'], want['deb/puff'] = true, true          -- (1.92) debuffs landing and wearing off
     for full in pairs(want) do
         if not AN[full] then local style, key = full:match('^(%w+)/(.+)$'); anim_set(style, key, nil, now) end
+    end
+    local t = os.clock()                                 -- (1.92.20) ones nobody is playing: switched off once loaded
+    for _, list in pairs(AN) do
+        for _, an in ipairs(list) do
+            if not an.owner then
+                for _, pic in ipairs(an.pics) do if pic._on_t and t - pic._on_t > 1 then pic:hide() end end
+            end
+        end
     end
 end
 -- unpacking fx_pack.bin, a few dozen files a frame. Only one character unpacks: the one that gets fx/lock (renaming onto a
@@ -3036,7 +3068,7 @@ function G.anim_on_top(a, newest, now, dr)
     for i in ipairs(a.old) do
         local q = picture()
         q:path(a.paths[i]); q:pos(0, 0); q:size(8, 8); q:alpha(0); q:show()
-        a.pics[i] = q
+        a.pics[i] = G.anim_vis(q)
     end
     a.born, a.t_load = images._libra_n or 0, now
 end
@@ -6584,9 +6616,8 @@ local function dup_zoo()
     if DUP_NAMES == nil then
         DUP_NAMES, DUP_BY = false, {}
         if windower.file_exists(DUP_DIR .. 'monsters.lua') then
-            local f = loadfile(DUP_DIR .. 'monsters.lua')
-            local ok, t = pcall(f or error)
-            if ok and type(t) == 'table' then
+            local t = S.read_table(DUP_DIR .. 'monsters.lua')                      -- (1.92.19) read as data only
+            if type(t) == 'table' then
                 if type(t.names) == 'table' then DUP_NAMES = t.names end
                 for _, e in ipairs(type(t.list) == 'table' and t.list or {}) do      -- model number -> its shortest name, as DressUpPlus says it
                     if not DUP_BY[e[2]] or #e[1] < #DUP_BY[e[2]] then DUP_BY[e[2]] = e[1] end
@@ -7189,6 +7220,19 @@ windower.register_event('addon command', function(cmd, ...)
         if f then f:write(('return {from = %q, t = %d}\n'):format(me, st.synced)); f:close() end
         windower.send_ipc_message(('libra sync %s %d'):format(me, st.synced))
         msg('Copied this character\'s setup to your other characters. Ones that are logged out take it on when they next load.')
+    elseif cmd == 'lite' then                        -- (1.92.19) //libra lite [on|off]: no effects on this character
+        local v = (args[1] or ''):lower()
+        local on = (v == 'on') or (v ~= 'off' and not st.lite)
+        st.lite = on
+        if on then S.apply_lite()
+        else for _, k in ipairs(S.LITE_KEYS) do st[k] = type(defaults[k]) == 'table' and U.copy(defaults[k]) or defaults[k] end end
+        S.save()
+        G.destroy(); G.build()
+        if st.show_over then O.start() else O.stop() end
+        M.dirty = true
+        if W.open then W.use(); W.dirty = true end
+        msg(on and 'Lite on this character: just the bar, no effects or bars over heads (//libra lite off brings them back).'
+               or 'Lite off: effects back to the usual ones.')
     elseif cmd == 'dupmove' then
         -- from DressUpPlus: //libra dupmove <id> <name>, the monster move it really showed for that one's last move (silent)
         local id, name = tonumber(args[1]), table.concat(args, ' ', 2)
