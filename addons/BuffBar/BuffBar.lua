@@ -27,7 +27,7 @@
 ]]
 _addon.name = 'BuffBar'
 _addon.author = 'Draylo'
-_addon.version = '1.10.4'
+_addon.version = '1.10.5'
 _addon.commands = {'bb', 'buffbar'}
 
 local config = require('config')
@@ -1154,6 +1154,17 @@ local function menu_items(kind, id)
         end
         return items
     end
+    if kind == 'gameicons' then                                 -- (1.10.5)
+        items[#items + 1] = {label = '< Back', act = function(x, y) menu_open('main', id, x, y) end}
+        items[#items + 1] = {label = 'The Game\'s Own Small Status Icons', title = true}
+        for _, q in ipairs({{true, 'Hidden: I Use The HideStatus Pack In XIPivot'}, {false, 'Shown: I Don\'t Hide Them'}}) do
+            items[#items + 1] = {label = q[2], on = (st.game_hidden and true or false) == q[1], act = function(x, y)
+                if (st.game_hidden and true or false) ~= q[1] then windower.send_command('bb gameicons') end
+                coroutine.schedule(function() menu_open('gameicons', id, x, y) end, 0.1)
+            end}
+        end
+        return items
+    end
     if kind == 'inmacro' then                                   -- (1.9.4)
         items[#items + 1] = {label = '< Back', act = function(x, y) menu_open('main', id, x, y) end}
         items[#items + 1] = {label = 'While The Macro Bar Is Up (Ctrl Or Alt Held)', title = true}
@@ -1275,7 +1286,8 @@ local function menu_items(kind, id)
     items[#items + 1] = {label = 'Group Borders >', act = function(x, y) menu_open('groups', id, x, y) end, keep = true}
     items[#items + 1] = {label = 'Icon Order >', act = function(x, y) menu_open('order', id, x, y) end, keep = true}
     items[#items + 1] = {label = 'Background: ' .. (st.panel and 'On' or 'Off'), act = function() st.panel = not st.panel; config.save(st); draw() end}
-    items[#items + 1] = {label = 'Game Icons: ' .. (st.game_hidden and 'Hidden' or 'Shown'), act = function() windower.send_command('bb gameicons') end}
+    -- (1.10.5) a list to pick from: 'Game Icons: Shown' read like a choice, but clicking it switched to the other one
+    items[#items + 1] = {label = 'Game\'s Own Icons: ' .. (st.game_hidden and 'Hidden' or 'Shown') .. ' >', act = function(x, y) menu_open('gameicons', id, x, y) end, keep = true}
     if st.game_hidden then
         items[#items + 1] = {label = 'Cover Game Timers: ' .. (st.cover_timers and 'On' or 'Off'), act = function() st.cover_timers = not st.cover_timers; config.save(st); draw() end}
     end
