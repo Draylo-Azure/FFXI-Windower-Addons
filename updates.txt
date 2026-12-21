@@ -23,6 +23,7 @@
 1.17.0 | First public version.
 
 [BuffBar]
+1.9.4 | The bar goes see-through while the macro bar is up (Ctrl or Alt held), so your macros read through it. Or set it to hide or stay as it is: right-click > With The Macro Bar Up, or //bb macro faded|hide|normal.
 1.9.3 | New Settings window (right-click > Settings..., or //bb setup). Group borders: pick look, effect (pulse, shimmer, rainbow...), colour (incl. the 31 themes), thickness and tint. Change the icon order, or put any buff first or last. The demo now has songs and rolls.
 1.9.1 | New order for the small icons: everyday buffs, then rolls right after Refresh, then songs, then the rest, with Aftermath last. Rolls and songs always fit on the top row.
 1.8.9 | Newer buffs the icon set doesn't have (Limbus ones, for example) now show their real icon, pulled from your game files or icon pack instead of the gold placeholder. Songs and rolls always go first so they stay on the top row, and Aftermath goes very last.

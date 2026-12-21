@@ -27,7 +27,7 @@
 ]]
 _addon.name = 'BuffBar'
 _addon.author = 'Draylo'
-_addon.version = '1.9.3'
+_addon.version = '1.9.4'
 _addon.commands = {'bb', 'buffbar'}
 
 local config = require('config')
@@ -136,6 +136,7 @@ local defaults = {
     group_color = 'blue',           -- the glow round a group: blue, gold, purple, green, own (each group its own), theme, or th_<theme>
     -- (1.9.3) the border round a group: its look, its effect, how thick, and the tint behind the icons
     gb_style = 'glow', gb_effect = 'pulse', gb_size = 1, gb_fill = 'faint',
+    in_macro = 'faded',             -- (1.9.4) while the macro bar is up (Ctrl or Alt held): faded (see-through) | hide | normal
     setw = {x = 320, y = 160, size = 1},      -- the Settings window
     sty = {x = 300, y = 200, size = 1},             -- in the game's buff menu: drop to the game's own size and spots, so its cursor lines up
     cover_timers = false,           -- dark covers over the game's own timers ((1.8.7) off to start: turn the game's timers off, Config > Misc. 3 > Timer Display)             -- the game's own icons are made see-through (XIPivot pack HideStatus): this bar can be any size                   -- a dark square behind each icon: the game's icons never show through
@@ -618,6 +619,15 @@ local function hide_all()
 end
 
 local last_sig = nil
+-- (1.9.4) the macro bar: the game shows it while Ctrl or Alt is held, often right where the bar sits
+local MAC = {ctrl = false, alt = false}
+function MAC.up()
+    if not (MAC.ctrl or MAC.alt) or not st or (st.in_macro or 'faded') == 'normal' then return false end
+    local info = windower.ffxi.get_info()
+    if info and info.chat_open then return false end                    -- typing (Ctrl+V and so on): no macro bar
+    if UI.mouse_on then return false end                                -- the mouse is on the bar (Ctrl + wheel to resize)
+    return true
+end
 ---------------------------------------------------------------- the game's buff menu
 -- The game's cursor moves over its own (hidden) small icons, not these. While the game's buff menu is open, the icon
 -- here that the game's cursor is on gets a glowing frame. The menu's name is read from game memory (libs/_BuffMenu1.dll);
@@ -679,6 +689,11 @@ function draw()
         return
     end
     UI.hidden_menu = nil
+    if MAC.up() and st.in_macro == 'hide' then                         -- (1.9.4) the macro bar is up: out of its way
+        if not UI.hidden_macro then UI.hidden_macro = true; hide_all(); last_sig = nil end
+        return
+    end
+    UI.hidden_macro = nil
     local list = current()
     if #list == 0 then
         -- no buffs: nothing drawn, but the spot still takes a right-click (menu) or a drag; it shows faintly
@@ -949,6 +964,18 @@ function draw()
     else
         for i = 1, 4 do UI.edge[i]:hide() end
     end
+    -- (1.9.4) the macro bar is up and the bar is set to see-through: faint icons only, so the macros read through it
+    if MAC.up() and st.in_macro == 'faded' then
+        for _, ic in pairs(ICON) do if ic then ic:alpha(60) end end
+        for _, sl in ipairs(UI.slots) do sl.t:hide(); sl.plate:hide(); sl.back:hide() end
+        for _, gb in ipairs(UI.gb) do gb:hide() end
+        UI.bg:hide()
+        for i = 1, 4 do UI.edge[i]:hide() end
+        UI.faded = true
+    elseif UI.faded then
+        UI.faded = nil
+        for _, ic in pairs(ICON) do if ic then ic:alpha(255) end end
+    end
 end
 
 ---------------------------------------------------------------- the right-click menu
@@ -1013,6 +1040,14 @@ local function menu_items(kind, id)
         items[#items + 1] = {label = '< Back', act = function(x, y) menu_open('main', id, x, y) end}
         for _, t in ipairs(THEMES) do
             items[#items + 1] = {label = cap(t[1]), on = st.theme == t[1], act = function() windower.send_command('bb theme ' .. t[1]) end}
+        end
+        return items
+    end
+    if kind == 'inmacro' then                                   -- (1.9.4)
+        items[#items + 1] = {label = '< Back', act = function(x, y) menu_open('main', id, x, y) end}
+        items[#items + 1] = {label = 'While The Macro Bar Is Up (Ctrl Or Alt Held)', title = true}
+        for _, q in ipairs({{'faded', 'See-Through: Faint, So The Macros Show'}, {'hide', 'Hide: Out Of The Macro Bar\'s Way'}, {'normal', 'Normal: Stays As It Is'}}) do
+            items[#items + 1] = {label = q[2], on = (st.in_macro or 'faded') == q[1], act = function(x, y) st.in_macro = q[1]; config.save(st); last_sig = nil; draw(); menu_open('inmacro', id, x, y) end}
         end
         return items
     end
@@ -1137,6 +1172,7 @@ local function menu_items(kind, id)
     items[#items + 1] = {label = 'All Debuffs: ' .. (debuffs_big() and 'Big' or 'Small'), act = function() set_debuffs(not debuffs_big()) end}
     items[#items + 1] = {label = 'Shrink In Buff Menu: ' .. (st.menu_shrink and 'On' or 'Off'), act = function() st.menu_shrink = not st.menu_shrink; config.save(st); draw() end}
     items[#items + 1] = {label = 'In Item / Equipment Menus: ' .. cap(st.in_menus or 'small') .. ' >', act = function(x, y) menu_open('inmenus', id, x, y) end, keep = true}
+    items[#items + 1] = {label = 'With The Macro Bar Up: ' .. ({faded = 'See-Through', hide = 'Hide', normal = 'Normal'})[st.in_macro or 'faded'] .. ' >', act = function(x, y) menu_open('inmacro', id, x, y) end, keep = true}
     items[#items + 1] = {label = 'Demo: ' .. (demo and 'On' or 'Off'), act = function() windower.send_command('bb demo') end}
     items[#items + 1] = {label = 'Snap Over Game Icons', act = function() windower.send_command('bb snap') end}
     items[#items + 1] = {label = 'Reset Size', act = function() st.size = 1; config.save(st); draw() end}
@@ -1369,6 +1405,8 @@ function SET.rows_of(tab)
         on_off('Shrink In The Buff Menu', 'menu_shrink', 'In the game\'s buff menu, the bar drops to the game\'s own size and spots, so the game\'s cursor lines up.')
         pick('In Item / Equipment Menus', {{'small', 'Small'}, {'hide', 'Hide'}, {'normal', 'Stay As It Is'}}, function() return st.in_menus or 'small' end,
             function(v) st.in_menus = v end, 'What the bar does while the game\'s item or equipment menu is open.')
+        pick('With The Macro Bar Up', {{'faded', 'See-Through'}, {'hide', 'Hide'}, {'normal', 'Stay As It Is'}}, function() return st.in_macro or 'faded' end,
+            function(v) st.in_macro = v end, 'While you hold Ctrl or Alt the game shows its macro bar. See-through: the bar goes faint so the macros read through it.')
         button('Snap Over Game Icons', function() windower.send_command('bb snap') end, 'Put the bar back over the game\'s own icons, at their size.')
         button('Reset Size', function() st.size = 1 end, 'Size back to 1.')
         button('Demo: ' .. (demo and 'On' or 'Off'), function() windower.send_command('bb demo') end, 'Made-up buffs (songs, rolls, runes...) to try the settings and take screenshots.')
@@ -1537,6 +1575,14 @@ end
 
 
 windower.register_event('keyboard', function(dik, down) if dik == 29 or dik == 157 then ctrl = down end end)
+-- (1.9.4) Ctrl (29, 157) or Alt (56, 184) held: the game's macro bar is up
+windower.register_event('keyboard', function(dik, down)
+    local was = MAC.ctrl or MAC.alt
+    if dik == 29 or dik == 157 then MAC.ctrl = down
+    elseif dik == 56 or dik == 184 then MAC.alt = down
+    else return end
+    if (MAC.ctrl or MAC.alt) ~= was and st and (st.in_macro or 'faded') ~= 'normal' then last_sig = nil; draw() end
+end)
 
 local drag = nil
 local function on_bar(x, y)
@@ -1581,6 +1627,11 @@ local function mouse_inner(t, x, y, delta, blocked)
         return
     end
     if t == 0 then
+        local on_now = on_bar(x, y) or false                    -- (1.9.4) the bar stays whole under the mouse with Ctrl held
+        if on_now ~= (UI.mouse_on or false) then
+            UI.mouse_on = on_now
+            if MAC.ctrl or MAC.alt then last_sig = nil; draw() end
+        end
         if drag then
             st.pos.x, st.pos.y = x - drag.dx, y - drag.dy
             draw()
@@ -1664,7 +1715,7 @@ end, {
 local LIVE = {on = false, t = 0}     -- see //bb live (at the end)
 local SYNC_KEYS = {'groups', 'group_color', 'size', 'small', 'big', 'row', 'theme', 'times', 'panel', 'backs', 'game_hidden', 'cover_timers',
     'menu_shrink', 'in_menus', 'favor_style', 'big_ids', 'placed',
-    'order_rolls', 'order_songs', 'order_runes', 'order_am', 'order_top', 'pins', 'gb_style', 'gb_effect', 'gb_size', 'gb_fill'}
+    'in_macro', 'order_rolls', 'order_songs', 'order_runes', 'order_am', 'order_top', 'pins', 'gb_style', 'gb_effect', 'gb_size', 'gb_fill'}
 local SYNC_PATH = windower.addon_path .. 'data/_sync.lua'
 local function sync_write()
     local l = {}
@@ -1747,6 +1798,7 @@ windower.register_event('prerender', function()
     glow_t = c
     -- (1.9.3) the border's effect: still, pulse, slow breathe, shimmer (a spark running round) or rainbow
     local fx = st.gb_effect or 'pulse'
+    if UI.faded or UI.hidden_macro then return end
     if fx == 'pulse' or fx == 'slow' then
         local f = 0.35 + 0.65 * (0.5 + 0.5 * math.sin(c * (fx == 'slow' and 1.2 or 3)))
         for _, e in ipairs(g) do e[1]:alpha(math.floor(e[2] * f)) end
@@ -1939,6 +1991,12 @@ windower.register_event('addon command', function(cmd, ...)
         if not sync_write() then return msg('Could not write data/_sync.lua.') end
         windower.send_ipc_message(('buffbar sync %s %d'):format(me, st.synced))
         msg('Copied this character\'s BuffBar setup to your other characters. Ones that are logged out take it on when they next load.')
+    elseif cmd == 'macro' or cmd == 'macros' then             -- (1.9.4) //bb macro faded|hide|normal
+        local v = (args[1] or ''):lower()
+        if v == 'seethrough' or v == 'see-through' or v == 'fade' then v = 'faded' end
+        if not ({faded = 1, hide = 1, normal = 1})[v] then return msg('While the macro bar is up: //bb macro faded|hide|normal  (now ' .. (st.in_macro or 'faded') .. ')') end
+        st.in_macro = v; config.save(st); last_sig = nil; draw()
+        msg('While the macro bar is up (Ctrl or Alt held): ' .. ({faded = 'see-through', hide = 'hidden', normal = 'stays as it is'})[v] .. '.')
     elseif cmd == 'setup' or cmd == 'settings' or cmd == 'config' then        -- (1.9.3) the Settings window
         if SET.open then SET.close() else SET.show() end
     elseif cmd == 'border' or cmd == 'borders' then                            -- (1.9.3) //bb border <look|effect|colour|thickness|tint> <value>
