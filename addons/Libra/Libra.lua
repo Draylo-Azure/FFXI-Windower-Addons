@@ -27,7 +27,7 @@
     The target's level and ID are shown by InfoBarPlus, next to its name.
 ]]
 _addon.name = 'Libra'
-_addon.version = '1.92.27'
+_addon.version = '1.92.28'
 _addon.author = 'Draylo'
 _addon.commands = {'libra'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
@@ -2862,6 +2862,9 @@ function G.anim_vis(pic)
     return pic
 end
 local function anim_set(style, key, holder, now, frames)
+    -- (1.92.28) no animation for this one (e.g. every copy of an enfeeble's clip is busy over other heads and the
+    -- fallback has no key): play nothing this frame instead of erroring
+    if not style or not key then return nil end
     local full = style .. '/' .. key
     local list = AN[full]
     if not list then list = {}; AN[full] = list end

@@ -41,6 +41,7 @@
 1.59.2 | Tells you in chat when a newer version is out and what changed. //isp updates off turns that off.
 
 [Libra]
+1.92.28 | Fixes an error spam with many enfeebled monsters on screen at once.
 1.92.27 | Big speed fix: Libra re-sent every bar and icon to Windower on every frame and reloaded icon pictures constantly; it now only sends what changed (about 4x faster). //libra perf shows what Libra costs each frame.
 1.92.21 | //libra lite now only turns the effects off; the HP bars over heads stay on.
 1.92.20 | Much less lag: hidden animation frames are switched off instead of drawn see-through. New //libra lite turns the effects off on a character (kept through //libra sync). Safer sync and file reading.
