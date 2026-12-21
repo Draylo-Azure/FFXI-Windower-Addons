@@ -27,7 +27,7 @@
     The target's level and ID are shown by InfoBarPlus, next to its name.
 ]]
 _addon.name = 'Libra'
-_addon.version = '1.92.35'
+_addon.version = '1.92.36'
 _addon.author = 'Draylo'
 _addon.commands = {'libra'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
@@ -3158,12 +3158,22 @@ function G.target_id(now)
     end
     return G.tid
 end
+-- (1.92.36) is this id a monster? (party members, trusts and pets keep their effects; asked once a second per id)
+function G.is_monster(id, now)
+    G.mon_c = G.mon_c or {}
+    local c = G.mon_c[id]
+    if c and now - c[2] < 1 then return c[1] end
+    local mb = id and windower.ffxi.get_mob_by_id(id)
+    local v = mb ~= nil and mb.spawn_type == 16
+    G.mon_c[id] = {v, now}
+    return v
+end
 function G.drop_kind_over(dr, id, now)
     local f = G.drop_kind(dr, id, now)
     if dr.kind == 'blue' and f ~= 'fall' then dr.fx = 'fall'; f = 'fall' end
     -- (1.92.32) over heads, only your target plays the picture animations; everyone else gets the drawn effect for
     -- that kind of hit (slash, impact...), which costs next to nothing
-    if type(f) == 'string' and f:sub(1, 5) == 'anim_' and id ~= G.target_id(now) then
+    if type(f) == 'string' and f:sub(1, 5) == 'anim_' and id ~= G.target_id(now) and G.is_monster(id, now) then
         f = G.BASIC_FX[dr.kind or ''] or 'fall'; dr.fx = f
     end
     return f
@@ -3649,7 +3659,8 @@ function G.mark_anim_off(holder)
 end
 function G.marks_draw(holder, id, x, y, w, h, k, amul, now, fw)
     local list = D.marks[id]
-    local no_an = holder.is_over and id ~= G.target_id(now)    -- (1.92.32) over heads: enfeeble animations on your target only
+    -- (1.92.32) over heads: animations on your target only; (1.92.36) monsters only, so buffs on you and your party still play
+    local no_an = holder.is_over and id ~= G.target_id(now) and G.is_monster(id, now)
     -- the demos: made-up moments on every bar, the target box's and the bars over heads (party members' and monsters')
     if D.demo and D.demo_bars and type(id) == 'number' then list = D.demo_marks(id, now) end
     local pool = holder.mk
