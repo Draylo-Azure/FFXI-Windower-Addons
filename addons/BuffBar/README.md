@@ -21,15 +21,23 @@ BuffBar shows the time left itself, read from the same data the server sends the
 
 ## Settings window
 
-**Right-click the bar > Settings...** (or `//bb setup`) opens a window with every setting, in four tabs: **Look**, **Borders**, **Order** and **Game**. Click a setting to pick from a list; point at one to read what it does at the bottom. Drag the window anywhere, Ctrl + mouse wheel resizes it.
+**`//bb`** on its own (or **right-click the bar > Settings...**, or `//bb setup`) opens a window with every setting, in four tabs: **Look**, **Borders**, **Order** and **Game**. Click a setting to pick from a list; point at one to read what it does at the bottom. On the Borders tab a **Preview** box beside the window shows your pick, and each option as you point at it in a list. Windows opened from Settings open beside it and close when you change tab. Drag the window anywhere, Ctrl + mouse wheel resizes it.
+
+![Settings window](../../previews/BuffBar_Settings_Borders.png)
 
 ## Group borders
 
 Songs, rolls and runes stay side by side with a border round each group. In Settings > Borders (or `//bb border ...`):
 
-- **Look:** Soft Glow, Solid Line, Double Line, Corners Only, Line Underneath or No Border.
-- **Effect:** Still, Pulse, Slow Breathe, Shimmer (a bright spark running round) or Rainbow.
-- **Colour:** Blue Aura, Gold, Purple, Green, each group its own, the bar's theme, or any of the 31 themes' colours.
+- **Look:** Soft Glow, Solid Line, Double Line, Corners Only, Line Underneath, Game Menu Window, Crystal Corners, Brackets, Pillars (sides only), Banner (thick top), Moogle Pom Dots, Rune Ticks, Ground Glow, Halo (wide glow) or No Border.
+- **Effect:** Still, Pulse, Slow Breathe, Shimmer, Twin Sparks, Crystal Sparkle, Flicker (Firelight), Wave (Water), Warning Blink, Elemental Cycle, Rainbow or **Moogle Chase** (a moogle runs round the border with a goblin after it, mouths going).
+- **Colour:** Blue Aura, Gold, Purple, Green, each group its own, the bar's theme, Today's Element (follows the Vana'diel day), the eight crystals, Mythril Silver, Gil Gold, Moogle Pom Red, Chocobo Yellow, Tonberry Lantern, Abyssea Aura Teal, or any of the 31 themes' colours.
+
+![Moogle Chase](../../previews/BuffBar_Moogle_Chase.gif)
+
+![Every border effect](../../previews/BuffBar_Border_Effects.gif)
+
+![Border looks](../../previews/BuffBar_Border_Looks.png)
 - **Thickness** (thin, medium, thick) and a **tint** behind the icons (off, faint, strong).
 
 ## Icon order
@@ -38,7 +46,10 @@ By default the small icons go: your everyday buffs, the rolls right after Refres
 
 - **Right-click > Icon Order** to change where rolls, songs, runes and Aftermath go: First, Right After Refresh, In The Game's Order or Last (songs can also go Right After The Rolls). Keep Rolls And Songs On The Top Row can be turned off there too.
 - **Any single buff:** right-click it > **Put It First** or **Put It Last** (Back To Its Usual Place undoes it).
+- **Your own order:** Settings > Order > **Arrange Icons Yourself** (or `//bb arrange`) shows every buff you've had as icons. Drag them where you want them, then press **Save**; closing without saving keeps the old order. **Arrange Starts From** sets where the list starts: the game's own order (the buffs on you now, as the game shows them, then the others by number) or the bar's rules. **Arrange Headings** splits it into On You Now and Others You've Had.
 - Typed: `//bb order rolls first`, `//bb order songs rolls`, `//bb order aftermath game`, `//bb first <buff>`, `//bb last <buff>`, `//bb unpin <buff>`, `//bb order reset`.
+
+![Arrange window](../../previews/BuffBar_Arrange_Headings.png)
 
 ![Debuffs shown big as they land](../../previews/buffbar_debuffs.gif)
 
@@ -82,7 +93,9 @@ BuffBar checks this when it loads and tells you in chat if a step is missing. Fu
 | `//bb big debuffs` | every debuff big (again: all small) |
 | `//bb size <0.5 - 3>` | the size (or Ctrl + mouse wheel) |
 | `//bb row <n>` | small icons per row |
-| `//bb setup` | the Settings window |
+| `//bb` / `//bb setup` | the Settings window |
+| `//bb arrange` | the Arrange window: drag the icons into your own order |
+| `//bb macro <faded\|hide\|normal>` | the bar while the macro bar is up (`//bb macro debug` logs when it goes up or down) |
 | `//bb border <look\|effect\|colour\|thickness\|tint> <value>` | the group borders (e.g. `//bb border effect shimmer`) |
 | `//bb order <rolls\|songs\|runes\|aftermath> <first\|refresh\|game\|last>` | where each kind goes (songs can also be `rolls`); `//bb order reset` |
 | `//bb first <buff>` / `//bb last <buff>` / `//bb unpin <buff>` | put one buff first or last, or back |

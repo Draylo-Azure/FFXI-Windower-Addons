@@ -347,13 +347,16 @@ Your buffs and debuffs with bigger icons and the time left under each one. Right
 
 **Important:** turn off the game's own status timers (**Config > Misc. 3 > Timer Display: Off**), and use [TimersPlus](addons/TimersPlus) alongside BuffBar for recasts, target debuffs and party buffs.
 
-- Songs, rolls and runes kept together in groups, with the border's look, effect and colour yours to pick
-- A Settings window (`//bb setup`) with every setting, and an icon order you can change
+- Songs, rolls and runes kept together in groups, with 15 border looks, 12 effects (Moogle Chase included) and game-themed colours to pick
+- A Settings window (`//bb`) with a live preview, and an Arrange window to drag your buffs into your own order
+- See-through (or hidden) while the macro bar is up
 - Cancel a buff from its right-click menu. In the game's buff menu the bar lines up with the game's cursor
 - Hides in cutscenes. 31 themes, per-character settings, `//bb sync`, `//bb demo`
 - Comes with an empty status icon file for [XIPivot](https://github.com/HealsCodes/XIPivot), to hide the game's own small icons (optional; see the addon README)
 
 ![Debuffs shown big](previews/buffbar_debuffs.gif)
+
+![Moogle Chase](previews/BuffBar_Moogle_Chase.gif)
 
 Commands: `//bb big|small <buff>` · `//bb big debuffs` · `//bb size <0.5-3>` · `//bb row <n>` · `//bb theme <name>|next|prev` · `//bb sync` · `//bb demo` · the full list is in the [addon README](addons/BuffBar/README.md).
 
