@@ -27,7 +27,7 @@
 ]]
 _addon.name = 'BuffBar'
 _addon.author = 'Draylo'
-_addon.version = '1.10.6'
+_addon.version = '1.11.0'
 _addon.commands = {'bb', 'buffbar'}
 
 local config = require('config')
@@ -62,6 +62,7 @@ do
     end
 end
 local OWN = windower.addon_path .. 'icons/'                 -- (optional) own pictures, used first: icons/<buff id>.png
+local MYICONS = windower.addon_path .. 'data/icons/'        -- (1.11.0) Icons From: Your Own Folder. Updates never touch data/
 local STYLES = windower.addon_path .. 'icons/styles/'       -- picture styles for the avatars' Favors: styles/<style>/<id>.png
 local FAVOR_IDS = {422, 423, 424, 425, 426, 427, 428, 429, 430, 577, 625}
 local IS_FAVOR = {}
@@ -131,6 +132,7 @@ local defaults = {
     panel = false,                  -- a theme box behind the icons (off: see-through, like the game's)
     backs = true,
     game_hidden = true,
+    icon_source = 'buffbar',        -- (1.11.0) Icons From: buffbar (KenshiDRK's set) | pack (your XIPivot icon pack) | own (data/icons)
     menu_shrink = true,
     shrink_menus = '',              -- (1.8.4) more game windows to go small in, by name, comma-separated (//bb shrinkhere adds the open one)
     in_menus = 'small',             -- in the game's item and equipment menus: 'small' (the game's own size and spot), 'hide', or 'normal'
@@ -356,6 +358,18 @@ local function picture(id)
     if IS_FAVOR[id] and st and st.favor_style and st.favor_style ~= 'xivparty' then
         local p = style_file(st.favor_style, id)
         if windower.file_exists(p) then return p end
+    end
+    -- (1.11.0) Icons From: your own folder (data/icons/<buff id>.png or .bmp), or your icon pack through XIPivot.
+    -- A buff the chosen place doesn't have falls back to BuffBar's own picture.
+    local src = st and st.icon_source or 'buffbar'
+    if src == 'own' then
+        for _, ext in ipairs({'.png', '.bmp'}) do
+            local p = MYICONS .. id .. ext
+            if windower.file_exists(p) then return p end
+        end
+    elseif src == 'pack' and GI and GI.pack_path then
+        local p = GI.pack_path(id)
+        if p then return p end
     end
     -- (1.8.9) the bundled picture, unless it's missing or the gold placeholder (newer buffs such as Limbus'):
     -- then the real icon from your icon pack or game files (gameicons.lua), else XivParty's, else the placeholder
@@ -693,6 +707,23 @@ local function hide_all()
 end
 
 local last_sig = nil
+-- (1.11.0) after Icons From changes: every picture is made again from the new place
+local function reload_icons()
+    for key, o in pairs(ICON) do if o then o:hide(); o:destroy() end; ICON[key] = nil end
+    preload(); last_sig = nil; draw()
+end
+local function set_icon_source(v)
+    if (st.icon_source or 'buffbar') == v then return end
+    st.icon_source = v; config.save(st)
+    if v == 'own' then
+        if not windower.dir_exists(MYICONS) then windower.create_dir(MYICONS) end
+        msg('Icons from your own folder: put <buff id>.png (or .bmp) in addons\\BuffBar\\data\\icons. Updates never touch it. A buff with no picture there uses BuffBar\'s own.')
+    elseif v == 'pack' then
+        if GI and GI.has_pack and not GI.has_pack() then msg('No icon pack with status icons found in XIPivot: the game\'s own icons are used where they can be, else BuffBar\'s.')
+        else msg('Icons from your icon pack (through XIPivot), in XIPivot\'s own order. A buff it doesn\'t have uses BuffBar\'s own.') end
+    else msg('Icons: BuffBar\'s own (KenshiDRK\'s set).') end
+    reload_icons()
+end
 -- (1.10.6) the Settings window and the right-click list change it here, at once: they used to send //bb gameicons,
 -- which only ran a moment later, so the window still showed the old choice
 set_game_hidden = function(v)
@@ -1524,6 +1555,9 @@ function SET.rows_of(tab)
         pick('Small Icons Per Row', rows, function() return st.row end, function(v) st.row = v end,
             'How many small icons go in a row before a new row starts. Big ones stay at the front.')
         header('Icons')
+        pick('Icons From', {{'buffbar', 'BuffBar\'s Own (KenshiDRK)'}, {'pack', 'Your Icon Pack (XIPivot)'}, {'own', 'Your Own Folder'}},
+            function() return st.icon_source or 'buffbar' end, function(v) set_icon_source(v) end,
+            'Where the pictures come from. Your icon pack: any XIPivot pack with status icons. Your own folder: BuffBar\\data\\icons, <buff id>.png; updates never touch it.')
         on_off('Time Under Each Icon', 'times', 'The time left under each buff.')
         on_off('Background Box', 'panel', 'A box in the theme\'s colours behind the icons. Off: see-through, like the game\'s own.')
         on_off('Dark Square Behind Icons', 'backs', 'A dark square behind each icon, so the game\'s own icon never shows through.')
@@ -2326,7 +2360,7 @@ end, {
 -- who sent it when. Windows that are open take it on at once, the rest the next time they load. The list of
 -- buffs each character has seen stays its own.
 local LIVE = {on = false, t = 0}     -- see //bb live (at the end)
-local SYNC_KEYS = {'groups', 'group_color', 'size', 'small', 'big', 'row', 'theme', 'times', 'panel', 'backs', 'game_hidden', 'cover_timers',
+local SYNC_KEYS = {'groups', 'group_color', 'size', 'small', 'big', 'row', 'theme', 'times', 'panel', 'backs', 'game_hidden', 'icon_source', 'cover_timers',
     'menu_shrink', 'in_menus', 'favor_style', 'big_ids', 'placed',
     'in_macro', 'order_mode', 'custom_order', 'arr_start', 'arr_divider', 'order_rolls', 'order_songs', 'order_runes', 'order_am', 'order_top', 'pins', 'gb_style', 'gb_effect', 'gb_size', 'gb_fill'}
 local SYNC_PATH = windower.addon_path .. 'data/_sync.lua'
@@ -2677,6 +2711,10 @@ windower.register_event('addon command', function(cmd, ...)
     elseif cmd == 'background' or cmd == 'bg' then
         st.panel = not st.panel; config.save(st); draw()
         msg('Background ' .. (st.panel and 'on.' or 'off: see-through, like the game\'s.'))
+    elseif cmd == 'icons' then                     -- (1.11.0)
+        local v = ({buffbar = 'buffbar', own = 'own', mine = 'own', folder = 'own', pack = 'pack', xipivot = 'pack'})[(args[1] or ''):lower()]
+        if not v then return msg('Icons from: ' .. (st.icon_source or 'buffbar') .. '  (//bb icons buffbar|pack|own)') end
+        set_icon_source(v)
     elseif cmd == 'gameicons' then
         set_game_hidden(not st.game_hidden)
     elseif cmd == 'row' then

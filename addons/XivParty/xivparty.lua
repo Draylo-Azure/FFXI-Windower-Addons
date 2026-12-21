@@ -28,7 +28,7 @@
 
 _addon.name = 'XivParty'
 _addon.author = 'Tylas'
-_addon.version = '2.1.0-draylo.8' -- XivParty 2.1.0 by Tylas, with Draylo's changes
+_addon.version = '2.1.0-draylo.9' -- XivParty 2.1.0 by Tylas, with Draylo's changes
 _addon.commands = {'xp', 'xivparty'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
 -- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
@@ -304,6 +304,7 @@ local function showHelp()
 	log('solo on|off - when you are on your own: a taller box with a bigger job picture and your target\'s name and HP')
 	log('cover target on|off|<height> - the box also hides the game\'s target box while you have a target')
 	log('theme <name> | next | prev - colour of the solid box (same themes as your other addons)')
+	log('icons xivparty|pack|own - where the buff pictures come from: XivParty\'s own, your XIPivot icon pack, or your own folder (data/icons, never touched by updates)')
 	log('timers on|off | above | corner | all | only | add <name> | remove <name> | clear | list - countdowns on the buff icons (all buffs, or only the ones you pick)')
 	log('buffbox - toggles a see-through box round each member\'s buff icons; buffbox <0-100> sets its opacity; buffbox attach joins it onto the solid box; buffbox theme <name>|next|prev|same gives it its own colours')
 	log('buffs left | right - buff icons left of the job picture (growing leftwards) or right (original)')
@@ -480,6 +481,24 @@ windower.register_event('addon command', function(...)
 			log('Solid background theme: ' .. name .. (Settings.solid and '' or ' (shows when the solid background is on: //xp solid on)'))
 		else
 			log('Themes: ' .. table.concat(themes.order, ', '))
+		end
+	elseif command == 'icons' then                -- (draylo.9) where the buff pictures come from
+		local v = ({xivparty = 'xivparty', own = 'own', mine = 'own', folder = 'own', pack = 'pack', xipivot = 'pack'})[(args[2] or ''):lower()]
+		if not v then
+			log('Buff icons from: ' .. (Settings.buffIconSource or 'xivparty') .. '  (//xp icons xivparty | pack | own)')
+		else
+			Settings.buffIconSource = v
+			Settings:save()
+			local bi = require('buffimages')
+			if v == 'own' then
+				if not windower.dir_exists(windower.addon_path .. 'data/icons/') then windower.create_dir(windower.addon_path .. 'data/icons/') end
+				log('Buff icons from your own folder: put <buff id>.png (or .bmp) in addons\\XivParty\\data\\icons. Updates never touch it. A buff with no picture there uses XivParty\'s own.')
+			elseif v == 'pack' then
+				if not bi.hasPack() then log('No icon pack with status icons found in XIPivot: the game\'s own icons are used where they can be, else XivParty\'s.')
+				else log('Buff icons from your icon pack (through XIPivot), in XIPivot\'s own order. A buff it doesn\'t have uses XivParty\'s own.') end
+			else log('Buff icons: XivParty\'s own.') end
+			bi.reset()
+			view:reload()
 		end
 	elseif command == 'timers' or command == 'timer' then
 		if require('bufftimers').command(args) then view:reload() end

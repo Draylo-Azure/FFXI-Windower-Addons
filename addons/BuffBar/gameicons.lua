@@ -27,6 +27,7 @@ local MAX_ID = 0x400                   -- the status icon file holds icons 0 .. 
 local XIP = windower.windower_path .. 'addons/XIPivot/'
 
 local cache, sources = {}, nil
+local pcache, psources = {}, nil      -- (BuffBar 1.11.0) Icons From: Your Icon Pack
 
 local function size_of(path)
     local f = io.open(path, 'rb')
@@ -83,12 +84,12 @@ local function find_sources()
     return list
 end
 
-local function extract(id)
+local function extract(id, list)
     if not ok_ext or not extractor.buff_by_id_sync or id > MAX_ID then return nil end
-    sources = sources or find_sources()
+    if not list then sources = sources or find_sources(); list = sources end
     local p = windower.ffxi.get_player()
     local who = (p and p.name or tostring(os.clock())):lower()
-    for _, src in ipairs(sources) do
+    for _, src in ipairs(list) do
         local dir = DIR .. src.tag .. '/'
         local final = dir .. id .. '.bmp'
         if windower.file_exists(final) then
@@ -124,6 +125,27 @@ function M.path(id)
     local p = extract(id)
     cache[id] = p or false
     return p
+end
+
+-- (BuffBar 1.11.0) Icons From: Your Icon Pack. Every icon from your XIPivot packs, in XIPivot's own order (see-through
+-- ones like HideStatus skipped), then the game's own file; nil when none of them has it
+function M.pack_path(id)
+    local hit = pcache[id]
+    if hit ~= nil then return hit or nil end
+    if not psources then
+        local all = find_sources()
+        psources = {}
+        for _, s in ipairs(all) do if s.tag ~= 'game' then psources[#psources + 1] = s end end
+        for _, s in ipairs(all) do if s.tag == 'game' then psources[#psources + 1] = s end end
+    end
+    local p = extract(id, psources)
+    pcache[id] = p or false
+    return p
+end
+-- do any of your XIPivot packs have status icons? (not counting see-through ones)
+function M.has_pack()
+    for _, s in ipairs(find_sources()) do if s.tag ~= 'game' then return true end end
+    return false
 end
 
 return M

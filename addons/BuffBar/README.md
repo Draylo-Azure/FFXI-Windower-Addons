@@ -40,6 +40,16 @@ Songs, rolls and runes stay side by side with a border round each group. In Sett
 ![Border looks](../../previews/BuffBar_Border_Looks.png)
 - **Thickness** (thin, medium, thick) and a **tint** behind the icons (off, faint, strong).
 
+## Icons from where you like
+
+Settings > Look > **Icons From** (or `//bb icons buffbar|pack|own`):
+
+- **BuffBar's Own (KenshiDRK):** the icons that come with BuffBar (the default).
+- **Your Icon Pack (XIPivot):** every icon from your XIPivot icon packs, in XIPivot's own order. See-through packs like HideStatus are skipped, so HideStatus can stay first in the list.
+- **Your Own Folder:** your own pictures in `BuffBar\data\icons\<buff id>.png` (or .bmp). Updates never touch this folder, so you don't have to put your pictures back after every update.
+
+A buff the chosen place doesn't have uses BuffBar's own picture.
+
 ## Icon order
 
 By default the small icons go: your everyday buffs, the rolls right after Refresh, then the songs, then the rest, with Aftermath last. Rolls and songs always fit on the top row.
@@ -94,6 +104,7 @@ BuffBar checks this when it loads and tells you in chat if a step is missing. Fu
 | `//bb size <0.5 - 3>` | the size (or Ctrl + mouse wheel) |
 | `//bb row <n>` | small icons per row |
 | `//bb` / `//bb setup` | the Settings window |
+| `//bb icons <buffbar\|pack\|own>` | where the pictures come from |
 | `//bb arrange` | the Arrange window: drag the icons into your own order |
 | `//bb macro <faded\|hide\|normal>` | the bar while the macro bar is up (`//bb macro debug` logs when it goes up or down) |
 | `//bb border <look\|effect\|colour\|thickness\|tint> <value>` | the group borders (e.g. `//bb border effect shimmer`) |

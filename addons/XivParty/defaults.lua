@@ -45,6 +45,7 @@ local defaults = {
 	buffBoxOpacity = 55, -- how solid that box is, 0 (clear) to 100 (solid) (//xp buffbox <0-100>)
 	buffBoxAttach = false, -- with the solid box on, the buff box joins onto it like a tab (//xp buffbox attach)
 	buffBoxTheme = '', -- the buff box's own colour theme, '' = same as the solid box (//xp buffbox theme <name>|same)
+	buffIconSource = 'xivparty', -- where buff pictures come from: 'xivparty' (its own pack), 'pack' (your XIPivot icon pack), 'own' (data/icons) (//xp icons)
 	buffTimers = false, -- small countdowns on the buff icons (//xp timers on|off)
 	buffTimerPos = 'corner', -- where the countdown sits: 'corner' (lower right of the icon) or 'above' (//xp timers above|corner)
 	buffTimerMode = 'all', -- 'all' = every buff, 'list' = only the buffs in buffTimerList (//xp timers all|only)
