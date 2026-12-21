@@ -93,6 +93,7 @@
 1.9.1 | Tells you in chat when a newer version is out and what changed. //wyv updates off turns that off.
 
 [XivParty]
+2.1.0-draylo.8 | Buff timers (//xp timers on) now also show on buffs with up to 6 hours left, like a capacity point bonus (4 hours before).
 2.1.0-draylo.7 | A buff icon pulled from your game files that comes out blank (from a see-through status icon file) is no longer kept: the normal icon shows instead.
 2.1.0-draylo.6 | New: //xp release trusts (or disband) releases all your trusts; //xp release <name> just one. The first trust you summon no longer shows the solo card's big picture for a moment. Trusts with fewer frames (Adelheid) no longer blink blank.
 2.1.0-draylo.5 | New: //xp portraits big - big framed portraits in a party. Smoother trust and moogle animations. Your own characters' jobs show right after a reload. Trusts with a longer party name (Babban Mheillea) get their own figure.

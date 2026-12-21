@@ -108,7 +108,9 @@ function bufftimers.remaining(name, buffId, n)
 	local e = ends and ends[n or 1]
 	if not e then return nil end
 	local left = e - os.time()
-	if left <= 0 or left > 4 * 3600 then return nil end   -- gone, or one of the game's "no time limit" buffs
+	-- gone, or one of the game's "no time limit" buffs (draylo.8: up to 6 hours, as in BuffBar, so long ones like a
+	-- capacity point bonus show)
+	if left <= 0 or left > 6 * 3600 then return nil end
 	return left
 end
 
@@ -127,7 +129,7 @@ end
 -- the text shown, at most three characters so it fits on one icon: 45 (seconds) / 12m / 1h
 function bufftimers.format(left)
 	left = math.ceil(left)
-	if left >= 3600 then return math.floor(left / 3600) .. 'h' end
+	if left >= 3600 then return math.min(6, math.floor(left / 3600)) .. 'h' end   -- pictures up to 6h
 	-- whole minutes left, rounded DOWN like the game does (4:59 shows 4m, not 5m; rounding up made every timer read a minute long)
 	if left >= 60 then return math.min(59, math.floor(left / 60)) .. 'm' end   -- one picture per text in assets/timers
 	return tostring(left)
