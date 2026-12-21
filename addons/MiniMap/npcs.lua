@@ -25,7 +25,7 @@ local N = {
     -- Records of Eminence
     ['Isakoth'] = {'n_isakoth', 'Records of Eminence'}, ['Rolandienne'] = {'n_rolandienne', 'Records of Eminence'}, ['Fhelm Jobeizat'] = {'n_fhelmjobeizat', 'Records of Eminence'},
     -- moogles
-    ['Moogle'] = {MOG}, ['Porter Moogle'] = {MOG, 'storage slips'}, ['Nomad Moogle'] = {NOMAD, 'job change'}, ['Dealer Moogle'] = {NOMAD},
+    ['Moogle'] = {MOG}, ['Green Thumb Moogle'] = {MOG, 'Mog Garden'}, ['Porter Moogle'] = {MOG, 'storage slips'}, ['Nomad Moogle'] = {NOMAD, 'job change'}, ['Dealer Moogle'] = {NOMAD},
 }
 for n in ('Mystrix Bountibox Specilox Arbitrix Funtrox Priztrix Sweepstox Wondrix Rewardox Winrix Habitox'):gmatch('%S+') do N[n] = {GOB, 'Gobbie Mystery Box'} end
 for n in ('Emporox Shiftrix Temprix Coelestrox'):gmatch('%S+') do N[n] = {GOB, 'Reisenjima'} end

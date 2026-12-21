@@ -93,6 +93,13 @@ end
 
 -- every version of a map there is (packs, then the game's), the sharpest first
 function M.sources(id)
+    if type(id) == 'string' then                  -- a map MiniMap drew itself (ownmap.lua)
+        local s = open_map(windower.addon_path .. (id:find('^own/') and 'data/' or '') .. id, 'Own')     -- (drawn as you go in data/, the ones that come with MiniMap in maps/)
+        if not s then return {} end
+        s.order, s.rel, s.own = 1, id, true
+        s.dir = CACHE .. ('Own_' .. id .. '_' .. s.bytes):gsub('%.dat', ''):gsub('[^%w]', '_') .. '_'
+        return {s}
+    end
     local rel = rom_path(id)
     if not rel then return {} end
     local out = {}
@@ -206,6 +213,8 @@ end
 local function cut(S, r, U, tx, ty, pause, mask)
     prepare(S)
     local q = S.w / 512
+    local grow, wanted = 1, r                 -- a picture of MiniMap's own drawn bigger than it is, so a piece is never tiny
+    if r > q then grow, r = r / q, q end
     local st = floor(q / r + 0.5)             -- picture pixels that go into one of ours
     local n = U * r                           -- ours, across
     local x0, y0, span = tx * U * q, ty * U * q, U * q
@@ -295,6 +304,14 @@ local function cut(S, r, U, tx, ty, pause, mask)
             if by % 2 == 0 then pause() end
         end
     end
+    if grow > 1 then
+        local big, k = {}, grow
+        for _, row in ipairs(rows) do
+            local wide = row:gsub('....', function(p) return p:rep(k) end)
+            for _ = 1, k do big[#big + 1] = wide end
+        end
+        rows, r, n = big, wanted, U * wanted
+    end
     local W = M.walk(S)
     if W then                                 -- rows[1] is the bottom one
         local k = W.res / 512
@@ -381,6 +398,7 @@ end
 -- The finest detail worth cutting for this many screen pixels per map unit
 function M.detail(S, ppu)
     local q = floor(S.w / 512)
+    if S.own then q = 4 end                   -- (MiniMap's own pictures are drawn bigger when zoomed in)
     local r = 1
     while r < q and r < ppu * 0.8 do r = r * 2 end
     return min(r, max(1, q))

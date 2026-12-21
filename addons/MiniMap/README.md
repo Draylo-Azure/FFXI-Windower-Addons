@@ -69,6 +69,13 @@ map, a gold diamond marks the spot. It doesn't know about gates you need a key f
 
 **Shapes:** square, rounded, circle, octagon, hexagon or diamond (`//mmp shape circle`, or right-click the map and pick Change shape).
 
+**Maps the game doesn't have (5.22, 5.23):**
+- **Temenos and Apollyon:** every floor of both, from the BG Wiki community maps (Remapster), the same ones LimbusScout uses, lined up with the game. The map switches to the floor you're on by itself, and its name shows in the title (Temenos - North Tower F2). In Apollyon each floor is its own island, turned so north is up. Not there yet: Apollyon's first entrance and Temenos Central Tower's basement.
+- **Mog Garden:** MiniMap draws it from the ground you walk on, and from where the furrows, veins, moogles and monsters stand. It starts with the garden's main round and fills in as you go about it. Each character keeps its own notes in `data/ground_280_<name>.txt`, and every window draws from all of them.
+- The Green Thumb Moogle shows as a moogle. A special NPC the zone has only one of (a Porter Moogle) moves to where the game puts it as soon as it's loaded.
+
+**Zoom Per Zone (5.24):** the magnifier just right of the plate under the small map. Off (grey): one zoom for every zone. On (gold): each zone keeps the zoom you last set there and puts it back when you come in again. Hover it for what it's set to; it's kept per character and copied by `//mmp sync`.
+
 Drag to move, scroll to zoom, Ctrl + scroll to resize, right-drag to look around, double-click for the big map.
 Commands are listed at the top of MiniMap.lua.
 

@@ -389,11 +389,13 @@ A map of the zone you're in, in the spirit of Windower's FFXIDB minimap, with ne
 - Double-click for the big map: every kind of monster on it, with its loot, and `//mmp find <name>`
 - Double-click a spot on the big map for the shortest walk there (confluxes, portals and waypoints when quicker)
 - Abyssea: NMs where they usually pop, the time left, buttons to hide chests
+- Maps for places the game has none of: every floor of Temenos and Apollyon (picked by itself), and the Mog Garden, drawn as you walk it
+- Zoom Per Zone: click the magnifier under the small map and each zone keeps its own zoom
 - Maps from your own game files (XIPivot map packs like Remapster if you have them); six shapes, 31 themes, per-character settings, `//mmp sync`, `//mmp demo`
 
 **Two downloads** (GitHub takes no file over 100 MB): unzip both into `Windower/addons/`, they fill the same MiniMap folder. Without part 2, monsters stay still.
 
-*Navmeshes, places and drops from LandSandBoat; map details from ffxidb-minimap-patches; avatar pictures from SMN-HUD by Nalfey; zone scenery from Bryenne's Tourist. By Draylo.* [Download](downloads/MiniMap.zip) · [Download part 2](downloads/MiniMap_part2.zip)
+*Navmeshes, places and drops from LandSandBoat; map details from ffxidb-minimap-patches; avatar pictures from SMN-HUD by Nalfey; zone scenery from Bryenne's Tourist; Temenos and Apollyon maps from the BG Wiki community (Remapster). By Draylo.* [Download](downloads/MiniMap.zip) · [Download part 2](downloads/MiniMap_part2.zip)
 
 ## RandomMountPlus — your mounts in a window, random mounts for everyone
 ![RandomMountPlus](previews/randommountplus/rmp_mounts.gif)

@@ -60,7 +60,7 @@
 ]]
 _addon.name = 'MiniMap'
 _addon.author = 'Draylo'
-_addon.version = '5.21.0'
+_addon.version = '5.24.0'
 _addon.commands = {'minimap', 'mmp'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
 -- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
@@ -115,6 +115,7 @@ end
 local DAT = require('mapdat')
 local THEMES = require('themes')
 local TABLE = require('maptable')
+for z, floors in pairs(require('limbus')) do TABLE[z] = floors end   -- Temenos and Apollyon: LimbusScout's maps
 local POI = require('poi')
 local MONSTERS = require('monsters')
 local SHAPES = require('shapes')
@@ -136,7 +137,7 @@ local DEFAULT = {show = true, x = -1, y = -1, size = 280, big = 0, theme = 'slat
     mobs = true, npcs = true, players = true, party = true, pets = true, places = true, names = true, line = true, scan = true,
     range = 0, dots = 100,
     i_mob = 'itself', i_aggro = 'itself', i_nm = 'itself', looks = 2, models = 100, bigmodels = 100, legend = true, moving = true, tidy = true, paths = true, nmspots = true, mine = true, abystyle = 'duo', hide = '', wear = true, wear_on = true, pulse = true, loot = true, special = true, gather = true, doors = true, shops = true, trusts = true, seen = true, banner = true, figure = true, i_npc = 'square', i_pet = 'itself', i_avatar = 'itself', i_places = 'itself', i_player = 'pointer', i_party = 'pointer',
-    z1 = 11, z2 = 11, z4 = 11, zb = 1}      -- zoom step of the small map (kept the same for the game's three map scales, so it stays as set when you zone)
+    z1 = 11, z2 = 11, z4 = 11, zb = 1, zone_zoom = false, zz = '|'}      -- zoom step of the small map (kept the same for the game's three map scales, so it stays as set when you zone)
 local set, who = {}, nil
 for k, v in pairs(DEFAULT) do set[k] = v end
 local save_at = nil
@@ -343,6 +344,7 @@ local function build()
     for _, k in ipairs({'me', 'arr', 'dot'}) do for i = 0, 35 do local p = IMG .. k .. ('_%02d.png'):format(i); ui.warm[#ui.warm + 1] = new_pic(p); VEIL.seen[p] = -9 end end
     setmetatable(ui, {__index = {slots = {}}})     -- who has which picture (not a list of pictures itself, so out of the loops over those)
     ui.banner, ui.tag = {new_pic(IMG .. 'ban_fill.png'), new_pic(), new_pic(IMG .. 'ban_rim.png')}, {new_pic(IMG .. 'tag_fill.png'), new_pic(IMG .. 'tag_rim.png')}
+    ui.zz = {new_pic(IMG .. 'dot.png'), new_pic(IMG .. 'ring.png'), new_pic(IMG .. 'zz_pin.png')}     -- the zoom-per-zone button beside the plate
     ui.sheet, ui.sicons, ui.swords = {}, {}, {}    -- the loot sheet, over everything else
     for i = 1, 3 do ui.sheet[i] = new_pic() end
     for i = 1, 40 do ui.sicons[i] = new_pic() end
@@ -376,6 +378,7 @@ local function rec_at(zone, x, y, z)
     local rs = TABLE[zone]
     if not rs then return nil end
     if #rs == 1 then return rs[1] end
+    if rs[1].where then return V.floor_at(rs, x, y) end
     if demo or LOG.off.floors or not windower.ffxi.get_map_data then return nil end
     local id, px, py = step('floors', windower.ffxi.get_map_data, x, y, z)
     if not id then return nil end
@@ -388,6 +391,22 @@ local function rec_at(zone, x, y, z)
         end
     end
     return best
+end
+
+-- MiniMap's own floors (limbus.lua): which one's ground this spot is on - the one shown first, if it's on more than one
+function V.floor_at(rs, x, y)
+    if not x or not y then return nil end
+    local function on(r)
+        local w = r.where
+        local i, j = floor((x - w[1]) / w[3]), floor((y - w[2]) / w[3])
+        local row = w[4][j + 1]
+        return i >= 0 and row ~= nil and row:sub(i + 1, i + 1) == '1'
+    end
+    if V.rec and V.rec.where and on(V.rec) then
+        for _, r in ipairs(rs) do if r == V.rec then return r end end
+    end
+    for _, r in ipairs(rs) do if on(r) then return r end end
+    return nil
 end
 
 local function set_rec(r)
@@ -411,6 +430,9 @@ local function load_places(zone)
         local s = SPECIAL(p[1])
         if s then places[#places + 1] = {kind = 'npc', look = s[1], x = p[2], y = p[3], z = p[4], name = p[1], label = p[1] .. (s[2] and '  (' .. s[2] .. ')' or ''), rec = #rs == 1 and rs[1] or nil, ask = #rs > 1 and 0 or nil} end
     end
+    local many = {}                                -- an NPC the zone has only one of: once the game shows it, the real one is where it is
+    for _, p in ipairs(places) do if p.name then many[p.name] = (many[p.name] or 0) + 1 end end
+    for _, p in ipairs(places) do if p.name and many[p.name] == 1 then p.only = true end end
 end
 -- Doors, levers, teleporters, shops, stables, delivery boxes, clamming points and ??? that take an item (marks.lua)
 V.marks, V.mark_names = {}, {}
@@ -643,7 +665,7 @@ local function layout()
     else off(ui.rim[1]) end
     local rs = TABLE[V.zone or -1] or {}
     local zn = zones[V.zone or -1]
-    geo.name = (zn and zn.en or 'No zone') .. (#rs > 1 and has and (big or not hover) and ('  %d/%d'):format(V.ri or 1, #rs) or '')
+    geo.name = (zn and zn.en or 'No zone') .. (#rs > 1 and has and (big or not hover) and (V.rec and V.rec.name and (big and '  -  ' .. V.rec.name or '  ' .. V.rec.name) or ('  %d/%d'):format(V.ri or 1, #rs)) or '')      -- (MiniMap's own floors say which)
     -- the buttons: always on the big map; on the small one only while the mouse is on it, in place of the name
     local row, total, gap = {}, 0, floor(fs * 0.6)
     for i, d in ipairs(BTN) do
@@ -682,7 +704,7 @@ local function layout()
     if big or not has then write(ui.texts.title, geo.name, bh > 0 and x + pad + bw + 18 or x + pad + 2, title_y, has and ts or fs + 1, 255, 245, 215)
     elseif not hover then centred(ui.texts.title, geo.name, mid - bw * (1 - room) / 2, title_y, ts, 255, 245, 215)
     else off(ui.texts.title) end
-    if not has then off(ui.texts.foot); off(ui.texts.help); off(ui.tag[1]); off(ui.tag[2]) end
+    if not has then off(ui.texts.foot); off(ui.texts.help); off(ui.tag[1]); off(ui.tag[2]); for _, o in ipairs(ui.zz) do off(o) end; V.zz_btn = nil end
     if has then place('move') else for i = 0, 80 do off(ui.tiles[i]) end end
 end
 
@@ -1483,7 +1505,7 @@ if true then
         local skip
         if p.kind == 'npc' then skip = not (set.special and set.npcs) else skip = not set.places end
         for _, a in ipairs((p.kind == 'npc' or p.kind == 'mog') and set.special and V.met[p.name or 'Moogle'] or {}) do       -- it's there: shown as itself
-            if abs(a.x - p.x) < 8 and abs(a.y - p.y) < 8 then skip = true end
+            if p.only or abs(a.x - p.x) < 8 and abs(a.y - p.y) < 8 then skip = true end
         end
         if p.kind == 'npc' then it = {p.look, 2}; s = floor(V.want({}) + 0.5) end
         if not skip and ((not p.rec and not p.ask) or (p.rec and p.rec == V.rec)) then
@@ -2005,7 +2027,7 @@ local function draw()
         if help then foot = foot .. '   Double click for small map'; help = nil end
         if more > 0 then foot = foot .. ('   (%d more kinds of monster further away)'):format(more) end
         write(ui.texts.foot, foot, geo.x + geo.pad + 2, fy, ff + 1, 255, 240, 200)
-        off(G[1]); off(G[2])
+        off(G[1]); off(G[2]); for _, o in ipairs(ui.zz) do off(o) end; V.zz_btn = nil
     else                                           -- a plate on the map's lower edge, bigger and in a border
         local s = foot:match('^%u%-%d+') and ff + 4 or ff + 1
         local wd = wide(ui.texts.foot, foot, s)
@@ -2017,6 +2039,15 @@ local function draw()
         tint(G[2], 255, bd[1], bd[2], bd[3]); put(G[2], cx - pw / 2, top, pw, hh)
         centred(ui.texts.foot, foot, cx, top + hh / 2 - s * 0.86, s, 255, 240, 200)
         fy = top + hh - ff * 1.5
+        local Z, r = ui.zz, floor(hh * 0.5)          -- the zoom-per-zone button, just right of the plate
+        local bx, by = cx + pw / 2 + r + 3, top + hh / 2
+        local lit = V.zz_over(mouse.x, mouse.y)
+        tint(Z[1], 255, bg[1], bg[2], bg[3]); put(Z[1], bx - r, by - r, r * 2, r * 2)
+        tint(Z[2], 255, bd[1], bd[2], bd[3]); put(Z[2], bx - r, by - r, r * 2, r * 2)
+        local ic = set.zone_zoom and (lit and {255, 232, 150} or {255, 205, 90}) or (lit and {225, 225, 225} or {150, 150, 155})
+        tint(Z[3], 255, ic[1], ic[2], ic[3]); put(Z[3], bx - r * 0.72, by - r * 0.72, r * 1.44, r * 1.44)
+        V.zz_btn = {x = bx, y = by, r = r + 1}
+        if lit then tip = set.zone_zoom and 'Zoom Per Zone: On\nClick: One Zoom Everywhere' or 'Zoom Per Zone: Off\nClick: Keep A Zoom For Each Zone' end
     end
     if help then centred(ui.texts.help, help, geo.mx + geo.ms / 2, geo.plain and fy + floor(ff * 1.7) or geo.y + geo.h + 4, ff, 255, 235, 170)
     else off(ui.texts.help) end
@@ -2253,6 +2284,7 @@ local function follow()                            -- the zone and floor you're 
     if z ~= V.zone then
         V.zone, V.manual, V.floor = z, false, nil
         around, scans, track = {}, {}, nil
+        if z and not V.peek then V.zz_enter(z) end
         set_rec(nil)
         load_places(z); V.load_marks(z)
         dirty = true
@@ -2281,6 +2313,7 @@ local sent = ''
 windower.register_event('prerender', function()
     local now = os.clock()
     if save_at and now > save_at then save_now() end
+    if V.own and who then V.own.tick(now, zone_id()) end
     if now - t_floor > 0.4 then
         t_floor = now
         if not who then load_settings(); dirty = true end
@@ -2474,9 +2507,34 @@ local function zoom_by(n, mx, my)
     if not big then V.ref = nil end                -- a zoom of your own: shapes are matched to this from now on
     set[key] = z
     if not big then set.z1, set.z2, set.z4 = z, z, z end    -- the same zoom in every zone, whatever its map scale
+    if not big and set.zone_zoom and V.zone and not V.peek then V.zz_put(V.zone, z) end      -- (and kept for this zone, when that's on)
     save(); place('move'); t_draw = 0
 end
 local function center() V.free, V.settle = nil, nil; V.manual, V.floor = false, nil; t_floor = 0; dirty = true end
+-- Zoom per zone (the magnifier beside the plate under the small map): on, each zone keeps the zoom you last set there and
+-- puts it back when you come in again; off, one zoom everywhere. Kept per character with the other settings ("|zone=step|").
+function V.zz_get(z) return tonumber((set.zz or ''):match('|' .. z .. '=(%d+)|')) end
+function V.zz_put(z, n)
+    local l = (set.zz or '|'):gsub('|' .. z .. '=%d+|', '|')
+    if l:sub(1, 1) ~= '|' then l = '|' .. l end
+    set.zz = l .. z .. '=' .. n .. '|'
+end
+function V.zz_enter(z)
+    local n = set.zone_zoom and V.zz_get(z)
+    if n then set.z1, set.z2, set.z4 = n, n, n end
+end
+function V.zz_toggle()
+    set.zone_zoom = not set.zone_zoom
+    if set.zone_zoom and V.zone and not V.peek then V.zz_put(V.zone, set.z2) end
+    save()
+    pcall(windower.play_sound, windower.addon_path .. 'sounds/' .. (set.zone_zoom and 'click.wav' or 'remove.wav'))
+    chat(set.zone_zoom and 'Zoom per zone: on - each zone keeps the zoom you set there.' or 'Zoom per zone: off - one zoom for every zone.')
+    dirty = true
+end
+function V.zz_over(x, y)
+    local b = V.zz_btn
+    return b and (x - b.x) ^ 2 + (y - b.y) ^ 2 <= b.r * b.r
+end
 local function toggle_big()
     V.close_menu(); V.free, V.settle = nil, nil
     big = not big; V.manual, V.floor = false, nil
@@ -2775,6 +2833,11 @@ local function handler(t, x, y, delta, blocked)
         end
     end
     if not blocked and V.chip_click(t, x, y) then held = t == 1; return true end
+    if not blocked and not big and V.zz_over(x, y) then            -- the zoom-per-zone button
+        if t == 1 then V.zz_toggle(); held = true end
+        if t == 0 then dirty = true end
+        if t == 1 or t == 2 or t == 4 or t == 5 then return true end
+    end
     local over = on_panel(x, y) and not blocked
     if t == 0 and over ~= hover then hover = over; dirty = true end
     if t == 2 and held then held = false; return true end
@@ -2824,6 +2887,8 @@ V.top_opts = ({
             if rb then l[#l + 1] = {x = rb.x0, y = rb.y0, w = rb.x1 - rb.x0, h = rb.y1 - rb.y0} end
         end
         for _, c in ipairs(shown and V.chip_spots or {}) do l[#l + 1] = {x = c.x - c.r, y = c.y - c.r, w = c.r * 2, h = c.r * 2} end
+        local zb = shown and V.zz_btn
+        if zb then l[#l + 1] = {x = zb.x - zb.r, y = zb.y - zb.r, w = zb.r * 2, h = zb.r * 2} end
         return #l > 0 and l or nil
     end,
     panel = function(x, y) return not big and on_panel(x, y) end,
@@ -2886,9 +2951,10 @@ end)
 local TOGGLE = {mobs = 'Monsters', npcs = 'NPCs', players = 'Other players', party = 'Party', pets = 'Pets', legend = 'List of monsters under the big map', moving = 'Moving monsters', tidy = 'Tidy crowds', mine = 'Your other characters on the map, party or not', nmspots = 'Abyssea NMs where they usually are', paths = 'Clearer paths (Abyssea - Attohwa)', wear = 'You and your party in your lockstyles', pulse = 'Red pulse on monsters attacking you', loot = 'Loot in the list under the big map', special = 'Special NPCs as themselves', banner = 'Zone banner', figure = 'Character in the zone banner', gather = 'Tools on gathering points', doors = 'Doors, levers and elevators', shops = 'Shops, guilds, stables and delivery', trusts = 'Your trusts as themselves', seen = 'NMs where they were last seen', places = 'Places (home points, exits...)', names = 'Party names', line = 'Line to your target', scan = 'Wide scan results'}
 V.TOGGLE = TOGGLE
 local api = {set = set, chat = chat, MONSTERS = MONSTERS, TABLE = TABLE, DAT = DAT, PICS = PICS, DEFAULT = DEFAULT, rec_at = rec_at, to_px = to_px, screen = screen, shape = shape, on_shape = on_shape, zone_id = zone_id, float = float, ask_game = ask_game,
-    geo = function() return geo end, demo = function() return demo end, who = function() return who end, me = me_mob, big = function() return big end, save = save}
+    geo = function() return geo end, demo = function() return demo end, who = function() return who end, me = me_mob, big = function() return big end, save = save, set_rec = set_rec}
 require('find')(V, api)
 require('route')(V, api)
+require('ownmap')(V, api)
 local extras = loadfile(windower.addon_path .. 'mine.lua')       -- (only in the author's own copy)
 if extras then extras()(V, api) end
 windower.register_event('addon command', function(cmd, a, b, ...)
