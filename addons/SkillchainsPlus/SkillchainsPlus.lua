@@ -32,7 +32,7 @@ per-character settings by Draylo.
 _addon.author  = 'Ivaar, additional features by Nsane, UI and effects by Draylo'
 _addon.command = 'sc'
 _addon.name    = 'SkillchainsPlus'
-_addon.version = '2026.12.20'
+_addon.version = '2026.12.21'
 require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
 require('retire').setup({'Skillchains'})        -- offers to rename the old Skillchains this replaces (//sc retire)
 
@@ -42,6 +42,35 @@ require('pack')
 require('actions')
 local texts  = require('texts')
 local images = require('images')   -- skillchain property icons (added)
+-- (2026.12.21) every picture remembers what it last sent to Windower and skips repeats: the box re-placed ~50
+-- pictures and re-hid ~70 every frame, even with nothing on screen. Windower's pictures swallow new fields, so each
+-- one gets a copy of its metatable that stores fields plainly (the same fix as Libra 1.92.25).
+do
+    local raw_new, mts = images.new, {}
+    local CACHED = {'pos', 'size', 'alpha', 'color', 'path'}
+    local function cached(o)
+        local mt = getmetatable(o)
+        local own = mt and mts[mt]
+        if mt and not own then own = {}; for k, v in pairs(mt) do own[k] = v end; own.__newindex = rawset; mts[mt] = own end
+        if own then setmetatable(o, own) end
+        for _, n in ipairs(CACHED) do
+            local orig = o[n]
+            local seen, ca, cb, cc = false
+            o[n] = function(self, a, b, c)
+                if a == nil then return orig(self) end
+                if seen and ca == a and cb == b and cc == c then return end
+                seen, ca, cb, cc = true, a, b, c
+                if c ~= nil then return orig(self, a, b, c) elseif b ~= nil then return orig(self, a, b) end
+                return orig(self, a)
+            end
+        end
+        local show, hide, vis = o.show, o.hide, nil
+        o.show = function(self) if vis ~= true then vis = true; show(self) end end
+        o.hide = function(self) if vis ~= false then vis = false; hide(self) end end
+        return o
+    end
+    images = setmetatable({new = function(...) return cached(raw_new(...)) end}, {__index = images})
+end
 local icon_ok, icon_extractor = pcall(require, 'icon_extractor')   -- game WS menu icons (added)
 local wsi_ok, WS_ICONS = pcall(require, 'ws_icons')   -- WS id -> menu icon id (added)
 if not wsi_ok then WS_ICONS = {} end
@@ -902,6 +931,7 @@ local function deco_draw(reson)
     rect(c[7], bx + bw - 1 - L, by + bh - 1 - t, L, t); rect(c[8], bx + bw - 1 - t, by + bh - 1 - L, t, L)
 end
 
+local bg_vis                                      -- (2026.12.21) the text background's last state, sent only on a change
 local function draw_bg()
     local want_bg = settings.display.bg.visible ~= false
     local themed = settings.theme ~= false and want_bg
@@ -909,11 +939,11 @@ local function draw_bg()
         if bg_img then bg_img:hide() end
         deco_hide()
         -- icons off: let the text draw its own background again
-        windower.text.set_bg_visibility(skill_props._name, want_bg)
+        if bg_vis ~= want_bg then bg_vis = want_bg; windower.text.set_bg_visibility(skill_props._name, want_bg) end   -- (only when it changes)
         return
     end
     -- icons on: hide the text's own background (without touching the saved setting)
-    windower.text.set_bg_visibility(skill_props._name, false)
+    if bg_vis ~= false then bg_vis = false; windower.text.set_bg_visibility(skill_props._name, false) end
     if not want_bg then if bg_img then bg_img:hide() end deco_hide() return end
     if themed then
         if bg_img then bg_img:hide() end
@@ -934,6 +964,7 @@ local function draw_bg()
     bg_img:show()
 end
 
+local exists_c = {}                                -- (2026.12.21) icon file -> it exists
 local function draw_icons()
     local reson = shown_reson
     if not (settings.icons and reson and reson.icon_props and reson.disp_info and reson.disp_info ~= ''
@@ -954,7 +985,8 @@ local function draw_icons()
         if entry and (entry.item_id or entry.generic) then
             local wpath = entry.item_id and item_icon_path(entry.item_id)
             wpath = wpath or (entry.generic and ICON_DIR .. entry.generic .. '.png')
-            if wpath and not windower.file_exists(wpath) then wpath = ICON_DIR .. 'ws_generic.png' end
+            if wpath and exists_c[wpath] == nil then exists_c[wpath] = windower.file_exists(wpath) end   -- (checked once, not every frame)
+            if wpath and not exists_c[wpath] then wpath = ICON_DIR .. 'ws_generic.png' end
             if wpath then
                 n = n + 1
                 local img = icon_pool[n]

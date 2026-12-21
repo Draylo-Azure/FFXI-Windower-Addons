@@ -43,6 +43,7 @@
 1.59.2 | Tells you in chat when a newer version is out and what changed. //isp updates off turns that off.
 
 [Libra]
+1.92.35 | Fewer short freezes in busy places: the list of nearby monsters is built once a second instead of four times, and your weapon is only looked up when it changes. Only your target plays the picture animations over heads. Old animations are cleared from memory.
 1.92.28 | Fixes an error spam with many enfeebled monsters on screen at once.
 1.92.27 | Big speed fix: Libra re-sent every bar and icon to Windower on every frame and reloaded icon pictures constantly; it now only sends what changed (about 4x faster). //libra perf shows what Libra costs each frame.
 1.92.21 | //libra lite now only turns the effects off; the HP bars over heads stay on.
@@ -72,6 +73,7 @@
 2026.12.17 | Tells you in chat when a newer version is out and what changed. //sc updates off turns that off.
 
 [SkillchainsPlus]
+2026.12.21 | Faster: the box no longer re-sends every picture to Windower each frame, even when nothing is showing.
 2026.12.20 | First version under the new name (it was Skillchains). Only your party and alliance's weapon skills and spells count, and monsters claimed by others show nothing; //sc partyonly switches that off. //sc retire renames the old Skillchains folder. Settings and profiles are copied over.
 
 [TimersPlus]

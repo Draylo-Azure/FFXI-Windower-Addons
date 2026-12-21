@@ -27,7 +27,7 @@
     The target's level and ID are shown by InfoBarPlus, next to its name.
 ]]
 _addon.name = 'Libra'
-_addon.version = '1.92.28'
+_addon.version = '1.92.35'
 _addon.author = 'Draylo'
 _addon.commands = {'libra'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
@@ -1216,13 +1216,18 @@ local MB_MSG = {[252] = true, [265] = true}
 function D.my_weapon_fx()
     local now = os.clock()
     if D.wk and now - (D.wk_t or 0) < 5 then return D.wk end
-    D.wk_t, D.wk = now, 'slash'
+    D.wk_t = now
+    -- (1.92.35) the weapon's kind is only looked up again when the main hand really changed
     local eq = windower.ffxi.get_items('equipment')
-    if eq and (eq.main or 0) > 0 then
+    if not eq then return D.wk or 'slash' end
+    local key = (eq.main_bag or 0) * 1000 + (eq.main or 0)
+    if D.wk and key == D.wk_key then return D.wk end
+    D.wk_key, D.wk = key, 'slash'
+    if (eq.main or 0) > 0 then
         local it = windower.ffxi.get_items(eq.main_bag, eq.main)
         local r = it and res.items[it.id]
         if r and r.skill then D.wk = SKILL_FX[r.skill] or 'slash' end
-    elseif eq then D.wk = 'blunt' end                   -- no weapon: fists
+    else D.wk = 'blunt' end                             -- no weapon: fists
     return D.wk
 end
 -- (1.77) the picture animation that fits a hit (Animated effects): sp_<element> or sp_<element>_big for spells by tier,
@@ -1985,13 +1990,13 @@ local function fast(o)
     for _, n in ipairs(FAST) do
         local orig = o[n]
         if orig then
-            local key = '_c_' .. n
+            -- (1.92.30) the last values are kept as they are and compared directly: building a "x,y" string on every
+            -- call made thousands of throwaway strings a frame, and cleaning those up caused stutters
+            local ca, cb, cc, seen = nil, nil, nil, false
             o[n] = function(self, a, b, c)
                 if a == nil then return orig(self) end
-                local k = c ~= nil and (tostring(a) .. ',' .. tostring(b) .. ',' .. tostring(c))
-                    or (b ~= nil and (tostring(a) .. ',' .. tostring(b)) or a)
-                if self[key] == k then return end
-                self[key] = k
+                if seen and ca == a and cb == b and cc == c then return end
+                seen, ca, cb, cc = true, a, b, c
                 local PF = LIBRA_PERF
                 if PF.on then if self._is_text then PF.texts = (PF.texts or 0) + 1 else PF.prims = (PF.prims or 0) + 1 end end
                 -- (1.92.26) pass on only what was given: texts.font takes extra names as fallback fonts, and nils there error
@@ -2004,7 +2009,11 @@ local function fast(o)
     o.show = function(self) if self._c_vis ~= true then self._c_vis = true; images._libra_vis = (images._libra_vis or 0) + 1; show(self) end end
     o.hide = function(self) if self._c_vis ~= false then if self._c_vis then images._libra_vis = (images._libra_vis or 0) - 1 end self._c_vis = false; hide(self) end end
     local dst = o.destroy
-    if dst then o.destroy = function(self, ...) if self._c_vis then images._libra_vis = (images._libra_vis or 0) - 1 end self._c_vis = false; return dst(self, ...) end end
+    if dst then o.destroy = function(self, ...)
+        if self._gone then return end; self._gone = true                         -- (1.92.31) only once
+        images._libra_alive = (images._libra_alive or 0) - 1
+        if self._c_vis then images._libra_vis = (images._libra_vis or 0) - 1 end self._c_vis = false; return dst(self, ...) end end
+    images._libra_alive = (images._libra_alive or 0) + 1                        -- (1.92.31) all Libra's pictures and texts, for //libra perf
     images._libra_n = (images._libra_n or 0) + 1; o._n = images._libra_n      -- (1.81.1) the order it was made in: newer ones are drawn on top
     return o
 end
@@ -2836,6 +2845,7 @@ local FX_DIR = windower.addon_path .. 'fx/'
 local FX_MARK = FX_DIR .. 'ready_6.txt'         -- (2: with the Blue Magic animation; 3: the enfeebles' own effects; 4: every spell's own effect and the debuffs' burst and smoke; 5: buffs too; 6: skillchains. A new pack unpacks again)
 G.fx_ok = windower.file_exists(FX_MARK)
 local AN = {}
+G.AN = AN                                               -- (1.92.33) for //libra perf (AN is local to this block)
 G.DEMO_BM = {'Head Butt', 'Sudden Lunge', 'Tenebral Crush', 'Sinker Drill', 'Bilgestorm', 'Delta Thrust', 'Glutinous Dart'}
 function G.demo_an(kind, n, el)
     if kind == 'skillchain' then return ({'light', 'darkness', 'fusion', 'fragmentation', 'distortion', 'gravitation', 'sp_fire', 'sp_ice'})[n % 8 + 1] end
@@ -2924,6 +2934,21 @@ function G.anim_preload(now)
     want['deb/land'], want['deb/puff'] = true, true          -- (1.92) debuffs landing and wearing off
     for full in pairs(want) do
         if not AN[full] then local style, key = full:match('^(%w+)/(.+)$'); anim_set(style, key, nil, now) end
+    end
+    -- (1.92.31) animations not played for 20 s are thrown away (their pictures deleted): every new spell's effect used
+    -- to load 16 pictures and keep them for good, up to 6 copies, so a long fight piled up thousands of pictures.
+    -- The first copy of each preloaded one stays, so the first hit still plays on time.
+    for full, list in pairs(AN) do
+        for i = #list, 1, -1 do
+            local an = list[i]
+            if now - (an.last or 0) > 20 and not (want[full] and i == 1) then
+                if an.owner and an.owner.anim == an then an.owner.anim = nil end
+                for _, pic in ipairs(an.pics) do pic:destroy() end
+                if an.old then for _, pic in ipairs(an.old) do pic:destroy() end end
+                table.remove(list, i)
+            end
+        end
+        if #list == 0 then AN[full] = nil end
     end
     local t = os.clock()                                 -- (1.92.20) ones nobody is playing: switched off once loaded
     for _, list in pairs(AN) do
@@ -3124,9 +3149,23 @@ end
 function G.chunk_off(holder) for _, o in ipairs(holder.cfx or {}) do o:hide() end; if holder.anim then G.anim_free(holder) end end
 -- (1.92.5) bars over heads: Blue Magic plays no move there (you see the move itself on the monster), just the plain piece falling;
 -- what it gives (Stun, Slow...) still stamps on
+-- (1.92.32) the id of your current target, looked up once a frame
+function G.target_id(now)
+    if G.tid_t ~= now then
+        G.tid_t = now
+        local t = windower.ffxi.get_mob_by_target('t')
+        G.tid = t and t.id
+    end
+    return G.tid
+end
 function G.drop_kind_over(dr, id, now)
     local f = G.drop_kind(dr, id, now)
     if dr.kind == 'blue' and f ~= 'fall' then dr.fx = 'fall'; f = 'fall' end
+    -- (1.92.32) over heads, only your target plays the picture animations; everyone else gets the drawn effect for
+    -- that kind of hit (slash, impact...), which costs next to nothing
+    if type(f) == 'string' and f:sub(1, 5) == 'anim_' and id ~= G.target_id(now) then
+        f = G.BASIC_FX[dr.kind or ''] or 'fall'; dr.fx = f
+    end
     return f
 end
 function G.drop_piece(holder, o1, o2, x1, x2, y, h, p, k, amul, dr)
@@ -3610,6 +3649,7 @@ function G.mark_anim_off(holder)
 end
 function G.marks_draw(holder, id, x, y, w, h, k, amul, now, fw)
     local list = D.marks[id]
+    local no_an = holder.is_over and id ~= G.target_id(now)    -- (1.92.32) over heads: enfeeble animations on your target only
     -- the demos: made-up moments on every bar, the target box's and the bars over heads (party members' and monsters')
     if D.demo and D.demo_bars and type(id) == 'number' then list = D.demo_marks(id, now) end
     local pool = holder.mk
@@ -3741,7 +3781,7 @@ function G.marks_draw(holder, id, x, y, w, h, k, amul, now, fw)
                 local hx = x + math.max(0, math.min(w, fw or w))
                 if (m.clip or m.an) and G.fx_ok then    -- (1.90) first the enfeeble's own effect (1.91) or its element's animation; then the stamp
                     local pa = p / 0.55
-                    if pa < 1 then G.mark_anim(holder, m, hx, y + h / 2, k, pa, amul, now); holder.mk_an_used = true end
+                    if pa < 1 then if not no_an then G.mark_anim(holder, m, hx, y + h / 2, k, pa, amul, now); holder.mk_an_used = true end end
                     p = U.clamp((p - 0.45) / 0.55, 0, 1)
                 end
                 local q = U.clamp(p / 0.3, 0, 1)
@@ -3757,11 +3797,11 @@ function G.marks_draw(holder, id, x, y, w, h, k, amul, now, fw)
                     R(cx2 - e, cy2 - e, lw, 2 * e, {255, 255, 255}, 200 * (1 - r2)); R(cx2 + e - lw, cy2 - e, lw, 2 * e, {255, 255, 255}, 200 * (1 - r2))
                 end
             elseif m.k == 'bluecast' then               -- (1.92.6) the Blue Magic move, over the middle of the caster's bar
-                G.mark_anim(holder, m, x + w / 2, y + h / 2, k, p, amul, now); holder.mk_an_used = true
+                if not no_an then G.mark_anim(holder, m, x + w / 2, y + h / 2, k, p, amul, now); holder.mk_an_used = true end
             elseif m.k == 'cure' or m.k == 'song' or m.k == 'buff' then  -- a soft glow round the bar; sparkles for a cure (blue for a buff), little notes for a song
                 if m.clip and G.fx_ok then              -- (1.92) first the spell's own effect, in the middle of the bar; then the glow
                     local pa = p / 0.55
-                    if pa < 1 then G.mark_anim(holder, m, x + w / 2, y + h / 2, k, pa, amul, now); holder.mk_an_used = true end
+                    if pa < 1 then if not no_an then G.mark_anim(holder, m, x + w / 2, y + h / 2, k, pa, amul, now); holder.mk_an_used = true end end
                     p = U.clamp((p - 0.45) / 0.55, 0, 1)
                 end
                 local gc = m.k == 'cure' and {120, 255, 150} or (m.k == 'buff' and {140, 195, 255}) or {255, 185, 225}
@@ -5649,6 +5689,12 @@ local function mob_hp_color(p)
             math.floor(MOB_HP_FULL[2] + (MOB_HP_LOW[2] - MOB_HP_FULL[2]) * t),
             math.floor(MOB_HP_FULL[3] + (MOB_HP_LOW[3] - MOB_HP_FULL[3]) * t)}
 end
+-- (1.92.35) Windower's list of everything nearby is slow to build (about 12 ms in a busy place), so it's asked for at most
+-- once a second and shared; anything that needs fresh HP asks for that one monster by id
+function O.mob_array(now)
+    if not O.marr or now - (O.marr_t or -1e9) >= 1 then O.marr_t, O.marr = now, windower.ffxi.get_mob_array() or {} end
+    return O.marr
+end
 function O.mob_list(now)
     local bars, jobs = st.over.mob_bars, st.over.jobs and st.over.jobs_all
     if not bars and not st.over.jobs then return {} end
@@ -5670,9 +5716,12 @@ function O.mob_list(now)
         elseif bars and ((now - t < 6 and not asleep(id)) or mb.hpp <= 25) then add(mb) end
     end
     -- any monster close by at 25% or below (yours or not)
-    local arr = windower.ffxi.get_mob_array() or {}
+    local arr = O.mob_array(now)
     for _, mb in pairs(arr) do
-        if bars and mb.spawn_type == 16 and (mb.hpp or 0) > 0 and mb.hpp <= 25 and (mb.distance or 1e9) < 30 * 30 then add(mb) end
+        if bars and mb.spawn_type == 16 and (mb.hpp or 0) > 0 and mb.hpp <= 40 and (mb.distance or 1e9) < 32 * 32 then
+            local f = windower.ffxi.get_mob_by_id(mb.id)                   -- (1.92.35) the list can be a second old: fresh HP
+            if f and f.spawn_type == 16 and (f.hpp or 0) > 0 and f.hpp <= 25 and (f.distance or 1e9) < 30 * 30 then add(f) end
+        end
     end
     -- close by with a debuff worth showing (asleep, bound...): its icons only
     if bars and st.over.fx_icons ~= false then
@@ -6575,7 +6624,7 @@ windower.register_event('prerender', function()
         if (st.over.mob_bars or st.over.jobs) and (not O.learn_near_t or now - O.learn_near_t > 3) then
             O.learn_near_t = now
             local n = 0
-            for _, mb in pairs(windower.ffxi.get_mob_array() or {}) do
+            for _, mb in pairs(O.mob_array(now)) do       -- (1.92.35) the shared list
                 if n >= 4 then break end
                 if mb.spawn_type == 16 and mb.status == 0 and mb.valid_target and (mb.distance or 1e9) < 25 * 25 then
                     local ks = mb.name and mb.name:lower()
@@ -6619,19 +6668,27 @@ windower.register_event('prerender', function()
             local total = 0
             for _, e in ipairs(list) do if not e[1]:find('%.') then total = total + e[2] end end      -- (events only: functions are inside them)
             local f = math.max(PF.frames, 1)
-            msg(('Perf: %d frames in %.0f s (%.0f fps). Libra used %.2f ms a frame in all. Pictures on screen: %d.'):format(
+            local lines = {}                              -- (1.92.29) also saved to data/perf_<name>.txt, for //send @all libra perf
+            local function out(t) msg(t); lines[#lines + 1] = t end
+            out(('Perf: %d frames in %.0f s (%.0f fps). Libra used %.2f ms a frame in all. Pictures on screen: %d.'):format(
                 f, PF.secs, f / PF.secs, total * 1000 / f, images._libra_vis or 0))
             for i = 1, math.min(6, #list) do
-                msg(('  %.2f ms a frame - %s, %d calls'):format(list[i][2] * 1000 / f, list[i][1], PF.c[list[i][1]] or 0))
+                out(('  %.2f ms a frame - %s, %d calls'):format(list[i][2] * 1000 / f, list[i][1], PF.c[list[i][1]] or 0))
             end
             local own = {}
             for k2, v in pairs(PF.self or {}) do own[#own + 1] = {k2, v} end
             table.sort(own, function(a, b) return a[2] > b[2] end)
-            msg(('Own time (without what they call). Changes sent to Windower: %.0f pictures, %.0f texts a frame.'):format(
+            out(('Own time (without what they call). Changes sent to Windower: %.0f pictures, %.0f texts a frame.'):format(
                 (PF.prims or 0) / f, (PF.texts or 0) / f))
             for i = 1, math.min(10, #own) do
-                msg(('  %.2f ms a frame - %s, %d calls'):format(own[i][2] * 1000 / f, own[i][1], PF.c[own[i][1]] or 0))
+                out(('  %.2f ms a frame - %s, %d calls'):format(own[i][2] * 1000 / f, own[i][1], PF.c[own[i][1]] or 0))
             end
+            local sets = 0; for _, list in pairs(G.AN or {}) do sets = sets + #list end
+            out(('Pictures Libra holds: %d (%d animations loaded).'):format(images._libra_alive or 0, sets))
+            out(('Settings: lite %s, bars over heads %s, effects %s, animation size %s.'):format(
+                st.lite and 'on' or 'off', st.show_over and 'on' or 'off', tostring(st.chunk_fx), tostring(st.anim_size)))
+            local fh = io.open(windower.addon_path .. 'data/perf_' .. tostring(me or 'unknown'):gsub('[^%w]', '') .. '.txt', 'w')
+            if fh then fh:write(os.date('%Y-%m-%d %H:%M:%S') .. '\n' .. table.concat(lines, '\n') .. '\n'); fh:close() end
         end
     end
     if #R.queue > 0 and now - last.extract > 0.05 then last.extract = now; R.extract_next() end
@@ -7306,7 +7363,10 @@ windower.register_event('addon command', function(cmd, ...)
         -- (1.92.23) every function of Libra's own parts timed too (time inside it, what it calls included)
         PF.orig, PF.self, PF.stack, PF.prims, PF.texts = {}, {}, {0}, 0, 0
         local clock = os.clock
-        for tn, tbl in pairs({G = G, O = O, D = D, W = W, S = S, R = R, M = M}) do
+        -- (1.92.34) the game lookups (windower.ffxi) and the head helper (O.eyes) too: their cost hides inside O.draw's own time
+        local parts = {G = G, O = O, D = D, W = W, S = S, R = R, M = M, ffxi = windower.ffxi}
+        if type(O.eyes) == 'table' then parts.eyes = O.eyes end
+        for tn, tbl in pairs(parts) do
             for fname, fn in pairs(tbl) do
                 if type(fn) == 'function' and type(fname) == 'string' then
                     local key = tn .. '.' .. fname
