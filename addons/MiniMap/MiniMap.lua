@@ -60,7 +60,7 @@
 ]]
 _addon.name = 'MiniMap'
 _addon.author = 'Draylo'
-_addon.version = '5.24.0'
+_addon.version = '5.25.2'
 _addon.commands = {'minimap', 'mmp'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
 -- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
@@ -345,6 +345,9 @@ local function build()
     setmetatable(ui, {__index = {slots = {}}})     -- who has which picture (not a list of pictures itself, so out of the loops over those)
     ui.banner, ui.tag = {new_pic(IMG .. 'ban_fill.png'), new_pic(), new_pic(IMG .. 'ban_rim.png')}, {new_pic(IMG .. 'tag_fill.png'), new_pic(IMG .. 'tag_rim.png')}
     ui.zz = {new_pic(IMG .. 'dot.png'), new_pic(IMG .. 'ring.png'), new_pic(IMG .. 'zz_pin.png')}     -- the zoom-per-zone button beside the plate
+    ui.fitbox, ui.fitbtn, ui.fittext = {new_pic(), new_pic(), new_pic()}, {}, {}     -- Fit This Map's box, out beside the big map (flat lists, as away() wants)
+    for i = 1, 6 do ui.fitbtn[i] = new_pic() end
+    for i = 1, 11 do ui.fittext[i] = new_text(i == 1 or i >= 9, i == 1 and 'Palatino Linotype' or nil) end
     ui.sheet, ui.sicons, ui.swords = {}, {}, {}    -- the loot sheet, over everything else
     for i = 1, 3 do ui.sheet[i] = new_pic() end
     for i = 1, 40 do ui.sicons[i] = new_pic() end
@@ -398,9 +401,19 @@ function V.floor_at(rs, x, y)
     if not x or not y then return nil end
     local function on(r)
         local w = r.where
-        local i, j = floor((x - w[1]) / w[3]), floor((y - w[2]) / w[3])
+        local b = r.base or r                       -- (a fitted floor: the spot as the picture had it before fitting)
+        local px, py = to_px(r, x, y)
+        local ox, oy = (px + b[4]) * 5 / b[3], -(py + b[5]) * 5 / b[3]
+        local i, j = floor((ox - w[1]) / w[3]), floor((oy - w[2]) / w[3])
         local row = w[4][j + 1]
         return i >= 0 and row ~= nil and row:sub(i + 1, i + 1) == '1'
+    end
+    local named                                     -- the floor the game names: where you are, unless you stand in the lobby
+    for _, r in ipairs(rs) do if V.limbus_named and r.key == V.limbus_named then named = r end end
+    if named then
+        if on(named) then return named end
+        for _, r in ipairs(rs) do if r.key and r.key:find('ENT') and on(r) then return r end end
+        return named
     end
     if V.rec and V.rec.where and on(V.rec) then
         for _, r in ipairs(rs) do if r == V.rec then return r end end
@@ -1996,6 +2009,7 @@ local function draw()
     local more = big and geo.lh > 0 and draw_legend(now, listed, pic) or 0
     V.who = nil
     tidy(now)
+    V.fit_draw(now)
     for p, S in pairs(ui.slots) do                 -- what wasn't drawn this time is free again
         for key, i in pairs(S.at) do if ui[p][i].drawn ~= now then off(ui[p][i]); S.at[key], S.by[i] = nil, nil end end
     end
@@ -2020,6 +2034,7 @@ local function draw()
     if hover then for _, b in ipairs(geo.btn) do if mouse.x >= b.x and mouse.x < b.x + b.w and mouse.y >= b.y and mouse.y < b.y + b.h then foot = TIPS[b.id] end end end
     if (V.missing or 0) > 0 and not V.later and DAT.busy() and foot:match('^%u%-%d') then foot = foot .. '   drawing map...'
     elseif over and big and V.S then foot = foot .. '   map: ' .. V.S.name end
+    if V.fitting and big then foot = 'Fitting This Map' end
     local ff, fy = max(7, geo.fs - 1), geo.my + geo.ms + (geo.plain and 8 or 2)
     local G = ui.tag
     local help = over and not V.menu_open and 'Double click for full map' or nil
@@ -2285,6 +2300,9 @@ local function follow()                            -- the zone and floor you're 
         V.zone, V.manual, V.floor = z, false, nil
         around, scans, track = {}, {}, nil
         if z and not V.peek then V.zz_enter(z) end
+        if not V.peek then V.limbus_named = nil end
+        if V.fitting then V.fit_end('cancel') end
+        if TABLE[z] and TABLE[z][1] and TABLE[z][1].where then V.fit_load() end
         set_rec(nil)
         load_places(z); V.load_marks(z)
         dirty = true
@@ -2452,7 +2470,21 @@ windower.register_event('outgoing chunk', function(id, data)
         if me then V.mounts[me.index] = data:byte(0x0D) + data:byte(0x0E) * 256 + 1; V.mount_note('called', V.mounts[me.index]) end
     end
 end)
+-- Temenos / Apollyon: the game names the floor you're on ("NW_Floor_#2", "North_Tower_F1") in its Limbus display (0x075)
+function V.limbus_key(name)
+    local n = (name or ''):lower()
+    local f = n:match('#(%d)') or n:match('_f(%d)') or n:match('(%d)$')
+    if not f then return nil end
+    for _, w in ipairs({{'nw', 'ANW'}, {'sw', 'ASW'}, {'ne', 'ANE'}, {'se', 'ASE'}}) do if n:find('^' .. w[1] .. '_') then return w[2] .. f end end
+    for _, w in ipairs({{'north', 'TN'}, {'west', 'TW'}, {'east', 'TE'}, {'cent', 'TC'}}) do if n:find('^' .. w[1]) then return w[2] .. f end end
+    return nil
+end
 windower.register_event('incoming chunk', function(id, data)
+    if id == 0x075 and #data >= 84 then
+        local nm = data:sub(65, 84):match('^[%w_#]+')
+        local k = nm and V.limbus_key(nm)
+        if k and k ~= V.limbus_named then V.limbus_named = k; t_floor = 0 end
+    end
     if id == 0x063 then pcall(V.aby_buff, data) end
     if id == 0x037 and #data >= 0x5C then                -- your own state: the mount you're on (its number + 1; 0 on a chocobo)
         local me = windower.ffxi.get_mob_by_target('me')
@@ -2684,6 +2716,13 @@ function open_menu(x, y, list, on)             -- list: which one is dropped dow
     if V.src and V.src[1] and DAT.has_walk(V.src[1]) then
         items[#items + 1] = {set.paths and 'Plain Map' or 'Clearer Paths', function() set.paths = not set.paths; DAT.walk_on = set.paths; V.zone = nil; save() end}
     end
+    if big and V.rec and V.rec.where then                -- MiniMap's own floors (Temenos, Apollyon): line the picture up by hand
+        if V.fitting then
+            items[#items + 1] = {'Done Fitting', function() V.fit_end('done') end}
+            items[#items + 1] = {'Cancel Fitting', function() V.fit_end('cancel') end}
+        else items[#items + 1] = {'Fit This Map', function() V.fit_start() end} end
+        if V.fits[(V.zone or 0) .. ' ' .. V.rec[1]] then items[#items + 1] = {'Put This Map Back', function() V.fitting = V.fitting or {rec = V.rec, zone = V.zone}; V.fit_end('reset') end} end
+    end
     if set.hide ~= '' then items[#items + 1] = {'Show Every Kind Again', function() set.hide = ''; save(); t_scan = 0; chat('Every kind is shown again.') end} end
     items[#items + 1] = {set.moving and 'Keep Monsters Still' or 'Let Monsters Move', function() set.moving = not set.moving; save() end}
     local which = big and 'bigmodels' or 'models'
@@ -2782,6 +2821,171 @@ local function on_panel(x, y)
     -- round the corners of a shaped map the mouse is the game's; the strip with the buttons counts while it's lit up
     return not geo.plain or on_shape(x, y) or (hover and y < geo.my + 4) or geo.bh > 0 and y < geo.y + geo.bh and abs(x - geo.mx - geo.ms / 2) < geo.bw / 2
 end
+-- Fit This Map's box: slides out from the big map's side while you fit, with how to do it and Done / Cancel / Put Back
+local FIT_HOW = {{'Drag', 'Move Everyone Onto Their Real Spots'}, {'Ctrl + Scroll', 'Spread Them Out Or Closer'}, {'Tip', 'Line Up Two Spots Far Apart'}}
+function V.fit_draw(now)
+    if not (ui and ui.fitbox) then return end
+    local F = {box = ui.fitbox, btn = {{ui.fitbtn[1], ui.fitbtn[2]}, {ui.fitbtn[3], ui.fitbtn[4]}, {ui.fitbtn[5], ui.fitbtn[6]}}, t = ui.fittext}
+    local fit = V.fitting
+    if not (fit and big and shown and geo) then
+        for _, o in ipairs(F.box) do off(o) end
+        for _, b in ipairs(F.btn) do off(b[1]); off(b[2]) end
+        for _, o in ipairs(F.t) do off(o) end
+        V.fit_box, V.fit_btns = nil, nil
+        return
+    end
+    fit.t0 = fit.t0 or now
+    local T = THEMES.list[set.theme] or THEMES.list.slate
+    local bd, bg = T.border or {150, 150, 150}, T.bg
+    local sw = windower.get_windower_settings()
+    local fs = max(11, geo.fs + 1)
+    local lh, pad = floor(fs * 1.55), floor(fs * 0.9)
+    local W = floor(fs * 24)
+    local H = pad * 2 + floor(fs * 2.2) + lh * 2 * #FIT_HOW + floor(fs * 3)
+    local grow = min(1, (now - fit.t0) / 0.22)            -- comes out from behind the map
+    grow = 1 - (1 - grow) ^ 3
+    local right = geo.x + geo.w + 6 + W <= sw.ui_x_res
+    local w = floor(W * grow)
+    local x = right and geo.x + geo.w + 2 or geo.x - 2 - w
+    local y = geo.y + floor(geo.h * 0.12)
+    V.fit_box = {x = x, y = y, w = w, h = H}
+    for i, q in ipairs({{x - 2, y - 2, w + 4, H + 4, 0, 0, 0}, {x - 1, y - 1, w + 2, H + 2, bd[1], bd[2], bd[3]}, {x, y, w, H, bg[1], bg[2], bg[3]}}) do
+        tint(F.box[i], i == 1 and 200 or 255, q[5], q[6], q[7]); put(F.box[i], q[1], q[2], q[3], q[4])
+    end
+    V.fit_btns = {}
+    if grow < 1 then
+        for _, o in ipairs(F.t) do off(o) end
+        for _, b in ipairs(F.btn) do off(b[1]); off(b[2]) end
+        dirty = true
+        return
+    end
+    local tx = x + pad
+    centred(F.t[1], 'Fit This Map', x + w / 2, y + pad * 0.6, fs + 3, 255, 214, 110)
+    local ly = y + pad + floor(fs * 2.2)
+    for i, h in ipairs(FIT_HOW) do
+        write(F.t[i * 2], h[1], tx, ly, fs, 255, 205, 90)
+        write(F.t[i * 2 + 1], h[2], tx + floor(fs * 0.8), ly + lh * 0.9, fs - 1, 235, 230, 220)
+        ly = ly + lh * 2
+    end
+    local names = {{'Done', 'done'}, {'Cancel', 'cancel'}}
+    if V.fits[(fit.zone or 0) .. ' ' .. fit.rec[1]] then names[3] = {'Put Back', 'reset'} end
+    local bw, bh, gap = floor((w - pad * 2 - (#names - 1) * 6) / #names), floor(fs * 1.9), 6
+    local by = y + H - pad - bh
+    for i = 1, 3 do
+        local b, nm = F.btn[i], names[i]
+        if nm then
+            local bx = tx + (i - 1) * (bw + gap)
+            local lit = mouse.x >= bx and mouse.x < bx + bw and mouse.y >= by and mouse.y < by + bh
+            tint(b[1], 255, bd[1], bd[2], bd[3]); put(b[1], bx - 1, by - 1, bw + 2, bh + 2)
+            local c = i == 1 and {70, 110, 60} or {60, 55, 50}
+            if lit then c = {c[1] + 40, c[2] + 40, c[3] + 30} end
+            tint(b[2], 255, c[1], c[2], c[3]); put(b[2], bx, by, bw, bh)
+            centred(F.t[8 + i], nm[1], bx + bw / 2, by + (bh - fs * 1.35) / 2, fs, 255, 240, 200)
+            V.fit_btns[#V.fit_btns + 1] = {x = bx, y = by, w = bw, h = bh, how = nm[2]}
+        else off(b[1]); off(b[2]); off(F.t[8 + i]) end
+    end
+end
+
+-- Fit This Map (right-click, on MiniMap's own floors): drag everyone on the map onto where they really stand, Ctrl + scroll
+-- to spread them out or bring them closer. Kept per character in data/fit_<name>.txt ("zone floor x-offset y-offset scale time" a line); every window reads
+-- them all, the newest fit of each floor wins. Read as plain numbers, never run.
+V.fits = {}
+function V.fit_load()
+    V.fits = {}
+    for _, n in ipairs(windower.get_dir and windower.get_dir(windower.addon_path .. 'data') or {}) do
+        if n:match('^fit_.+%.txt$') then
+            local f = io.open(windower.addon_path .. 'data/' .. n, 'r')
+            for l in (f and f:read('*a') or ''):gmatch('[^\n]+') do
+                local z, k, a, b, c, t = l:match('^(%d+) (%d+) (%-?[%d%.]+) (%-?[%d%.]+) ([%d%.]+) (%d+)')
+                local key = z and z .. ' ' .. k
+                if key and (not V.fits[key] or V.fits[key][4] < tonumber(t)) then V.fits[key] = {tonumber(a), tonumber(b), tonumber(c), tonumber(t)} end
+            end
+            if f then f:close() end
+        end
+    end
+    for z, rs in pairs(TABLE) do
+        for _, r in ipairs(rs) do
+            if r.where then
+                r.base = r.base or {r[1], r[2], r[3], r[4], r[5]}
+                local ft = V.fits[z .. ' ' .. r[1]]
+                if ft then r[4], r[5], r[3] = ft[1], ft[2], ft[3] else r[3], r[4], r[5] = r.base[3], r.base[4], r.base[5] end
+            end
+        end
+    end
+end
+function V.fit_save(r, z, reset)
+    local mine = {}
+    local file = windower.addon_path .. 'data/fit_' .. (who or 'x') .. '.txt'
+    local f = io.open(file, 'r')
+    for l in (f and f:read('*a') or ''):gmatch('[^\n]+') do
+        if not l:match('^' .. z .. ' ' .. r[1] .. ' ') then mine[#mine + 1] = l end
+    end
+    if f then f:close() end
+    local t = os.time()
+    if reset then mine[#mine + 1] = ('%d %d %.3f %.3f %.5f %d'):format(z, r[1], r.base[4], r.base[5], r.base[3], t)
+    else mine[#mine + 1] = ('%d %d %.3f %.3f %.5f %d'):format(z, r[1], r[4], r[5], r[3], t) end
+    f = io.open(file, 'w')
+    if f then f:write(table.concat(mine, '\n') .. '\n'); f:close() end
+    V.fit_load()
+end
+function V.fit_start()
+    if not (V.rec and V.rec.where) then return end
+    V.fitting = {rec = V.rec, zone = V.zone, was = {V.rec[3], V.rec[4], V.rec[5]}}
+    V.free, V.settle, V.manual = nil, nil, false
+    chat('Fit This Map: how-to and buttons are in the box beside the map.')
+    dirty = true
+end
+function V.fit_end(how)
+    local F = V.fitting
+    if not F then return end
+    V.fitting, V.fit_drag = nil, nil
+    local r = F.rec
+    if how == 'cancel' then r[3], r[4], r[5] = F.was[1], F.was[2], F.was[3]
+    else
+        V.fit_save(r, F.zone, how == 'reset')
+        pcall(windower.play_sound, windower.addon_path .. 'sounds/' .. (how == 'reset' and 'remove.wav' or 'click.wav'))
+        chat(how == 'reset' and 'This floor is back the way it came.' or 'Saved: this floor now sits where you put it (for all your characters).')
+    end
+    dirty = true
+end
+function V.fit_mouse(t, x, y, delta)
+    local F = V.fitting
+    if not F or not big or V.rec ~= F.rec then return false end
+    local r, k = F.rec, V.n * V.U / geo.ms              -- map units a screen pixel
+    local fb = V.fit_box
+    if fb and x >= fb.x and x < fb.x + fb.w and y >= fb.y and y < fb.y + fb.h and not V.fit_drag then     -- the box beside the map
+        if t == 1 then
+            for _, b in ipairs(V.fit_btns or {}) do
+                if x >= b.x and x < b.x + b.w and y >= b.y and y < b.y + b.h then
+                    if b.how == 'cancel' then pcall(windower.play_sound, windower.addon_path .. 'sounds/remove.wav') end
+                    if b.how == 'reset' then V.fitting = V.fitting or {rec = r, zone = V.zone} end
+                    V.fit_end(b.how)
+                end
+            end
+        end
+        if t == 0 then dirty = true end
+        return t ~= 10 or true
+    end
+    if V.fit_drag then
+        local d = V.fit_drag
+        if t == 0 then r[4], r[5] = d.r4 - (x - d.x) * k, d.r5 - (y - d.y) * k; dirty = true; return true end     -- everyone goes with the mouse
+        if t == 2 then V.fit_drag = nil; return true end
+    end
+    if not (on_panel(x, y) and on_shape(x, y)) then return false end
+    if t == 1 then V.fit_drag = {x = x, y = y, r4 = r[4], r5 = r[5]}; return true end
+    if t == 10 and ctrl then                          -- bigger or smaller, round you
+        local me = me_mob()
+        if me then
+            local px, py = to_px(r, me.x, me.y)
+            r[3] = r[3] * (delta > 0 and 1.03 or 1 / 1.03)
+            r[4], r[5] = r[3] / 5 * me.x - px, -r[3] / 5 * me.y - py
+            dirty = true
+        end
+        return true
+    end
+    return false
+end
+
 local function handler(t, x, y, delta, blocked)
     if t == 0 then mouse.x, mouse.y = x, y end
     if not (geo and shown) then return end
@@ -2825,6 +3029,7 @@ local function handler(t, x, y, delta, blocked)
             if t == 1 and on_panel(x, y) then return true end
         elseif t == 10 then close_menu() end
     end
+    if not blocked and V.fitting and V.fit_mouse(t, x, y, delta) then held = t == 1; return true end
     if not blocked and V.modal and V.modal(t, x, y, delta) then held = t == 1; return true end      -- (mine.lua's Go To zone list: on top)
     for _, rb in ipairs(blocked and {} or {V.route_button or false, unpack(V.travel_buttons or {})}) do
         if rb and x >= rb.x0 and x <= rb.x1 and y >= rb.y0 and y <= rb.y1 and (t == 1 or t == 2 or t == 4 or t == 5) then
@@ -2887,6 +3092,8 @@ V.top_opts = ({
             if rb then l[#l + 1] = {x = rb.x0, y = rb.y0, w = rb.x1 - rb.x0, h = rb.y1 - rb.y0} end
         end
         for _, c in ipairs(shown and V.chip_spots or {}) do l[#l + 1] = {x = c.x - c.r, y = c.y - c.r, w = c.r * 2, h = c.r * 2} end
+        local fb = shown and V.fit_box
+        if fb then l[#l + 1] = {x = fb.x, y = fb.y, w = fb.w, h = fb.h} end
         local zb = shown and V.zz_btn
         if zb then l[#l + 1] = {x = zb.x - zb.r, y = zb.y - zb.r, w = zb.r * 2, h = zb.r * 2} end
         return #l > 0 and l or nil

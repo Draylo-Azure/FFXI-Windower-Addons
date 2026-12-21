@@ -99,6 +99,7 @@
 2.1.0-draylo.2.1 | Sharper trust pictures, in full color from the front. Tells you in chat when a newer version is out and what changed. //xp updates off turns that off.
 
 [MiniMap]
+5.25.2 | New: Fit This Map (right-click the big map in Temenos or Apollyon): drag everyone onto their real spots, with a help box beside the map; fits are kept for all your characters. The floor you're on now follows the game's own floor name.
 5.24.0 | New: maps for Temenos and Apollyon (every floor, picked by itself) and the Mog Garden (drawn as you walk it). Zoom Per Zone: click the magnifier under the small map and each zone keeps its own zoom.
 5.21.0 | First public version: a map of your zone with monsters drawn from their own models, your party in their lockstyles, routes on the big map, loot lists and Abyssea NM spots.
 
