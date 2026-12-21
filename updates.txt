@@ -23,6 +23,7 @@
 1.17.0 | First public version.
 
 [BuffBar]
+1.10.6 | Picking Hidden or Shown for the game's own icons (Settings > Game, or the right-click list) now changes it at once; before, the window could still show the old choice.
 1.10.5 | The right-click Game Icons item is now a small list to pick Hidden or Shown from (it showed the current setting, and clicking it switched to the other one).
 1.10.4 | New border effect: Moogle Chase (Eats The Dots). The moogle and goblin run round a line of dots, with big ones in the corners; the moogle eats them and they come back once the goblin has gone by.
 1.10.3 | Settings window: //bb opens it, with a live preview. New border looks, effects (Moogle Chase: a moogle chased by a goblin) and colours. Arrange window: drag buffs into your own order, then Save. Fixes: clicks in the windows no longer reach the game; no timer flashing while Ctrl is held.

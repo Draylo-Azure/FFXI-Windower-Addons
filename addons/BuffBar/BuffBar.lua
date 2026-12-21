@@ -27,7 +27,7 @@
 ]]
 _addon.name = 'BuffBar'
 _addon.author = 'Draylo'
-_addon.version = '1.10.5'
+_addon.version = '1.10.6'
 _addon.commands = {'bb', 'buffbar'}
 
 local config = require('config')
@@ -38,6 +38,7 @@ local packets = require('packets')
 require('updatecheck')                          -- says when a newer version is out (//bb updates off: don't)
 
 local ICONS = windower.addon_path .. 'icons/buffs/'          -- (1.8.6) the buff pictures come with BuffBar (KenshiDRK's icons)
+local set_game_hidden                -- (1.10.6) defined with the HideStatus check, below
 local GI = (function() local ok, m = pcall(require, 'gameicons'); return ok and m or nil end)()   -- (1.8.9)
 local XIVP = windower.windower_path .. 'addons/XivParty/assets/buffIcons/'   -- XivParty's copy, if you have it: for any picture missing here
 -- (1.8.6) the pictures come packed in one file (icons/buffs.pack); the first load writes them out to icons/buffs/
@@ -692,6 +693,16 @@ local function hide_all()
 end
 
 local last_sig = nil
+-- (1.10.6) the Settings window and the right-click list change it here, at once: they used to send //bb gameicons,
+-- which only ran a moment later, so the window still showed the old choice
+set_game_hidden = function(v)
+    if (st.game_hidden and true or false) == v then return end
+    st.game_hidden = v; config.save(st); last_sig = nil; draw()
+    msg(st.game_hidden and 'Game icons hidden: needs the HideStatus pack in XIPivot (it comes in BuffBar\'s XIPivot folder). Resize and move freely.'
+        or 'Game icons shown: //pivot r HideStatus, zone (or restart), then //bb snap.')
+    local hs = st.game_hidden and hidestatus_state()
+    if hs and hs ~= 'ok' then msg(HIDE_HELP[hs]) end
+end
 -- (1.9.4) the macro bar: the game shows it while Ctrl or Alt is held, often right where the bar sits
 local MAC = {ctrl = false, alt = false}
 local function mac_up_why()
@@ -1159,8 +1170,7 @@ local function menu_items(kind, id)
         items[#items + 1] = {label = 'The Game\'s Own Small Status Icons', title = true}
         for _, q in ipairs({{true, 'Hidden: I Use The HideStatus Pack In XIPivot'}, {false, 'Shown: I Don\'t Hide Them'}}) do
             items[#items + 1] = {label = q[2], on = (st.game_hidden and true or false) == q[1], act = function(x, y)
-                if (st.game_hidden and true or false) ~= q[1] then windower.send_command('bb gameicons') end
-                coroutine.schedule(function() menu_open('gameicons', id, x, y) end, 0.1)
+                set_game_hidden(q[1]); menu_open('gameicons', id, x, y)
             end}
         end
         return items
@@ -1581,7 +1591,7 @@ function SET.rows_of(tab)
     elseif tab == 'game' then
         header('The Game\'s Own Icons')
         pick('Game\'s Own Icons', {{true, 'Hidden (XIPivot Pack)'}, {false, 'Shown'}}, function() return st.game_hidden and true or false end,
-            function(v) if (st.game_hidden and true or false) ~= v then windower.send_command('bb gameicons') end end,
+            function(v) set_game_hidden(v) end,
             'Hidden: you use BuffBar\'s HideStatus pack in XIPivot, so BuffBar can be any size, anywhere. Shown: BuffBar sits over the game\'s icons.')
         on_off('Cover The Game\'s Timers', 'cover_timers', 'Small dark covers over the game\'s own timer numbers. Best: turn the game\'s timers off (Config > Misc. 3 > Timer Display: Off).')
         header('Game Menus And The Macro Bar')
@@ -2668,11 +2678,7 @@ windower.register_event('addon command', function(cmd, ...)
         st.panel = not st.panel; config.save(st); draw()
         msg('Background ' .. (st.panel and 'on.' or 'off: see-through, like the game\'s.'))
     elseif cmd == 'gameicons' then
-        st.game_hidden = not st.game_hidden; config.save(st); draw()
-        msg(st.game_hidden and 'Game icons hidden: needs the HideStatus pack in XIPivot (it comes in BuffBar\'s XIPivot folder). Resize and move freely.'
-            or 'Game icons shown: //pivot r HideStatus, zone (or restart), then //bb snap.')
-        local hs = st.game_hidden and hidestatus_state()
-        if hs and hs ~= 'ok' then msg(HIDE_HELP[hs]) end
+        set_game_hidden(not st.game_hidden)
     elseif cmd == 'row' then
         local n = tonumber(args[1] or '')
         if not n then return msg('Small icons per row: ' .. (st.row or 16) .. '  (//bb row <number>)') end
