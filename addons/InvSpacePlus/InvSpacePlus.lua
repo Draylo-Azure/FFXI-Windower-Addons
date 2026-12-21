@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.64.6'   -- 1.62.0: hidden spare texts made at load, so the menu and the bag window don't flash the screen the first time they open
+_addon.version = '1.64.7'   -- 1.64.7: no red "InvSpace is not loaded" line once the old InvSpace folder is renamed. 1.62.0: hidden spare texts made at load, so the menu and the bag window don't flash the screen the first time they open
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
@@ -8496,7 +8496,8 @@ local function stock_autoloaded()
 end
 local stock_loads = nil
 local function retire_stock()
-    if stock_loads == nil then stock_loads = stock_autoloaded() end
+    -- (1.64.7) only while the old folder still has its old name: renamed (e.g. to InvSpaceOLD) it can't load
+    if stock_loads == nil then stock_loads = windower.dir_exists(windower.addon_path .. '../InvSpace') and stock_autoloaded() end
     if stock_loads then windower.send_command('lua u invspace') end
 end
 

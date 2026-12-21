@@ -60,7 +60,7 @@
 ]]
 _addon.name = 'MiniMap'
 _addon.author = 'Draylo'
-_addon.version = '5.25.2'
+_addon.version = '5.25.3'
 _addon.commands = {'minimap', 'mmp'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
 -- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
@@ -3246,7 +3246,24 @@ end)
 
 windower.register_event('zone change', function() V.close_menu(); V.hit_by, V.hot, V.dead, V.left = {}, {}, {}, {}; V.free, V.settle, V.asked = nil, nil, nil; around, scans, track = {}, {}, nil; V.live, V.found = {}, nil; V.manual, V.floor = false, nil; if not demo then V.zone = nil end; t_floor = 0 end)
 -- one map at a time: the FFXIDB plugin goes when this loads, and again a little later in case Windower was still starting it
-local function no_ffxidb() windower.send_command('unload ffxidb') end
+-- (5.25.3) is the FFXIDB plugin loaded by something (Windower's settings or init script, or AddonManager)? Unloading a
+-- plugin that isn't loaded only prints a red "not loaded" error
+local function ffxidb_loads()
+    local root = windower.windower_path or ''
+    for _, path in ipairs({root .. 'scripts/init.txt', root .. 'settings.xml', windower.addon_path .. '../AddonManager/data/settings.xml'}) do
+        local f = io.open(path, 'r')
+        if f then
+            local txt = (f:read('*a') or ''):lower()
+            f:close()
+            for at in txt:gmatch('()ffxidb') do
+                local before, after = txt:sub(at - 1, at - 1), txt:sub(at + 6, at + 6)
+                if not before:match('[%w_]') and not after:match('[%w_]') then return true end
+            end
+        end
+    end
+    return false
+end
+local function no_ffxidb() if ffxidb_loads() then windower.send_command('unload ffxidb') end end
 no_ffxidb()
 if not windower.ffxi.get_player() then coroutine.schedule(no_ffxidb, 15) end
 windower.register_event('login', function() who = nil; t_floor = 0 end)

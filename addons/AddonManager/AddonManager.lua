@@ -142,7 +142,7 @@ position and options are saved per character in data/gui.xml. Tabs and notes
 you change are saved in data/catalog.txt (shared by all characters).
 ]]
 
-_addon.version = '3.0.4'
+_addon.version = '3.0.5'
 _addon.author = 'Byrth (GUI: Draylo)'
 _addon.name = 'AddonManager'
 _addon.commands = {'adm', 'pm', 'addonmanager'}   -- not 'am': Windower's AnsweringMachine uses that
@@ -2705,7 +2705,11 @@ end)
 
 ---------------------------------------------------------------- loading (as the original)
 windower.register_event('load', function()
-    windower.send_command('lua unload plugin_manager; lua unload PluginManager')   -- never run two of these
+    -- never run two of these. (3.0.5) Only while their folders still have their old names: renamed (e.g. to ...OLD)
+    -- they can't load, and unloading one that isn't loaded only prints a red "not loaded" error
+    for _, old in ipairs({'plugin_manager', 'PluginManager'}) do
+        if windower.dir_exists(windower.addon_path .. '../' .. old) then windower.send_command('lua unload ' .. old) end
+    end
     coroutine.schedule(gui.warm, 8)                  -- notes and dates for the window, quietly in the background
     load_model()
     load_user()

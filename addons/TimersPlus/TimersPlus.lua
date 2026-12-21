@@ -23,7 +23,7 @@
       * //tmr demo shows made-up timers and names, for testing and screenshots
 ]]
 _addon.name = 'TimersPlus'
-_addon.version = '1.7.3'
+_addon.version = '1.7.4'
 _addon.author = 'Draylo'
 _addon.commands = {'timersplus', 'tmr'}
 
@@ -3976,9 +3976,26 @@ windower.register_event('prerender', function()
 end)
 
 ----------------------------------------------------------------------------- start / stop
-local function retire_plugin()
+-- (1.7.4) is the Timers plugin loaded by something (Windower's settings or init script, or AddonManager)? Unloading a
+-- plugin that isn't loaded only prints a red "not loaded" error
+local function timers_plugin_loads()
+    local root = windower.windower_path or ''
+    for _, path in ipairs({root .. 'scripts/init.txt', root .. 'settings.xml', windower.addon_path .. '../AddonManager/data/settings.xml'}) do
+        local f = io.open(path, 'r')
+        if f then
+            local txt = (f:read('*a') or ''):lower()
+            f:close()
+            for at in txt:gmatch('()timers') do
+                local before, after = txt:sub(at - 1, at - 1), txt:sub(at + 6, at + 6)
+                if not before:match('[%w_]') and not after:match('[%w_]') then return true end
+            end
+        end
+    end
+    return false
+end
+local function retire_plugin(asked)
     if not st or not st.retire_plugin then return end
-    windower.send_command('unload timers')
+    if asked or timers_plugin_loads() then windower.send_command('unload timers') end
     -- the plugin's commands come here instead, so "timers create/delete" from GearSwap keeps working
     coroutine.schedule(function() windower.send_command('alias timers lua c timersplus plugin') end, 1)
 end
@@ -4491,7 +4508,7 @@ windower.register_event('addon command', function(cmd, ...)
             or 'Demo on: made-up timers and names. //tmr demo again to stop (//tmr demo pet: only the pet\'s).')
     elseif cmd == 'plugin' then
         st.retire_plugin = args[1] == 'on'
-        if st.retire_plugin then retire_plugin(); msg('The Timers plugin is unloaded, and its commands come here.')
+        if st.retire_plugin then retire_plugin(true); msg('The Timers plugin is unloaded, and its commands come here.')
         else windower.send_command('unalias timers; load timers'); msg('The Timers plugin is back, and TimersPlus leaves it alone.') end
     elseif cmd == 'sync' then
         st.synced = os.time()

@@ -5,6 +5,7 @@
 # The version is the _addon.version in its lua file. Plain letters only, 300 at most. Then run: python3 tools/check_updates.py
 
 [AddonManager]
+3.0.5 | No red "not loaded" line on load: it only unloads plugin_manager or PluginManager while their folders still have those names.
 3.0.4 | If the old plugin_manager is still in your addons folder, it asks once: //adm retire unloads it and renames its folder to plugin_managerOLD so it cannot be loaded by mistake. //adm retire undo puts it back.
 3.0.3 | Tells you in chat when a newer version is out and what changed. //adm updates off turns that off.
 
@@ -41,6 +42,7 @@
 1.8.1 | Tells you in chat when a newer version is out and what changed. //hoxne updates off turns that off.
 
 [InvSpacePlus]
+1.64.7 | No red "InvSpace is not loaded" line once the old InvSpace folder is renamed.
 1.64.6 | A blue Sell Here button at the bottom of the bag window sells everything on your Sell List to the shop NPC you are standing by, from all your bags.
 1.64.5 | Marked items can go on the Sell List in one go. Open And Sell now sells as it goes and makes room before the inventory is full, so it no longer stops on a coffer with two things inside.
 1.64.3 | Hovering a stack shows what the whole stack sells to an NPC for, next to the price each (12 x 2 = 24g). The same total is on the right-click list.
@@ -84,6 +86,7 @@
 2026.12.20 | First version under the new name (it was Skillchains). Only your party and alliance's weapon skills and spells count, and monsters claimed by others show nothing; //sc partyonly switches that off. //sc retire renames the old Skillchains folder. Settings and profiles are copied over.
 
 [TimersPlus]
+1.7.4 | No red "not loaded" line on load: it only unloads the Timers plugin if something loads it (Windower settings, init script or AddonManager). //tmr plugin on still unloads it at once.
 1.7.3 | First public version. Buff, recast, target debuff and party buff timers set up with the mouse, a replacement for the Timers plugin. Never uses a see-through status icon file (like BuffBar's HideStatus pack) for its icons.
 
 [TreasurePool]
@@ -102,6 +105,7 @@
 2.1.0-draylo.2.1 | Sharper trust pictures, in full color from the front. Tells you in chat when a newer version is out and what changed. //xp updates off turns that off.
 
 [MiniMap]
+5.25.3 | No red "not loaded" line on load: it only unloads the FFXIDB plugin if something loads it (Windower settings, init script or AddonManager).
 5.25.2 | New: Fit This Map (right-click the big map in Temenos or Apollyon): drag everyone onto their real spots, with a help box beside the map; fits are kept for all your characters. The floor you're on now follows the game's own floor name.
 5.24.0 | New: maps for Temenos and Apollyon (every floor, picked by itself) and the Mog Garden (drawn as you walk it). Zoom Per Zone: click the magnifier under the small map and each zone keeps its own zoom.
 5.21.0 | First public version: a map of your zone with monsters drawn from their own models, your party in their lockstyles, routes on the big map, loot lists and Abyssea NM spots.
