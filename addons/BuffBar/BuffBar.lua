@@ -27,7 +27,7 @@
 ]]
 _addon.name = 'BuffBar'
 _addon.author = 'Draylo'
-_addon.version = '1.10.3'
+_addon.version = '1.10.4'
 _addon.commands = {'bb', 'buffbar'}
 
 local config = require('config')
@@ -491,9 +491,9 @@ local GB_STYLES = {{'glow', 'Soft Glow'}, {'solid', 'Solid Line'}, {'double', 'D
     {'ground', 'Ground Glow'}, {'halo', 'Halo (Wide Glow)'}, {'none', 'No Border'}}
 local GB_EFFECTS = {{'still', 'Still'}, {'pulse', 'Pulse'}, {'slow', 'Slow Breathe'}, {'shimmer', 'Shimmer'}, {'twin', 'Twin Sparks'},
     {'sparkle', 'Crystal Sparkle'}, {'flicker', 'Flicker (Firelight)'}, {'wave', 'Wave (Water)'}, {'blink', 'Warning Blink'},
-    {'elements', 'Elemental Cycle'}, {'rainbow', 'Rainbow'}, {'chase', 'Moogle Chase'}}
+    {'elements', 'Elemental Cycle'}, {'rainbow', 'Rainbow'}, {'chase', 'Moogle Chase'}, {'chasedots', 'Moogle Chase (Eats The Dots)'}}
 -- how many moving sparks each effect needs, per group
-local GB_SPARKS = {shimmer = 1, twin = 2, sparkle = 3, chase = 2}
+local GB_SPARKS = {shimmer = 1, twin = 2, sparkle = 3, chase = 2, chasedots = 2}
 -- (1.10.1) Moogle Chase: a moogle face runs round the border with a goblin face after it, both mouths going.
 -- The faces are pictures (icons/chase), kept in their own pools: one for the bar, one for the Settings preview.
 local CHASE = {bar = {}, pv = {}, dir = windower.addon_path .. 'icons/chase/'}
@@ -511,6 +511,7 @@ local function gb_pieces(x1, y1, x2, y2, lw)
         out[#out + 1] = {ax, ay + lw, lw, by - ay - 2 * lw, a}; out[#out + 1] = {bx - lw, ay + lw, lw, by - ay - 2 * lw, a}
     end
     local style = st.gb_style or 'glow'
+    if st.gb_effect == 'chasedots' then style = 'pacdots' end         -- (1.10.4) the chase brings its own dots
     if style == 'glow' then
         for r, a in ipairs({230, 110, 45}) do ring((r - 1) * lw, a) end           -- sharp inside, softer outside
     elseif style == 'solid' then ring(0, 255)
@@ -548,6 +549,13 @@ local function gb_pieces(x1, y1, x2, y2, lw)
         local step = math.max(5 * lw, 6)
         for x = x1, x2 - lw, step do out[#out + 1] = {x, y1, 2 * lw, 2 * lw, 255}; out[#out + 1] = {x, y2 - 2 * lw, 2 * lw, 2 * lw, 255} end
         for y = y1 + step, y2 - step, step do out[#out + 1] = {x1, y, 2 * lw, 2 * lw, 255}; out[#out + 1] = {x2 - 2 * lw, y, 2 * lw, 2 * lw, 255} end
+    elseif style == 'pacdots' then                               -- (1.10.4) bigger dots on the line, for the moogle to eat
+        local d = math.max(3, 2 * lw + 1)
+        local step = math.max(4 * d, 12)
+        local function dot(cx, cy, k) local s_ = math.floor(d * (k or 1)); out[#out + 1] = {math.floor(cx - s_ / 2), math.floor(cy - s_ / 2), s_, s_, 255, 'dot', cx, cy} end
+        for x = x1 + step / 2, x2 - step / 4, step do dot(x, y1); dot(x, y2) end
+        for y = y1 + step / 2, y2 - step / 4, step do dot(x1, y); dot(x2, y) end
+        dot(x1, y1, 2); dot(x2, y1, 2); dot(x2, y2, 2); dot(x1, y2, 2)          -- the big ones in the corners
     elseif style == 'ticks' then                                 -- short marks along the top and bottom, like runes
         ring(0, 90)
         local step = math.max(8 * lw, 10)
@@ -1027,9 +1035,9 @@ function draw()
             n_gb = n_gb + 1
             local b = UI.gb[n_gb]
             b:color(c[1], c[2], c[3]); b:pos(pc[1], pc[2]); b:size(math.max(1, pc[3]), math.max(1, pc[4])); b:alpha(pc[5]); vis(b)
-            UI.glow[#UI.glow + 1] = {b, pc[5], c, pc[6] == 'fill'}
+            UI.glow[#UI.glow + 1] = {b, pc[5], c, pc[6] == 'fill', pc[6], pc[7], pc[8]}
         end
-        for sp = 1, (st.gb_style or 'glow') ~= 'none' and (GB_SPARKS[st.gb_effect or 'pulse'] or 0) or 0 do   -- bright sparks
+        for sp = 1, ((st.gb_style or 'glow') ~= 'none' or st.gb_effect == 'chasedots') and (GB_SPARKS[st.gb_effect or 'pulse'] or 0) or 0 do   -- bright sparks
             if n_gb >= #UI.gb then break end
             n_gb = n_gb + 1
             UI.shim[#UI.shim + 1] = {UI.gb[n_gb], x1, y1, x2, y2, glw, c, sp}
@@ -1753,10 +1761,10 @@ function SET.pv_paint()
             local im = pv.pool[used]
             if im then
                 im:color(c[1], c[2], c[3]); im:pos(pc[1], pc[2]); im:size(math.max(1, pc[3]), math.max(1, pc[4])); im:alpha(pc[5]); im:show()
-                pv.glow[#pv.glow + 1] = {im, pc[5]}
+                pv.glow[#pv.glow + 1] = {im, pc[5], nil, nil, pc[6], pc[7], pc[8]}
             end
         end
-        for sp = 1, (st.gb_style or 'glow') ~= 'none' and (GB_SPARKS[st.gb_effect or 'pulse'] or 0) or 0 do
+        for sp = 1, ((st.gb_style or 'glow') ~= 'none' or st.gb_effect == 'chasedots') and (GB_SPARKS[st.gb_effect or 'pulse'] or 0) or 0 do
             used = used + 1
             if pv.pool[used] then pv.shim[#pv.shim + 1] = {pv.pool[used], x1, y1, x2, y2, lw, c, sp} end
         end
@@ -2397,6 +2405,8 @@ end
 local function GB_FX(glow, shim, fx, c, pool)
     glow, shim = glow or {}, shim or {}
     local faces = 0
+    local chase = fx == 'chase' or fx == 'chasedots'
+    local arcs = {}                                             -- (1.10.4) per group: where the moogle and goblin are
     if fx == 'pulse' or fx == 'slow' then
         local f = 0.35 + 0.65 * (0.5 + 0.5 * math.sin(c * (fx == 'slow' and 1.2 or 3)))
         for _, e in ipairs(glow) do e[1]:alpha(math.floor(e[2] * f)) end
@@ -2424,8 +2434,8 @@ local function GB_FX(glow, shim, fx, c, pool)
         local per = 2 * ((x2 - x1) + (y2 - y1))
         local L = math.max(6, math.floor(per / 10))
         local x, y, sw, sh_
-        if fx == 'chase' and not pool then im:hide()
-        elseif fx == 'chase' then                              -- (1.10.1) n 1: the moogle in front, n 2: the goblin after it
+        if chase and not pool then im:hide()
+        elseif chase then                              -- (1.10.1) n 1: the moogle in front, n 2: the goblin after it
             im:hide()
             local w, h = x2 - x1, y2 - y1
             local sz = math.max(16, math.min(34, math.floor(h * 0.65)))
@@ -2436,6 +2446,9 @@ local function GB_FX(glow, shim, fx, c, pool)
             elseif p < w + h then cx, cy, face = x2, y1 + (p - w), 'r'
             elseif p < 2 * w + h then cx, cy, face = x2 - (p - w - h), y2, 'l'
             else cx, cy, face = x1, y2 - (p - 2 * w - h), 'l' end
+            local key = x1 .. ',' .. y1
+            arcs[key] = arcs[key] or {x1 = x1, y1 = y1, x2 = x2, y2 = y2, per = per}
+            arcs[key][n == 1 and 'pm' or 'pg'] = p
             local open = math.floor(c * 6 + (n - 1) * 0.5) % 2 == 0
             faces = faces + 1
             local f = chase_face(pool, faces)
@@ -2459,6 +2472,25 @@ local function GB_FX(glow, shim, fx, c, pool)
         end
     end
     if pool then chase_hide(pool, faces + 1) end
+    -- (1.10.4) Eats The Dots: a dot the moogle has passed is gone until the goblin has gone by too
+    if fx == 'chasedots' then
+        for _, e in ipairs(glow) do
+            if e[5] == 'dot' then
+                local cx, cy, gone = e[6], e[7], false
+                for _, a in pairs(arcs) do
+                    if a.pm and a.pg and cx >= a.x1 - 2 and cx <= a.x2 + 2 and cy >= a.y1 - 2 and cy <= a.y2 + 2 then
+                        local w, h = a.x2 - a.x1, a.y2 - a.y1
+                        local dt, dr, db, dl = math.abs(cy - a.y1), math.abs(cx - a.x2), math.abs(cy - a.y2), math.abs(cx - a.x1)
+                        local m, pp = math.min(dt, dr, db, dl)
+                        if m == dt then pp = cx - a.x1 elseif m == dr then pp = w + (cy - a.y1)
+                        elseif m == db then pp = w + h + (a.x2 - cx) else pp = 2 * w + h + (a.y2 - cy) end
+                        if (pp - a.pg) % a.per < (a.pm - a.pg) % a.per then gone = true end
+                    end
+                end
+                e[1]:alpha(gone and 0 or e[2])
+            end
+        end
+    end
 end
 function SET.pv_tick(c) GB_FX(SET.pv.glow, SET.pv.shim, SET.pv.effect, c, CHASE.pv) end
 local pv_t = 0

@@ -30,7 +30,7 @@ BuffBar shows the time left itself, read from the same data the server sends the
 Songs, rolls and runes stay side by side with a border round each group. In Settings > Borders (or `//bb border ...`):
 
 - **Look:** Soft Glow, Solid Line, Double Line, Corners Only, Line Underneath, Game Menu Window, Crystal Corners, Brackets, Pillars (sides only), Banner (thick top), Moogle Pom Dots, Rune Ticks, Ground Glow, Halo (wide glow) or No Border.
-- **Effect:** Still, Pulse, Slow Breathe, Shimmer, Twin Sparks, Crystal Sparkle, Flicker (Firelight), Wave (Water), Warning Blink, Elemental Cycle, Rainbow or **Moogle Chase** (a moogle runs round the border with a goblin after it, mouths going).
+- **Effect:** Still, Pulse, Slow Breathe, Shimmer, Twin Sparks, Crystal Sparkle, Flicker (Firelight), Wave (Water), Warning Blink, Elemental Cycle, Rainbow, **Moogle Chase** (a moogle runs round the border with a goblin after it, mouths going) or **Moogle Chase (Eats The Dots)** (the same on a line of dots, big ones in the corners: the moogle eats them and they come back once the goblin has gone by).
 - **Colour:** Blue Aura, Gold, Purple, Green, each group its own, the bar's theme, Today's Element (follows the Vana'diel day), the eight crystals, Mythril Silver, Gil Gold, Moogle Pom Red, Chocobo Yellow, Tonberry Lantern, Abyssea Aura Teal, or any of the 31 themes' colours.
 
 ![Moogle Chase](../../previews/BuffBar_Moogle_Chase.gif)
