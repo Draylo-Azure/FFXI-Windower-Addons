@@ -9,6 +9,9 @@ Buff icons (icons\buffs)
     If XivParty is installed, BuffBar also uses its buffIcons folder for any picture missing
     here (and for the newer buffs XivParty pulls from your game files).
 
+Newer buffs the icon set doesn't have (Limbus ones, for example)
+    Pulled from your own game files (or icon pack) with icon_extractor.lua by Rubenator, into icons\game.
+
 Hiding the game's own icons (XIPivot\HideStatus)
     XIPivot by Heals - github.com/HealsCodes/XIPivot
     BuffBar only includes the see-through status icon file for it; XIPivot itself is

@@ -23,6 +23,7 @@
 1.17.0 | First public version.
 
 [BuffBar]
+1.8.9 | Newer buffs the icon set doesn't have (Limbus ones, for example) now show their real icon, pulled from your game files or icon pack instead of the gold placeholder. Songs and rolls always go first so they stay on the top row, and Aftermath goes very last.
 1.8.8 | First public version. Bigger buff and debuff icons with the time under each; show any buff or all debuffs big, Ctrl + wheel to resize. Turn off the game's own status timers (Config, Misc. 3, Timer Display: Off) and use TimersPlus with it.
 
 [EquipViewerPlus]
@@ -82,6 +83,7 @@
 1.9.1 | Tells you in chat when a newer version is out and what changed. //wyv updates off turns that off.
 
 [XivParty]
+2.1.0-draylo.7 | A buff icon pulled from your game files that comes out blank (from a see-through status icon file) is no longer kept: the normal icon shows instead.
 2.1.0-draylo.6 | New: //xp release trusts (or disband) releases all your trusts; //xp release <name> just one. The first trust you summon no longer shows the solo card's big picture for a moment. Trusts with fewer frames (Adelheid) no longer blink blank.
 2.1.0-draylo.5 | New: //xp portraits big - big framed portraits in a party. Smoother trust and moogle animations. Your own characters' jobs show right after a reload. Trusts with a longer party name (Babban Mheillea) get their own figure.
 2.1.0-draylo.4 | Much less lag: the list only redraws what changed. No more screen flash when other windows open later. A long name widens the party tab so the name, ID and HP all fit. Better at staying on top of, and behind, other addons.

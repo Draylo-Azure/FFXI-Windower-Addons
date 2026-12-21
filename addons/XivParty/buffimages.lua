@@ -28,15 +28,31 @@ local function fileSize(rel)
 	return size
 end
 
+-- (Dec 21 2026) an extracted picture with every pixel see-through (read from a see-through status icon file,
+-- e.g. BuffBar's HideStatus copy put into the game folder) is never kept or used
+local function empty(path)
+	local f = io.open(path, 'rb')
+	if not f then return true end
+	local d = f:read('*a') or ''
+	f:close()
+	if #d < 4096 then return true end
+	local px = d:sub(-4096)
+	for i = 4, #px, 4 do if px:byte(i) ~= 0 then return false end end
+	return true
+end
+
 local function extract(id)
 	if not ok_ext or not icon_extractor.buff_by_id_sync or id > MAX_GAME_ID then return false end
 	local final = windower.addon_path .. GAME_DIR .. id .. '.bmp'
-	if windower.file_exists(final) then return true end
+	if windower.file_exists(final) then
+		if not empty(final) then return true end
+		os.remove(final)
+	end
 	if not windower.dir_exists(windower.addon_path .. GAME_DIR) then windower.create_dir(windower.addon_path .. GAME_DIR) end
 	local p = windower.ffxi.get_player()
 	local tmp = final .. '.' .. (p and p.name or tostring(os.clock())):lower() .. '.tmp'
 	local ok = pcall(icon_extractor.buff_by_id_sync, id, tmp)
-	if not ok or not windower.file_exists(tmp) then os.remove(tmp) return false end
+	if not ok or not windower.file_exists(tmp) or empty(tmp) then os.remove(tmp) return false end
 	if not windower.file_exists(final) then os.rename(tmp, final) end
 	os.remove(tmp)
 	return windower.file_exists(final)

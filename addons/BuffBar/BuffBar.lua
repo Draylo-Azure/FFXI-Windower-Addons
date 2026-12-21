@@ -27,7 +27,7 @@
 ]]
 _addon.name = 'BuffBar'
 _addon.author = 'Draylo'
-_addon.version = '1.8.8'
+_addon.version = '1.8.9'
 _addon.commands = {'bb', 'buffbar'}
 
 local config = require('config')
@@ -38,6 +38,7 @@ local packets = require('packets')
 require('updatecheck')                          -- says when a newer version is out (//bb updates off: don't)
 
 local ICONS = windower.addon_path .. 'icons/buffs/'          -- (1.8.6) the buff pictures come with BuffBar (KenshiDRK's icons)
+local GI = (function() local ok, m = pcall(require, 'gameicons'); return ok and m or nil end)()   -- (1.8.9)
 local XIVP = windower.windower_path .. 'addons/XivParty/assets/buffIcons/'   -- XivParty's copy, if you have it: for any picture missing here
 -- (1.8.6) the pictures come packed in one file (icons/buffs.pack); the first load writes them out to icons/buffs/
 do
@@ -340,9 +341,18 @@ local function picture(id)
         local p = style_file(st.favor_style, id)
         if windower.file_exists(p) then return p end
     end
-    for _, p in ipairs({ICONS .. id .. '.png', XIVP .. id .. '.png', XIVP .. 'game/' .. id .. '.png'}) do
-        if windower.file_exists(p) then return p end
+    -- (1.8.9) the bundled picture, unless it's missing or the gold placeholder (newer buffs such as Limbus'):
+    -- then the real icon from your icon pack or game files (gameicons.lua), else XivParty's, else the placeholder
+    local mine = ICONS .. id .. '.png'
+    if not GI or not GI.needs_real(mine) then
+        if windower.file_exists(mine) then return mine end
     end
+    local real = GI and GI.path(id)
+    if real then return real end
+    local xp = XIVP .. id .. '.png'
+    if windower.file_exists(xp) and (not GI or not GI.needs_real(xp)) then return xp end
+    if windower.file_exists(mine) then return mine end
+    if windower.file_exists(xp) then return xp end
     return nil
 end
 
@@ -377,6 +387,7 @@ local GROUPS = {
     {key = 'rolls', label = 'Rolls', color = {235, 170, 80}, ends = ' roll'},
     {key = 'runes', label = 'Runes', color = {160, 230, 140}, words = {'ignis', 'gelus', 'flabra', 'tellus', 'sulpor', 'unda', 'lux', 'tenebrae'}},
 }
+local AFTERMATH = {[270] = true, [271] = true, [272] = true, [273] = true}     -- (1.8.9) always the very last small icon
 local GROUP_BY = {}
 for _, g in ipairs(GROUPS) do
     GROUP_BY[g.key] = g
@@ -644,6 +655,20 @@ function draw()
                 else done[i] = true; units[#units + 1] = {{b = b, big = false}} end
             end
         end
+        -- (1.8.9) songs and rolls go first, so they stay on the top row, and Aftermath goes very last; the rest
+        -- keep the game's order
+        do
+            local first, rest, last = {}, {}, {}
+            for _, u in ipairs(units) do
+                local g, id = u[1].g, u[1].b.id
+                if g and (g.key == 'songs' or g.key == 'rolls') then first[#first + 1] = u
+                elseif AFTERMATH[id] then u.last = true; last[#last + 1] = u
+                else rest[#rest + 1] = u end
+            end
+            for _, u in ipairs(rest) do first[#first + 1] = u end
+            for _, u in ipairs(last) do first[#first + 1] = u end
+            units = first
+        end
         -- rows: a group is never split between two rows. When it won't fit in what's left of a row, the buffs after
         -- it that do fit move up to fill that row, and the group starts the next one (only a group longer than a
         -- whole row is split).
@@ -661,7 +686,7 @@ function draw()
             else
                 local i = 2
                 while rem > 0 and i <= #units do
-                    if #units[i] <= rem then put(table.remove(units, i)) else i = i + 1 end
+                    if #units[i] <= rem and not units[i].last then put(table.remove(units, i)) else i = i + 1 end
                 end
                 u[1].newrow = true; rem = per_row
             end
