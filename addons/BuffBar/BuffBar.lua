@@ -27,7 +27,7 @@
 ]]
 _addon.name = 'BuffBar'
 _addon.author = 'Draylo'
-_addon.version = '1.11.0'
+_addon.version = '1.11.1'
 _addon.commands = {'bb', 'buffbar'}
 
 local config = require('config')
@@ -2308,7 +2308,7 @@ local function mouse_inner(t, x, y, delta, blocked)
     if blocked then return end
     -- while one of the game's own menus is open (the buff menu, its "cancel this?" question...), clicks on the
     -- bar are the game's: the bar sits over the game's icons, and taking them would start a drag instead
-    if not drag and CUR.last_name and CUR.last_name ~= '' and (t == 1 or t == 2 or t == 4 or t == 5) then return end
+    if not drag and CUR.in_buff and (t == 1 or t == 2 or t == 4 or t == 5) then return end
     if t == 1 and on_bar(x, y) then
         drag = {dx = x - st.pos.x, dy = y - st.pos.y}
         return true
@@ -2860,6 +2860,12 @@ windower.register_event('prerender', function()
         local ok, name = pcall(MENU_DLL.name)
         name = ok and name or ''
         if CUR.debug and name ~= CUR.last_name then msg('menu: "' .. name .. '"') end
+        -- (1.11.1) the game also reports some fighting windows as open menus, so "a menu is open" took every click on
+        -- the bar away in a fight (no right-click menu). Clicks are left to the game only from the moment its buff
+        -- menu opens until you're back to what was open before it (nothing, or that fighting window): the buff
+        -- menu itself and the question it asks (cancel this?) in between
+        if name == 'buff' and not CUR.in_buff then CUR.in_buff, CUR.before_buff = true, CUR.last_name or '' end
+        if CUR.in_buff and name ~= 'buff' and (name == '' or name == CUR.before_buff) then CUR.in_buff = false end
         CUR.last_name = name
         local open = name == 'buff'
         -- the item and equipment menus: the bar goes small (or away) while one is open, as the game's own icons are

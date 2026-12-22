@@ -24,6 +24,7 @@
 1.17.0 | First public version.
 
 [BuffBar]
+1.11.1 | Right-clicking your buffs works in a fight again: the game reports some fighting windows as open menus, and BuffBar left every click to the game then. Now only while the game's buff menu is open.
 1.11.0 | Icons From (Settings > Look, or //bb icons): BuffBar's own icons, your XIPivot icon pack (see-through packs like HideStatus skipped), or your own folder, data\icons, which updates never touch.
 1.10.6 | Picking Hidden or Shown for the game's own icons (Settings > Game, or the right-click list) now changes it at once; before, the window could still show the old choice.
 1.10.5 | The right-click Game Icons item is now a small list to pick Hidden or Shown from (it showed the current setting, and clicking it switched to the other one).
