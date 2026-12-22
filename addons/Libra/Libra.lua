@@ -27,7 +27,7 @@
     The target's level and ID are shown by InfoBarPlus, next to its name.
 ]]
 _addon.name = 'Libra'
-_addon.version = '1.92.53'
+_addon.version = '1.92.54'
 _addon.author = 'Draylo'
 _addon.commands = {'libra'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
@@ -470,6 +470,75 @@ function R.pick()
     R.dir = ICON_DIR .. R.sub
     R.set_path = false
 end
+-- (1.92.54) XivParty's icons are the ones XivParty itself shows: its Icons From choice (//xp icons own: its
+-- data/icons folder; pack: the pictures it took from your icon pack), and its layout's own icon folder, read from
+-- this character's XivParty settings. Before, Libra always took XivParty's stock pictures, so custom icons never showed.
+-- (Read as plain text, with patterns: nothing in those files is run.)
+R.XV = {t = -100, dirs = nil, sig = '', have = {}, DIR = PATH .. '../XivParty/'}
+function R.XV.read(path)
+    local f = io.open(path, 'r')
+    if not f then return nil end
+    local x = f:read('*a'); f:close()
+    return x
+end
+function R.XV.refresh()
+    local XV, XIV_DIR, xv_read = R.XV, R.XV.DIR, R.XV.read
+    local now = os.clock()
+    if XV.dirs and now - XV.t < 10 then return end
+    XV.t = now
+    local p = windower.ffxi.get_player()
+    local name = p and p.name and p.name:lower()
+    local x = (name and xv_read(XIV_DIR .. 'data/settings_' .. name .. '.xml')) or xv_read(XIV_DIR .. 'data/settings.xml') or ''
+    local src = (x:match('<buffIconSource>%s*(.-)%s*</buffIconSource>') or 'xivparty'):lower()
+    local lay = x:match('<layout>%s*(.-)%s*</layout>') or ''
+    local pack = 'assets/buffIcons/'
+    if lay:match('^[%w _%-%.]+$') and not lay:find('..', 1, true) then
+        local lx = xv_read(XIV_DIR .. 'layouts/' .. lay .. '.xml') or ''
+        local b = lx:match('<buffIcons>(.-)</buffIcons>') or ''
+        local pth = b:match('<path>%s*(.-)%s*</path>')
+        if pth and pth:match('^[%w _%-%./\\]+$') and not pth:find('..', 1, true) and not pth:find(':', 1, true) then
+            pack = pth:gsub('\\', '/')
+            if not pack:find('/$') then pack = pack .. '/' end
+        end
+    end
+    local dirs = {}
+    if src == 'own' then
+        dirs[#dirs + 1] = {XIV_DIR .. 'data/icons/', '.png'}; dirs[#dirs + 1] = {XIV_DIR .. 'data/icons/', '.bmp'}
+    elseif src == 'pack' then
+        local xs = xv_read(PATH .. '../XIPivot/data/settings.xml') or ''
+        for each in (xs:match('<overlays>(.-)</overlays>') or ''):gmatch('[^,]+') do
+            local n = each:match('^%s*(.-)%s*$')
+            if n ~= '' and n:match('^[%w _%-%.]+$') then dirs[#dirs + 1] = {XIV_DIR .. 'assets/buffIcons/xip_' .. (n:gsub('[^%w]', '_')) .. '/', '.bmp'} end
+        end
+        dirs[#dirs + 1] = {XIV_DIR .. 'assets/buffIcons/game/', '.bmp'}
+    end
+    dirs[#dirs + 1] = {XIV_DIR .. pack, '.png'}
+    if pack ~= 'assets/buffIcons/' then dirs[#dirs + 1] = {XIV_ICONS, '.png'} end
+    local sig = {}
+    for _, d in ipairs(dirs) do sig[#sig + 1] = d[1] .. d[2] end
+    sig = table.concat(sig, '|')
+    XV.dirs = dirs
+    if sig ~= XV.sig then                       -- XivParty's choice changed: look every picture up again
+        XV.sig, XV.have = sig, {}
+        R.have_x, R.have = {}, {}
+        if XV.on_change then XV.on_change() end
+    end
+end
+-- the picture XivParty shows for this buff, or nil
+function R.XV.path(id)
+    local XV = R.XV
+    XV.refresh()
+    local h = XV.have[id]
+    if h == nil then
+        h = false
+        for _, d in ipairs(XV.dirs) do
+            local f = d[1] .. id .. d[2]
+            if windower.file_exists(f) then h = f; break end
+        end
+        XV.have[id] = h
+    end
+    return h or nil
+end
 -- debuffs: XivParty's icon first (as TimersPlus does): the XIPivot pack has see-through or blank icons
 -- for many debuffs; XivParty's are solid and clear
 R.have_x = {}
@@ -507,19 +576,14 @@ function R.icon(id, debuff)
     end
     -- (1.92.13) buffs too, unless the icon set is picked by hand: the pack's Stoneskin (and others) are partly see-through
     if debuff or FAVOR[id] or not st or (st.icon_set or 'auto') == 'auto' then
-        local h = R.have_x[id]
-        if h == nil then
-            local xiv = XIV_ICONS .. id .. '.png'
-            h = windower.file_exists(xiv) and xiv or false
-            R.have_x[id] = h
-        end
+        local h = R.XV.path(id)                -- (1.92.54) what XivParty itself shows
         if h then return h end
     end
     if R.have[id] then return R.have[id] end
     if not R.mode then R.pick() end
     if R.mode == 'xivparty' then
-        local p = XIV_ICONS .. id .. '.png'
-        if windower.file_exists(p) then R.have[id] = p; return p end
+        local p = R.XV.path(id)                -- (1.92.54) XivParty's own choice, your custom icons too
+        if p then R.have[id] = p; return p end
     end
     local now = os.clock()
     if R.miss[id] and now - R.miss[id] < 3 then return nil end
@@ -2130,6 +2194,7 @@ local function each(u, f)
     for _, p in ipairs(u.gpic or {}) do f(p) end         -- (1.92) debuffs wearing off
 end
 local G = {}
+R.XV.on_change = function() G.dirty = true end     -- (1.92.54) XivParty's icon choice changed: redraw
 function G.build()
     for _, k in ipairs(ORDER) do
         local b = BOX[k]
@@ -2297,7 +2362,7 @@ function G.menu_icon(r)
         for _, m in ipairs(G.MENU_ICONS) do if n:find(m[1]) then f = m[2]; break end end
     end
     local xn = f and f:match('^xiv:(%d+)$')       -- XivParty's debuff icon instead (Poison)
-    local path = f and (xn and (XIV_ICONS .. xn .. '.png') or (IMG .. 'menu/' .. f .. '.png'))
+    local path = f and (xn and (R.XV.path(tonumber(xn)) or (XIV_ICONS .. xn .. '.png')) or (IMG .. 'menu/' .. f .. '.png'))
     if path and windower.file_exists(path) then return path end
 end
 function G.pact_spell_icon(name)
@@ -6202,7 +6267,7 @@ end
 ----------------------------------------------------------------------------- the settings window (//libra setup)
 -- Drawn by view.lua (SynergyPlus's window, as in TimersPlus): Windower texts only, so it sits above other addons' words.
 W = require('view')
-W.WIDTH, W.HEIGHT, W.MINI = 640, 510, 200
+W.WIDTH, W.HEIGHT, W.MINI = 640, 570, 200      -- (1.92.54) 60 taller: Over Heads' Monsters part was under the buttons
 W.roomy = true          -- (1.92.9) the help at the bottom wraps onto a second line instead of being cut off (the window is 14 taller for it)
 W.tab, W.top = 'target', 0
 W.TITLE = 31                                        -- the title bar's height: ontop.lua always leaves that to this window
@@ -6383,7 +6448,7 @@ do
         part(p, L2, y, WD, 'All Of It', {
             {'d', 'Buff Icons', {{'auto', 'Solid (Best)', 'XivParty\'s solid icons first, the icon pack for the rest'},
                 {'xipivot', 'Icon Pack', 'The XIPivot icon pack (some icons, like Stoneskin, are partly see-through)'},
-                {'xivparty', 'XivParty', 'XivParty\'s icons only'}, {'game', 'From The Game', 'Taken from the game\'s own files'}},
+                {'xivparty', 'XivParty', 'The icons XivParty shows (its Icons From choice: your own icons too)'}, {'game', 'From The Game', 'Taken from the game\'s own files'}},
                 st.icon_set or 'auto', function(v) st.icon_set = v; R.have_x = {}; R.pick(); G.dirty = true end,
                 'Where the buff and debuff icons come from (here and over heads)'},       -- (1.92.13)
             {'s', st, 'locked', 'Locked: No Dragging', 'Unless this window is open'},
@@ -6458,7 +6523,7 @@ do
         W.pv_rows = {}
         for i = 1, #left do W.pv_rows['Match The Attack: Weapons And More' .. i] = G.HIT_KINDS[i][1] end
         for i = 1, #right do W.pv_rows['Match The Attack: Magic' .. i] = G.HIT_KINDS[7 + i][1] end
-        local ph = 434 - y2
+        local ph = W.HEIGHT - 76 - y2
         card(p, L2, y2 - 6, WD, ph, nil)
         p.hole(L2 + 6, y2, WD - 12, ph - 12)            -- (1.81: always; a list over it is covered by G.preview, not by remaking the window)
         W.pv_card = V.mix(p.bg, p.bcol, 0.05)
@@ -6489,9 +6554,9 @@ do
         part(p, L1, Y0, WD, 'Moments On The Bars', rows)
         W.pv_rows = {}
         for i, kk in ipairs({'noeffect', 'resist', 'miss', 'guard', 'shield', 'kill', 'stamp', 'cure', 'song', 'buff'}) do W.pv_rows['Moments On The Bars' .. i] = kk end
-        card(p, L2, Y0, WD, 434 - Y0, 'Preview')
-        p.hole(L2 + 6, Y0 + 30, WD - 12, 434 - Y0 - 42)
-        W.pv = {x = L2 + 6, y = Y0 + 30, w = WD - 12, h = 434 - Y0 - 42}
+        card(p, L2, Y0, WD, W.HEIGHT - 76 - Y0, 'Preview')
+        p.hole(L2 + 6, Y0 + 30, WD - 12, W.HEIGHT - 76 - Y0 - 42)
+        W.pv = {x = L2 + 6, y = Y0 + 30, w = WD - 12, h = W.HEIGHT - 76 - Y0 - 42}
     end
     local function aggro_page(p)
         local a = st.aggro
@@ -6556,7 +6621,7 @@ do
         end
         if W.tab ~= 'effects' and W.tab ~= 'moments' then W.pv = nil end
         ;(({target = target_page, bars = bars_page, heads = head_page, effects = effects_page, moments = moments_page, aggro = aggro_page, font = G.font_page})[W.tab] or target_page)(p)
-        local y = 444
+        local y = W.HEIGHT - 66                  -- (1.92.54) the buttons sit at the bottom, whatever the height
         p.button(12, y, 130, 24, 'demo', D.demo and 'Demo: on' or 'Demo', function() windower.send_command('libra demo') end, D.demo, nil, 'Made-up targets and names, to try things out or for pictures')
         p.button(148, y, 290, 24, 'sync', 'Copy To My Other Characters', function() windower.send_command('libra sync') end, false, nil, 'Everything here. What each one has learned stays its own')
         local again = sure and os.clock() - sure < 4

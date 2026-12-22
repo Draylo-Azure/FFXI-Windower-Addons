@@ -55,6 +55,7 @@
 1.59.2 | Tells you in chat when a newer version is out and what changed. //isp updates off turns that off.
 
 [Libra]
+1.92.54 | Buff Icons set to XivParty now shows the same pictures XivParty does, your own icons too (its Icons From choice or a layout's icon folder). The settings window is taller, so nothing on the Over Heads page sits under the buttons.
 1.92.53 | New Font tab in //libra setup: 18 fonts as tiles, each name in its own font, a centred sample that follows the one you point at. Game-Style (Trebuchet) is the closest to the game's own text. Any other installed font: //libra font <name>.
 1.92.47 | Smoother casting: starting a cast no longer drops your FPS (the action bar's text kept its size, and settings are no longer saved mid-fight). Sudden Lunge shows its Stun. Heavy Strike, Grand Slam and Smite of Rage no longer show an effect they don't give.
 1.92.45 | A killing blow that one-shots the monster (Thrashing Assault, say) now plays its whole animation: the bar stays up, defeated, until it ends. Before, the move's clip froze on its first picture.
