@@ -27,7 +27,7 @@
 ]]
 _addon.name = 'BuffBar'
 _addon.author = 'Draylo'
-_addon.version = '1.11.1'
+_addon.version = '1.11.2'
 _addon.commands = {'bb', 'buffbar'}
 
 local config = require('config')
@@ -123,6 +123,7 @@ local defaults = {
     order_top = true,               -- rolls and songs placed after Refresh still always fit on the top row
     pins = '',
     order_mode = 'rules',           -- (1.9.6) rules (the settings above) | custom (your own order, set in the Arrange window)
+    no_cancel = '',                 -- (1.11.2) buffs the server refused to cancel, learned: ids separated by ;
     custom_order = '',              -- (1.9.6) buff ids in your own order, comma-separated
     arr_start = 'game',             -- (1.10.1) the Arrange window starts from: game (the game's own order) | rules (the bar's rules)
     arr_divider = false,            -- (1.10.1) Arrange window: "On You Now" and "Others You've Had" headings
@@ -195,6 +196,25 @@ end
 local ends = {}                      -- {id, end_c (os.clock) or nil}, in the game's order
 local ends_t = nil                   -- when that list last came
 local cancelled = {}                 -- buff id -> when you asked to cancel it (kept off the bar for a few seconds)
+-- (1.11.2) Buffs that can't be cancelled (songs, rolls, Aftermath, Signet, Food, Colure Active...). The game's own
+-- status file says so for each one: in its entry's header, byte 2 is 1 for "can cancel" and 0 for "can't" (a few
+-- entries hold another value: those, and anything the file doesn't cover, are learned from the server instead: a
+-- buff still there a few seconds after you cancelled it is remembered in no_cancel)
+local CANT = {}
+do
+    local f = io.open(windower.ffxi_path .. '/ROM/119/57.DAT', 'rb')
+    if f then
+        for i = 0, 0x3FF do
+            if not f:seek('set', i * 0x1800 + 2) then break end
+            local b = f:read(2)
+            if not b or #b < 2 then break end
+            if b:byte(1) == 0 and b:byte(2) == 0 then CANT[i] = true end
+        end
+        f:close()
+    end
+end
+local LEARNED = {}
+local function cant_cancel(id) return CANT[id] or LEARNED[id] or false end
 local function u16(d, o) local a, b = d:byte(o + 1, o + 2); return (a or 0) + (b or 0) * 256 end
 local function u32(d, o) local a, b, c, e = d:byte(o + 1, o + 4); return (a or 0) + (b or 0) * 256 + (c or 0) * 65536 + (e or 0) * 16777216 end
 local REFRESH = {}                   -- buff id -> recent times its timer was topped up
@@ -309,7 +329,21 @@ local function current()             -- {{id, left}} in the game's order
     -- straight from the game's own buff list (packet 0x063), the moment it arrives: the same list, in the same
     -- order and at the same time as the game draws its icons. (Your character's buff list catches up a little later.)
     local now = os.clock()
-    for b, t in pairs(cancelled) do if now - t > 4 then cancelled[b] = nil end end
+    for b, t in pairs(cancelled) do
+        if now - t > 4 then
+            cancelled[b] = nil
+            -- (1.11.2) still there: the server wouldn't cancel it. Remembered, so it isn't offered or hidden again
+            local still = false
+            for _, e in ipairs(ends) do if e.id == b then still = true end end
+            local p = not still and windower.ffxi.get_player()
+            if p then for _, x in ipairs(p.buffs or {}) do if x == b then still = true end end end
+            if still and not LEARNED[b] and st then
+                LEARNED[b] = true
+                st.no_cancel = tostring(st.no_cancel or '') .. b .. ';'
+                config.save(st)
+            end
+        end
+    end
     if ends_t and now - ends_t < 30 then
         local out = {}
         for _, e in ipairs(ends) do
@@ -651,6 +685,8 @@ local function preload()
     SEEN = {}
     if type(st.seen) ~= 'string' then st.seen = '' end
     for s_ in st.seen:gmatch('%d+') do local id = tonumber(s_); SEEN[id] = true; icon(id) end
+    LEARNED = {}
+    for s_ in tostring(st.no_cancel or ''):gmatch('%d+') do LEARNED[tonumber(s_)] = true end   -- (1.11.2)
 end
 local seen_dirty = false
 local function saw(id)
@@ -1311,10 +1347,14 @@ local function menu_items(kind, id)
     end
     if id then
         items[#items + 1] = {label = buff_name(id), title = true}
-        items[#items + 1] = {label = 'Cancel This Buff', act = function()
-            packets.inject(packets.new('outgoing', 0x0F1, {['Buff'] = id}))
-            if st.game_hidden then cancelled[id] = os.clock(); draw() end      -- gone from the bar at once (see below)
-        end}
+        if cant_cancel(id) then                                     -- (1.11.2)
+            items[#items + 1] = {label = 'Can\'t Be Cancelled', title = true}
+        else
+            items[#items + 1] = {label = 'Cancel This Buff', act = function()
+                packets.inject(packets.new('outgoing', 0x0F1, {['Buff'] = id}))
+                if st.game_hidden then cancelled[id] = os.clock(); draw() end      -- gone from the bar at once (see below)
+            end}
+        end
         if BIG[id] then items[#items + 1] = {label = 'Show Small', act = function() BIG[id] = nil; write_big(); draw() end}
         else items[#items + 1] = {label = 'Show Big', act = function() BIG[id] = true; write_big(); draw() end} end
         local pin = pins_now()[id]
@@ -2965,7 +3005,7 @@ end)
 windower.register_event('outgoing chunk', function(id, data)
     if id ~= 0x0F1 or not st or not st.game_hidden or not data or #data < 6 then return end
     local b = data:byte(5) + data:byte(6) * 256
-    if b > 0 and b ~= 0xFFFF then cancelled[b] = os.clock(); if draw then draw() end end
+    if b > 0 and b ~= 0xFFFF and not cant_cancel(b) then cancelled[b] = os.clock(); if draw then draw() end end
 end)
 
 ---------------------------------------------------------------- moving Favors
