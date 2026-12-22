@@ -63,6 +63,7 @@
 1.92.17 | First public version. Your target big and clear with FocusTarget's look: what it is doing, its debuffs with timers, hit effects that match the attack, an aggro list, Dynamis jobs and optional HP bars over heads.
 
 [LimbusScout]
+1.27.0 | Right-click the bar: Across or Down layout, full or short names (each layout keeps its own size). A Code icon with a tick shows who already got this week's Code. Facing pod and Omega. Optional auto-touch of the ??? (off by default).
 1.23.1 | Tells you in chat when a newer version is out and what changed. //ls updates off turns that off.
 
 [LimbusTarget]

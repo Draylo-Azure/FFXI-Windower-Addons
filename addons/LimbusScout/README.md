@@ -6,12 +6,16 @@ Load it on every character you bring in. Each window reports its own cards, Code
 
 ## The data card bar
 
-A compact two-line bar shows up in Temenos and Apollyon.
+A compact bar shows up in Temenos and Apollyon. **Right-click it** to lay it out **Across** (two lines) or **Down** (a column: monster, zone, one row per tower or sector, one row per character, Units, the chest and the other monster), and to show **Full Names** or **Short Names**. Each layout keeps its own size, so you can make the Down bar smaller than the Across one.
+
+![The Down layout](../../previews/limbusscout_down_codes.png)
+
+- **This week's Code:** a Temenos or Apollyon Code icon with a green tick sits in front of each character who already got this week's Code from the ??? in that zone; no icon means they still need it. In the full grid the Code icon sits before each character's matter: bright with a tick once they have it, faint until then. Point at a character to read it too.
 
 - **Top line:** how many more times you may collect data this week (like 3/5, from the Operator's "You may collect data 3 more times" after a chest; 5/5 again after the weekly reset), the zone, how many cards everyone has (like 5/15), and one small square per card, grouped by tower or sector (N W E C in Temenos, NW SW NE SE in Apollyon). Solid green means everyone has it, yellow means most, dim yellow means some, and grey means nobody yet. The tower or sector you're in has a gold frame, and the floor you're on has a red line under its square with its number above it.
 - **The part you're in** (the tower or sector) gets a gold frame around its letter and squares, and it moves as you go from tower to tower. In the full grid its name turns gold.
 - **Point at a square** to see who's missing it ("West F2: missing Cairn, Faro"), or at a character for their full name, cards held, data bar and the cards they still need.
-- **Bottom line:** your Units on the left (Temenos or Apollyon Units), then each character's short name, how many cards they hold, their data bar for the floor they're on and how much of the zone's matter they have (Alabaster in Temenos, Murky in Apollyon, counted across all their bags), and your own matter on the right. The data bar is read from the game's own bar (about an eighth per kill; it empties again when the card drops).
+- **Bottom line:** your Units on the left (Temenos or Apollyon Units), then each character's name, how many cards they hold, their data bar for the floor they're on and how much of the zone's matter they have (Alabaster in Temenos, Murky in Apollyon, counted across all their bags), and your own matter on the right. The data bar is read from the game's own bar (about an eighth per kill; it empties again when the card drops).
 - **Double-click** the bar, or click [+] / [-], to switch to the full grid and back. The full grid has the card icons, a row per character with their matter, your Units and matter under the title, bigger monsters, the coffer when there's a chest to open, and a zoomed-in map of your floor down the left side (`//ls minimap` turns it off). It opens centred where the compact bar was.
 - The bar stays up through menus, so you can still see it while picking a floor at a teleport.
 - **Chest time:** once every character has every card, or while you hold an unused Temenos / Apollyon Code, the bar pulses gold and the Temenos Coffer appears next to the Central squares, rumbling, with "All cards", "Code" or "Code + cards" above it. When you open the real chest its lid swings open ("Opened!") (`//ls demo full` / `demo code` / `demo open` show it).
@@ -20,6 +24,8 @@ A compact two-line bar shows up in Temenos and Apollyon.
 Card counts: Temenos North, West and East F1-4, Central F1-3; Apollyon NW 1-5, SW 1-4, NE 1-5, SE 1-4. `//ls floors <part> <n>` changes them.
 
 ![The full grid](../../previews/limbusscout_fullgrid2.gif)
+
+![The full grid with the Code ticks](../../previews/limbusscout_fullgrid_codes.png)
 
 ## The floor map (`//ls map`)
 
@@ -70,6 +76,7 @@ When a ??? loads near you, a card shows the distance and direction. Its border a
 - Once everyone has it, the card doesn't show at all: you just get one chat line saying the ??? is nearby and everyone already has this week's Code.
 - Within 20 yalms and not fighting, it puts your cursor on the ??? once (not for a character who already has this week's Code).
 - `//ls go` runs you to it in a straight line and stops when you arrive or get stuck.
+- **Auto-touch** (off by default, `//ls touch` turns it on): when a character who still needs this week's Code stands close to the ???, it touches it for them, walking the last few yalms first (`//ls touch walk <yalms>`, default 10; 0 only touches when already in reach). Only when that character is free: not fighting, not in a menu or event, and standing still. Your windows take turns, never two at once, with 3 tries per ???. W A S D, the arrows or the number pad stop it.
 
 It only sees a ??? once the game has loaded it near you. It doesn't scan the zone or ask the server for anything.
 
@@ -97,7 +104,10 @@ It only sees a ??? once the game has loaded it near you. It doesn't scan the zon
 | `//ls pos` | write where you stand to chat and `data/pos.txt` (for lining up maps) |
 | `//ls code` | who has this week's Code; `//ls code reset` clears this character's mark |
 | `//ls bar` | show/hide the data bar |
-| `//ls bar size <n>` / `bar reset` | bar size / put it back in the middle |
+| `//ls bar size <n>` / `bar reset` | bar size for the layout you're on / put it back in the middle |
+| `//ls layout across` / `down` | lay the bar out across or down (or right-click the bar) |
+| `//ls names full` / `short` | full or short names on the bar (or right-click the bar) |
+| `//ls touch` / `touch walk <yalms>` | auto-touch the ??? on/off (off by default) / how far it walks up to it first |
 | `//ls theme <name>` / `next` / `prev` | colour theme (31 themes) |
 | `//ls floors <part> <n>` | cards per part: north west east central nw sw ne se |
 | `//ls minimap` | the mini map in the full grid on/off |
@@ -106,11 +116,11 @@ It only sees a ??? once the game has loaded it near you. It doesn't scan the zon
 | `//ls demo` / `demo full` / `demo code` / `demo open` | made-up characters and cards (or everyone complete, holding a Code, or the chest opening), for testing and screenshots |
 | `//ls scan` / `debug` / `record` | troubleshooting: list nearby objects, log `?` names, record game messages |
 
-Drag the bar and the card anytime; hold Ctrl and scroll over them to resize.
+Drag the bar and the card anytime; hold Ctrl and scroll over them to resize. Right-click the bar for its layout and name choices.
 
 ## Safety
 
-It only reads what the game already sends you: your bags, the things loaded around you, and the Limbus data bar. For Units, the window showing the bar asks the game for your second currency page once a minute in Limbus, the same request the game makes when you open Currencies 2. The bar and the card are display only. Auto-target and `//ls target` only move your cursor inside your own game client, like clicking the ??? yourself. `//ls go` is Windower's normal run command, the same as holding a direction key, and only runs when you type it. Auto-disengage (off unless you turn it on) types `/attack off` for you, the same as typing it yourself. The in-game line is drawn on your own screen by the bundled TargetLines renderer, which draws over the game's picture like TargetLines does; it sends nothing to the server. As with any Windower addon, third-party tools are against SE's terms in general.
+It only reads what the game already sends you: your bags, the things loaded around you, and the Limbus data bar. For Units, the window showing the bar asks the game for your second currency page once a minute in Limbus, the same request the game makes when you open Currencies 2. The bar and the card are display only. Auto-target and `//ls target` only move your cursor inside your own game client, like clicking the ??? yourself. `//ls go` is Windower's normal run command, the same as holding a direction key, and only runs when you type it. Auto-disengage (off unless you turn it on) types `/attack off` for you, the same as typing it yourself. Auto-touch (off unless you turn it on) sends the same request the game sends when you click the ??? to check it, and walks with Windower's normal run command. The in-game line is drawn on your own screen by the bundled TargetLines renderer, which draws over the game's picture like TargetLines does; it sends nothing to the server. As with any Windower addon, third-party tools are against SE's terms in general.
 
 Settings are saved per character (`data/settings_<name>.xml`), and the windows talk only through Windower's own messages on your PC.
 

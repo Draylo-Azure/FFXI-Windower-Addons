@@ -6,6 +6,8 @@ LimbusScout - Limbus data cards, progress bars and the ??? (Temenos and Apollyon
     still needs this week's Code.
   * Auto-targets the ??? when it is close (if you're not fighting).
   * //ls go runs you to it in a straight line (stops if stuck).
+  * Touches the ??? by itself when you're close and this character still needs
+    this week's Code (walks the last few yalms; a movement key stops it).
   * If you /check a monster and it is "impossible to gauge", it is marked as
     the ??? monster; when it dies you get an alert that the ??? spawns there.
 
@@ -19,6 +21,10 @@ Commands (//ls or //limbusscout):
   //ls stop        stop running
   //ls target      put your cursor on the nearest ???
   //ls auto        toggle auto-targeting when close
+  //ls touch       toggle touching the ??? by itself when close (off by default), for
+                   characters who still need this week's Code; your windows take turns
+  //ls touch walk <y>   walk up to the ??? from this many yalms away first (default 10,
+                   0 = only touch when already in reach); W A S D / arrows / number pad stop it
   //ls range <y>   auto-target distance (default 20)
   //ls disengage   toggle: stop attacking (/attack off) on every character the moment
                    the last one gets this floor's card (off by default)
@@ -90,12 +96,14 @@ LimbusScout on every character for their rows to show.
   The ??? card pulses gold, faster as you get closer, and lists who still needs
   this week's Code (reset: conquest tally, Sunday 00:00 JST). Once everyone has it,
   there's just a chat line and no card, and it stops auto-targeting.
-  Drag the bar or the ??? box anywhere with the mouse.
+  Drag the bar or the ??? box anywhere with the mouse. Right-click the bar to lay it
+  out Across or Down, with Full or Short names (//ls layout across|down and
+  //ls names full|short do the same).
 ]]
 
 _addon.name     = 'LimbusScout'
 _addon.author   = 'Draylo'
-_addon.version  = '1.23.1'
+_addon.version  = '1.27.0'
 _addon.commands = {'limbusscout', 'ls'}
 require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
 
@@ -107,6 +115,8 @@ local res     = require('resources')
 local defaults = {
     enabled = true,
     auto_target = true,
+    touch = false,          -- touch the ??? by itself when close and this character needs the Code (//ls touch)
+    touch_walk = 10,        -- ... walking up to it from this many yalms away (//ls touch walk <y>, 0 = don't walk)
     target_range = 20,
     auto_disengage = false,
     stop_at = 3,
@@ -123,7 +133,7 @@ local defaults = {
     here = '',                                        -- '' follow //ls main, 'show' / 'hide' this window only             -- chests that gave 3,000 since the last 5,000 (see 'the 5k chest')
     -- "You may collect data N more times" (Temenos / Apollyon Operator), and when it was said (UTC)
     left = {temenos = -1, apollyon = -1, t_temenos = 0, t_apollyon = 0},
-    bar = {show = true, x = -1, y = -1, size = 20, collapsed = false, full = false, theme = 'slate', monsters = true, progress = true, minimap = true},
+    bar = {show = true, x = -1, y = -1, size = 20, collapsed = false, full = false, theme = 'slate', monsters = true, progress = true, minimap = true, layout = 'across', names = 'full', size_down = 0},
     map = {x = -1, y = -1, size = 300, zoom = 1, last_t = '', last_a = ''},
     -- how many floor/sector cards each part has (as played: Temenos towers 4, Central 3);
     -- //ls floors <part> <n> to change
@@ -136,7 +146,7 @@ local settings
 local QB = {shown_here = function() return true end, all_have = function() return false end,
             code_line = function() return nil end, left_text = function() return nil end,
             holding_code = function() return false end,
-            left_of = function() return nil end}   -- the ??? card (filled in further down)
+            left_of = function() return nil end, code_of = function() return nil end}   -- the ??? card (filled in further down)
 local function load_settings()
     local p = windower.ffxi.get_player()
     if not (windower.ffxi.get_info().logged_in and p and p.name) then return config.load(defaults) end
@@ -225,9 +235,17 @@ local function is_qqq(m)
     return n ~= '' and n:match('^%?+$') ~= nil
 end
 
+-- (1.24.1) everyone around you, asked for at most twice a second and shared by the ??? search and the seen list:
+-- the list is slow to build in a busy place (about 12 ms) and was asked for some seven times a second in Limbus
+local MOBS_C = {t = -1, list = {}}
+local function mob_array()
+    local now = os.clock()
+    if now - MOBS_C.t >= 0.5 then MOBS_C.t, MOBS_C.list = now, windower.ffxi.get_mob_array() or {} end
+    return MOBS_C.list
+end
 local function nearest_qqq()
     local best, best_d, hid, hid_d = nil, 999, nil, 999
-    for _, m in pairs(windower.ffxi.get_mob_array()) do
+    for _, m in pairs(mob_array()) do
         if is_qqq(m) then
             local d = yalms(m)
             if m.valid_target then
@@ -430,6 +448,17 @@ local B = {
 local ICON_DIR = windower.addon_path .. 'icons/items/'
 
 local function theme() return themes[settings.bar.theme] or themes.slate end
+-- the small bar keeps its own size for each layout (Down starts at the Across size until resized)
+local function is_down() return not settings.bar.full and settings.bar.layout == 'down' end
+local function bar_size()
+    if is_down() and (tonumber(settings.bar.size_down) or 0) > 0 then return tonumber(settings.bar.size_down) end
+    return settings.bar.size
+end
+local function set_bar_size(v)
+    v = math.max(12, math.min(48, math.floor(v)))
+    if is_down() then settings.bar.size_down = v else settings.bar.size = v end
+    return v
+end
 local function floors(key)
     local n = tonumber(settings.floors and settings.floors[key]) or MAX_FLOORS[key]
     return math.max(1, math.min(MAX_FLOORS[key], math.floor(n)))
@@ -465,6 +494,7 @@ end
 -- asked (0x115, the same as opening Currencies 2). Matter: Alabaster (Temenos), Murky (Apollyon),
 -- counted across all of this character's bags.
 local MATTER = {Temenos = 9999, Apollyon = 10000}
+local CODE_IDS = {Temenos = 10044, Apollyon = 10045}      -- the weekly Code (its icon marks who got it)
 local MATTER_BAGS = {0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}
 B.units, B.matter, B.units_t, B.matter_t = {}, {}, -100, -100
 local function commas(n)
@@ -566,6 +596,7 @@ local function current()
             end
         end
     end
+    for _, c in ipairs(chars) do c.code = QB.code_of(c.name, set_name) end
     short_names(chars)
     return set_name, chars
 end
@@ -607,14 +638,14 @@ local function build(set_name, chars)
     destroy_ui()
     local ui = {all = {}, groups = {}, cols = {}, rows = {}, spr = {}}
     local function keep(o) ui.all[#ui.all + 1] = o; return o end
-    local fs = math.max(6, math.floor(settings.bar.size * 0.42))
+    local fs = math.max(6, math.floor(bar_size() * 0.42))
     local first_full = #ui.all
     ui.glow = keep(rect(255, 205, 80, 0))                    -- the gold pulse once every card is in
     ui.glow:hide()
     ui.bg = keep(rect(0, 0, 0, 200))
     ui.edge = {keep(rect(255, 255, 255)), keep(rect(255, 255, 255)), keep(rect(255, 255, 255)), keep(rect(255, 255, 255))}
     ui.chest = keep(picture())
-    ui.chest_lbl = keep(label(math.max(6, math.floor(settings.bar.size * 0.36))))
+    ui.chest_lbl = keep(label(math.max(6, math.floor(bar_size() * 0.36))))
     ui.hband = keep(rect(255, 255, 255, 18))                  -- a faint band behind the title
     for k, list in ipairs(MONSTERS[set_name]) do ui.spr[k] = {names = list, img = keep(picture())} end
     ui.title = keep(label(math.max(7, fs + 2)))
@@ -638,7 +669,7 @@ local function build(set_name, chars)
         for ri = 1, #chars do c.cells[ri] = keep(rect(50, 54, 66, 255)) end
         ui.cols[#ui.cols + 1] = c
     end
-    for ri = 1, #chars do local pe = keep(rect(255, 255, 255, 120)); ui.rows[ri] = {t = keep(label(fs)), pe = pe, pb = keep(rect(30, 30, 40, 255)), pf = keep(rect(80, 200, 110, 255)), mi = keep(picture()), mn = keep(label(math.max(6, fs - 1))), bk = keep(label(math.max(6, fs - 2)))} end
+    for ri = 1, #chars do local pe = keep(rect(255, 255, 255, 120)); ui.rows[ri] = {t = keep(label(fs)), pe = pe, pb = keep(rect(30, 30, 40, 255)), pf = keep(rect(80, 200, 110, 255)), mi = keep(picture()), mn = keep(label(math.max(6, fs - 1))), bk = keep(label(math.max(6, fs - 2))), cd = keep(picture()), ck = keep(picture())} end
     -- which pieces belong to the full grid only (the frame, monsters and button are shared)
     ui.full_objs = {ui.hband, ui.title, ui.sub, ui.uf, ui.mf_img, ui.mf, ui.uf2, ui.mf2_img, ui.mf2}
     for _, gr in ipairs(ui.groups) do ui.full_objs[#ui.full_objs + 1] = gr.t; ui.full_objs[#ui.full_objs + 1] = gr.line end
@@ -646,7 +677,7 @@ local function build(set_name, chars)
         for _, o in ipairs({c.glow, c.back, c.img, c.num}) do ui.full_objs[#ui.full_objs + 1] = o end
         for _, o in ipairs(c.cells) do ui.full_objs[#ui.full_objs + 1] = o end
     end
-    for _, rw in ipairs(ui.rows) do for _, o in ipairs({rw.t, rw.pe, rw.pb, rw.pf, rw.mi, rw.mn, rw.bk}) do ui.full_objs[#ui.full_objs + 1] = o end end
+    for _, rw in ipairs(ui.rows) do for _, o in ipairs({rw.t, rw.pe, rw.pb, rw.pf, rw.mi, rw.mn, rw.bk, rw.cd, rw.ck}) do ui.full_objs[#ui.full_objs + 1] = o end end
     -- the compact bar's own pieces
     local C = {objs = {}, letters = {}, pips = {}, chars = {}}
     local function keepc(o) keep(o); C.objs[#C.objs + 1] = o; return o end
@@ -655,6 +686,7 @@ local function build(set_name, chars)
     C.count = keepc(label(math.max(6, fs)))
     C.hl = keepc(rect(255, 255, 255, 255))
     C.div = keepc(rect(255, 255, 255, 70))
+    C.div2 = keepc(rect(255, 255, 255, 70))                   -- the Down layout's second divider
     C.units = keepc(label(math.max(6, fs - 1)))              -- "Units: 12,345", bottom left
     C.mat_img = keepc(picture())                               -- the zone's matter and how many you have, bottom right
     C.mat_n = keepc(label(math.max(6, fs - 1)))
@@ -668,7 +700,7 @@ local function build(set_name, chars)
     for ri = 1, #chars do
         C.chars[ri] = {t = keepc(label(fs)), pe = keepc(rect(255, 255, 255, 140)), pb = keepc(rect(18, 18, 26, 255)),
                        pf = keepc(rect(80, 200, 110, 255)), n = keepc(label(math.max(6, fs - 1))),
-                       mi = keepc(picture()), mn = keepc(label(math.max(6, fs - 1)))}
+                       mi = keepc(picture()), mn = keepc(label(math.max(6, fs - 1))), cd = keepc(picture()), ck = keepc(picture())}
     end
     -- the "who's missing it" popup: text with its own background, so nothing shows through it
     C.tip = keepc(texts.new('', {pos = {x = 0, y = 0}, text = {font = 'Arial', size = math.max(7, fs),
@@ -735,8 +767,81 @@ end
 
 local function hide_bar()
     if MAP then MAP.mini_off() end
+    if B.menu then for _, it in ipairs(B.menu.items) do it.o:destroy() end; B.menu = nil end
     if B.ui then for _, o in ipairs(B.ui.all) do o:hide() end end
     B.geo = nil
+end
+
+-- full or short names on the small bar (right-click menu, or //ls names full|short)
+local function bar_name(c) return settings.bar.names == 'short' and c.short or c.name end
+
+-- the Code icon in front of a character's name: shown once they got this week's Code
+local function code_mark(o, c, set_name, x, y, size, ck)
+    local p = c.code and icon_for(CODE_IDS[set_name])
+    if p then o:path(p); place(o, x, y, size, size) else o:hide() end
+    if ck then                                              -- the green tick, like the full grid
+        if p then
+            local ks = math.max(7, math.floor(size * 0.75))
+            ck:path(windower.addon_path .. 'images/check.png')
+            place(ck, x + size - ks + math.floor(ks * 0.25), y + size - ks + math.floor(ks * 0.25), ks, ks)
+        else ck:hide() end
+    end
+end
+local function any_code(chars)
+    for _, c in ipairs(chars) do if c.code then return true end end
+    return false
+end
+
+-- what the popup says for the thing under the mouse (a card square, a character, the chest...)
+local function tip_text(h, set_name, chars, held, ncols, nchar, done, has_code, opening, left_n)
+    local ui = B.ui
+    local txt
+    if h.chest then
+        local me = my_name() or 'You'
+        if opening then txt = 'Chest opened!'
+        elseif done and has_code then txt = ('Every card is in, and %s holds the %s Code - two chests to open'):format(me, set_name)
+        elseif done then txt = 'Every card is in - open a chest'
+        else txt = ('%s holds the %s Code - it opens a chest'):format(me, set_name) end
+        -- where each character's 5k chest can be
+        local where = {}
+        for _, c in ipairs(chars) do
+            local bk = BONUS.text and BONUS.text(c.name, set_name, false)
+            if bk then where[#where + 1] = c.short .. ' ' .. bk end
+        end
+        if #where > 0 then txt = txt .. ' | 5k: ' .. table.concat(where, ', ') end
+    elseif h.left then
+        local me = my_name() or 'You'
+        if left_n then txt = ('%s may collect data %d more time%s this week'):format(me, left_n, left_n == 1 and '' or 's')
+        else txt = 'Times left to collect data this week: not known yet (shown after opening a chest)' end
+    elseif h.char then
+        -- a character: full name, cards held, and the floor's data bar
+        local c = chars[h.char]
+        txt = ('%s: %d/%d cards'):format(c.name, held[h.char], ncols)
+        local lo = QB.left_of(c.name, set_name)
+        if lo then txt = txt .. (', data %d/5 left'):format(lo) end
+        if c.pct then txt = txt .. (', data bar %d%%'):format(c.pct) end
+        if c.code == true then txt = txt .. ', has this week\'s Code' elseif c.code == false then txt = txt .. ', still needs this week\'s Code' end
+        local missing = {}
+        for _, col in ipairs(ui.cols) do
+            if not c.ids[col.id] then
+                local g = DATA_SETS[set_name][col.group][1]
+                missing[#missing + 1] = ((#g <= 2) and (g .. '-#') or (g:sub(1, 1) .. '-F')) .. col.n
+            end
+        end
+        if #missing > 0 and #missing <= 8 then txt = txt .. ' - needs ' .. table.concat(missing, ' ') end
+        local bk = BONUS.text and BONUS.text(c.name, set_name, true)
+        if bk then txt = txt .. ' - 5k chest: ' .. bk end
+    else
+        local col = ui.cols[h.ci]
+        local miss = {}
+        for _, c in ipairs(chars) do if not c.ids[col.id] then miss[#miss + 1] = c.name end end
+        local where = (#h.part <= 2) and (h.part .. ' #' .. h.n) or (h.part .. ' F' .. h.n)
+        if nchar == 0 then txt = where
+        elseif #miss == 0 then txt = where .. ': everyone has it'
+        elseif #miss == nchar then txt = where .. ': nobody has it yet'
+        else txt = where .. ': missing ' .. table.concat(miss, ', ') end
+    end
+    return txt
 end
 
 -- the compact bar: line 1 = zone, count and one square per card; line 2 = each character
@@ -745,6 +850,7 @@ local function draw_compact(set_name, chars)
     local ui, T = B.ui, theme()
     local C = ui.c
     hide_list(ui.full_objs)
+    C.div2:hide()
     local s = settings.bar.size
     local pad = math.max(3, math.floor(s * 0.25))
     local fs = math.max(7, math.floor(s * 0.42) + 2)
@@ -799,11 +905,16 @@ local function draw_compact(set_name, chars)
     -- progress bars only once a character's progress is known (no empty boxes)
     local prog = false
     if settings.bar.progress then for _, c in ipairs(chars) do if c.pct then prog = true; break end end end
-    local name_w, bar_w, cnt_w = math.floor(nfs * 2.2), prog and math.floor(s * 1.5) or 0, math.floor(nfs * 1.5)
+    local name_w, bar_w, cnt_w = math.floor(nfs * 2.2), prog and math.floor(s * 1.5) or 0, math.floor(nfs * 2.1)
+    for ri, c in ipairs(chars) do                               -- wide enough for the longest name shown
+        local nm = bar_name(c)
+        name_w = math.max(name_w, measured(C.chars[ri].t, nm, math.floor(#nm * nfs * 0.72)) + math.floor(nfs * 0.6))
+    end
     local any_mat = false
     for _, c in ipairs(chars) do if c.mat then any_mat = true; break end end
     local mat_w = any_mat and math.floor(nfs * 3.4) or 0          -- each character's matter: icon + number
-    local ew = name_w + (prog and bar_w + 4 or 0) + cnt_w + mat_w + math.floor(s * 0.7)
+    local cdw = any_code(chars) and math.floor(nfs * 1.7) + 2 or 0   -- the Code icon in front of the name
+    local ew = cdw + name_w + (prog and bar_w + 4 or 0) + cnt_w + mat_w + math.floor(s * 0.7)
     local line2_w = math.max(0, nchar * ew - math.floor(s * 0.7))
     -- the corners of line 2: Units on the left, the zone's matter on the right; the names sit
     -- centred between them
@@ -947,7 +1058,11 @@ local function draw_compact(set_name, chars)
     local bh = math.max(4, math.floor(s * 0.38))
     for ri, c in ipairs(chars) do
         local e = C.chars[ri]
-        e.t:text(c.short)
+        local exc = ex
+        local cds = math.floor(nfs * 1.7)
+        if cdw > 0 then code_mark(e.cd, c, set_name, exc, y2 + math.floor((l2 - cds) / 2), cds, e.ck) else e.cd:hide(); e.ck:hide() end
+        ex = ex + cdw
+        e.t:text(bar_name(c))
         if held[ri] == ncols then e.t:color(120, 230, 120) else e.t:color(230, 230, 230) end
         place(e.t, ex, y2 + (l2 - nfs * 1.35) / 2)
         e.n:text(tostring(held[ri]))
@@ -974,8 +1089,8 @@ local function draw_compact(set_name, chars)
             e.mn:text(tostring(c.mat)); e.mn:color(235, 225, 200)
             place(e.mn, mx2 + mis + 2, y2 + (l2 - (nfs - 1) * 1.35) / 2 + 1)
         else e.mi:hide(); e.mn:hide() end
-        hit[#hit + 1] = {x = ex - 2, y = y2, w = ew - math.floor(s * 0.3), h = l2, char = ri, idx = #hit + 1}
-        ex = ex + ew
+        hit[#hit + 1] = {x = exc - 2, y = y2, w = ew - math.floor(s * 0.3), h = l2, char = ri, idx = #hit + 1}
+        ex = exc + ew
     end
 
     -- fold button: [+] opens the full grid
@@ -986,51 +1101,7 @@ local function draw_compact(set_name, chars)
     -- who's missing the card under the mouse
     if hov and hit[hov] then
         local h = hit[hov]
-        local txt
-        if h.chest then
-            local me = my_name() or 'You'
-            if opening then txt = 'Chest opened!'
-            elseif done and has_code then txt = ('Every card is in, and %s holds the %s Code - two chests to open'):format(me, set_name)
-            elseif done then txt = 'Every card is in - open a chest'
-            else txt = ('%s holds the %s Code - it opens a chest'):format(me, set_name) end
-            -- where each character's 5k chest can be
-            local where = {}
-            for _, c in ipairs(chars) do
-                local bk = BONUS.text and BONUS.text(c.name, set_name, false)
-                if bk then where[#where + 1] = c.short .. ' ' .. bk end
-            end
-            if #where > 0 then txt = txt .. ' | 5k: ' .. table.concat(where, ', ') end
-        elseif h.left then
-            local me = my_name() or 'You'
-            if left_n then txt = ('%s may collect data %d more time%s this week'):format(me, left_n, left_n == 1 and '' or 's')
-            else txt = 'Times left to collect data this week: not known yet (shown after opening a chest)' end
-        elseif h.char then
-            -- a character: full name, cards held, and the floor's data bar
-            local c = chars[h.char]
-            txt = ('%s: %d/%d cards'):format(c.name, held[h.char], ncols)
-            local lo = QB.left_of(c.name, set_name)
-            if lo then txt = txt .. (', data %d/5 left'):format(lo) end
-            if c.pct then txt = txt .. (', data bar %d%%'):format(c.pct) end
-            local missing = {}
-            for _, col in ipairs(ui.cols) do
-                if not c.ids[col.id] then
-                    local g = DATA_SETS[set_name][col.group][1]
-                    missing[#missing + 1] = ((#g <= 2) and (g .. '-#') or (g:sub(1, 1) .. '-F')) .. col.n
-                end
-            end
-            if #missing > 0 and #missing <= 8 then txt = txt .. ' - needs ' .. table.concat(missing, ' ') end
-            local bk = BONUS.text and BONUS.text(c.name, set_name, true)
-            if bk then txt = txt .. ' - 5k chest: ' .. bk end
-        else
-            local col = ui.cols[h.ci]
-            local miss = {}
-            for _, c in ipairs(chars) do if not c.ids[col.id] then miss[#miss + 1] = c.name end end
-            local where = (#h.part <= 2) and (h.part .. ' #' .. h.n) or (h.part .. ' F' .. h.n)
-            if nchar == 0 then txt = where
-            elseif #miss == 0 then txt = where .. ': everyone has it'
-            elseif #miss == nchar then txt = where .. ': nobody has it yet'
-            else txt = where .. ': missing ' .. table.concat(miss, ', ') end
-        end
+        local txt = tip_text(h, set_name, chars, held, ncols, nchar, done, has_code, opening, left_n)
         C.tip:text(' ' .. txt .. ' ')
         C.tip:color(255, 235, 190)
         local ty = h.char and (y + H + 2) or (y - math.floor(fs * 2.1))
@@ -1050,7 +1121,7 @@ local function draw_compact(set_name, chars)
     if can_open then
         ui.done = {chest = {x = x0 + content_w + pad, y = y + 2 + lbl_h, s = cs}, opening = opening}
         -- what the chest is for, above it
-        local lbl = opening and 'Opened!' or (done and has_code and 'Code + cards') or (has_code and 'Code') or 'All cards'
+        local lbl = opening and 'Opened!' or (done and has_code and 'Code + Cards') or (has_code and 'Code') or 'All Cards'
         ui.chest_lbl:text(lbl)
         if opening then ui.chest_lbl:color(140, 235, 140) else ui.chest_lbl:color(255, 215, 110) end
         place(ui.chest_lbl, x0 + content_w + pad + cs / 2 - #lbl * lfs * 0.33, y + 1)
@@ -1060,8 +1131,302 @@ local function draw_compact(set_name, chars)
     B.frame = -1
 end
 
+-- the compact bar standing up (//ls layout down): a monster, the zone, one row per part
+-- with its card squares, one row per character, Units and matter, the chest, the other monster
+local function draw_down(set_name, chars)
+    local ui, T = B.ui, theme()
+    local C = ui.c
+    hide_list(ui.full_objs)
+    C.div:hide(); C.div2:hide()
+    local s = bar_size()
+    local pad = math.max(3, math.floor(s * 0.25))
+    local fs = math.max(7, math.floor(s * 0.42) + 2)
+    local nfs = math.max(6, math.floor(s * 0.42))
+    local lh = math.floor(s * 0.9)                              -- one line
+    local ps, pg = math.max(4, math.floor(s * 0.42)), math.max(1, math.floor(s * 0.1))
+    local gap = math.max(2, math.floor(s * 0.2))
+    local mon = settings.bar.monsters
+    local ms = mon and math.floor(s * 3.2) or 0
+    local ms1 = (mon and ui.spr[1].names[1] == 'spheroid') and math.floor(ms * 0.8) or ms   -- the pod a little smaller
+    local ncols, nchar = #ui.cols, #chars
+    local groups = DATA_SETS[set_name]
+
+    local full = 0
+    for _, col in ipairs(ui.cols) do
+        local n = 0
+        for _, c in ipairs(chars) do if c.ids[col.id] then n = n + 1 end end
+        col.count = n
+        if nchar > 0 and n == nchar then full = full + 1 end
+    end
+    local held = {}
+    for ri, c in ipairs(chars) do
+        local n = 0
+        for _, col in ipairs(ui.cols) do if c.ids[col.id] then n = n + 1 end end
+        held[ri] = n
+    end
+    local done = full == ncols
+
+    local function measured(o, txt, guess)
+        if o:text() == txt then
+            local w = o:extents()
+            if w and w > 0 then return math.max(math.floor(w), math.floor(guess * 0.85)) end
+        else
+            B.dirty_again = true
+        end
+        return guess
+    end
+    local title = set_name:upper() .. (B.demo and ' (demo)' or '')
+    local count = ('%d/%d'):format(full, ncols)
+    local tw = measured(C.title, title, math.floor(#title * fs * 1.0))
+    local cw = measured(C.count, count, math.floor(#count * nfs * 0.8))
+    local left_txt, left_n = QB.left_text(set_name)
+    local lwid = left_txt and measured(C.left, left_txt, math.floor(#left_txt * nfs * 0.9)) or 0
+    local function letter_w(key) return math.floor(((#key <= 2) and 2.3 or 1.15) * nfs) + 3 end
+    local lw_max, most = 0, 0
+    for _, g in ipairs(groups) do lw_max = math.max(lw_max, letter_w(g[2])); most = math.max(most, floors(g[2])) end
+    local numw = math.floor(nfs * 1.6) + 8                                         -- room for the floor number at the row's end
+    local cards_w = lw_max + most * (ps + pg) - pg + numw
+    local prog = false
+    if settings.bar.progress then for _, c in ipairs(chars) do if c.pct then prog = true; break end end end
+    local name_w, bar_w, cnt_w = math.floor(nfs * 2.2), prog and math.floor(s * 1.5) or 0, math.floor(nfs * 2.1)
+    -- full names here: the name column is as wide as the longest one
+    for ri, c in ipairs(chars) do
+        local nm = bar_name(c)
+        name_w = math.max(name_w, measured(C.chars[ri].t, nm, math.floor(#nm * nfs * 0.72)) + math.floor(nfs * 0.6))
+    end
+    local any_mat = false
+    for _, c in ipairs(chars) do if c.mat then any_mat = true; break end end
+    local mat_w = any_mat and math.floor(nfs * 4.4) or 0
+    local cdw = any_code(chars) and math.floor(nfs * 1.7) + 3 or 0   -- the Code icon in front of the name
+    local row_w = cdw + name_w + cnt_w + (prog and bar_w + 4 or 0) + mat_w
+    local units_n, mat_n = B.units[set_name], B.matter[set_name]
+    if B.demo then units_n, mat_n = units_n or 12450, mat_n or 37 end
+    local units_txt = units_n and ('Units: ' .. commas(units_n)) or nil
+    local mat_txt = mat_n and commas(mat_n) or nil
+    local mi = math.floor(nfs * 2.1)
+    local uw = units_txt and measured(C.units, units_txt, math.floor(#units_txt * nfs * 0.72)) or 0
+    local mw = mat_txt and (mi + 3 + measured(C.mat_n, mat_txt, math.floor(#mat_txt * nfs * 0.75))) or 0
+    local um_gap = (uw > 0 and mw > 0) and math.floor(s * 0.8) or 0
+    local um_w = uw + um_gap + mw
+    local btn_w = math.floor(fs * 1.6)
+    local has_code = QB.holding_code(set_name)
+    local opening = B.chest_open_t and (os.clock() - B.chest_open_t) < 4
+    local can_open = done or has_code or opening
+    local lfs = math.max(6, math.floor(s * 0.36))
+    local lbl_h = math.floor(lfs * 1.35)
+    local cs = math.floor(s * 2.3)
+    local content_w = math.max(tw + pad + cw + btn_w * 2, lwid, cards_w, row_w, um_w, ms, can_open and cs or 0)
+    local W = pad * 2 + content_w
+    local rh = math.max(ps + 8, math.floor((nfs + 1) * 1.35) + 4)    -- one part's row of cards
+    local H = pad + (mon and ms1 + gap or 0) + lh + (left_txt and lh or 0)
+            + gap + 1 + gap + #groups * rh + gap + 1 + gap + nchar * lh
+            + ((units_txt or mat_txt) and gap + lh or 0) + (can_open and gap + lbl_h + math.floor(cs * 0.2) + cs or 0)
+            + (mon and gap + ms or 0) + pad
+
+    local ws = windower.get_windower_settings()
+    if B.anchor then settings.bar.x, settings.bar.y = math.floor(B.anchor.cx - W / 2), B.anchor.y; B.anchor = nil; settings:save() end
+    if MAP then MAP.mini_off() end
+    if settings.bar.x < 0 then settings.bar.x, settings.bar.y = math.floor((ws.ui_x_res - W) / 2), math.floor(ws.ui_y_res * 0.12) end
+    settings.bar.x = math.max(0, math.min(settings.bar.x, ws.ui_x_res - W))
+    settings.bar.y = math.max(0, math.min(settings.bar.y, ws.ui_y_res - H))
+    local x, y = settings.bar.x, settings.bar.y
+    local x0, cx = x + pad, x + W / 2
+
+    local bg, bd, cel = T.bg, T.border, T.cells
+    ui.bg:color(bg[1], bg[2], bg[3]); ui.bg:alpha(bg[4]); place(ui.bg, x, y, W, H)
+    for _, e in ipairs(ui.edge) do if bd then e:color(bd[1], bd[2], bd[3]); e:alpha(bd[4]) else e:hide() end end
+    if bd then
+        local bw = bd[5] or 1
+        place(ui.edge[1], x, y, W, bw); place(ui.edge[2], x, y + H - bw, W, bw)
+        place(ui.edge[3], x, y, bw, H); place(ui.edge[4], x + W - bw, y, bw, H)
+    end
+    local acc = bd or {200, 210, 235}
+    local empty = cel and {math.floor(cel[1] * 0.3), math.floor(cel[2] * 0.3), math.floor(cel[3] * 0.3)} or {50, 54, 66}
+
+    local yy = y + pad
+    local hit = {}
+    -- the first monster on top
+    if mon then place(ui.spr[1].img, cx - ms1 / 2, yy, ms1, ms1); yy = yy + ms1 + gap else ui.spr[1].img:hide() end
+    -- zone and count
+    C.title:text(title)
+    if done then C.title:color(140, 235, 140) else C.title:color(255, 222, 150) end
+    local tx = cx - (tw + pad + cw) / 2
+    place(C.title, tx, yy + (lh - fs * 1.35) / 2)
+    C.count:text(count)
+    if done then C.count:color(140, 235, 140) else C.count:color(200, 200, 210) end
+    place(C.count, tx + tw + pad, yy + (lh - nfs * 1.35) / 2 + 1)
+    yy = yy + lh
+    if left_txt then
+        C.left:text(left_txt)
+        if left_n == 0 then C.left:color(255, 120, 110) elseif left_n then C.left:color(150, 215, 255) else C.left:color(160, 160, 170) end
+        place(C.left, cx - lwid / 2, yy + (lh - fs * 1.35) / 2 + 1)
+        hit[#hit + 1] = {x = cx - lwid / 2, y = yy, w = lwid, h = lh, left = true, idx = #hit + 1}
+        yy = yy + lh
+    else C.left:hide() end
+    yy = yy + gap
+    C.div:color(acc[1], acc[2], acc[3]); C.div:alpha(70); place(C.div, x0, yy, content_w, 1)
+    yy = yy + 1 + gap
+
+    -- the cards: one row per part
+    local hov = B.hover
+    C.hl:hide()
+    local cur = current_part(set_name)
+    C.selbg:hide(); for _, e in ipairs(C.sel) do e:hide() end
+    C.fl_ul:hide(); C.fl_n:hide()
+    local cur_fl = cur and current_floor(set_name)
+    local bx0 = cx - cards_w / 2
+    local ci = 0
+    for gi, g in ipairs(groups) do
+        local ry = yy + (gi - 1) * rh
+        local le = C.letters[gi]
+        le:text(g[2]:upper():sub(1, (#g[2] <= 2) and 2 or 1))
+        if gi == cur then le:color(255, 220, 110) else le:color(acc[1], acc[2], acc[3]) end
+        place(le, bx0, ry + (rh - (nfs - 1) * 1.35) / 2)
+        local px = bx0 + lw_max
+        local py = ry + math.floor((rh - ps) / 2)
+        for k = 1, floors(g[2]) do
+            ci = ci + 1
+            local col, pip = ui.cols[ci], C.pips[ci]
+            local n = col.count
+            if nchar > 0 and n == nchar then pip:color(80, 215, 110)
+            elseif n >= math.max(1, math.ceil(nchar * 0.6)) then pip:color(240, 200, 70)
+            elseif n > 0 then pip:color(140, 115, 45)
+            else pip:color(empty[1], empty[2], empty[3]) end
+            if hov == #hit + 1 then place(C.hl, px - 1, py - 1, ps + 2, ps + 2) end
+            place(pip, px, py, ps, ps)
+            if gi == cur and k == cur_fl then
+                place(C.fl_ul, px - 1, py + ps + 1, ps + 2, 2)
+                local nfs2 = math.max(7, nfs + 1)            -- the floor number at the end of the row
+                C.fl_n:size(nfs2); C.fl_n:text(tostring(k)); C.fl_n:color(255, 110, 100)
+                place(C.fl_n, bx0 + cards_w - numw + 6, ry + (rh - nfs2 * 1.35) / 2)
+            end
+            hit[#hit + 1] = {x = px - 1, y = py - 2, w = ps + pg + 1, h = ps + 4, ci = ci, part = g[1], n = k, idx = #hit + 1}
+            px = px + ps + pg
+        end
+        if gi == cur then
+            local fx0, fx1, fy0, fy1 = bx0 - 3, bx0 + cards_w + 3, ry + 1, ry + rh - 1
+            place(C.selbg, fx0, fy0, fx1 - fx0, fy1 - fy0)
+            place(C.sel[1], fx0, fy0, fx1 - fx0, 1); place(C.sel[2], fx0, fy1 - 1, fx1 - fx0, 1)
+            place(C.sel[3], fx0, fy0, 1, fy1 - fy0); place(C.sel[4], fx1 - 1, fy0, 1, fy1 - fy0)
+        end
+    end
+    yy = yy + #groups * rh + gap
+    C.div2:color(acc[1], acc[2], acc[3]); C.div2:alpha(70); place(C.div2, x0, yy, content_w, 1)
+    yy = yy + 1 + gap
+
+    -- the characters: one row each
+    local ex = math.floor(cx - row_w / 2) + cdw
+    local bh = math.max(4, math.floor(s * 0.38))
+    for ri, c in ipairs(chars) do
+        local e = C.chars[ri]
+        local cds = math.floor(nfs * 1.7)
+        if cdw > 0 then code_mark(e.cd, c, set_name, ex - cdw, yy + math.floor((lh - cds) / 2), cds, e.ck) else e.cd:hide(); e.ck:hide() end
+        e.t:text(bar_name(c))
+        if held[ri] == ncols then e.t:color(120, 230, 120) else e.t:color(230, 230, 230) end
+        place(e.t, ex, yy + (lh - nfs * 1.35) / 2)
+        e.n:text(tostring(held[ri]))
+        if held[ri] == ncols then e.n:color(120, 230, 120) else e.n:color(190, 190, 200) end
+        place(e.n, ex + name_w, yy + (lh - (nfs - 1) * 1.35) / 2 + 1)
+        local bx = ex + name_w + cnt_w
+        if prog and c.pct then
+            local by = yy + math.floor((lh - bh) / 2)
+            e.pe:color(acc[1], acc[2], acc[3]); e.pe:alpha(170)
+            place(e.pe, bx - 1, by - 1, bar_w + 2, bh + 2)
+            place(e.pb, bx, by, bar_w, bh)
+            if c.pct > 0 then
+                if c.pct >= 100 then e.pf:color(255, 210, 90) else e.pf:color(80, 200, 110) end
+                place(e.pf, bx, by, math.max(1, bar_w * math.min(100, c.pct) / 100), bh)
+            else e.pf:hide() end
+        else
+            e.pe:hide(); e.pb:hide(); e.pf:hide()
+        end
+        if c.mat then
+            local mx2 = bx + (prog and bar_w + 6 or 0)
+            local mis = math.floor(nfs * 1.9)
+            local mp = icon_for(MATTER[set_name])
+            if mp then e.mi:path(mp); place(e.mi, mx2, yy + math.floor((lh - mis) / 2), mis, mis) else e.mi:hide() end
+            e.mn:text(tostring(c.mat)); e.mn:color(235, 225, 200)
+            place(e.mn, mx2 + mis + 2, yy + (lh - (nfs - 1) * 1.35) / 2 + 1)
+        else e.mi:hide(); e.mn:hide() end
+        hit[#hit + 1] = {x = x0, y = yy, w = content_w, h = lh, char = ri, idx = #hit + 1}
+        yy = yy + lh
+    end
+
+    -- Units and the zone's matter on one line
+    if units_txt or mat_txt then
+        yy = yy + gap
+        local ux = cx - um_w / 2
+        if units_txt then
+            C.units:text(units_txt); C.units:color(200, 215, 235)
+            place(C.units, ux, yy + (lh - (nfs - 1) * 1.35) / 2 + 1)
+        else C.units:hide() end
+        if mat_txt then
+            local p = icon_for(MATTER[set_name])
+            local mx = ux + uw + um_gap
+            if p then C.mat_img:path(p); place(C.mat_img, mx, yy + math.floor((lh - mi) / 2), mi, mi) else C.mat_img:hide() end
+            C.mat_n:text(mat_txt); C.mat_n:color(235, 225, 200)
+            place(C.mat_n, mx + mi + 3, yy + (lh - (nfs - 1) * 1.35) / 2 + 1)
+        else C.mat_img:hide(); C.mat_n:hide() end
+        yy = yy + lh
+    else C.units:hide(); C.mat_img:hide(); C.mat_n:hide() end
+
+    -- the chest, centred
+    local chest_y
+    if can_open then
+        yy = yy + gap
+        chest_y = yy
+        hit[#hit + 1] = {x = cx - cs / 2, y = yy, w = cs, h = cs + lbl_h + math.floor(cs * 0.2), chest = true, idx = #hit + 1}
+        yy = yy + lbl_h + math.floor(cs * 0.2) + cs
+    end
+    -- the other monster at the bottom
+    if mon then
+        yy = yy + gap
+        -- Omega is wide and short (long legs), so it's drawn bigger to match the pod; its picture
+        -- is mostly empty above and below, so the extra size doesn't run into anything
+        local mz = ms
+        if ui.spr[2].names[1] == 'omega' then mz = math.min(math.floor(ms * 1.8), content_w) end
+        place(ui.spr[2].img, cx - mz / 2, yy + (ms - mz) / 2, mz, mz)
+    else ui.spr[2].img:hide() end
+    B.frame = -1
+
+    -- fold button, top right
+    ui.btn:text('[+]'); ui.btn:color(acc[1], acc[2], acc[3])
+    local bx, by = x + W - pad - btn_w + 2, y + pad
+    place(ui.btn, bx, by)
+
+    -- the popup sits beside the bar, level with what's under the mouse
+    if hov and hit[hov] then
+        local h = hit[hov]
+        local txt = tip_text(h, set_name, chars, held, ncols, nchar, done, has_code, opening, left_n)
+        C.tip:text(' ' .. txt .. ' ')
+        C.tip:color(255, 235, 190)
+        local tw2 = C.tip:extents()
+        if not tw2 or tw2 <= 0 then tw2 = #txt * fs * 0.62 end
+        local tx2 = x + W + 4
+        if tx2 + tw2 > ws.ui_x_res then tx2 = math.max(0, x - tw2 - 4) end
+        place(C.tip, tx2, h.y)
+    else
+        C.tip:hide()
+    end
+
+    B.geo = {x = x, y = y, w = W, h = H, btn = {x = bx - 3, y = by - 2, w = btn_w + 4, h = fs * 1.6}, pips = hit}
+    if can_open then
+        ui.done = {chest = {x = cx - cs / 2, y = chest_y + lbl_h + math.floor(cs * 0.2), s = cs}, opening = opening}
+        local lbl = opening and 'Opened!' or (done and has_code and 'Code + Cards') or (has_code and 'Code') or 'All Cards'
+        ui.chest_lbl:text(lbl)
+        if opening then ui.chest_lbl:color(140, 235, 140) else ui.chest_lbl:color(255, 215, 110) end
+        place(ui.chest_lbl, cx - #lbl * lfs * 0.33, chest_y)
+    else
+        ui.done = nil; ui.chest:hide(); ui.chest_lbl:hide(); ui.glow:hide()
+    end
+    B.frame = -1
+end
+
 local function draw(set_name, chars)
-    if not settings.bar.full then return draw_compact(set_name, chars) end
+    if not settings.bar.full then
+        if settings.bar.layout == 'down' then return draw_down(set_name, chars) end
+        return draw_compact(set_name, chars)
+    end
     hide_list(B.ui.c.objs)
     local ui, T = B.ui, theme()
     local s = settings.bar.size
@@ -1070,7 +1435,20 @@ local function draw(set_name, chars)
     local prog = settings.bar.progress
     local fmat = false
     for _, c in ipairs(chars) do if c.mat then fmat = true; break end end
-    local name_w = math.floor(s * (prog and 3.5 or 1.5)) + (fmat and math.floor(s * 2.0) or 0) + math.floor(s * 2.7)   -- + the 5k column
+    -- full names here: the name column is as wide as the longest one
+    local lfs = math.max(6, math.floor(s * 0.42))
+    local nmw = math.floor(s * 1.35)
+    for ri, c in ipairs(chars) do
+        local o, w0 = ui.rows[ri] and ui.rows[ri].t, math.floor(#c.name * lfs * 0.72)
+        if o and o:text() == c.name then
+            local w1 = o:extents()
+            if w1 and w1 > 0 then w0 = math.max(math.floor(w1), math.floor(w0 * 0.8)) end
+        else B.dirty_again = true end
+        nmw = math.max(nmw, w0 + math.floor(s * 0.35))
+    end
+    local cdz = math.floor(s * 0.75)                       -- the Code icon (with a tick once got), before the matter
+    local barz = prog and math.floor(s * 2.1) or 0
+    local name_w = nmw + barz + cdz + math.floor(s * 0.2) + (fmat and math.floor(s * 2.0) or 0) + math.floor(s * 2.7)   -- + the 5k column
     local mon = settings.bar.monsters
     local hh = mon and math.floor(s * 4.0) or math.floor(s * 2.4)       -- the title band (monsters fit its height)
     local grp_h, num_h = math.floor(s * 0.7), math.floor(s * 0.6)
@@ -1214,7 +1592,7 @@ local function draw(set_name, chars)
     if can_open then
         local cx = x + w - pad - btn_w - (mon and hh + pad or 0) - cs
         ui.done = {chest = {x = cx, y = y + pad + lbl_h, s = cs}, opening = opening}
-        local lbl = opening and 'Opened!' or (done and has_code and 'Code + cards') or (has_code and 'Code') or 'All cards'
+        local lbl = opening and 'Opened!' or (done and has_code and 'Code + Cards') or (has_code and 'Code') or 'All Cards'
         ui.chest_lbl:text(lbl)
         if opening then ui.chest_lbl:color(140, 235, 140) else ui.chest_lbl:color(255, 215, 110) end
         place(ui.chest_lbl, cx + cs / 2 - #lbl * lfs * 0.33, y + pad - 1)
@@ -1274,14 +1652,14 @@ local function draw(set_name, chars)
     local nx = x + pad + math.floor((w - grid_w) / 2)
     for ri, c in ipairs(chars) do
         local t = ui.rows[ri].t
-        t:text(c.short)
+        t:text(c.name)
         if have_all[ri] then t:color(120, 230, 120) else t:color(230, 230, 230) end
         local ry = iy + s + num_h + (ri - 1) * (row_h + cg)
         place(t, nx, ry - math.floor(s * 0.08))
         local rw = ui.rows[ri]
         if prog then
             -- this character's data bar for the floor they're on: empty outline until it's known
-            local bx, bw = nx + math.floor(s * 1.35), math.floor(s * 1.85)
+            local bx, bw = nx + nmw, math.floor(s * 1.85)
             rw.pe:color(acc[1], acc[2], acc[3]); rw.pe:alpha(c.pct and 160 or 70)
             place(rw.pe, bx - 1, ry - 1, bw + 2, row_h + 2)
             rw.pb:color(18, 18, 26); place(rw.pb, bx, ry, bw, row_h)
@@ -1295,8 +1673,21 @@ local function draw(set_name, chars)
         else
             rw.pb:hide(); rw.pf:hide(); rw.pe:hide()
         end
+        -- the Code: bright with a green tick once they got this week's, faint until then
+        local cx2 = nx + nmw + barz
+        local cds = math.max(8, math.floor(s * 0.62))
+        local cdy = ry + math.floor((row_h - cds) / 2)
+        local cp = icon_for(CODE_IDS[set_name])
+        if cp then
+            rw.cd:path(cp); place(rw.cd, cx2, cdy, cds, cds); rw.cd:alpha(c.code and 255 or 90)
+            if c.code then
+                local ks = math.max(7, math.floor(cds * 0.75))
+                rw.ck:path(windower.addon_path .. 'images/check.png')
+                place(rw.ck, cx2 + cds - ks + math.floor(ks * 0.25), cdy + cds - ks + math.floor(ks * 0.25), ks, ks)
+            else rw.ck:hide() end
+        else rw.cd:hide(); rw.ck:hide() end
         if c.mat then                                        -- this character's matter
-            local mx2 = nx + math.floor(s * (prog and 3.35 or 1.4))
+            local mx2 = cx2 + cdz + math.floor(s * 0.2)
             local mis = math.max(8, math.floor(row_h * 1.3))
             local mp = icon_for(MATTER[set_name])
             if mp then rw.mi:path(mp); place(rw.mi, mx2, ry + (row_h - mis) / 2, mis, mis) else rw.mi:hide() end
@@ -1367,7 +1758,7 @@ bar_tick = function(now)
     end
     local set_name, chars = current()
     if not settings.bar.show or not set_name or not p or not (B.demo or QB.shown_here()) then hide_bar(); return end
-    local sig = set_name .. '|' .. settings.bar.size
+    local sig = set_name .. '|' .. bar_size() .. '|' .. tostring(is_down())
     for _, g in ipairs(DATA_SETS[set_name]) do sig = sig .. ',' .. floors(g[2]) end
     for _, c in ipairs(chars) do sig = sig .. '|' .. c.name end
     if sig ~= B.sig or not B.ui then B.sig = sig; build(set_name, chars); B.dirty = true end
@@ -1382,7 +1773,92 @@ windower.register_event('keyboard', function(dik, down)
     if dik == 1 and MAP and MAP.key(dik, down) then return true end
 end)
 
-windower.register_event('mouse', function(t, x, y, delta, blocked)
+-- the right-click menu: Across / Down. Each line is text with its own background, so
+-- nothing shows through it.
+local LAYOUTS = {{'layout', 'across', 'Across'}, {'layout', 'down', 'Down'},
+                 {'names', 'full', 'Full Names'}, {'names', 'short', 'Short Names'}}
+local MENU_DEFAULT = {layout = 'across', names = 'full'}
+local function menu_close()
+    if B.menu then for _, it in ipairs(B.menu.items) do it.o:destroy() end end
+    B.menu = nil
+end
+local function menu_draw()
+    local m = B.menu
+    if not m then return end
+    local fs = math.max(8, math.floor(bar_size() * 0.5))
+    local lh, w = math.floor(fs * 1.9), math.floor(fs * 7)
+    local yy, last = m.y, nil
+    for i, it in ipairs(m.items) do
+        if last and last ~= it.set then yy = yy + math.floor(lh / 3) end   -- a small gap between the two groups
+        last = it.set
+        local on = (settings.bar[it.set] or MENU_DEFAULT[it.set]) == it.key
+        local hot = m.hover == i
+        it.o:size(fs)
+        it.o:text((on and '> ' or '   ') .. it.label)
+        if hot then it.o:bg_color(70, 60, 30) elseif on then it.o:bg_color(30, 34, 48) else it.o:bg_color(12, 14, 22) end
+        if on then it.o:color(255, 215, 110) else it.o:color(230, 230, 235) end
+        it.box = {x = m.x, y = yy, w = w, h = lh}
+        it.o:pos(m.x, yy); it.o:show()
+        yy = yy + lh
+    end
+    m.geo = {x = m.x, y = m.y, w = w, h = yy - m.y}
+end
+local function menu_open(x, y)
+    menu_close()
+    local m = {x = x, y = y, items = {}}
+    for _, l in ipairs(LAYOUTS) do
+        local o = texts.new('', {pos = {x = x, y = y}, text = {font = 'Arial', size = 10, stroke = {width = 0}},
+            bg = {alpha = 240, red = 12, green = 14, blue = 22, visible = true},
+            flags = {draggable = false, bold = true}, padding = 4})
+        m.items[#m.items + 1] = {set = l[1], key = l[2], label = l[3], o = o}
+    end
+    B.menu = m
+    menu_draw()
+    local ws = windower.get_windower_settings()          -- keep it on screen
+    if m.geo.x + m.geo.w > ws.ui_x_res then m.x = ws.ui_x_res - m.geo.w end
+    if m.geo.y + m.geo.h > ws.ui_y_res then m.y = ws.ui_y_res - m.geo.h end
+    menu_draw()
+end
+local function click_sound()
+    local f = windower.addon_path .. 'sounds/click.wav'
+    if windower.file_exists(f) then windower.play_sound(f) end
+end
+local function set_choice(set, v)
+    if settings.bar[set] == v then return end
+    B.anchor = B.geo and {cx = B.geo.x + B.geo.w / 2, y = B.geo.y}
+    settings.bar[set] = v; B.hover = nil; save_bar(); B.dirty = true
+end
+B.menu_mouse = function(t, x, y)
+    local m = B.menu
+    if not m then return false end
+    local g = m.geo
+    local inside = g and x >= g.x and x <= g.x + g.w and y >= g.y and y <= g.y + g.h
+    local over
+    if inside then for i, it in ipairs(m.items) do local b = it.box; if y >= b.y and y < b.y + b.h then over = i end end end
+    if t == 0 then
+        if over ~= m.hover then m.hover = over; menu_draw() end
+        return inside
+    end
+    if t == 1 or t == 4 then
+        if over then
+            click_sound()
+            set_choice(m.items[over].set, m.items[over].key)
+            menu_close(); B.menu_eat = true; return true
+        end
+        menu_close()                                       -- a click anywhere else just closes it
+        return false
+    end
+    return inside
+end
+
+B.mouse_bar = function(t, x, y, delta, blocked)
+    if B.menu_eat and (t == 2 or t == 5) then B.menu_eat = nil; return true end
+    if B.menu and B.menu_mouse(t, x, y) then return true end
+    local g0 = B.geo
+    if g0 and not blocked and (t == 4 or t == 5) and x >= g0.x and x <= g0.x + g0.w and y >= g0.y and y <= g0.y + g0.h then
+        if t == 4 then menu_open(x + 2, y + 2) end              -- right-click: the layout menu
+        return true
+    end
     local g = B.geo
     if not g then B.drag = nil; return end
     if t == 2 and B.press_btn and not B.drag then
@@ -1436,10 +1912,10 @@ windower.register_event('mouse', function(t, x, y, delta, blocked)
         B.press_btn = false
         return true
     elseif t == 10 and B.ctrl then
-        settings.bar.size = math.max(12, math.min(48, settings.bar.size + (delta > 0 and 1 or -1)))
+        set_bar_size(bar_size() + (delta > 0 and 1 or -1))
         B.dirty = true; save_bar(); return true
     end
-end)
+end
 
 
 
@@ -1615,6 +2091,15 @@ local function needs(set_name)
     return list, #chars
 end
 
+-- did this character get this week's Code here? true / false / nil (not heard yet)
+QB.code_of = function(name, set_name)
+    if B.demo then return (#name % 2 == 0) end
+    if name == my_name() then return my_codes()[set_name] end
+    local pc = Q.codes[name]
+    if pc and os.clock() - pc.t < 300 then return pc[set_name] end
+    return nil
+end
+
 QB.shown_here = function()
     -- this window's own choice (//ls show / //ls hide) wins over //ls main
     if settings.here == 'show' then return true end
@@ -1674,6 +2159,133 @@ QB.code_line = function()
     if not list then return nil end
     if #list == 0 then return ('Everyone has this week\'s %s Code - you can skip it.'):format(set_name) end
     return ('Needs the %s Code: %s.'):format(set_name, table.concat(list, ', '))
+end
+
+---------------------------------------------------------------- touching the ??? (the way Moglophone does it)
+-- Each window looks after its own character: if they still need this week's Code and stand close to
+-- a targetable ???, they touch it (from up to settings.touch_walk yalms they walk up to it first).
+-- Only when free: not fighting, not in a menu or event, standing still, and not just busy with something
+-- else. The windows take turns (alphabetical, a moment apart), never two at once. 3 tries per ???.
+local TOUCH = {REACH = 5.5, STOP = 3, run = nil, tries = {}, other = nil, moved = 0, spot = nil,
+               own = -99, zoned = -99, since = nil, next = 0, t = 0}
+local MOVE_KEYS = {[17] = true, [30] = true, [31] = true, [32] = true, [200] = true, [203] = true, [205] = true, [208] = true,
+                   [71] = true, [72] = true, [73] = true, [75] = true, [77] = true, [79] = true, [80] = true, [81] = true}
+local function touch_say(s) windower.send_ipc_message('ls|touch|' .. s) end
+local function touch_rank()                    -- this character's place in line: the others here before it alphabetically
+    local me, z, n = my_name() or '', my_zone(), 0
+    for name, p in pairs(B.peers) do
+        if name < me and p.zone == z and os.clock() - (p.t or -999) < 60 then n = n + 1 end
+    end
+    return n
+end
+function TOUCH.over(why)
+    local r = TOUCH.run
+    if not r then return end
+    if r.phase == 'walk' then windower.ffxi.run(false) end
+    TOUCH.run = nil
+    touch_say('free')
+    if why then chat(why) end
+end
+function TOUCH.touch(q)
+    local r = TOUCH.run
+    r.phase, r.t = 'wait', os.clock()
+    TOUCH.tries[q.id] = (TOUCH.tries[q.id] or 0) + 1
+    touch_say('busy')
+    set_target(q)
+    packets.inject(packets.new('outgoing', 0x01A, {['Target'] = q.id, ['Target Index'] = q.index, ['Category'] = 0, ['Param'] = 0}))
+end
+function TOUCH.tick(now)
+    if not settings then return end
+    local info, p = windower.ffxi.get_info(), windower.ffxi.get_player()
+    local set = info and ZONE_SET[info.zone]
+    local r = TOUCH.run
+    if r then
+        local q = windower.ffxi.get_mob_by_id(r.id)
+        if not set or not settings.enabled or not settings.touch then return TOUCH.over() end
+        if my_codes()[set] then return TOUCH.over(('Got this week\'s %s Code.'):format(set)) end
+        if not is_qqq(q) then return TOUCH.over() end
+        local d = yalms(q)
+        if r.phase == 'walk' then
+            local me = windower.ffxi.get_mob_by_target('me')
+            if not me or not p or p.status ~= 0 then TOUCH.next = now + 5; return TOUCH.over() end
+            if d < r.best - 0.5 then r.best, r.best_t = d, now end
+            if d <= TOUCH.STOP then windower.ffxi.run(false); r.phase, r.t = 'arrive', now
+            elseif now - r.best_t > 2.5 or now - r.t > 12 then
+                TOUCH.next = now + 30
+                TOUCH.over(('Couldn\'t walk to the ??? (%.1fy), something is in the way. Trying again in 30s.'):format(d))
+            else windower.ffxi.run(angle_to(me.x, me.y, q.x, q.y)) end
+        elseif r.phase == 'arrive' then                -- stand still a moment first
+            if now - r.t > 0.8 then
+                if d > TOUCH.REACH then TOUCH.next = now + 10; return TOUCH.over() end
+                TOUCH.touch(q)
+            end
+        elseif r.phase == 'wait' then                  -- the Code comes in (or a menu / event is yours to read)
+            if now - r.t > 6 then
+                TOUCH.next = now + 8
+                TOUCH.over((TOUCH.tries[r.id] or 0) >= 3 and 'Touched the ??? 3 times and no Code came - leaving it to you.' or nil)
+            end
+        end
+        return
+    end
+    if not (settings.enabled and settings.touch and set and p) or going then TOUCH.since = nil; return end
+    if my_codes()[set] or now < TOUCH.next or now - TOUCH.zoned < 5 then return end
+    local me = windower.ffxi.get_mob_by_target('me')
+    if not (me and me.x) then return end
+    if not TOUCH.spot or math.abs(TOUCH.spot[1] - me.x) + math.abs(TOUCH.spot[2] - me.y) > 0.1 then TOUCH.moved = now end
+    TOUCH.spot = {me.x, me.y}
+    local q, d, hidden = nearest_qqq()
+    if not q or hidden or (TOUCH.tries[q.id] or 0) >= 3 then TOUCH.since = nil; return end
+    local walk = math.max(0, tonumber(settings.touch_walk) or 0)
+    if d > math.max(TOUCH.REACH, walk) then TOUCH.since = nil; return end
+    if p.status ~= 0 or info.menu_open or now - TOUCH.moved < 1.5 or now - TOUCH.own < 4 then TOUCH.since = nil; return end
+    TOUCH.since = TOUCH.since or now
+    if (TOUCH.other and now - TOUCH.other < 10) or now < TOUCH.since + 0.5 + touch_rank() * 1.5 then return end
+    TOUCH.since = nil
+    TOUCH.run = {id = q.id, index = q.index, t = now, best = d, best_t = now}
+    if d > TOUCH.REACH then
+        TOUCH.run.phase = 'walk'
+        pcall(windower.ffxi.follow, -1)             -- let go of /follow, or it pulls back
+        touch_say('busy')
+    else
+        TOUCH.touch(q)
+    end
+end
+windower.register_event('prerender', function()
+    local now = os.clock()
+    if now - TOUCH.t < 0.2 then return end
+    TOUCH.t = now
+    TOUCH.tick(now)
+end)
+windower.register_event('outgoing chunk', function(id)
+    if (id == 0x01A or id == 0x05B or id == 0x036) and not TOUCH.run then TOUCH.own = os.clock() end   -- you (or another addon) are busy
+end)
+windower.register_event('keyboard', function(dik, down)      -- a movement key while walking: you're taking over
+    if down and MOVE_KEYS[dik] and TOUCH.run and TOUCH.run.phase == 'walk' and not windower.ffxi.get_info().chat_open then
+        TOUCH.over('Stopped walking to the ???, you moved. Trying again in 5s.')
+        TOUCH.next = os.clock() + 5
+    end
+end)
+windower.register_event('ipc message', function(msg)
+    if msg == 'ls|touch|busy' then TOUCH.other = os.clock()
+    elseif msg == 'ls|touch|free' then TOUCH.other = nil; if TOUCH.since then TOUCH.since = os.clock() end end   -- the line moves up
+end)
+windower.register_event('zone change', function()
+    if TOUCH.run then TOUCH.over() end
+    TOUCH.zoned, TOUCH.tries, TOUCH.next, TOUCH.since, TOUCH.spot = os.clock(), {}, 0, nil, nil
+end)
+windower.register_event('unload', function() TOUCH.over() end)
+QB.touch_toggle = function(arg, arg2)
+    if arg == 'walk' then
+        local n = tonumber(arg2)
+        if not n then return chat(('Walks to the ??? from %dy (//ls touch walk <yalms>, 0 = don\'t walk).'):format(tonumber(settings.touch_walk) or 0)) end
+        settings.touch_walk = math.max(0, math.min(30, n)); settings:save()
+        return chat(settings.touch_walk > 0 and ('Walks up to the ??? from %dy away, then touches it.'):format(settings.touch_walk)
+            or 'Doesn\'t walk: touches the ??? only when already in reach.')
+    end
+    if arg == 'on' then settings.touch = true elseif arg == 'off' then settings.touch = false else settings.touch = not settings.touch end
+    settings:save()
+    if not settings.touch then TOUCH.over() end
+    chat(settings.touch and 'Auto-touch on: characters who still need this week\'s Code touch the ??? when close.' or 'Auto-touch off.')
 end
 
 local function q_build()
@@ -1788,7 +2400,7 @@ QB.tick = function(now)
 end
 
 -- drag the card anywhere; Ctrl + scroll over it to resize
-windower.register_event('mouse', function(t, x, y, delta, blocked)
+B.mouse_box = function(t, x, y, delta, blocked)
     local g = Q.geo
     if not g then Q.drag = nil; return end
     if Q.drag then
@@ -1803,7 +2415,7 @@ windower.register_event('mouse', function(t, x, y, delta, blocked)
         settings.box.scale = math.max(0.6, math.min(2.5, (tonumber(settings.box.scale) or 1) + (delta > 0 and 0.1 or -0.1)))
         settings:save(); return true
     end
-end)
+end
 
 ---------------------------------------------------------------- /check result
 windower.register_event('incoming chunk', function(id, data)
@@ -1826,8 +2438,10 @@ windower.register_event('prerender', function()
     local z = ZONE_SET[my_zone()]
     if not z or not settings or B.demo then return end
     -- every window counts its own character's matter and tells the others
-    if now - B.matter_t > 3 then
-        B.matter_t = now
+    -- (1.24.1) your bags are read only when an item came or went (or once a minute): reading several bags for both
+    -- zones every 3 s was slow, and it landed in the middle of fights
+    if now - B.matter_t > 3 and (B.matter_dirty ~= false or now - B.matter_t > 60) then
+        B.matter_t, B.matter_dirty = now, false
         local n = count_matter(z)
         local other = z == 'Temenos' and 'Apollyon' or 'Temenos'
         local n2 = count_matter(other)                          -- the other zone's matter too (shown in the full grid)
@@ -2078,7 +2692,7 @@ windower.register_event('prerender', function()
     local me = windower.ffxi.get_mob_by_target('me')
     if not me then return end
     local here = {}
-    for _, m in pairs(windower.ffxi.get_mob_array()) do
+    for _, m in pairs(mob_array()) do
         if is_qqq(m) then
             here[m.id] = true; SEEN.list[m.id] = {x = m.x, y = m.y, label = '???'}
             -- the last one seen, for //ls post
@@ -2152,7 +2766,7 @@ windower.register_event('prerender', function()
         RS.box = texts.new('', {pos = {x = 0, y = 0}, text = {font = 'Arial', size = 9, stroke = {width = 0}},
             bg = {alpha = 215, red = 14, green = 16, blue = 24, visible = true}, flags = {draggable = false, bold = true}, padding = 3})
     end
-    local fs = math.max(7, math.floor((settings.bar.size or 20) * 0.42))   -- the bar's small text size (also under the full grid)
+    local fs = math.max(7, math.floor((bar_size() or 20) * 0.42))   -- the bar's small text size (also under the full grid)
     local n = REP.agree(list, list[1])
     local lines = {('FFXIAH ??? (%s): %s%s'):format(my_server() or '?', report_text(zone, list[1]),
         n > 1 and ('  [%d reports]'):format(n) or '')}
@@ -2188,7 +2802,22 @@ MAP.init({
     end,
 })
 windower.register_event('prerender', function() MAP.tick(os.clock()) end)
-windower.register_event('mouse', function(t, x, y, delta, blocked) return MAP.mouse(t, x, y, delta, blocked) end)
+windower.register_event('mouse', require('ontop').wrap(function(t, x, y, delta, blocked)
+    local took = false
+    for _, fn in ipairs({B.mouse_bar, B.mouse_box, MAP.mouse}) do
+        if fn(t, x, y, delta, blocked or took) then took = true end
+    end
+    if took then return true end
+end, {   -- ontop.lua: clicks stay with the window in use, not whatever is under it
+    windows = function() local m = MAP.rect(); return m and {m} or nil end,
+    panel = function(x, y)
+        for _, g in ipairs({B.geo or false, Q.geo or false, (B.menu and B.menu.geo) or false}) do
+            if g and x >= g.x and x <= g.x + g.w and y >= g.y and y <= g.y + g.h then return true end
+        end
+        return false
+    end,
+    busy = function() return B.menu or (B.geo and (B.drag or B.press_btn)) or (Q.geo and Q.drag) or MAP.busy() end,
+}))
 
 ---------------------------------------------------------------- IPC
 windower.register_event('ipc message', function(msg)
@@ -2265,10 +2894,13 @@ windower.register_event('addon command', function(cmd, arg, arg2)
         going = {id = q.id, started = os.clock(), best = d, best_t = os.clock()}
         chat(('Running to the ??? (%.1fy). //ls stop to cancel.'):format(d))
     elseif cmd == 'stop' then
+        if TOUCH.run then TOUCH.over('Stopped.'); TOUCH.next = os.clock() + 30 end
         stop_going(going and 'Stopped.' or nil)
     elseif cmd == 'target' or cmd == 't' then
         local q = nearest_qqq()
         if q then set_target(q) else chat('No ??? in range.') end
+    elseif cmd == 'touch' then
+        QB.touch_toggle((arg or ''):lower(), arg2)
     elseif cmd == 'auto' then
         settings.auto_target = not settings.auto_target; settings:save()
         chat('Auto-target ' .. (settings.auto_target and 'on' or 'off') .. '.')
@@ -2303,16 +2935,34 @@ windower.register_event('addon command', function(cmd, arg, arg2)
     elseif cmd == 'bar' then
         local a = (arg or ''):lower()
         if a == 'size' and tonumber(arg2) then
-            settings.bar.size = math.max(12, math.min(48, tonumber(arg2)))
-            chat('Bar size ' .. settings.bar.size .. '.')
+            local v = set_bar_size(tonumber(arg2))
+            chat('Bar size ' .. v .. (is_down() and ' (Down layout).' or ' (Across).'))
         elseif a == 'reset' then
-            settings.bar.x, settings.bar.y, settings.bar.size = -1, -1, 20
+            settings.bar.x, settings.bar.y, settings.bar.size, settings.bar.size_down = -1, -1, 20, 0
             chat('Bar put back in the middle, size 20.')
         else
             settings.bar.show = not settings.bar.show
             chat('Data bar ' .. (settings.bar.show and 'shown (in Temenos and Apollyon)' or 'hidden') .. '.')
         end
         settings:save(); B.dirty = true
+    elseif cmd == 'names' then
+        local v = (arg or ''):lower()
+        if v == 'full' or v == 'short' then
+            B.anchor = B.geo and {cx = B.geo.x + B.geo.w / 2, y = B.geo.y}
+            settings.bar.names = v; settings:save(); B.dirty = true
+            chat('Names on the bar: ' .. (v == 'full' and 'Full' or 'Short') .. '.')
+        else
+            chat('Names on the bar now: ' .. (settings.bar.names == 'short' and 'Short' or 'Full') .. '. //ls names full  or  //ls names short  (or right-click the bar)')
+        end
+    elseif cmd == 'layout' then
+        local v = (arg or ''):lower()
+        if v == 'across' or v == 'down' then
+            B.anchor = B.geo and {cx = B.geo.x + B.geo.w / 2, y = B.geo.y}
+            settings.bar.layout = v; settings:save(); B.dirty = true
+            chat('Bar layout: ' .. (v == 'down' and 'Down' or 'Across') .. '.')
+        else
+            chat('Bar layout now: ' .. (settings.bar.layout == 'down' and 'Down' or 'Across') .. '. //ls layout across  or  //ls layout down  (or right-click the bar)')
+        end
     elseif cmd == 'theme' or cmd == 'themes' then
         local v = (arg or ''):lower()
         if v == 'next' or v == 'prev' then
@@ -2493,3 +3143,9 @@ windower.register_event('addon command', function(cmd, arg, arg2)
         chat('Commands: on/off, go, stop, target, auto, range <y>, box, test, scan, debug, bar [size <n>|reset], theme, floors, monsters, progress, record, map [demo|center|reset], disengage, main, show, hide, bonus, code, demo')
     end
 end)
+
+-- (1.24.1) matter is counted again only after an item comes or goes, or you zone
+windower.register_event('add item', function() B.matter_dirty = true end)
+windower.register_event('remove item', function() B.matter_dirty = true end)
+windower.register_event('zone change', function() B.matter_dirty = true end)
+windower.register_event('login', function() B.matter_dirty = true end)

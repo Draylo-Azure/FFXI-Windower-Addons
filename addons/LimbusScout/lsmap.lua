@@ -1419,4 +1419,7 @@ function M.init(c)
     load_cal()
 end
 
+-- for ontop.lua: where the map is while it's open, and whether it's being dragged
+function M.rect() return is_open and geo and geo.w and {x = geo.x, y = geo.y, w = geo.w + 1, h = geo.h + 1} or nil end
+function M.busy() return (is_open and (drag or pan)) and true or false end
 return M
