@@ -27,7 +27,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 _addon.name     = 'WyvHUD'
 _addon.author   = 'Draylo (based on SMN-HUD by Nalfey)'
-_addon.version  = '1.9.1'
+_addon.version  = '2.0.2'
 _addon.commands = {'wyvhud', 'wyv'}
 require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
 
@@ -39,7 +39,8 @@ require('updatecheck')                          -- says when a newer version is 
   (any square PNG; it is scaled to the image size setting).
   Optional: images/wyvern_low.png is shown instead while HP is low.
 
-  Settings are saved per character, so six boxes never overwrite each other.
+  Each character has its own settings file (data/<character>.xml), so six boxes never
+  overwrite each other.
 
   Commands
     Drag the HUD anywhere: click and hold on the picture, the name or the bars.
@@ -68,7 +69,10 @@ local defaults = {
     wyvern_name = '',     -- learned from Call Wyvern; HUD only shows for this pet
     name_color = {red = 150, green = 200, blue = 255},   -- light blue, like pet names in game
 }
-local settings = config.load(defaults)
+local own = require('charsettings')
+local settings_changed          -- defined further down
+local settings
+settings = own.start(defaults, function(s) settings = s; settings_changed() end)
 
 local IMAGE_PATH = windower.addon_path .. 'images/wyvern.png'
 local has_image  = windower.file_exists(IMAGE_PATH)
@@ -182,8 +186,10 @@ local function swap_picture(low)
     portrait:path(low and LOW_PATH or IMAGE_PATH)
 end
 
+local last_key = nil          -- what the HUD showed last frame (see prerender)
 local function set_visible(v)
     shown = v
+    last_key = nil
     if not v then warn_tint:hide(); warn_text:hide(); swap_picture(false) end
     if v then anchor:show() else anchor:hide() end
     local tpv = v and settings.show_tp
@@ -248,10 +254,10 @@ local function refresh_text()
 end
 
 local function save()
-    if not windower.ffxi.get_info().logged_in then return end
+    if not own.ready() then return end
     local x, y = anchor:pos()
     settings.pos.x, settings.pos.y = x, y
-    config.save(settings)
+    own.save()
 end
 
 ---------------------------------------------------------------- data
@@ -282,7 +288,7 @@ local function learn_wyvern(quiet)
     end
     if settings.wyvern_name ~= pet.name then
         settings.wyvern_name = pet.name
-        config.save(settings)
+        own.save()
         windower.add_to_chat(207, '[WyvHUD] Your wyvern is ' .. pet.name .. ' - the HUD will only show for it.')
     end
 end
@@ -383,13 +389,36 @@ windower.register_event('prerender', function()
         local d = b.target - b.cur
         if math.abs(d) > 0.001 then b.cur = b.cur + d * 0.15 else b.cur = b.target end
     end
-    refresh_text()
-    layout()
-    update_warning()
+    -- redraw only when something shown changed (bars still sliding, numbers, position, size...);
+    -- doing it every frame cost frame rate for nothing. The LOW HP pulse still animates every frame.
+    local ax, ay = anchor:pos()
+    local nc = settings.name_color
+    local key = table.concat({tostring(wyv_name), hpp, tp, bars.hp.cur, bars.tp.cur, ax or 0, ay or 0,
+        settings.scale, tostring(settings.show_tp), tostring(testing), nc.red, nc.green, nc.blue}, ',')
+    local changed = key ~= last_key
+    if changed then last_key = key; refresh_text(); layout() end
+    if changed or (settings.warn_at > 0 and hpp > 0 and hpp <= settings.warn_at) then update_warning() end
 end)
 
 ---------------------------------------------------------------- events/commands
 local function msg(t) windower.add_to_chat(207, '[WyvHUD] ' .. t) end
+
+-- Ctrl + mouse wheel over the HUD resizes it (5% a notch); a plain wheel still zooms the camera.
+-- Each game window only sees its own mouse and keyboard, so only the window you scroll in changes.
+local ctrl_down = false
+windower.register_event('keyboard', function(dik, down)
+    if dik == 29 or dik == 157 then ctrl_down = down end
+end)
+windower.register_event('mouse', function(type, x, y, delta, blocked)
+    if blocked or type ~= 10 or not ctrl_down or not anchor:visible() then return end
+    local ax, ay = anchor:pos()
+    local w, h = hud_size()
+    if x < ax or y < ay or x > ax + w or y > ay + h then return end
+    local n = settings.scale + (delta > 0 and 0.05 or -0.05)
+    n = math.floor(math.max(0.5, math.min(3, n)) * 100 + 0.5) / 100
+    if n ~= settings.scale then settings.scale = n; save(); layout() end
+    return true
+end)
 
 windower.register_event('load', function()
     if not has_image then
@@ -397,7 +426,13 @@ windower.register_event('load', function()
     end
 end)
 windower.register_event('job change', 'zone change', function() coroutine.schedule(poll, 2) end)
-windower.register_event('logout', save)
+windower.register_event('logout', function() save(); own.release() end)
+-- another character's settings were loaded: move the HUD to where that character has it
+settings_changed = function()
+    anchor:pos(settings.pos.x, settings.pos.y)
+    last_ax, last_ay, moved_at = settings.pos.x, settings.pos.y, nil
+    set_visible(shown)
+end
 windower.register_event('unload', save)
 
 windower.register_event('addon command', function(cmd, arg, ...)
@@ -446,7 +481,7 @@ windower.register_event('addon command', function(cmd, arg, ...)
         msg(settings.warn_at == 0 and 'Low HP warning off.' or ('Low HP warning at ' .. settings.warn_at .. '% or below.'))
     elseif cmd == 'size' then
         local n = tonumber(arg)
-        if not n or n < 0.5 or n > 3 then return msg('Usage: //wyv size <0.5-3>  (now ' .. settings.scale .. ')') end
+        if not n or n < 0.5 or n > 3 then return msg('Usage: //wyv size <0.5-3>, or hold Ctrl and scroll the wheel over the HUD  (now ' .. settings.scale .. ')') end
         settings.scale = n
         save()
         msg('Size set to ' .. n .. '.')

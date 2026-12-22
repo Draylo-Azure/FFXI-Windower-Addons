@@ -1,6 +1,6 @@
 _addon.name     = 'Hoxne'
 _addon.author   = 'Draylo'
-_addon.version  = '1.8.1'
+_addon.version  = '1.9.1'
 _addon.commands = {'hoxne'}
 require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
 
@@ -25,9 +25,12 @@ local equip_bags = {0, 8, 10, 11, 12, 13, 14, 15, 16}
 local slot_names = {[0]='main', 'sub', 'range', 'ammo', 'head', 'body', 'hands', 'legs', 'feet',
                     'neck', 'waist', 'left_ear', 'right_ear', 'left_ring', 'right_ring', 'back'}
 
--- Per-character settings (data/settings.xml, one section per character, so
--- six boxes never overwrite each other's position or auto-reuse choice).
-local settings = config.load({
+-- Per-character settings, one file each (data/<character>.xml), so six boxes never
+-- overwrite each other's position, gil count or auto-reuse choice.
+local own = require('charsettings')
+local settings_changed          -- defined further down
+local settings
+settings = own.start({
     pos = {x = 400, y = 300}, icon_size = 32, font_size = 14,
     auto_reuse = true,
     buff_id = 0,          -- learned automatically the first time the effect lands
@@ -37,7 +40,7 @@ local settings = config.load({
     gil_spent = 0,        -- gil paid for Double Attack procs since the last //hoxne gil reset
     gil_procs = 0,
     gil_since = 0,        -- os.time() of the last reset
-})
+}, function(s) settings = s; settings_changed() end)
 
 -- On-screen indicator ----------------------------------------------------
 local icon_path
@@ -234,11 +237,11 @@ windower.register_event('prerender', function()
 end)
 
 save_settings = function()
-    if not windower.ffxi.get_info().logged_in then return end
+    if not own.ready() then return end
     local x, y = label:pos()
     settings.pos.x = x - (icon and settings.icon_size + ICON_GAP or 0)
     settings.pos.y = y
-    config.save(settings)
+    own.save()
 end
 
 -- Startup report so you can see which version loaded and whether the icon was found.
@@ -257,6 +260,38 @@ local busy_until = 0      -- os.clock() until which we consider you mid-action
 local zoning_until = 0
 
 local function msg(text) windower.add_to_chat(207, '[Hoxne] ' .. text) end
+
+-- Ctrl + mouse wheel over the indicator resizes it (text and icon together); a plain wheel still
+-- zooms the camera. Each game window only sees its own mouse and keyboard, so only that window changes.
+local function apply_size()
+    label:size(settings.font_size)
+    gil_text:size(math.max(9, settings.font_size - 3))
+    if icon then icon:size(settings.icon_size, settings.icon_size) end
+    if gil_icon then gil_icon:size(settings.icon_size, settings.icon_size) end
+end
+-- another character's settings were loaded: put everything where that character has it
+settings_changed = function()
+    label:pos(settings.pos.x + (icon and settings.icon_size + ICON_GAP or 0), settings.pos.y)
+    apply_size()
+    refresh_gil()
+end
+local ctrl_down = false
+windower.register_event('keyboard', function(dik, down)
+    if dik == 29 or dik == 157 then ctrl_down = down end
+end)
+windower.register_event('mouse', function(type, x, y, delta, blocked)
+    if blocked or type ~= 10 or not ctrl_down or not label:visible() then return end
+    local lx, ly = label:pos()
+    local lw, lh = label:extents()
+    local x0 = lx - (icon and settings.icon_size + ICON_GAP or 0)
+    if x < x0 or y < ly or x > lx + lw or y > ly + math.max(lh, settings.icon_size) then return end
+    local n = math.max(8, math.min(30, settings.font_size + (delta > 0 and 1 or -1)))
+    if n == settings.font_size then return true end
+    settings.font_size = n
+    settings.icon_size = math.floor(n * 32 / 14 + 0.5)      -- the icon keeps pace with the text
+    apply_size(); save_settings()
+    return true
+end)
 local function warn(text) windower.add_to_chat(167, '[Hoxne] ' .. text) end
 
 local function stop_watching()
@@ -541,7 +576,8 @@ windower.register_event('login', function()
     coroutine.schedule(resume_check, 10)
 end)
 windower.register_event('logout', function()
-    if gil_dirty_at then gil_dirty_at = nil; config.save(settings) end
+    gil_dirty_at = nil
+    save_settings(); own.release()
     gil_text:hide(); last_gil = nil
     if gil_icon then gil_icon:hide() end
 end)

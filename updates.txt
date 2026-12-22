@@ -42,6 +42,7 @@
 1.3.17 | Tells you in chat when a newer version is out and what changed. //evp updates off turns that off.
 
 [Hoxne]
+1.9.1 | Each character now has its own settings file, so with several game windows open one can no longer put another's gil count or position back to an older one. Your settings carry over. Hold Ctrl and roll the wheel over it to resize.
 1.8.1 | Tells you in chat when a newer version is out and what changed. //hoxne updates off turns that off.
 
 [InvSpacePlus]
@@ -99,6 +100,7 @@
 3.5.1 | Tells you in chat when a newer version is out and what changed. //tpool updates off turns that off.
 
 [WyvHUD]
+2.0.2 | Each character now has its own settings file, so with several game windows open one can no longer undo another's position or settings. Your settings carry over. Hold Ctrl and roll the wheel over it to resize. Redraws only on changes, for better FPS.
 1.9.1 | Tells you in chat when a newer version is out and what changed. //wyv updates off turns that off.
 
 [XivParty]
