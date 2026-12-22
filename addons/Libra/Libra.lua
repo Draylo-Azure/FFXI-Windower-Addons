@@ -27,7 +27,7 @@
     The target's level and ID are shown by InfoBarPlus, next to its name.
 ]]
 _addon.name = 'Libra'
-_addon.version = '1.92.56'
+_addon.version = '1.92.57'
 _addon.author = 'Draylo'
 _addon.commands = {'libra'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
@@ -223,6 +223,8 @@ local defaults = {
     lock_target = false,        -- the main target bar locked in place: no dragging or resizing, clicks go to the game
     windows = 'top',            -- 'hide' = the whole target bar steps aside while you're using another addon's window over it
     over_windows = true,        -- true: its words are drawn over other addons' windows; off: an open window covers them
+    deb_place = 'above',        -- (1.92.57) the target's buff/debuff icons: 'above' the HP bar (under the name) or 'under' it
+    act_place = 'under',        -- (1.92.57) the target's "what it's doing" line: 'under' the HP bar or 'above' it
     text_edge = 'glow',         -- (1.92.56) words' outline: glow (as made: names edged in their claim colour), black (thin), none (plain)
     chunk_src = true,           -- what took each HP chunk, after its number: -12,345 (SB)
     abbr = {},                  -- your own short names: weapon skill / spell (lower case) -> short
@@ -4712,14 +4714,28 @@ function G.draw_mob(b, t, now)
         if D.demo then a = full and D.demo_act(now) or nil else a = D.acts[t.id] end
     end
 
-    local h = fh + barh + 2 + math.max(2, U.round(2 * k)) + U.round(2 * k)
-    if st.action then h = h + gap + line_h(is, fa) + U.round(6 * k) end
+    local bblk = barh + 2 + math.max(2, U.round(2 * k)) + U.round(2 * k)   -- the bar and what's just under it
+    local ah = st.action and (gap + line_h(is, fa) + U.round(6 * k)) or 0  -- the "what it's doing" line
+    local h = fh + bblk + ah
     local dh = drows > 0 and (drows * (di + th) + (drows - 1) * igap + gap) or 0
     if nbig > 0 then dh = math.max(dh, bd + th + gap) end      -- room for the big ones
     h = h + dh
-    local x, y, xres = frame(b, w, h, pad, dh)
-    local dy0 = y + fh                                -- the debuff rows: between the name and the bar
-    y = y + dh                                        -- the name moves up by that much; the bar stays put
+    -- (1.92.57) where the icons and the line go: Name, [icons above], [line above], bar, [line under], [icons under].
+    -- What sits above the bar grows the box upwards, so the bar stays put.
+    local deb_up = (st.deb_place or 'above') ~= 'under'
+    local act_up = full and st.act_place == 'above'
+    local x, y, xres = frame(b, w, h, pad, (deb_up and dh or 0) + (act_up and ah or 0))
+    local ny = y                                      -- the name's top
+    local cur = y + fh
+    local dy0
+    if deb_up then dy0 = cur; cur = cur + dh end
+    local act_y
+    if act_up then act_y = cur; cur = cur + ah end
+    local by = cur
+    cur = by + bblk
+    if not act_up then act_y = cur; cur = cur + ah end
+    if not deb_up then dy0 = cur + gap end            -- under: a gap, then the rows going down
+    y = by - fh                                       -- (the rest below works from y + fh = the bar's top)
     local cx = x + w / 2
 
     -- the name, centred; HP % at the right end
@@ -4745,12 +4761,12 @@ function G.draw_mob(b, t, now)
         jo:text(job); jo:show()
         local jw = width_of(jo, js, true)
         ncx = cx - (jw + fn * 0.4) / 2
-        jo:pos(U.round(ncx + nw / 2 + fn * 0.4), y - dh + fh - U.round(js * 1.6))
+        jo:pos(U.round(ncx + nw / 2 + fn * 0.4), ny + fh - U.round(js * 1.6))
     else u.job:hide() end
-    o:pos(U.round(ncx - nw / 2), y - dh)
+    o:pos(U.round(ncx - nw / 2), ny)
     -- locked on while the name sits up above a buff/debuff row (away from the » « at the bar): underline it
-    if t.locked and dh > 0 then
-        box_at(u.name_line, U.round(ncx - nw / 2), y - dh + U.round(fn * 1.4), U.round(nw), math.max(2, U.round(2 * k)), col.fill, 255)
+    if t.locked and by - ny > fh then
+        box_at(u.name_line, U.round(ncx - nw / 2), ny + U.round(fn * 1.4), U.round(nw), math.max(2, U.round(2 * k)), col.fill, 255)
     else
         u.name_line:hide()
     end
@@ -4759,7 +4775,7 @@ function G.draw_mob(b, t, now)
         local hs = U.round(fn * 0.8)
         o:font(st.font); o:size(hs); o:color(col.fill[1], col.fill[2], col.fill[3])
         o:stroke_color(col.edge[1], col.edge[2], col.edge[3]); o:stroke_width(1); o:stroke_alpha(255)
-        o:text(hpp_s); o:pos(-(xres - (x + w)), y - dh + fh - U.round(hs * 1.55)); o:show()
+        o:text(hpp_s); o:pos(-(xres - (x + w)), ny + fh - U.round(hs * 1.55)); o:show()
     else
         u.hpp:hide()
     end
@@ -4771,11 +4787,10 @@ function G.draw_mob(b, t, now)
         local dc = dd <= 5 and {130, 235, 140} or (dd <= 21.8 and {225, 225, 230} or {255, 110, 100})
         o:font(st.font); o:size(ds); o:color(dc[1], dc[2], dc[3])
         o:stroke_color(0, 0, 0); o:stroke_width(1); o:stroke_alpha(255)
-        o:text(('%.1f\''):format(dd)); o:pos(x, y - dh + fh - U.round(ds * 1.6)); o:show()
+        o:text(('%.1f\''):format(dd)); o:pos(x, ny + fh - U.round(ds * 1.6)); o:show()
     else
         u.dist:hide()
     end
-    local by = y + fh
     -- readying a TP move: the bar glows, pulsing, in the move's colour
     if a and not a.done and a.verb == 'readies' then
         local gc = ELEMENT[a.el] or ELEMENT.tp
@@ -4900,7 +4915,7 @@ function G.draw_mob(b, t, now)
 
     -- what it's doing, centred (or who it's fighting)
     if st.action then
-        cy = cy + gap
+        cy = act_y + gap                              -- (1.92.57) its place: under the bar, or above it
         local line, icon = action_line(u, a, cx, cy, is, fa, k, true, true)
         if not line and st.fighting and not D.demo and t.status == 1 and t.target_index and t.target_index > 0 then
             local tt = windower.ffxi.get_mob_by_index(t.target_index)
@@ -4944,11 +4959,20 @@ function G.draw_mob(b, t, now)
         local rows_h = drows * (di + th) + (drows - 1) * igap
         local bottom = dy0 + math.max(rows_h, nbig > 0 and (bd + th) or 0) - th   -- the icons' bottom edge, nearest the bar
         local slots = {}
-        for j, e in ipairs(big_l) do slots[#slots + 1] = {e = e, ix = x + (j - 1) * (bd + igap), iy = bottom - bd, sz = bd} end
-        for n, e in ipairs(rest) do
-            local row = math.floor((n - 1) / per)
-            local col = (n - 1) % per
-            slots[#slots + 1] = {e = e, ix = x + bigw + col * istep, iy = bottom - di - row * (di + th + igap), sz = di}
+        if deb_up then
+            for j, e in ipairs(big_l) do slots[#slots + 1] = {e = e, ix = x + (j - 1) * (bd + igap), iy = bottom - bd, sz = bd} end
+            for n, e in ipairs(rest) do
+                local row = math.floor((n - 1) / per)
+                local col = (n - 1) % per
+                slots[#slots + 1] = {e = e, ix = x + bigw + col * istep, iy = bottom - di - row * (di + th + igap), sz = di}
+            end
+        else                                          -- (1.92.57) under the bar: the first row at the top, the next ones under it
+            for j, e in ipairs(big_l) do slots[#slots + 1] = {e = e, ix = x + (j - 1) * (bd + igap), iy = dy0, sz = bd} end
+            for n, e in ipairs(rest) do
+                local row = math.floor((n - 1) / per)
+                local col = (n - 1) % per
+                slots[#slots + 1] = {e = e, ix = x + bigw + col * istep, iy = dy0 + row * (di + th + igap), sz = di}
+            end
         end
         for _, sl in ipairs(slots) do
             do
@@ -6454,11 +6478,15 @@ do
                 {'bar', 'Cast Bar', 'A thin bar fills up over the cast time (learned from real casts), with a red mark before the name'},
                 {'classic', 'Classic', 'All on one line: Firaga III > Adventurer'}},
                 st.cast_look or 'tag', function(v) st.cast_look = v end, 'The line under the bar says what the monster is doing (Firaga III). This picks how the one it casts on is shown under it'},
+            {'d', 'Line Goes', {{'under', 'Under The Bar'}, {'above', 'Above The Bar', 'Between the name (and icons) and the HP bar'}},
+                st.act_place or 'under', function(v) st.act_place = v; G.dirty = true end, 'Where the "what it\'s doing" line sits. //libra place action above|under'},   -- (1.92.57)
             {'s', st, 'target_arrows', 'Arrows Beside It', 'Pulsing arrows on either side of the "what it\'s doing" line, in the spell\'s colour (gold for a TP move)', true},
             {'s', st, 'move_clips', 'Moves As Moving Pictures', 'A monster\'s TP move (readies ...) shows as a little moving picture of the move. Needs AzureBook', true},
             {'s', {box = (st.act_frame or 'clear') == 'box'}, 'box', 'A Box Behind It', 'A dark box behind the "what it\'s doing" line, so it reads well over bright places. Off: just the words', nil, function(v) st.act_frame = v and 'box' or 'clear' end},
         })
         part(p, L2, y, WD, 'Debuffs And Buffs', {
+            {'d', 'Icons Go', {{'above', 'Above The Bar', 'Between the name and the HP bar'}, {'under', 'Under The Bar', 'Under the HP bar'}},
+                st.deb_place or 'above', function(v) st.deb_place = v; G.dirty = true end, 'Where the buff and debuff icons sit. //libra place icons above|under'},   -- (1.92.57)
             {'s', st, 'debuffs', 'Debuffs On It'},
             {'s', st, 'timers', 'Time Left'},
             {'s', st, 'deb_fx', 'Landing And Wearing Off', 'A burst when one lands, smoke when it wears off', true},
@@ -7626,6 +7654,12 @@ windower.register_event('addon command', function(cmd, ...)
     elseif cmd == 'action' or cmd == 'actions' then toggle('action', 'What it is doing')
     elseif cmd == 'fighting' then toggle('fighting', 'Who it is fighting')
     elseif cmd == 'chunkname' or cmd == 'chunknames' or cmd == 'chunk' then toggle('chunk_src', 'What took each HP chunk')
+    elseif cmd == 'place' and ((args[1] or ''):lower() == 'icons' or (args[1] or ''):lower() == 'action' or (args[1] or ''):lower() == 'line') then    -- (1.92.57)
+        local k2 = (args[1] or ''):lower() == 'icons' and 'deb_place' or 'act_place'
+        local v = (args[2] or ''):lower()
+        if v ~= 'above' and v ~= 'under' then msg('//libra place icons above|under    //libra place action above|under'); return end
+        st[k2] = v; G.dirty = true; W.dirty = true; S.save()
+        msg((k2 == 'deb_place' and 'Buff and debuff icons: ' or 'What it\'s doing: ') .. (v == 'above' and 'above the HP bar' or 'under the HP bar'))
     elseif cmd == 'outline' or cmd == 'edge' or cmd == 'plain' then   -- (1.92.56) //libra outline glow|black|none (//libra plain = none)
         local v = cmd == 'plain' and 'none' or (args[1] or ''):lower()
         if v ~= 'glow' and v ~= 'black' and v ~= 'none' then msg('Text outline: ' .. (st.text_edge or 'glow') .. '   (//libra outline glow | black | none)'); return end
