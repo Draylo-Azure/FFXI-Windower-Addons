@@ -27,7 +27,7 @@
     The target's level and ID are shown by InfoBarPlus, next to its name.
 ]]
 _addon.name = 'Libra'
-_addon.version = '1.92.59'
+_addon.version = '1.92.60'
 _addon.author = 'Draylo'
 _addon.commands = {'libra'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
@@ -4757,14 +4757,16 @@ function G.draw_mob(b, t, now)
     if job then nm = D.aggro.cut_name(nm, fn, w - 2 * (math.max(D.aggro.wide(hpp_s, fn * 0.8), D.aggro.wide("20.0'", fn * 0.6)) + fn * 0.4) - D.aggro.wide(job, js) - fn * 0.4)
     elseif #nm > room and room > 4 then nm = nm:sub(1, room - 1) .. '.' end
     o:text(nm); o:show()
-    local nw = width_of(o, fn, false)
+    -- (1.92.60) never less than the aggro list's letter-by-letter guess: until the game reports the name's width
+    -- (and when it doesn't), the quick guess came out about a quarter too narrow and the job sat on the name
+    local nw = math.max(width_of(o, fn, false), D.aggro.wide(nm, fn))
     -- the job: small, right after the name, the two centred together
     local ncx = cx
     if job then
         local c, jo = is_nm and NM_COL or JOB_COL, u.job
         jo:font(st.font); jo:size(js); jo:color(c[1], c[2], c[3]); jo:stroke_color(0, 0, 0); jo:stroke_width(1); jo:stroke_alpha(255)
         jo:text(job); jo:show()
-        local jw = width_of(jo, js, true)
+        local jw = math.max(width_of(jo, js, true), D.aggro.wide(job, js) * 1.08)    -- (1.92.60) (bold)
         ncx = cx - (jw + fn * 0.4) / 2
         jo:pos(U.round(ncx + nw / 2 + fn * 0.4), ny + fh - U.round(js * 1.6))
     else u.job:hide() end
