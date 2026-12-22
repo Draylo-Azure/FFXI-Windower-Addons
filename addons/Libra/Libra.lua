@@ -27,7 +27,7 @@
     The target's level and ID are shown by InfoBarPlus, next to its name.
 ]]
 _addon.name = 'Libra'
-_addon.version = '1.92.57'
+_addon.version = '1.92.58'
 _addon.author = 'Draylo'
 _addon.commands = {'libra'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
@@ -4720,17 +4720,20 @@ function G.draw_mob(b, t, now)
     local dh = drows > 0 and (drows * (di + th) + (drows - 1) * igap + gap) or 0
     if nbig > 0 then dh = math.max(dh, bd + th + gap) end      -- room for the big ones
     h = h + dh
-    -- (1.92.57) where the icons and the line go: Name, [icons above], [line above], bar, [line under], [icons under].
-    -- What sits above the bar grows the box upwards, so the bar stays put.
+    -- (1.92.57) where the icons and the line go. (1.92.58) A line on top goes above the name, so the name and the icons
+    -- always stay right by the bar (its room, kept even while the monster does nothing, no longer pushes them up):
+    -- [line above], name, [icons above], bar, [line under], [icons under]. What sits above the bar grows the box
+    -- upwards, so the bar stays put.
     local deb_up = (st.deb_place or 'above') ~= 'under'
     local act_up = full and st.act_place == 'above'
     local x, y, xres = frame(b, w, h, pad, (deb_up and dh or 0) + (act_up and ah or 0))
-    local ny = y                                      -- the name's top
-    local cur = y + fh
+    local act_y
+    local cur = y
+    if act_up then act_y = cur; cur = cur + ah end
+    local ny = cur                                    -- the name's top
+    cur = cur + fh
     local dy0
     if deb_up then dy0 = cur; cur = cur + dh end
-    local act_y
-    if act_up then act_y = cur; cur = cur + ah end
     local by = cur
     cur = by + bblk
     if not act_up then act_y = cur; cur = cur + ah end
@@ -6478,15 +6481,19 @@ do
                 {'bar', 'Cast Bar', 'A thin bar fills up over the cast time (learned from real casts), with a red mark before the name'},
                 {'classic', 'Classic', 'All on one line: Firaga III > Adventurer'}},
                 st.cast_look or 'tag', function(v) st.cast_look = v end, 'The line under the bar says what the monster is doing (Firaga III). This picks how the one it casts on is shown under it'},
-            {'d', 'Line Goes', {{'under', 'Under The Bar'}, {'above', 'Above The Bar', 'Between the name (and icons) and the HP bar'}},
-                st.act_place or 'under', function(v) st.act_place = v; G.dirty = true end, 'Where the "what it\'s doing" line sits. //libra place action above|under'},   -- (1.92.57)
             {'s', st, 'target_arrows', 'Arrows Beside It', 'Pulsing arrows on either side of the "what it\'s doing" line, in the spell\'s colour (gold for a TP move)', true},
             {'s', st, 'move_clips', 'Moves As Moving Pictures', 'A monster\'s TP move (readies ...) shows as a little moving picture of the move. Needs AzureBook', true},
             {'s', {box = (st.act_frame or 'clear') == 'box'}, 'box', 'A Box Behind It', 'A dark box behind the "what it\'s doing" line, so it reads well over bright places. Off: just the words', nil, function(v) st.act_frame = v and 'box' or 'clear' end},
         })
         part(p, L2, y, WD, 'Debuffs And Buffs', {
-            {'d', 'Icons Go', {{'above', 'Above The Bar', 'Between the name and the HP bar'}, {'under', 'Under The Bar', 'Under the HP bar'}},
-                st.deb_place or 'above', function(v) st.deb_place = v; G.dirty = true end, 'Where the buff and debuff icons sit. //libra place icons above|under'},   -- (1.92.57)
+            {'d', 'Layout', {                         -- (1.92.58) where the icons and the "what it's doing" line go, as one choice
+                {'above_under', 'Icons Above, Line Under', 'Name, icons, HP bar, then what it\'s doing (the usual)'},
+                {'under_above', 'Icons Under, Line Above', 'What it\'s doing, name, HP bar, then the icons'},
+                {'under_under', 'Icons Under, Line Under', 'Name, HP bar, what it\'s doing, then the icons'},
+                {'above_above', 'Icons Above, Line Above', 'What it\'s doing, name, icons, then the HP bar'}},
+                (st.deb_place or 'above') .. '_' .. (st.act_place or 'under'),
+                function(v) st.deb_place, st.act_place = v:match('^(%a+)_(%a+)$'); G.dirty = true end,
+                'Where the buff and debuff icons and the "what it\'s doing" line sit. //libra place icons|action above|under'},
             {'s', st, 'debuffs', 'Debuffs On It'},
             {'s', st, 'timers', 'Time Left'},
             {'s', st, 'deb_fx', 'Landing And Wearing Off', 'A burst when one lands, smoke when it wears off', true},
@@ -7659,7 +7666,8 @@ windower.register_event('addon command', function(cmd, ...)
         local v = (args[2] or ''):lower()
         if v ~= 'above' and v ~= 'under' then msg('//libra place icons above|under    //libra place action above|under'); return end
         st[k2] = v; G.dirty = true; W.dirty = true; S.save()
-        msg((k2 == 'deb_place' and 'Buff and debuff icons: ' or 'What it\'s doing: ') .. (v == 'above' and 'above the HP bar' or 'under the HP bar'))
+        msg((k2 == 'deb_place' and 'Buff and debuff icons: ' .. (v == 'above' and 'above the HP bar' or 'under the HP bar')
+            or 'What it\'s doing: ' .. (v == 'above' and 'above the name' or 'under the HP bar')))
     elseif cmd == 'outline' or cmd == 'edge' or cmd == 'plain' then   -- (1.92.56) //libra outline glow|black|none (//libra plain = none)
         local v = cmd == 'plain' and 'none' or (args[1] or ''):lower()
         if v ~= 'glow' and v ~= 'black' and v ~= 'none' then msg('Text outline: ' .. (st.text_edge or 'glow') .. '   (//libra outline glow | black | none)'); return end

@@ -55,6 +55,7 @@
 1.59.2 | Tells you in chat when a newer version is out and what changed. //isp updates off turns that off.
 
 [Libra]
+1.92.58 | One Layout choice (Settings > Target > Debuffs And Buffs) for the icons and the what-it's-doing line. A line on top now goes above the name, so the name and icons stay right by the HP bar instead of floating up.
 1.92.57 | Choose where the target's buff and debuff icons go (above or under the HP bar) and where its what-it's-doing line goes (under or above the bar): Settings > Target, or //libra place icons|action above|under.
 1.92.56 | Text Outline (Settings > Bars + Look > All Of It, or //libra outline glow|black|none): keep the coloured glow on names, a thin black edge on all text, or plain text with no edge at all.
 1.92.55 | Buff Icons set to XivParty now really follows your XivParty choice: it was reading XivParty's shared default instead of your character's own setting, so custom icons still showed as XivParty's usual ones.
