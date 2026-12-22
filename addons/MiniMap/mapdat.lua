@@ -97,7 +97,16 @@ function M.sources(id)
         local s = open_map(windower.addon_path .. (id:find('^own/') and 'data/' or '') .. id, 'Own')     -- (drawn as you go in data/, the ones that come with MiniMap in maps/)
         if not s then return {} end
         s.order, s.rel, s.own = 1, id, true
-        s.dir = CACHE .. ('Own_' .. id .. '_' .. s.bytes):gsub('%.dat', ''):gsub('[^%w]', '_') .. '_'
+        -- (a few bytes from all through the picture in the name too: a new picture the same size isn't mistaken for the old one)
+        local sig, f = 0, io.open(windower.addon_path .. (id:find('^own/') and 'data/' or '') .. id, 'rb')
+        if f then
+            for k = 0, 63 do
+                f:seek('set', 16 + floor((s.bytes - 16) * k / 64))
+                for c in (f:read(64) or ''):gmatch('.') do sig = (sig * 31 + c:byte()) % 1000003 end
+            end
+            f:close()
+        end
+        s.dir = CACHE .. ('Own_' .. id .. '_' .. s.bytes .. '_' .. sig):gsub('%.dat', ''):gsub('[^%w]', '_') .. '_'
         return {s}
     end
     local rel = rom_path(id)
