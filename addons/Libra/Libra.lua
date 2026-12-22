@@ -27,7 +27,7 @@
     The target's level and ID are shown by InfoBarPlus, next to its name.
 ]]
 _addon.name = 'Libra'
-_addon.version = '1.92.54'
+_addon.version = '1.92.55'
 _addon.author = 'Draylo'
 _addon.commands = {'libra'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
@@ -488,13 +488,18 @@ function R.XV.refresh()
     XV.t = now
     local p = windower.ffxi.get_player()
     local name = p and p.name and p.name:lower()
-    local x = (name and xv_read(XIV_DIR .. 'data/settings_' .. name .. '.xml')) or xv_read(XIV_DIR .. 'data/settings.xml') or ''
-    local src = (x:match('<buffIconSource>%s*(.-)%s*</buffIconSource>') or 'xivparty'):lower()
-    local lay = x:match('<layout>%s*(.-)%s*</layout>') or ''
+    local x = ((name and xv_read(XIV_DIR .. 'data/settings_' .. name .. '.xml')) or xv_read(XIV_DIR .. 'data/settings.xml') or ''):lower()
+    -- (1.92.55) Windower's settings files keep a character's own choices in a section named after the character,
+    -- after <global>, holding only what differs from it: look there first, then in <global>
+    local mine = name and name:match('^%a+$') and x:match('<' .. name .. '>(.-)</' .. name .. '>') or ''
+    local glob = x:match('<global>(.-)</global>') or x
+    local function key(k) return mine:match('<' .. k .. '>%s*(.-)%s*</' .. k .. '>') or glob:match('<' .. k .. '>%s*(.-)%s*</' .. k .. '>') end
+    local src = key('bufficonsource') or 'xivparty'
+    local lay = key('layout') or ''
     local pack = 'assets/buffIcons/'
     if lay:match('^[%w _%-%.]+$') and not lay:find('..', 1, true) then
-        local lx = xv_read(XIV_DIR .. 'layouts/' .. lay .. '.xml') or ''
-        local b = lx:match('<buffIcons>(.-)</buffIcons>') or ''
+        local lx = (xv_read(XIV_DIR .. 'layouts/' .. lay .. '.xml') or ''):lower()
+        local b = lx:match('<bufficons>(.-)</bufficons>') or ''
         local pth = b:match('<path>%s*(.-)%s*</path>')
         if pth and pth:match('^[%w _%-%./\\]+$') and not pth:find('..', 1, true) and not pth:find(':', 1, true) then
             pack = pth:gsub('\\', '/')
