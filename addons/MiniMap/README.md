@@ -76,7 +76,7 @@ map, a gold diamond marks the spot. It doesn't know about gates you need a key f
 
 **Fit This Map (5.25):** the Limbus maps no longer need it, but it's still there: if a Temenos or Apollyon floor ever sits a little off, open the big map, right-click, Fit This Map. A box comes out beside the map with how to do it: drag on the map to move everyone (you, NPCs, the others) onto where they really stand, Ctrl + scroll to spread them out or bring them closer, then Done (or Cancel, or Put Back for the floor as it came). Each character keeps its own file (`data/fit_<name>.txt`), every window uses the newest fit of each floor. The floor shown also follows the name the game gives it in its Limbus display (NW_Floor_#2 and so on).
 
-**Zoom Per Zone (5.24):** the magnifier just right of the plate under the small map. Off (grey): one zoom for every zone. On (gold): each zone keeps the zoom you last set there and puts it back when you come in again. Hover it for what it's set to; it's kept per character and copied by `//mmp sync`.
+**Zoom Per Zone (5.24, on by default from 5.26.6):** the magnifier just right of the plate under the small map. Off (grey): one zoom for every zone. On (gold): each zone keeps the zoom you last set there and puts it back when you come in again. Hover it for what it's set to; it's kept per character and copied by `//mmp sync`.
 
 Drag to move, scroll to zoom, Ctrl + scroll to resize, right-drag to look around, double-click for the big map.
 Commands are listed at the top of MiniMap.lua.

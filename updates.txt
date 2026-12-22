@@ -110,6 +110,7 @@
 2.1.0-draylo.2.1 | Sharper trust pictures, in full color from the front. Tells you in chat when a newer version is out and what changed. //xp updates off turns that off.
 
 [MiniMap]
+5.26.6 | Zoom Per Zone is now on for everyone: each zone keeps the zoom you set there. Click the magnifier under the small map to turn it off (it then stays off).
 5.26.5 | The buttons that hide a kind there are lots of are now off unless you turn them on (right-click > Turn On Hide Buttons), and sit in a column on the map's left side instead of looking like monsters loose beside it.
 5.26.4 | Fix: if you'd been to Limbus before, the new maps could show patches of the old ones (the old map pieces were kept). They're now made again from the new maps.
 5.26.3 | Exact Temenos and Apollyon maps from the game's own ground: every edge and hole where it really is (NW F2 included), plus every tower floor, Central's basement and both Apollyon entrances. No blink past a round map's edge as you walk. No white square on your figure when you turn.

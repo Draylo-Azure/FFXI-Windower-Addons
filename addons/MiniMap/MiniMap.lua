@@ -60,7 +60,7 @@
 ]]
 _addon.name = 'MiniMap'
 _addon.author = 'Draylo'
-_addon.version = '5.26.5'
+_addon.version = '5.26.6'
 _addon.commands = {'minimap', 'mmp'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
 -- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
@@ -137,7 +137,7 @@ local DEFAULT = {show = true, x = -1, y = -1, size = 280, big = 0, theme = 'slat
     mobs = true, npcs = true, players = true, party = true, pets = true, places = true, names = true, line = true, scan = true,
     range = 0, dots = 100,
     i_mob = 'itself', i_aggro = 'itself', i_nm = 'itself', looks = 2, models = 100, bigmodels = 100, legend = true, moving = true, tidy = true, paths = true, nmspots = true, chips = false, mine = true, abystyle = 'duo', hide = '', wear = true, wear_on = true, pulse = true, loot = true, special = true, gather = true, doors = true, shops = true, trusts = true, seen = true, banner = true, figure = true, i_npc = 'square', i_pet = 'itself', i_avatar = 'itself', i_places = 'itself', i_player = 'pointer', i_party = 'pointer',
-    z1 = 11, z2 = 11, z4 = 11, zb = 1, zone_zoom = false, zz = '|'}      -- zoom step of the small map (kept the same for the game's three map scales, so it stays as set when you zone)
+    z1 = 11, z2 = 11, z4 = 11, zb = 1, zone_zoom = true, zz = '|', zz_v = 0}      -- zoom step of the small map (kept the same for the game's three map scales, so it stays as set when you zone)
 local set, who = {}, nil
 for k, v in pairs(DEFAULT) do set[k] = v end
 local save_at = nil
@@ -166,6 +166,7 @@ local function load_settings()
         local ok, t = pcall(f)
         if ok and type(t) == 'table' then accept(t) end
     end
+    if (set.zz_v or 0) < 1 then set.zone_zoom, set.zz_v = true, 1; save_at = os.clock() + 1.5 end   -- (5.26.6) Zoom Per Zone on for everyone, once; turn it off again and it stays off
     DAT.walk_on = set.paths ~= false
 end
 local function save_now()
