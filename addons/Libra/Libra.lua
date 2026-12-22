@@ -27,7 +27,7 @@
     The target's level and ID are shown by InfoBarPlus, next to its name.
 ]]
 _addon.name = 'Libra'
-_addon.version = '1.92.55'
+_addon.version = '1.92.56'
 _addon.author = 'Draylo'
 _addon.commands = {'libra'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
@@ -68,6 +68,43 @@ do
         return real_new(...)
     end
     T_.destroy = function(t) live = live - 1; return real_destroy(t) end
+    -- (1.92.56) Text Outline (Bars + Look > All Of It, or //libra outline): 'glow' draws the words as they were made
+    -- (names edged in their claim colour), 'black' gives every word a thin black edge, 'none' leaves plain text. Each
+    -- text's own outline is remembered, so a change shows at once on what's already on screen.
+    local real_sc, real_sw, made = T_.stroke_color, T_.stroke_width, T_.new
+    local asked = setmetatable({}, {__mode = 'k'})
+    local function put(o, a)
+        local m = LIBRA_EDGE or 'glow'
+        if m == 'none' then real_sw(o, 0); return end
+        real_sw(o, m == 'black' and math.min(a.w or 1, 1) or (a.w or 0))
+        if m == 'black' then real_sc(o, 0, 0, 0) elseif a.r then real_sc(o, a.r, a.g, a.b) end
+    end
+    T_.stroke_color = function(o, r, g, b)
+        if r == nil then return real_sc(o) end
+        local a = asked[o] or {}; asked[o] = a; a.r, a.g, a.b = r, g, b
+        if (LIBRA_EDGE or 'glow') == 'glow' then return real_sc(o, r, g, b) end
+        put(o, a)
+    end
+    T_.stroke_width = function(o, w)
+        if w == nil then return real_sw(o) end
+        local a = asked[o] or {}; asked[o] = a; a.w = w
+        if (LIBRA_EDGE or 'glow') == 'glow' then return real_sw(o, w) end
+        put(o, a)
+    end
+    T_.new = function(str, set, ...)
+        local o = made(str, set, ...)
+        local sk = type(set) == 'table' and type(set.text) == 'table' and set.text.stroke
+        local a = {w = 0}
+        if type(sk) == 'table' then a.w, a.r, a.g, a.b = sk.width or 0, sk.red or 0, sk.green or 0, sk.blue or 0 end
+        asked[o] = a
+        if (LIBRA_EDGE or 'glow') ~= 'glow' then put(o, a) end
+        return o
+    end
+    local gone = T_.destroy
+    T_.destroy = function(t) asked[t] = nil; return gone(t) end
+    function LIBRA_EDGE_APPLY()
+        for o, a in pairs(asked) do pcall(put, o, a) end
+    end
     fill()
     local last = os.clock()
     windower.register_event('login', function() coroutine.schedule(fill, 1) end)
@@ -186,6 +223,7 @@ local defaults = {
     lock_target = false,        -- the main target bar locked in place: no dragging or resizing, clicks go to the game
     windows = 'top',            -- 'hide' = the whole target bar steps aside while you're using another addon's window over it
     over_windows = true,        -- true: its words are drawn over other addons' windows; off: an open window covers them
+    text_edge = 'glow',         -- (1.92.56) words' outline: glow (as made: names edged in their claim colour), black (thin), none (plain)
     chunk_src = true,           -- what took each HP chunk, after its number: -12,345 (SB)
     abbr = {},                  -- your own short names: weapon skill / spell (lower case) -> short
     debuffs = true,
@@ -316,6 +354,7 @@ function S.load()
     st = U.copy(defaults)
     local t = S.read_table(DATA .. me .. '.lua')
     if t then U.overlay(st, t) end
+    LIBRA_EDGE = st.text_edge; if LIBRA_EDGE_APPLY then LIBRA_EDGE_APPLY() end     -- (1.92.56)
     if not st.ontop_v1 then                                                  -- 1.62.2: the target bar on top of other addons' windows
         st.over_windows, st.windows, st.ontop_v1 = true, 'top', true
     end
@@ -367,6 +406,7 @@ function S.adopt(from, stamp)
     st = U.overlay(U.copy(defaults), t)
     st.learned, st.dur, st.lhist, st.synced, st.ctime, st.lite = keep_learned, keep_dur, keep_hist, stamp, keep_ct, keep_lite
     S.apply_lite()
+    LIBRA_EDGE = st.text_edge; if LIBRA_EDGE_APPLY then LIBRA_EDGE_APPLY() end     -- (1.92.56)
     S.save()
     return true
 end
@@ -6456,6 +6496,10 @@ do
                 {'xivparty', 'XivParty', 'The icons XivParty shows (its Icons From choice: your own icons too)'}, {'game', 'From The Game', 'Taken from the game\'s own files'}},
                 st.icon_set or 'auto', function(v) st.icon_set = v; R.have_x = {}; R.pick(); G.dirty = true end,
                 'Where the buff and debuff icons come from (here and over heads)'},       -- (1.92.13)
+            {'d', 'Text Outline', {{'glow', 'Coloured Glow', 'Names edged in their claim colour, numbers with a dark edge (as before)'},
+                {'black', 'Thin Black', 'Every word with a thin black edge, no colour'}, {'none', 'None (Plain)', 'Plain words, no edge at all'}},
+                st.text_edge or 'glow', function(v) st.text_edge = v; LIBRA_EDGE = v; LIBRA_EDGE_APPLY(); G.dirty = true end,
+                'The edge around Libra\'s words and numbers. //libra outline glow|black|none'},     -- (1.92.56)
             {'s', st, 'locked', 'Locked: No Dragging', 'Unless this window is open'},
             {'s', st, 'anon', 'No Player Names', 'For videos: You, Party 2, Adventurer'},
         })
@@ -7582,6 +7626,11 @@ windower.register_event('addon command', function(cmd, ...)
     elseif cmd == 'action' or cmd == 'actions' then toggle('action', 'What it is doing')
     elseif cmd == 'fighting' then toggle('fighting', 'Who it is fighting')
     elseif cmd == 'chunkname' or cmd == 'chunknames' or cmd == 'chunk' then toggle('chunk_src', 'What took each HP chunk')
+    elseif cmd == 'outline' or cmd == 'edge' or cmd == 'plain' then   -- (1.92.56) //libra outline glow|black|none (//libra plain = none)
+        local v = cmd == 'plain' and 'none' or (args[1] or ''):lower()
+        if v ~= 'glow' and v ~= 'black' and v ~= 'none' then msg('Text outline: ' .. (st.text_edge or 'glow') .. '   (//libra outline glow | black | none)'); return end
+        st.text_edge, LIBRA_EDGE = v, v; LIBRA_EDGE_APPLY(); G.dirty = true; W.dirty = true; S.save()
+        msg('Text outline: ' .. ({glow = 'Coloured Glow', black = 'Thin Black', none = 'None (plain text)'})[v])
     elseif cmd == 'abbr' then
         -- //libra abbr Savage Blade = SB   (or //libra abbr Savage Blade = to go back to the usual one)
         local line = table.concat(args, ' ')
