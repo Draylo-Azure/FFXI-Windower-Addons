@@ -27,7 +27,7 @@
     The target's level and ID are shown by InfoBarPlus, next to its name.
 ]]
 _addon.name = 'Libra'
-_addon.version = '1.92.47'
+_addon.version = '1.92.53'
 _addon.author = 'Draylo'
 _addon.commands = {'libra'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
@@ -2745,6 +2745,22 @@ end
 local BAR_STYLES = {{'classic', 'Classic'}, {'crystal', 'Crystals'}, {'cells', 'Breaking Cells'}, {'trail', 'Damage Trail'},
     {'gold', 'Gold Frame'}, {'ring', 'Ring'}, {'pulse', 'Low-HP Pulse'}}
 G.BAR_STYLES = BAR_STYLES
+-- (1.92.48) fonts to pick from (Look > Font): ones every Windows PC has. The game draws its own text from pictures in
+-- its files, not from a Windows font, so it can't be used here; Trebuchet is the one the XIView UI mod puts in its
+-- place, the closest look. Any other installed font: //libra font <name>
+G.FONTS = {
+    {'Trebuchet MS', 'Game-Style (Trebuchet)', 'Trebuchet MS: what the XIView UI mod uses for the game\'s own text'},
+    {'Arial', 'Arial'}, {'Segoe UI', 'Segoe UI'}, {'Tahoma', 'Tahoma'}, {'Verdana', 'Verdana'}, {'Calibri', 'Calibri'},
+    {'Candara', 'Candara'}, {'Corbel', 'Corbel'}, {'Franklin Gothic Medium', 'Franklin Gothic'},
+    {'Consolas', 'Consolas', 'Every letter the same width: numbers and timers don\'t shift as they count'},
+    {'Lucida Console', 'Lucida Console', 'Every letter the same width, like Consolas'}, {'Courier New', 'Courier New'},
+    {'Georgia', 'Georgia'}, {'Cambria', 'Cambria'}, {'Palatino Linotype', 'Palatino'}, {'Book Antiqua', 'Book Antiqua'},
+    {'Constantia', 'Constantia'}, {'Impact', 'Impact'},
+}
+function G.set_font(name)
+    st.font = name
+    S.save(); G.dirty = true
+end
 local function mix(c, m, f) return {math.floor(c[1] + (m[1] - c[1]) * f), math.floor(c[2] + (m[2] - c[2]) * f), math.floor(c[3] + (m[3] - c[3]) * f)} end
 -- the piece a hit takes, coming off a bar (p: 0 to 1 over its time). "Chunk Effect" in the settings (Bars page) or
 -- //libra chunk <name>: fall (it drops away, the default), split (cracks in two, the halves drift apart as they fall),
@@ -3995,6 +4011,114 @@ function G.style_preview(now)
     if fwid > 0 then box_at(P.fill, x + 1, by + 1, fwid, barh - 2, col.fill) else P.fill:hide() end
     G.style_core(P.h, P.hs, style, x, by, w, barh, fwid, cur, col, now, k0, U.round(12 * k0 * 1.55),
         function(all) if all then P.edge:hide(); P.empty:hide(); P.fill:hide() end end)
+end
+-- (1.92.49) the Font tab's own words: each font's name in that font, over its tile, and a sample in yours. Made once
+-- each (a font is set when a text is made, never each frame), and made again only when the window makes a new set of
+-- its own pieces, which would otherwise be drawn over them
+G.FT = nil
+function G.font_tab(now)
+    local T = G.FT
+    local show = W and W.open and W.tab == 'font' and W.geo and G.FT_AT and not W.ghosting and not (W.away and W.away())
+    if not show then
+        if T and T.on then for _, t in ipairs(T.all) do t:hide() end; T.on = false end
+        return
+    end
+    local cur = st.font or 'Arial'
+    if not T or T.set ~= W.slabs or T.cur ~= cur then
+        if T then for _, t in ipairs(T.all) do t:destroy() end end
+        local function mk(font) return texts.new('', {pos = {x = -9999, y = -9999}, text = {font = font, size = 10, red = 235, green = 235, blue = 235,
+            stroke = {width = 1, alpha = 200, red = 0, green = 0, blue = 0}}, bg = {visible = false}, flags = {draggable = false}}) end
+        T = {set = W.slabs, cur = cur, names = {}, sample = {}, all = {}}
+        for i, f in ipairs(G.FONTS) do T.names[i] = mk(f[1]); T.all[#T.all + 1] = T.names[i] end
+        for i = 1, 3 do T.sample[i] = mk(cur); T.all[#T.all + 1] = T.sample[i] end
+        G.FT = T
+    end
+    T.on = true
+    local k, gx, gy = W.k or 1, W.geo.x, W.geo.y
+    T.last = T.last or {}
+    local function at(o, x, y, size, c, txt)
+        local fs = math.max(6, U.round(size * k))
+        local key = fs .. '|' .. c[1] .. ',' .. c[2] .. ',' .. c[3] .. '|' .. txt
+        if T.last[o] ~= key then o:size(fs); o:color(c[1], c[2], c[3]); o:text(txt); T.last[o] = key end   -- (1.92.53) only when changed
+        o:pos(U.round(gx + x * k), U.round(gy + y * k)); o:show()
+    end
+    local ss = {{'Apollyon Hound   87%', 13, {235, 235, 235}}, {'Readying Thrashing Assault', 10, {200, 200, 210}},
+        {'-12,345     0:59     1h     0123456789', 10, {255, 107, 90}}}
+    -- (1.92.51) pointing at a font's tile shows the sample in that font (set only when the tile under the mouse changes)
+    local hi = tonumber((W.hover or ''):match('^font_(%d+)$'))
+    local sf = hi and G.FONTS[hi] and G.FONTS[hi][1] or cur
+    if T.sfont ~= sf then for _, o in ipairs(T.sample) do o:font(sf) end; T.sfont = sf end
+    -- (1.92.52) centred in its box. (1.92.53) Each line is measured once per font and size and kept: measured every
+    -- frame, its width now and then came back wrong for a frame and the line jumped to the left. A measure far from the
+    -- guess is ignored, and text, size and colour are only set when they change
+    T.wc = T.wc or {}
+    local y = G.FT_AT.sample_y
+    for i, q in ipairs(ss) do
+        local o = T.sample[i]
+        local fs = math.max(6, U.round(q[2] * k))
+        local was = T.sw and T.sw[i]
+        if not was or was.fs ~= fs or was.f ~= sf then
+            o:size(fs); o:color(q[3][1], q[3][2], q[3][3]); o:text(q[1])
+            T.sw = T.sw or {}; T.sw[i] = {fs = fs, f = sf}
+        end
+        local key = sf .. '|' .. i .. '|' .. fs
+        local guess = #q[1] * fs * 0.56
+        local w = T.wc[key]
+        if not w then
+            local e = o:extents()
+            if e and e > guess * 0.5 and e < guess * 1.8 then T.wc[key] = e; w = e else w = guess end
+        end
+        o:pos(U.round(gx + 320 * k - w / 2), U.round(gy + y * k)); o:show()
+        y = y + q[2] * 1.75
+    end
+    for i, f in ipairs(G.FONTS) do
+        local c, r = (i - 1) % 3, math.floor((i - 1) / 3)
+        local on = (cur:lower() == f[1]:lower()) or (f[1] == 'Trebuchet MS' and cur:lower() == 'trebuchet')
+        at(T.names[i], 12 + c * 206 + 12, G.FT_AT.y0 + r * 38 + 8, 11, on and {255, 213, 74} or {235, 235, 235}, f[2])
+    end
+end
+-- (1.92.48) the Font list open: the font under the mouse shown on a sample (a name, what it's doing, numbers)
+G.FPV = nil
+function G.font_preview(now)
+    local P = G.FPV
+    local l = W and W.open and W.drop and W.drop.list
+    local is_font = l and W.geo and l[1] and l[1][1] == G.FONTS[1][1] and l[2] and l[2][1] == G.FONTS[2][1]
+    if not is_font or W.ghosting or (W.away and W.away()) then
+        if P and P.on then P.frame:hide(); P.bg:hide(); for _, t in ipairs(P.t) do t:hide() end; P.on = false end
+        return
+    end
+    if not P then
+        P = {frame = rect(), bg = rect(), t = {}}
+        for i = 1, 4 do
+            P.t[i] = texts.new('', {pos = {x = 0, y = 0}, text = {font = 'Arial', size = 10, red = 235, green = 235, blue = 235,
+                stroke = {width = 1, alpha = 220, red = 0, green = 0, blue = 0}}, bg = {visible = false}, flags = {draggable = false}})
+        end
+        G.FPV = P
+    end
+    P.on = true
+    local i = tonumber((W.hover or ''):match('^drop_(%d+)$'))
+    local font = i and l[i] and l[i][1] or W.drop.cur or 'Arial'
+    local k0 = W.k or 1
+    local fw, fh = U.round(300 * k0), U.round(96 * k0)
+    local sw, sh = screen()
+    local x0 = W.geo.x - fw - U.round(8 * k0)
+    if x0 < 0 then x0 = math.min(W.geo.x + W.geo.w + U.round(8 * k0), math.max(0, sw - fw)) end
+    local y0 = U.clamp(W.geo.y + U.round(((W.drop.y or 0) + 22) * k0), 0, math.max(0, sh - fh))
+    box_at(P.frame, x0 - 2, y0 - 2, fw + 4, fh + 4, W.bcol or {200, 170, 90}, 255)
+    box_at(P.bg, x0, y0, fw, fh, {12, 14, 22}, 255)
+    local lines = {
+        {'Apollyon Hound', 13, {235, 235, 235}},
+        {'Readying Thrashing Assault', 10, {200, 200, 210}},
+        {'-12,345   0:59   1h   87%', 10, {255, 107, 90}},
+        {'0123456789  Aa Bb Cc', 9, {150, 150, 160}},
+    }
+    local y = y0 + U.round(6 * k0)
+    for n, q in ipairs(lines) do
+        local t = P.t[n]
+        t:font(font); t:size(math.max(7, U.round(q[2] * k0))); t:color(q[3][1], q[3][2], q[3][3])
+        t:text(q[1]); t:pos(x0 + U.round(12 * k0), y); t:show()
+        y = y + U.round((q[2] * 1.75) * k0)
+    end
 end
 function G.preview(now)
     local r = W.open and (W.tab == 'effects' or W.tab == 'moments') and W.pv and W.spaces and W.spaces[1]
@@ -6250,6 +6374,11 @@ do
             {'s', st, 'panel', 'Theme Background', 'Behind the bars. Off: only the words and the bar'},
             {'d', 'Chunk Effect', (function() local t = {}; for _, c2 in ipairs(G.CHUNK_FX) do t[#t + 1] = {c2[1], c2[2]} end return t end)(), st.chunk_fx or 'fall', function(v) st.chunk_fx = v end, 'How the HP a hit takes comes off: here and over heads', 4},
             {'d', 'HP Bar Style', (function() local t = {}; for _, s2 in ipairs(G.BAR_STYLES) do t[#t + 1] = {s2[1], s2[2]} end return t end)(), st.bar_style or 'classic', function(v) st.bar_style = v; G.dirty = true end, 'The target\'s HP bar. Try them with //libra demo', 4},
+            {'d', 'Font', (function()                           -- (1.92.48)
+                local t, have = {}, false
+                for _, f in ipairs(G.FONTS) do t[#t + 1] = {f[1], f[2], f[3]}; if f[1] == st.font then have = true end end
+                if st.font and not have then t[#t + 1] = {st.font, st.font, 'Your own pick (//libra font)'} end
+                return t end)(), st.font or 'Arial', function(v) G.set_font(v) end, 'All of Libra\'s words and numbers. Any other font: //libra font <name>', 3},
         })
         part(p, L2, y, WD, 'All Of It', {
             {'d', 'Buff Icons', {{'auto', 'Solid (Best)', 'XivParty\'s solid icons first, the icon pack for the rest'},
@@ -6387,6 +6516,31 @@ do
         for _, t in ipairs(V.wrap('Now: ' .. verdict .. '.', 8.5, WD - 28, 2)) do p.lab(L2 + 12, yy, t, 8.5, D.aggro.source() and C.GREEN or p.soft); yy = yy + 14 end
         for _, t in ipairs(V.wrap(facts, 8, WD - 28, 3)) do p.lab(L2 + 12, yy, t, 8, C.GREY); yy = yy + 13 end
     end
+    -- (1.92.49) the Font tab: every font as a tile, its name written in that font (those words are Libra's own texts,
+    -- laid over the tiles by G.font_tab: the window's words all share one font), and a sample in the one you use
+    function G.font_on(f)
+        local cur = (st.font or 'Arial'):lower()
+        return cur == f:lower() or (f == 'Trebuchet MS' and cur == 'trebuchet')
+    end
+    function G.font_page(p)
+        local now_name = st.font or 'Arial'
+        for _, f in ipairs(G.FONTS) do if G.font_on(f[1]) then now_name = f[2] end end
+        card(p, L1, Y0, 616, 92, 'Your Font: ' .. now_name)
+        local y0 = Y0 + 104
+        for i, f in ipairs(G.FONTS) do
+            local c, r = (i - 1) % 3, math.floor((i - 1) / 3)
+            local x, y = L1 + c * 206, y0 + r * 38
+            local name, on = 'font_' .. i, G.font_on(f[1])
+            local hot = p.hover == name
+            p.fill(x, y, 200, 34, on and C.GOLD or hot and p.bcol or p.edge); p.fill(x, y, 200, 34, hot and p.hov or p.tile, 1)
+            p.hit(x, y, 200, 34, name, function()
+                if not G.font_on(f[1]) then G.snd(false); G.set_font(f[1]) end
+            end, f[3] or ('Use ' .. f[2] .. ' for all of Libra\'s words and numbers'))
+        end
+        local ye = y0 + math.ceil(#G.FONTS / 3) * 38 + 6
+        p.lab(L1 + 2, ye + 6, 'Any other font installed in Windows:  //libra font <its name>', 8.5, p.soft)
+        G.FT_AT = {y0 = y0, sample_y = Y0 + 30}
+    end
     function W.content(p)
         local w = p.w
         p.lab(14, 16, 'Libra', 12, C.GOLD)
@@ -6395,12 +6549,13 @@ do
         local hot = p.hover == 'x'
         p.fill(w - 34, 5, 28, 22, hot and C.RED or p.edge); p.fill(w - 34, 5, 28, 22, hot and {120, 30, 34} or p.tile, 1)
         p.lab(w - 20, 15, 'x', 11, C.WHITE, 'c'); p.hit(w - 40, 1, 39, 30, 'x', function() W.close() end, 'Close (Esc does it too)')
-        for i, t in ipairs({{'target', 'Target'}, {'bars', 'Bars And Look'}, {'heads', 'Over Heads'}, {'effects', 'Hit Effects'}, {'moments', 'Moments'}, {'aggro', 'Aggro And Jobs'}}) do
+        for i, t in ipairs({{'target', 'Target'}, {'bars', 'Bars + Look'}, {'heads', 'Over Heads'}, {'effects', 'Hit Effects'}, {'moments', 'Moments'}, {'aggro', 'Aggro + Jobs'}, {'font', 'Font'}}) do
             local on = W.tab == t[1]
-            p.button(12 + (i - 1) * 103, 38, 100, 24, 'tab_' .. t[1], t[2], function() W.tab, W.drop = t[1], nil end, on, on and C.GOLD or nil, nil, 9)
+            -- (1.92.49) seven tabs now (Font), so each is a little narrower
+            p.button(12 + (i - 1) * 88, 38, 85, 24, 'tab_' .. t[1], t[2], function() W.tab, W.drop = t[1], nil end, on, on and C.GOLD or nil, nil, 8.5)
         end
         if W.tab ~= 'effects' and W.tab ~= 'moments' then W.pv = nil end
-        ;(({target = target_page, bars = bars_page, heads = head_page, effects = effects_page, moments = moments_page, aggro = aggro_page})[W.tab] or target_page)(p)
+        ;(({target = target_page, bars = bars_page, heads = head_page, effects = effects_page, moments = moments_page, aggro = aggro_page, font = G.font_page})[W.tab] or target_page)(p)
         local y = 444
         p.button(12, y, 130, 24, 'demo', D.demo and 'Demo: on' or 'Demo', function() windower.send_command('libra demo') end, D.demo, nil, 'Made-up targets and names, to try things out or for pictures')
         p.button(148, y, 290, 24, 'sync', 'Copy To My Other Characters', function() windower.send_command('libra sync') end, false, nil, 'Everything here. What each one has learned stays its own')
@@ -6617,7 +6772,7 @@ end
 
 -- the Hit Effects preview in the settings window (only while that tab is showing)
 windower.register_event('prerender', function()
-    if W and (W.open or G.pv_was) then G.pv_was = W.open; G.preview(os.clock()); G.style_preview(os.clock()) end
+    if W and (W.open or G.pv_was) then G.pv_was = W.open; G.preview(os.clock()); G.style_preview(os.clock()); G.font_preview(os.clock()); G.font_tab(os.clock()) end
 end)
 
 -- the game's equipment menu: while it's open, the buff lists step aside (on the target bar and over heads). Its name is
@@ -7476,6 +7631,11 @@ windower.register_event('addon command', function(cmd, ...)
             end
         end
         msg(('Timing Libra for %d seconds: play as usual (a fight is best)...'):format(PF.secs))
+    elseif cmd == 'font' then                        -- (1.92.48) //libra font <any installed font>
+        local name = table.concat(args, ' '):gsub('^%s+', ''):gsub('%s+$', '')
+        if name == '' then return msg('Font: ' .. tostring(st.font or 'Arial') .. '  (//libra font <name>, or Look > Font in //libra setup)') end
+        G.set_font(name)
+        msg('Font: ' .. name .. '. (If it isn\'t installed, Windows uses a stand-in.)')
     elseif cmd == 'lite' then                        -- (1.92.19) //libra lite [on|off]: no effects on this character
         local v = (args[1] or ''):lower()
         local on = (v == 'on') or (v ~= 'off' and not st.lite)

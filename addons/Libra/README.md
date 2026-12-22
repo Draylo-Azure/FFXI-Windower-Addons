@@ -18,6 +18,9 @@ The piece of HP a hit takes comes off the bar in a way that matches the attack: 
 
 The animated effects come packed in `fx_pack.bin` and `fx_pack_2.bin`. The first time Libra loads it unpacks them into `fx/` (one game window does it, a little each frame), so the effects show up after a few seconds.
 
+## Fonts
+The Font tab in `//libra setup` shows 18 fonts as tiles, each name written in its own font, with a sample at the top that changes to whichever font you point at. Game-Style (Trebuchet) is the closest to the game's own text (the game draws its text from its own files, so it can't be used directly). Consolas and Lucida Console keep every letter the same width, so numbers and timers don't shift as they count. Any other font installed in Windows: `//libra font <its name>`.
+
 ## It learns real debuff durations
 When a debuff wears off, Libra remembers how long it really lasted: your last 8 times for each spell, and for each spell on each kind of monster, using the middle one. A guessed time stays on screen until the game says it wore off, with a +seconds counter. Stun is learned by cast number on each monster, Sleep and Petrify only when they wear off on their own. `//libra dur <debuff> <seconds>` sets one yourself.
 
@@ -30,6 +33,7 @@ Lua can't see the game's camera, so a small helper (`libs/_LibraEyes6.dll`) work
 Drag any of its bars any time; Ctrl + mouse wheel over one makes it bigger or smaller.
 
 - `//libra` or `//libra setup` - the settings window
+- `font <name>` - use any font installed in Windows
 - `lock` | `unlock` - the target bar fixed in place
 - `windows under | top | hide` - other addons' windows cover it, it covers them, or it hides while you use one
 - `theme <name> | next | prev` - 31 colour themes (`//adm theme` switches it with my other addons)
