@@ -27,7 +27,7 @@
     The target's level and ID are shown by InfoBarPlus, next to its name.
 ]]
 _addon.name = 'Libra'
-_addon.version = '1.92.45'
+_addon.version = '1.92.47'
 _addon.author = 'Draylo'
 _addon.commands = {'libra'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
@@ -644,10 +644,10 @@ local BLU_ADD = {
     ['Acrid Stream'] = 167, ['Cold Wave'] = 129, ['Cursed Sphere'] = 3, ['Feather Storm'] = 3,
     ['Disseverment'] = 3, ['Scouring Spate'] = 146, ['Sweeping Gouge'] = 149, ['Saurian Slide'] = 11,
     ['Polar Roar'] = 4, ['Tem. Upheaval'] = 148, ['Barbed Crescent'] = 146, ['Tourbillion'] = 149,
-    ['Paralyzing Triad'] = 4, ['Delta Thrust'] = 31, ['Grand Slam'] = 10, ['Head Butt'] = 10,
+    ['Paralyzing Triad'] = 4, ['Delta Thrust'] = 31, ['Head Butt'] = 10,
     ['Sudden Lunge'] = 10, ['Anvil Lightning'] = 10, ['Thunderbolt'] = 10, ['Blitzstrahl'] = 10,
-    ['Smite of Rage'] = 149, ['Frenetic Rip'] = 10,
-    ['Bilgestorm'] = 147, ['Heavy Strike'] = 10, ['Sub-zero Smash'] = 4,
+    ['Frenetic Rip'] = 10,
+    ['Bilgestorm'] = 147, ['Sub-zero Smash'] = 4,                   -- (Heavy Strike, Grand Slam, Smite of Rage: no added effect in game, Dec 22)
     ['Seedspray'] = 149, ['Terror Touch'] = 147, ['Battle Dance'] = 137, ['Wild Oats'] = 138, ['Sprout Smack'] = 13,
     ['Pinecone Bomb'] = 2, ['Queasyshroom'] = 3,
     -- stuns and others that were missing (Dec 16)
@@ -1183,7 +1183,8 @@ local ELEM_FX = {[0] = 'fire', [1] = 'ice', [2] = 'wind', [3] = 'earth', [4] = '
 D.ELEM_FX = ELEM_FX
 -- (1.75) drains (the piece flows back to the caster), breath attacks, and the ultimate weapons' weapon skills
 local DRAIN_SP = {['Digest'] = 'hp', ['Blood Saber'] = 'hp', ['Blood Drain'] = 'hp', ['MP Drainkiss'] = 'mp', ['Osmosis'] = 'hp',
-    ['Magic Hammer'] = 'mp', ['Atra. Libations'] = 'hp', ['Death Touch'] = 'hp', ['Sudden Lunge'] = 'hp', ['Retinal Glare'] = nil}
+    ['Magic Hammer'] = 'mp', ['Atra. Libations'] = 'hp', ['Death Touch'] = 'hp', ['Retinal Glare'] = nil}
+-- (1.92.38) Sudden Lunge was in this list, but it doesn't drain (damage and Stun): it plays its Blue Magic effect like the others
 local ULTIMATE_WS = {}
 for _, n in ipairs({'Knights of Round', 'Scourge', 'Onslaught', 'Metatron Torment', 'Catastrophe', 'Geirskogul', 'Blade: Metsu',
     'Tachi: Kaiten', 'Randgrith', 'Gate of Tartarus', 'Namas Arrow', 'Coronach', 'Mercy Stroke', 'Final Heaven', 'Death Blossom',
@@ -1974,6 +1975,7 @@ end
 ----------------------------------------------------------------------------- drawing
 local FAST = {'text', 'size', 'font', 'pos', 'path', 'alpha', 'color', 'stroke_color', 'stroke_alpha', 'stroke_width'}
 local function fast(o)
+    if LIBRA_PERF.on then LIBRA_PERF.f_new = (LIBRA_PERF.f_new or 0) + 1 end     -- (1.92.41) made this frame
     -- (1.92.25) Windower's pictures and texts swallow any new field set on them (they keep it as a text placeholder
     -- and redo the whole object), so the wrappers below and every note Libra keeps on a picture (_want, _wait, _n,
     -- _on_t, ...) were lost: nothing was cached, every position/size/alpha went to Windower each frame and every icon
@@ -1997,6 +1999,7 @@ local function fast(o)
                 if a == nil then return orig(self) end
                 if seen and ca == a and cb == b and cc == c then return end
                 seen, ca, cb, cc = true, a, b, c
+                if n == 'path' and LIBRA_PERF.on then LIBRA_PERF.f_path = (LIBRA_PERF.f_path or 0) + 1 end   -- (1.92.41)
                 local PF = LIBRA_PERF
                 if PF.on then if self._is_text then PF.texts = (PF.texts or 0) + 1 else PF.prims = (PF.prims or 0) + 1 end end
                 -- (1.92.26) pass on only what was given: texts.font takes extra names as fallback fonts, and nils there error
@@ -2581,7 +2584,7 @@ local function put_line(u, line, icon, dim, cx, cy, is, fa, k, framed, verb, res
         if result.icon then u._res_w = put_res(u, result, vx + vw + U.round(fv * 0.15), vy, fv) else hide_res(u) end
         if result.pop then
             local age = os.clock() - (result.t0 or 0)
-            local sc = age < 0.07 and 1.6 or (age < 0.14 and 1.3 or 1)       -- three steps only: a new size is a new font
+            local sc = 1      -- (1.92.44) one size: it was set to two sizes each frame of its first 0.14 s, a font rebuilt each frame
             local fz = U.round(fp * sc)
             local dx, dy = 0, 0
             if age < 0.22 then dy = -U.round(10 * k * (1 - age / 0.22)) end
@@ -2880,10 +2883,11 @@ local function anim_set(style, key, holder, now, frames)
     if not list then list = {}; AN[full] = list end
     if holder then
         for _, a in ipairs(list) do if a.owner == holder then return a end end
-        for _, a in ipairs(list) do if not a.owner or now - a.last > 0.25 then a.owner = holder; return a end end
+        for _, a in ipairs(list) do if not a.owner or now - a.last > 0.25 then a.owner = holder; G.warm_flush(a); return a end end
     elseif list[1] then return list[1] end
     if #list >= 6 then return nil end
     local a = {pics = {}, paths = {}, t_load = now, last = now, owner = holder}
+    -- (1.92.41) the one-picture-a-frame loading of 1.92.40 taken back out: loading was measured at ~20 ms, not the freeze
     for i = 1, frames and #frames or ANIM_N do
         local pic = picture()
         a.paths[i] = frames and frames[i] or ('%s%s/%02d.png'):format(FX_DIR, full, i)
@@ -2893,6 +2897,25 @@ local function anim_set(style, key, holder, now, frames)
     a.born = images._libra_n or 0
     list[#list + 1] = a
     return a
+end
+-- (1.92.40) load the next waiting picture (or all of one animation's, when it's needed now)
+function G.warm_one(a, i)
+    local pic = a.pics[i]
+    if pic then pic:path(a.paths[i]); pic._on_t = os.clock(); pic:show() end
+end
+function G.warm_flush(a)
+    if not a.warm then return end
+    for _, i in ipairs(a.warm) do G.warm_one(a, i) end
+    a.warm = nil
+    if a.t_load > os.clock() then a.t_load = os.clock() end
+end
+function G.warm_step()
+    local q = G.warmq
+    if not q or #q == 0 then return end
+    local a = q[1]
+    if not a.warm or #a.warm == 0 or not a.pics[1] then a.warm = nil; table.remove(q, 1); return end
+    G.warm_one(a, table.remove(a.warm, 1))
+    if #a.warm == 0 then a.warm = nil; table.remove(q, 1) end
 end
 local function anim_free(holder)
     local a = holder.anim
@@ -2941,7 +2964,9 @@ function G.anim_preload(now)
     for full, list in pairs(AN) do
         for i = #list, 1, -1 do
             local an = list[i]
-            if now - (an.last or 0) > 20 and not (want[full] and i == 1) then
+            -- (1.92.40) the first copy stays 10 minutes (a spell cast again needn't load again); extra copies 20 s
+            local idle = now - (an.last or 0)
+            if (i == 1 and idle > 600 or i > 1 and idle > 20) and not (want[full] and i == 1) and not an.warm then
                 if an.owner and an.owner.anim == an then an.owner.anim = nil end
                 for _, pic in ipairs(an.pics) do pic:destroy() end
                 if an.old then for _, pic in ipairs(an.old) do pic:destroy() end end
@@ -3685,7 +3710,7 @@ function G.marks_draw(holder, id, x, y, w, h, k, amul, now, fw)
     for _, m in ipairs(list or {}) do
         local L = (m.k == 'stamp' and G.fx_ok and (m.clip and G.MARK_LEN.stamp_clip or m.an and G.MARK_LEN.stamp_an))
             or ((m.k == 'cure' or m.k == 'song' or m.k == 'buff') and m.clip and G.fx_ok and G.MARK_LEN.glow_clip) or G.MARK_LEN[m.k] or 0.9
-        if m.over_only and not holder.is_over then L = 0 end
+        if m.over_only and not holder.is_over then L = 0 end   -- (1.92.38) back: the main bar plays the move as the hit's own effect
         local age = now - m.t
         if age >= 0 and age < L then
             live = true
@@ -4762,7 +4787,9 @@ function G.draw_self(b, now)
     if D.demo or (not a and W and W.open) then a = D.demo_self(now) end      -- the demo, or a sample in the settings
     local line, icon = action_line(u, a, cx, y, is, fa, k, true)
     local p = pop_of(a, now)
-    local pis, pfa = U.round(is * p), math.max(5, U.round(fa * p))
+    -- (1.92.44) words keep their size, only the icon pops (as on the target bar): a new font size every frame of the pop
+    -- made Windower rebuild the font each frame, a drop of 7-15 FPS each time you started a cast
+    local pis, pfa = U.round(is * p), fa
     G.hit = hit_of(a, now)
     put_line(u, line, icon, a and a.done, cx, y + U.round((is - pis) / 2), pis, pfa, k * p, false, nil, nil,
         a and a.done and a.result and a.result.icon and a.result or nil)
@@ -6656,9 +6683,12 @@ windower.register_event('prerender', function()
             end
         end
     end
+    -- (1.92.42) learned heights are saved out of combat only, at most once a minute (and when Libra unloads, logs out or
+    -- zones): saving the whole settings file every 10 s mid-fight froze the game for a moment after nearly every cast
     if O.learn_dirty then
         local now = os.clock()
-        if not O.learn_t or now - O.learn_t > 10 then O.learn_t = now; O.learn_dirty = false; S.save() end
+        local p = (not O.learn_t or now - O.learn_t > 60) and now - (D.fight_t or -1e9) > 15 and windower.ffxi.get_player()
+        if p and p.status ~= 1 then O.learn_t = now; O.learn_dirty = false; S.save() end
     end
     if not st then return end
     local now = os.clock()
@@ -6681,6 +6711,23 @@ windower.register_event('prerender', function()
     local PF = LIBRA_PERF
     if PF.on then
         PF.frames = PF.frames + 1
+        -- (1.92.39) frame times split into "the 2 s after you start a cast" and the rest, to measure a casting dip
+        if PF.lastf then
+            local dt = now - PF.lastf
+            if PF.cast_until and now <= PF.cast_until then PF.cw_t, PF.cw_n = PF.cw_t + dt, PF.cw_n + 1; if dt > PF.cw_max then PF.cw_max = dt end
+            else PF.ot_t, PF.ot_n = PF.ot_t + dt, PF.ot_n + 1; if dt > PF.ot_max then PF.ot_max = dt end end
+        end
+        -- (1.92.41) the slowest frames, with what Libra did in the frame before (that's what was drawn in it)
+        if PF.lastf then
+            local dt = now - PF.lastf
+            local rec = {dt, PF.p_new or 0, PF.p_path or 0, PF.p_chg or 0, now - (PF.t0 or now)}
+            local sl = PF.slow
+            if #sl < 5 then sl[#sl + 1] = rec; table.sort(sl, function(x, y) return x[1] > y[1] end)
+            elseif dt > sl[5][1] then sl[5] = rec; table.sort(sl, function(x, y) return x[1] > y[1] end) end
+        end
+        PF.p_new, PF.p_path, PF.p_chg = PF.f_new or 0, PF.f_path or 0, (PF.prims or 0) + (PF.texts or 0) - (PF.chg0 or 0)
+        PF.f_new, PF.f_path, PF.chg0 = 0, 0, (PF.prims or 0) + (PF.texts or 0)
+        PF.lastf = now
         if now >= PF.till then
             PF.on = false
             for _, o in ipairs(PF.orig or {}) do o[1][o[2]] = o[3] end     -- (1.92.23) the timed functions put back
@@ -6707,6 +6754,14 @@ windower.register_event('prerender', function()
                 out(('  %.2f ms a frame - %s, %d calls'):format(own[i][2] * 1000 / f, own[i][1], PF.c[own[i][1]] or 0))
             end
             local sets = 0; for _, list in pairs(G.AN or {}) do sets = sets + #list end
+            if PF.casts > 0 and PF.cw_t > 0 then
+                out(('Casting: %d cast%s. FPS in the 2 s after each cast start: %.0f (slowest frame %.0f ms). Rest of the time: %.0f FPS (slowest frame %.0f ms).'):format(
+                    PF.casts, PF.casts == 1 and '' or 's', PF.cw_n / PF.cw_t, PF.cw_max * 1000, PF.ot_t > 0 and PF.ot_n / PF.ot_t or 0, PF.ot_max * 1000))
+            else out('Casting: no casts started during the sample.') end
+            for i, r in ipairs(PF.slow or {}) do
+                out(('Slow frame %d: %.0f ms at %.1f s. Libra just before: %d pictures made, %d picture files loaded, %d changes sent.'):format(
+                    i, r[1] * 1000, r[5], r[2], r[3], r[4]))
+            end
             out(('Pictures Libra holds: %d (%d animations loaded).'):format(images._libra_alive or 0, sets))
             out(('Settings: lite %s, bars over heads %s, effects %s, animation size %s.'):format(
                 st.lite and 'on' or 'off', st.show_over and 'on' or 'off', tostring(st.chunk_fx), tostring(st.anim_size)))
@@ -6715,7 +6770,13 @@ windower.register_event('prerender', function()
         end
     end
     if #R.queue > 0 and now - last.extract > 0.05 then last.extract = now; R.extract_next() end
-    if S.save_at and now >= S.save_at then S.save_at = nil; S.save() end
+    -- (1.92.43) a save asked for during a fight (learned cast times and debuff lengths ask after nearly every cast) waits
+    -- until 15 s after the last action involving you: saving the whole settings file mid-fight froze the game each time
+    if S.save_at and now >= S.save_at then
+        local p = now - (D.fight_t or -1e9) <= 15 and true or windower.ffxi.get_player()
+        if p == true or (p and p.status == 1) then S.save_at = now + 2
+        else S.save_at = nil; S.save(); O.learn_dirty = false; O.learn_t = now end
+    end
 end)
 
 ----------------------------------------------------------------------------- start / stop
@@ -6911,7 +6972,8 @@ windower.register_event('incoming chunk', function(id, data, modified, injected,
         D.zoning = false
     end
 end)
-windower.register_event('zone change', function() O.place, O.drag = nil, nil; D.zoning = false; D.clear(); M.dirty = true end)
+windower.register_event('zone change', function() O.place, O.drag = nil, nil; D.zoning = false; D.clear(); M.dirty = true
+    if (O.learn_dirty or S.save_at) and st then O.learn_dirty = false; O.learn_t = os.clock(); S.save_at = nil; S.save() end end)     -- (1.92.42) learned heights kept
 -- the target box always on top: Windower draws things in the order they were made, so each new target
 -- makes the target box afresh (at most once a second), putting its name and bar above everything else
 G.raised = 0
@@ -7380,6 +7442,9 @@ windower.register_event('addon command', function(cmd, ...)
     elseif cmd == 'perf' then                        -- (1.92.22) //libra perf [seconds]: time each part, then say the slowest
         local PF = LIBRA_PERF
         PF.t, PF.c, PF.frames = {}, {}, 0
+        PF.lastf, PF.cast_until, PF.casts = nil, nil, 0          -- (1.92.39) the casting dip
+        PF.slow, PF.t0, PF.f_new, PF.f_path, PF.p_new, PF.p_path, PF.p_chg, PF.chg0 = {}, os.clock(), 0, 0, 0, 0, 0, 0   -- (1.92.41)
+        PF.cw_t, PF.cw_n, PF.cw_max, PF.ot_t, PF.ot_n, PF.ot_max = 0, 0, 0, 0, 0, 0
         PF.secs = math.max(3, math.min(60, tonumber(args[1]) or 10))
         PF.till = os.clock() + PF.secs
         PF.on = true
@@ -7489,4 +7554,26 @@ windower.register_event('ipc message', function(m)
         if W.open then W.use(); W.dirty = true end
         msg('Took on ' .. from .. '\'s setup.')
     end
+end)
+
+-- (1.92.39) //libra perf: note when you start a cast (or a weapon skill or ability), to measure the frames after it
+windower.register_event('action', function(act)
+    local PF = LIBRA_PERF
+    if not PF.on or not act or (act.category ~= 8 and act.category ~= 7 and act.category ~= 9) then return end
+    if act.category == 8 and act.param == 28787 then return end              -- an interrupted cast
+    local p = windower.ffxi.get_player()
+    if not p or act.actor_id ~= p.id then return end
+    PF.cast_until, PF.casts = os.clock() + 2, PF.casts + 1
+end)
+
+-- (1.92.40) animations made ahead of time load one picture a frame
+windower.register_event('prerender', function() if G.warm_step then G.warm_step() end end)
+
+-- (1.92.42) the last moment you or your party were in an action (cast, swing, being hit): heights are saved after a lull
+windower.register_event('action', function(act)
+    if not act then return end
+    local p = windower.ffxi.get_player()
+    if not p then return end
+    if act.actor_id == p.id then D.fight_t = os.clock(); return end
+    for _, t in ipairs(act.targets or {}) do if t.id == p.id then D.fight_t = os.clock(); return end end
 end)
