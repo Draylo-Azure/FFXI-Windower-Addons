@@ -60,7 +60,7 @@
 ]]
 _addon.name = 'MiniMap'
 _addon.author = 'Draylo'
-_addon.version = '5.26.4'
+_addon.version = '5.26.5'
 _addon.commands = {'minimap', 'mmp'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
 -- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
@@ -136,7 +136,7 @@ local prim, wtext = windower.prim, windower.text
 local DEFAULT = {show = true, x = -1, y = -1, size = 280, big = 0, theme = 'slate', pack = 'auto', shape = 'square',
     mobs = true, npcs = true, players = true, party = true, pets = true, places = true, names = true, line = true, scan = true,
     range = 0, dots = 100,
-    i_mob = 'itself', i_aggro = 'itself', i_nm = 'itself', looks = 2, models = 100, bigmodels = 100, legend = true, moving = true, tidy = true, paths = true, nmspots = true, mine = true, abystyle = 'duo', hide = '', wear = true, wear_on = true, pulse = true, loot = true, special = true, gather = true, doors = true, shops = true, trusts = true, seen = true, banner = true, figure = true, i_npc = 'square', i_pet = 'itself', i_avatar = 'itself', i_places = 'itself', i_player = 'pointer', i_party = 'pointer',
+    i_mob = 'itself', i_aggro = 'itself', i_nm = 'itself', looks = 2, models = 100, bigmodels = 100, legend = true, moving = true, tidy = true, paths = true, nmspots = true, chips = false, mine = true, abystyle = 'duo', hide = '', wear = true, wear_on = true, pulse = true, loot = true, special = true, gather = true, doors = true, shops = true, trusts = true, seen = true, banner = true, figure = true, i_npc = 'square', i_pet = 'itself', i_avatar = 'itself', i_places = 'itself', i_player = 'pointer', i_party = 'pointer',
     z1 = 11, z2 = 11, z4 = 11, zb = 1, zone_zoom = false, zz = '|'}      -- zoom step of the small map (kept the same for the game's three map scales, so it stays as set when you zone)
 local set, who = {}, nil
 for k, v in pairs(DEFAULT) do set[k] = v end
@@ -936,6 +936,7 @@ end)
 -- Clicking it hides that kind (its button stays, crossed out, to bring them back). Kept per character in set.hide.
 V.chips, V.chip_spots = {}, {}
 function V.hidden()
+    if not set.chips then return {} end            -- (buttons off: nothing stays hidden with no button to bring it back)
     if not V.hidden_of or V.hidden_of[1] ~= set.hide then
         local t = {}
         for n in (set.hide or ''):gmatch('[^|]+') do t[n] = true end
@@ -945,6 +946,7 @@ function V.hidden()
 end
 function V.chip_list(counts, kinds, hidden)
     local l = {}
+    if not set.chips then V.chips = l; return end   -- (off unless turned on: right-click > Turn On Hide Buttons)
     for name, n in pairs(counts) do
         if n >= 6 or hidden[name] then
             local cat, models = kinds[name][1], kinds[name][2]
@@ -1656,14 +1658,17 @@ function V.draw_nm_spots(pic, hit, k, now)
     end
 end
 function V.draw_chips(pic, hit, label, k, now)
+    V.geo_now = geo
     V.chip_spots = {}
     if #V.chips == 0 or not geo then return end
     local sw = windower.get_windower_settings().ui_x_res
     local c = max(24, 30 * k)
-    local left = geo.x + geo.w / 2 > sw / 2
-    local x = left and geo.x - c / 2 - 5 or geo.x + geo.w + c / 2 + 5
+    -- a column down the map's left side, level with its middle (the right side if the map is against the screen's left edge)
+    local left = geo.mx - c - 6 >= 0
+    local x = left and geo.mx - c / 2 - 6 or geo.mx + geo.ms + c / 2 + 6
+    local y0 = geo.my + geo.ms / 2 - (#V.chips * c + (#V.chips - 1) * 5) / 2 + c / 2
     for i, ch in ipairs(V.chips) do
-        local y = i <= 2 and geo.y + c / 2 + 2 + (i - 1) * (c + 5) or geo.y + geo.h - c / 2 - 2 - (i - 3) * (c + 5)
+        local y = y0 + (i - 1) * (c + 5)
         pic('rshade', IMG .. 'dot.png', x, y, c * 1.15, {16, 16, 24}, 235)
         local p = ch.look and (PICS.still(ch.look, c) or PICS.first(ch.look))
         local shown = p and still('chip' .. i, ch.look, x, y, c * 1.05, ch.off and 110 or nil, now, p)
@@ -2780,8 +2785,10 @@ function open_menu(x, y, list, on)             -- list: which one is dropped dow
         else items[#items + 1] = {'Fit This Map', function() V.fit_start() end} end
         if V.fits[(V.zone or 0) .. ' ' .. V.rec[1]] then items[#items + 1] = {'Put This Map Back', function() V.fitting = V.fitting or {rec = V.rec, zone = V.zone}; V.fit_end('reset') end} end
     end
-    if set.hide ~= '' then items[#items + 1] = {'Show Every Kind Again', function() set.hide = ''; save(); t_scan = 0; chat('Every kind is shown again.') end} end
+    if set.hide ~= '' and set.chips then items[#items + 1] = {'Show Every Kind Again', function() set.hide = ''; save(); t_scan = 0; chat('Every kind is shown again.') end} end
     items[#items + 1] = {set.moving and 'Keep Monsters Still' or 'Let Monsters Move', function() set.moving = not set.moving; save() end}
+    items[#items + 1] = {set.chips and 'Turn Off Hide Buttons' or 'Turn On Hide Buttons', function() set.chips = not set.chips; save(); t_scan = 0; V.chips = {}
+        pcall(windower.play_sound, windower.addon_path .. 'sounds/' .. (set.chips and 'click.wav' or 'remove.wav')); chat(set.chips and 'Hide buttons on: when there are lots of one kind, a button beside the map hides them.' or 'Hide buttons off: everything is shown.') end}
     local which = big and 'bigmodels' or 'models'
     if head('models', 'Model Size: ' .. set[which] .. '%') then
         for _, b in ipairs({{'Bigger', 15}, {'Smaller', -15}, {'Normal'}}) do
@@ -3212,7 +3219,7 @@ windower.register_event('ipc message', function(msg)
 end)
 
 ---------------------------------------------------------------- //mmp
-local TOGGLE = {mobs = 'Monsters', npcs = 'NPCs', players = 'Other players', party = 'Party', pets = 'Pets', legend = 'List of monsters under the big map', moving = 'Moving monsters', tidy = 'Tidy crowds', mine = 'Your other characters on the map, party or not', nmspots = 'Abyssea NMs where they usually are', paths = 'Clearer paths (Abyssea - Attohwa)', wear = 'You and your party in your lockstyles', pulse = 'Red pulse on monsters attacking you', loot = 'Loot in the list under the big map', special = 'Special NPCs as themselves', banner = 'Zone banner', figure = 'Character in the zone banner', gather = 'Tools on gathering points', doors = 'Doors, levers and elevators', shops = 'Shops, guilds, stables and delivery', trusts = 'Your trusts as themselves', seen = 'NMs where they were last seen', places = 'Places (home points, exits...)', names = 'Party names', line = 'Line to your target', scan = 'Wide scan results'}
+local TOGGLE = {mobs = 'Monsters', npcs = 'NPCs', players = 'Other players', party = 'Party', pets = 'Pets', legend = 'List of monsters under the big map', moving = 'Moving monsters', tidy = 'Tidy crowds', mine = 'Your other characters on the map, party or not', nmspots = 'Abyssea NMs where they usually are', chips = 'Buttons beside the map to hide a kind there are lots of', paths = 'Clearer paths (Abyssea - Attohwa)', wear = 'You and your party in your lockstyles', pulse = 'Red pulse on monsters attacking you', loot = 'Loot in the list under the big map', special = 'Special NPCs as themselves', banner = 'Zone banner', figure = 'Character in the zone banner', gather = 'Tools on gathering points', doors = 'Doors, levers and elevators', shops = 'Shops, guilds, stables and delivery', trusts = 'Your trusts as themselves', seen = 'NMs where they were last seen', places = 'Places (home points, exits...)', names = 'Party names', line = 'Line to your target', scan = 'Wide scan results'}
 V.TOGGLE = TOGGLE
 local api = {set = set, chat = chat, MONSTERS = MONSTERS, TABLE = TABLE, DAT = DAT, PICS = PICS, DEFAULT = DEFAULT, rec_at = rec_at, to_px = to_px, screen = screen, shape = shape, on_shape = on_shape, zone_id = zone_id, float = float, ask_game = ask_game,
     geo = function() return geo end, demo = function() return demo end, who = function() return who end, me = me_mob, big = function() return big end, save = save, set_rec = set_rec}

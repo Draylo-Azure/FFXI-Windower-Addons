@@ -47,8 +47,8 @@ On a mount, you're drawn as the mount, running (on a chocobo, the chocobo badge 
 **Abyssea NMs:** in every Abyssea zone, each NM shows faintly where it usually is (from the spawn list), under a small silver crown;
 point at one for its name. When the real one is in sight (or one of your windows has seen it), it takes over. `//mmp nmspots` turns them on or off.
 
-**Too many of one kind:** where there are lots of one thing about (chests in Abyssea, a crowd of the same monster), a small button for it
-shows just outside the map's corner, with how many. Click it to hide that kind (the button stays, crossed out; click again to bring them back).
+**Too many of one kind (5.26.5, off unless you turn it on: right-click > Turn On Hide Buttons):** where there are lots of one thing about (chests in Abyssea, a crowd of the same monster), a small button for it
+shows in a column on the map's left side, with how many. Click it to hide that kind (the button stays, crossed out; click again to bring them back).
 Your target and monsters you're fighting always show. Right-click, Show Every Kind Again, brings them all back.
 
 **Clearer paths:** on Abyssea - Attohwa's map, everywhere you can't walk is darkened, with a dark edge along the ground you can, so the paths
