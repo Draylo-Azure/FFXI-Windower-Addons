@@ -27,7 +27,7 @@
     The target's level and ID are shown by InfoBarPlus, next to its name.
 ]]
 _addon.name = 'Libra'
-_addon.version = '1.92.36'
+_addon.version = '1.92.45'
 _addon.author = 'Draylo'
 _addon.commands = {'libra'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
@@ -4821,6 +4821,18 @@ function G.draw(now)
             end
         end
     end
+    -- (1.92.45) a killing blow that takes it out at once (Thrashing Assault one-shotting it): it stops being a valid
+    -- target that moment, and the bar stopped being drawn in the middle of the hit's animation, so the move's clip
+    -- stood still on its first picture. The bar now stays up, defeated, until that last hit's animation is over
+    if not off and not D.demo and not t and G.last_t then
+        local hs = BOX.target.hp
+        local dr = hs and hs.id == G.last_t and hs.drop
+        if dr and now - dr.t0 < 3 then
+            local m = windower.ffxi.get_mob_by_id(G.last_t)
+            if m then m.hpp, m.locked, m.engaged = 0, false, false; t = m end
+        end
+    end
+    G.last_t = t and t.id or nil
     -- while the settings are open, an empty bar shows a sample (like the demo), so each one can be seen and moved
     local setup = not off and not D.demo and W and W.open
     if setup then D.demo_t0 = D.demo_t0 or now end
