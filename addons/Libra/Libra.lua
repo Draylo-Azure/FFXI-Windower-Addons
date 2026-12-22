@@ -27,7 +27,7 @@
     The target's level and ID are shown by InfoBarPlus, next to its name.
 ]]
 _addon.name = 'Libra'
-_addon.version = '1.92.58'
+_addon.version = '1.92.59'
 _addon.author = 'Draylo'
 _addon.commands = {'libra'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
@@ -224,7 +224,7 @@ local defaults = {
     windows = 'top',            -- 'hide' = the whole target bar steps aside while you're using another addon's window over it
     over_windows = true,        -- true: its words are drawn over other addons' windows; off: an open window covers them
     deb_place = 'above',        -- (1.92.57) the target's buff/debuff icons: 'above' the HP bar (under the name) or 'under' it
-    act_place = 'under',        -- (1.92.57) the target's "what it's doing" line: 'under' the HP bar or 'above' it
+    act_place = 'under',        -- (1.92.57) the target's "what it's doing" line: 'under' the HP bar, 'above' it, or (1.92.59) 'free': its own box
     text_edge = 'glow',         -- (1.92.56) words' outline: glow (as made: names edged in their claim colour), black (thin), none (plain)
     chunk_src = true,           -- what took each HP chunk, after its number: -12,345 (SB)
     abbr = {},                  -- your own short names: weapon skill / spell (lower case) -> short
@@ -259,6 +259,7 @@ local defaults = {
     incoming = true,            -- a monster that isn't your target casting or readying on you shows in the sub target box          -- how a monster's spell target is shown: tag | chevrons | bar | classic
     self_idle_hide = true,      -- ...shown only while you're casting, readying or waiting to act again
     self = {x = 760, y = 700, scale = 1, width = 300},
+    tact = {x = 760, y = 330, scale = 1, placed = false},   -- (1.92.59) the target's "what it's doing" line, when it's on its own (Layout: Line Anywhere)
     show_sub = true,            -- the smaller sub target bar
     show_over = true,           -- little HP bars over your party members' heads (needs libs/_LibraEyes.dll)
     over = {scale = 1, lift = 0.1, self = true, names = false, below = true, pbar_up = 0, mobs = true, mob_lift = 0, fx_y = 0, pbar_w = 'fixed',
@@ -2197,7 +2198,7 @@ local MAXDEB = 32
 -- three boxes: your target, your sub target (smaller) and your own actions. Each can be dragged and
 -- resized on its own.
 local W                     -- the settings window (made further down)
-local BOX = {target = {key = 'target'}, sub = {key = 'sub'}, self = {key = 'self'}}
+local BOX = {target = {key = 'target'}, sub = {key = 'sub'}, self = {key = 'self'}, tact = {key = 'tact'}}   -- (1.92.59) tact: the target's line on its own (only dragged and sized; drawn with the target)
 local ORDER = {'target', 'sub', 'self'}
 local function bset(b)                 -- the box's place and size in the settings
     if b.key == 'target' then return st end
@@ -4715,7 +4716,8 @@ function G.draw_mob(b, t, now)
     end
 
     local bblk = barh + 2 + math.max(2, U.round(2 * k)) + U.round(2 * k)   -- the bar and what's just under it
-    local ah = st.action and (gap + line_h(is, fa) + U.round(6 * k)) or 0  -- the "what it's doing" line
+    local free = full and st.act_place == 'free'      -- (1.92.59) the line in its own box, anywhere
+    local ah = (st.action and not free) and (gap + line_h(is, fa) + U.round(6 * k)) or 0  -- the "what it's doing" line
     local h = fh + bblk + ah
     local dh = drows > 0 and (drows * (di + th) + (drows - 1) * igap + gap) or 0
     if nbig > 0 then dh = math.max(dh, bd + th + gap) end      -- room for the big ones
@@ -4917,13 +4919,27 @@ function G.draw_mob(b, t, now)
     end
 
     -- what it's doing, centred (or who it's fighting)
+    if full then b.cap_name, b.cap_deb, b.cap_act = ny, nd > 0 and dy0 or false, false end   -- (1.92.59) for the demo's captions
     if st.action then
         cy = act_y + gap                              -- (1.92.57) its place: under the bar, or above it
+        local cx, is, fa, k = cx, is, fa, k
+        if free then                                  -- (1.92.59) on its own: where it was dragged, at its own size
+            local tb = st.tact
+            k = k * (tb.scale or 1)
+            is, fa = U.round(22 * k), U.round(13 * k)
+            local lw, lh = w, line_h(is, fa) + U.round(6 * k)
+            local xres, yres = screen()
+            tb.x, tb.y = U.clamp(tb.x, 0, math.max(0, xres - lw)), U.clamp(tb.y, 0, math.max(0, yres - lh))
+            BOX.tact.geo = {x = tb.x, y = tb.y, w = lw, h = lh}
+            cx, cy = tb.x + lw / 2, tb.y
+        end
+        if full then b.cap_act = cy end
         local line, icon = action_line(u, a, cx, cy, is, fa, k, true, true)
         if not line and st.fighting and not D.demo and t.status == 1 and t.target_index and t.target_index > 0 then
             local tt = windower.ffxi.get_mob_by_index(t.target_index)
             if tt and tt.name and tt.id ~= t.id then line = cs(GREY) .. 'fighting ' .. '\\cr' .. cs(DIM) .. D.anon(tt.name, tt.id) .. '\\cr' end
         end
+        if free and not line and (W.open or D.demo) then line = cs(DIM) .. 'What it\'s doing shows here (drag it anywhere)' .. '\\cr' end   -- (1.92.59) so it can be found
         cy = cy + U.round(3 * k)
         local p = pop_of(a, now)
         local pis, pfa, pk = U.round(is * p), fa, k * p           -- words keep their size: only the icon pops
@@ -5125,6 +5141,7 @@ function G.draw(now)
     local setup = not off and not D.demo and W and W.open
     if setup then D.demo_t0 = D.demo_t0 or now end
     if setup and not t then t = D.demo_target(now); t.locked, t.engaged = false, true end
+    BOX.tact.geo = nil                               -- (1.92.59) set again while the target draws its line on its own
     if t and not G.under_window(BOX.target) then G.draw_mob(BOX.target, t, now) else G.hide_box(BOX.target) end
     G.settle(BOX.target)
     -- your sub target, while you're picking one
@@ -5146,6 +5163,45 @@ function G.draw(now)
     if off then D.aggro.hide() else D.aggro.draw(now, D.demo or setup) end
     -- your own actions
     if not off and st.show_self and G.self_active(now) then G.draw_self(BOX.self, now) else G.hide_box(BOX.self) end
+    G.captions(D.demo and not off)                   -- (1.92.59)
+end
+-- (1.92.59) the line on its own, the first time: it starts just under the target bar, where it was
+function G.tact_start()
+    local tb = st.tact
+    if st.act_place ~= 'free' or tb.placed then return end
+    local g = BOX.target.geo
+    if g then tb.x, tb.y = g.x, g.y + g.h + 4 end
+    tb.placed = true
+end
+-- (1.92.59) the demo: small gold words beside each part, saying what it is
+G.CAP = {}
+function G.captions(on)
+    local want = {}
+    if on then
+        local function at(words, g, y)
+            if g and y ~= false then want[#want + 1] = {words = words, x = g.x, w = g.w, y = y or g.y} end
+        end
+        local tb, tg = BOX.target, BOX.target.geo
+        at('Your Target: Name, HP % And Distance', tg, tb.cap_name)
+        at(tb.cap_deb and (st.debuffs and 'Its Debuffs (Buffs On A Friend)') or 'Its Debuffs', tg, tb.cap_deb or false)
+        if BOX.tact.geo then at('What It\'s Doing (On Its Own: Drag It Anywhere)', BOX.tact.geo)
+        else at('What It\'s Doing', tg, tb.cap_act or false) end
+        at('Sub Target: The One You\'re Picking', BOX.sub.geo)
+        at('Your Actions: What You Cast Or Use', BOX.self.geo)
+        at('Aggro: Monsters On You And Your Party', D.aggro.box.geo)
+    end
+    local xres = screen()
+    for i, c in ipairs(want) do
+        local o = G.CAP[i]
+        if not o then o = label(false, true); G.CAP[i] = o end
+        local fs = 9
+        o:font(st.font); o:size(fs); o:color(255, 215, 120); o:text('\226\128\185 ' .. c.words); o:show()     -- ‹ points at the part
+        local tw = width_of(o, fs, true)
+        local x = c.x + c.w + 10
+        if x + tw > xres then o:text(c.words .. ' \226\128\186'); tw = width_of(o, fs, true); x = c.x - tw - 10 end
+        o:pos(U.round(x), U.round(c.y))
+    end
+    for i = #want + 1, #G.CAP do G.CAP[i]:hide() end
 end
 
 ----------------------------------------------------------------------------- HP bars over party members' heads
@@ -6490,9 +6546,11 @@ do
                 {'above_under', 'Icons Above, Line Under', 'Name, icons, HP bar, then what it\'s doing (the usual)'},
                 {'under_above', 'Icons Under, Line Above', 'What it\'s doing, name, HP bar, then the icons'},
                 {'under_under', 'Icons Under, Line Under', 'Name, HP bar, what it\'s doing, then the icons'},
-                {'above_above', 'Icons Above, Line Above', 'What it\'s doing, name, icons, then the HP bar'}},
+                {'above_above', 'Icons Above, Line Above', 'What it\'s doing, name, icons, then the HP bar'},
+                {'above_free', 'Icons Above, Line Anywhere', 'The line in its own box: drag it anywhere, Ctrl + mouse wheel to size it'},
+                {'under_free', 'Icons Under, Line Anywhere', 'The line in its own box: drag it anywhere, Ctrl + mouse wheel to size it'}},
                 (st.deb_place or 'above') .. '_' .. (st.act_place or 'under'),
-                function(v) st.deb_place, st.act_place = v:match('^(%a+)_(%a+)$'); G.dirty = true end,
+                function(v) st.deb_place, st.act_place = v:match('^(%a+)_(%a+)$'); G.tact_start(); G.dirty = true end,
                 'Where the buff and debuff icons and the "what it\'s doing" line sit. //libra place icons|action above|under'},
             {'s', st, 'debuffs', 'Debuffs On It'},
             {'s', st, 'timers', 'Time Left'},
@@ -6728,6 +6786,7 @@ function D.aggro_grow(v)
     st.aggro.grow = v
 end
 local function box_at_mouse(x, y)
+    if inside(BOX.tact.geo, x, y) and not (st.lock_target and not W.open) then return BOX.tact end    -- (1.92.59) on its own, over the rest
     for _, k in ipairs(ORDER) do
         local b = BOX[k]
         if inside(b.geo, x, y) and not (k == 'target' and st.lock_target and not W.open) then return b end   -- locked: not grabbable (except in the settings)
@@ -7664,10 +7723,11 @@ windower.register_event('addon command', function(cmd, ...)
     elseif cmd == 'place' and ((args[1] or ''):lower() == 'icons' or (args[1] or ''):lower() == 'action' or (args[1] or ''):lower() == 'line') then    -- (1.92.57)
         local k2 = (args[1] or ''):lower() == 'icons' and 'deb_place' or 'act_place'
         local v = (args[2] or ''):lower()
-        if v ~= 'above' and v ~= 'under' then msg('//libra place icons above|under    //libra place action above|under'); return end
-        st[k2] = v; G.dirty = true; W.dirty = true; S.save()
+        if k2 == 'act_place' and (v == 'free' or v == 'anywhere') then v = 'free' end
+        if v ~= 'above' and v ~= 'under' and not (v == 'free' and k2 == 'act_place') then msg('//libra place icons above|under    //libra place action above|under|anywhere'); return end
+        st[k2] = v; G.tact_start(); G.dirty = true; W.dirty = true; S.save()
         msg((k2 == 'deb_place' and 'Buff and debuff icons: ' .. (v == 'above' and 'above the HP bar' or 'under the HP bar')
-            or 'What it\'s doing: ' .. (v == 'above' and 'above the name' or 'under the HP bar')))
+            or 'What it\'s doing: ' .. (v == 'free' and 'on its own (drag it anywhere, Ctrl + mouse wheel to size it)' or v == 'above' and 'above the name' or 'under the HP bar')))
     elseif cmd == 'outline' or cmd == 'edge' or cmd == 'plain' then   -- (1.92.56) //libra outline glow|black|none (//libra plain = none)
         local v = cmd == 'plain' and 'none' or (args[1] or ''):lower()
         if v ~= 'glow' and v ~= 'black' and v ~= 'none' then msg('Text outline: ' .. (st.text_edge or 'glow') .. '   (//libra outline glow | black | none)'); return end
@@ -7734,7 +7794,8 @@ windower.register_event('addon command', function(cmd, ...)
         msg(('Position: %d, %d'):format(st.x, st.y))
     elseif cmd == 'reset' then
         st.x, st.y, st.scale, st.width = defaults.x, defaults.y, 1, defaults.width
-            st.self, st.sub = U.copy(defaults.self), U.copy(defaults.sub)
+            st.self, st.sub, st.tact = U.copy(defaults.self), U.copy(defaults.sub), U.copy(defaults.tact)
+        G.tact_start()
         for _, k in ipairs({'x', 'y', 'scale', 'width'}) do st.aggro[k] = defaults.aggro[k] end
         st.aggro.grow = 'down'
         S.save(); M.dirty = true
