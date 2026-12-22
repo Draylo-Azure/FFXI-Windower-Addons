@@ -107,6 +107,7 @@
 2.1.0-draylo.2.1 | Sharper trust pictures, in full color from the front. Tells you in chat when a newer version is out and what changed. //xp updates off turns that off.
 
 [MiniMap]
+5.26.3 | Exact Temenos and Apollyon maps from the game's own ground: every edge and hole where it really is (NW F2 included), plus every tower floor, Central's basement and both Apollyon entrances. No blink past a round map's edge as you walk. No white square on your figure when you turn.
 5.25.3 | No red "not loaded" line on load: it only unloads the FFXIDB plugin if something loads it (Windower settings, init script or AddonManager).
 5.25.2 | New: Fit This Map (right-click the big map in Temenos or Apollyon): drag everyone onto their real spots, with a help box beside the map; fits are kept for all your characters. The floor you're on now follows the game's own floor name.
 5.24.0 | New: maps for Temenos and Apollyon (every floor, picked by itself) and the Mog Garden (drawn as you walk it). Zoom Per Zone: click the magnifier under the small map and each zone keeps its own zoom.

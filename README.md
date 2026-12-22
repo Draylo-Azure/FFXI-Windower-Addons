@@ -398,7 +398,7 @@ A map of the zone you're in, in the spirit of Windower's FFXIDB minimap, with ne
 
 **Two downloads** (GitHub takes no file over 100 MB): unzip both into `Windower/addons/`, they fill the same MiniMap folder. Without part 2, monsters stay still.
 
-*Navmeshes, places and drops from LandSandBoat; map details from ffxidb-minimap-patches; avatar pictures from SMN-HUD by Nalfey; zone scenery from Bryenne's Tourist; Temenos and Apollyon maps from the BG Wiki community (Remapster). By Draylo.* [Download](downloads/MiniMap.zip) · [Download part 2](downloads/MiniMap_part2.zip)
+*Navmeshes, places and drops from LandSandBoat; map details from ffxidb-minimap-patches; avatar pictures from SMN-HUD by Nalfey; zone scenery from Bryenne's Tourist; Temenos and Apollyon maps drawn from LandSandBoat's navmeshes. By Draylo.* [Download](downloads/MiniMap.zip) · [Download part 2](downloads/MiniMap_part2.zip)
 
 ## RandomMountPlus — your mounts in a window, random mounts for everyone
 ![RandomMountPlus](previews/randommountplus/rmp_mounts.gif)

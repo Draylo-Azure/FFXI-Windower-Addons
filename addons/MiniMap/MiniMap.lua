@@ -60,7 +60,7 @@
 ]]
 _addon.name = 'MiniMap'
 _addon.author = 'Draylo'
-_addon.version = '5.25.3'
+_addon.version = '5.26.3'
 _addon.commands = {'minimap', 'mmp'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
 -- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
@@ -333,7 +333,7 @@ local function build()
     ui = {frame = {}, tiles = {}, texts = {}, names = {}, legend = {}}
     ui.frame[1] = new_pic()
     ui.frame[2] = new_pic()                        -- behind the map
-    for i = 0, 80 do ui.tiles[i] = new_pic() end
+    for i = 0, 161 do ui.tiles[i] = new_pic() end  -- (twice what a view needs: the next view's pictures load in the spare ones first)
     ui.rim = {new_pic()}                           -- the border of a round (or other) map, under the dots
     for _, k in ipairs(ORDER) do ui[k] = {}; for i = 1, POOL[k] do ui[k][i] = new_pic() end end
     BLOCKS = {}                                    -- the moving pictures' places: ten to a block, under you, your party and the marks
@@ -408,17 +408,11 @@ function V.floor_at(rs, x, y)
         local row = w[4][j + 1]
         return i >= 0 and row ~= nil and row:sub(i + 1, i + 1) == '1'
     end
-    local named                                     -- the floor the game names: where you are, unless you stand in the lobby
-    for _, r in ipairs(rs) do if V.limbus_named and r.key == V.limbus_named then named = r end end
-    if named then
-        if on(named) then return named end
-        for _, r in ipairs(rs) do if r.key and r.key:find('ENT') and on(r) then return r end end
-        return named
-    end
-    if V.rec and V.rec.where and on(V.rec) then
+    if V.rec and V.rec.where and on(V.rec) then     -- where you stand decides (the floors are the game's own ground)
         for _, r in ipairs(rs) do if r == V.rec then return r end end
     end
     for _, r in ipairs(rs) do if on(r) then return r end end
+    for _, r in ipairs(rs) do if V.limbus_named and r.key == V.limbus_named then return r end end   -- off every floor: the one the game names
     return nil
 end
 
@@ -542,6 +536,83 @@ local function next_zooms(list, sh)
 end
 
 -- choose the pieces that show (and ask for the ones not cut yet)
+-- The map's pieces as tiles on screen. A picture takes a moment to load after it's given to a tile, and until then the tile
+-- still shows the one it had: on a round (or other) map, a piece from the middle would show for a moment where an edge
+-- piece goes, past the map's outline. So a new view's pictures first load in spare tiles, all but invisible, and the map
+-- only moves on once they all have: then every tile goes to its new place at once.
+V.TILE_WAIT = 0.12
+function V.front_of()
+    if V.front_ui ~= ui then V.front_ui, V.front = ui, {} end
+    return V.front
+end
+local function tiles_for(tx, ty, U, n, sh, want, fx, fy)   -- {p =, x =, y =, w =, h =} for each piece the view shows
+    local S, list = V.S, {}
+    local ts = geo.ms / n
+    local r = S and detail(S, U) or 1
+    local c0, r0 = floor(tx + 0.001), floor(ty + 0.001)
+    local c1, r1 = math.ceil(tx + n - 0.001) - 1, math.ceil(ty + n - 0.001) - 1
+    local function edge(v) return max(0, min(geo.ms, v)) end
+    for py = r0, r1 do
+        for px = c0, c1 do
+            local m, none
+            if sh ~= 'square' then m, none = SHAPES.cell(sh, n, px - tx, py - ty, U * r) end
+            local p = S and not none and DAT.piece(S, r, U, px, py, m)
+            if p then
+                -- in mid-drag a piece half over the edge is squeezed into the half that's left, so nothing sticks out
+                local x0, y0 = floor(geo.mx + edge((px - tx) * ts) + 0.5), floor(geo.my + edge((py - ty) * ts) + 0.5)
+                local w, h = floor(geo.mx + edge((px + 1 - tx) * ts) + 0.5) - x0, floor(geo.my + edge((py + 1 - ty) * ts) + 0.5) - y0
+                -- (one that's mostly off the edge would be squashed beyond recognition: plain map colour instead)
+                if w > ts * 0.4 and h > ts * 0.4 then list[#list + 1] = {p = p, x = x0, y = y0, w = w, h = h} end
+            elseif not none and S and want then
+                want[#want + 1] = {S, r, U, px, py, m, d = (px + 0.5 - fx) ^ 2 + (py + 0.5 - fy) ^ 2}
+            end
+        end
+    end
+    return list, c0, r0, c1, r1, r
+end
+local function tile_loaded(o, front, now) return o.on and o.tex and (front[o] or o.pre and now - o.pre >= V.TILE_WAIT) end
+function V.tiles_ready(list, now)                  -- starts loading what isn't loaded; true once everything in the list is
+    local T, front, ok = ui.tiles, V.front_of(), true
+    local have, loading, need = {}, {}, {}
+    for _, t in ipairs(list) do need[t.p] = true end
+    for i = 0, 161 do
+        local o = T[i]
+        if tile_loaded(o, front, now) then have[o.tex] = true elseif o.on and o.pre and not front[o] then loading[o.tex] = o end
+    end
+    for _, t in ipairs(list) do
+        if not have[t.p] then
+            ok = false
+            if not loading[t.p] then
+                for i = 0, 161 do                  -- a spare tile: not showing, and not loading something this view needs
+                    local o = T[i]
+                    if not front[o] and not (o.on and o.pre and need[o.tex]) then
+                        skin(o, t.p); o.pre = now; tint(o, 1, 255, 255, 255); put(o, t.x, t.y, t.w, t.h)
+                        loading[t.p] = o; break
+                    end
+                end
+            end
+        end
+    end
+    return ok
+end
+function V.tiles_show(list, now)                   -- every loaded tile to its place at once; any not loaded yet waits (out of sight)
+    local T, front = ui.tiles, V.front_of()
+    local by, nf, late = {}, {}, {}
+    for i = 0, 161 do
+        local o = T[i]
+        if tile_loaded(o, front, now) and (not by[o.tex] or front[o]) then by[o.tex] = o end
+    end
+    for _, t in ipairs(list) do
+        local o = by[t.p]
+        if o and not nf[o] then nf[o] = true; o.pre = nil; tint(o, 255, 255, 255, 255); put(o, t.x, t.y, t.w, t.h)
+        else late[#late + 1] = t end
+    end
+    for i = 0, 161 do local o = T[i]; if front[o] and not nf[o] then off(o) end end
+    V.front = nf
+    if #late > 0 then V.tiles_ready(late, now); V.redo = true end
+    return #late
+end
+
 local function place(how)                          -- how: 'move' = centre it again, 'fill' = same view, put in newly cut pieces
     if not (ui and geo and V.rec and geo.ms > 0) then return end
     local z = ZOOM[zoom_step()]
@@ -569,40 +640,20 @@ local function place(how)                          -- how: 'move' = centre it ag
                 if not same or how == 'fill' then table.sort(miss, function(a, b) return a.d < b.d end); DAT.want(miss) end
                 return
             end
+            if not V.tiles_ready((tiles_for(tx, ty, U, n, sh)), os.clock()) then   -- cut, but their pictures still loading: wait for them
+                V.later, V.redo = {tx, ty, U, n}, true
+                return
+            end
         end
     end
     V.later = nil
     V.tx, V.ty, V.U, V.n, V.placed = tx, ty, U, n, true
-    local ts = geo.ms / n
     local S = V.S
-    local r = S and detail(S, U) or 1
-    local seen, want = {}, {}
+    local want = {}
     if S then DAT.used(S) end
-    local c0, r0 = floor(tx + 0.001), floor(ty + 0.001)
-    local c1, r1 = math.ceil(tx + n - 0.001) - 1, math.ceil(ty + n - 0.001) - 1
-    local function edge(v) return max(0, min(geo.ms, v)) end
-    for py = r0, r1 do
-        for px = c0, c1 do
-            local i = (py % 9) * 9 + px % 9        -- the same piece keeps its picture as the map moves along
-            local o = ui.tiles[i]
-            seen[i] = true
-            local m, none
-            if sh ~= 'square' then m, none = SHAPES.cell(sh, n, px - tx, py - ty, U * r) end
-            local p = S and not none and DAT.piece(S, r, U, px, py, m)
-            if none then off(o) elseif p then
-                -- in mid-drag a piece half over the edge is squeezed into the half that's left, so nothing sticks out
-                local x0, y0 = floor(geo.mx + edge((px - tx) * ts) + 0.5), floor(geo.my + edge((py - ty) * ts) + 0.5)
-                local w, h = floor(geo.mx + edge((px + 1 - tx) * ts) + 0.5) - x0, floor(geo.my + edge((py + 1 - ty) * ts) + 0.5) - y0
-                -- (one that's mostly off the edge would be squashed beyond recognition: plain map colour instead)
-                if w > ts * 0.4 and h > ts * 0.4 then skin(o, p); tint(o, 255, 255, 255, 255); put(o, x0, y0, w, h) else off(o) end
-            else
-                off(o)
-                if S then want[#want + 1] = {S, r, U, px, py, m, d = (px + 0.5 - fx) ^ 2 + (py + 0.5 - fy) ^ 2} end
-            end
-        end
-    end
-    for i = 0, 80 do if not seen[i] then off(ui.tiles[i]) end end
-    V.missing = #want
+    local list, c0, r0, c1, r1, r = tiles_for(tx, ty, U, n, sh, want, fx, fy)
+    local late = V.tiles_show(list, os.clock())
+    V.missing, V.loading = #want, late             -- (pictures still loading aren't pieces to cut: no hurry to cut more)
     if #want == 0 then geo.shown, V.shown_src = sh, S end
     -- then the ones just outside the view, so they're ready by the time you get there
     if S and in_focus and sh == 'square' then
@@ -718,7 +769,7 @@ local function layout()
     elseif not hover then centred(ui.texts.title, geo.name, mid - bw * (1 - room) / 2, title_y, ts, 255, 245, 215)
     else off(ui.texts.title) end
     if not has then off(ui.texts.foot); off(ui.texts.help); off(ui.tag[1]); off(ui.tag[2]); for _, o in ipairs(ui.zz) do off(o) end; V.zz_btn = nil end
-    if has then place('move') else for i = 0, 80 do off(ui.tiles[i]) end end
+    if has then place('move') else for i = 0, 161 do off(ui.tiles[i]); ui.tiles[i].pre = nil end; V.front = {} end
 end
 
 ---------------------------------------------------------------- who is around
@@ -1083,12 +1134,16 @@ local function film(slot, look, x, y, size, now, kind, pace)
             if not old then return false end
             end_film(old)
         end
-        local block = table.remove(BLOCKS)
+        local bi = #BLOCKS                         -- (a block that showed this film last time still has its pictures loaded)
+        for j, b in ipairs(BLOCKS) do if ui.films[b + 1].tex == files[1] then bi = j end end
+        local block = table.remove(BLOCKS, bi)
         f = {block = block, look = look, kind = kind, pics = {}, t = now, secs = PICS.secs(look, kind), at = slot:sub(1, 1) == 'l' and 0 or math.random(), drawn = now}       -- (not all in step)
         local wait = 0                             -- (shown before: only what's left of letting it load. Turning back and forth shows at once)
         for i, p in ipairs(files) do
-            local o = ui.films[block + i]; skin(o, p); f.pics[i] = o
-            wait = max(wait, V.loaded[p] and V.loaded[p] + 0.3 - now or 0.4)
+            local o = ui.films[block + i]
+            -- a picture new to this tile loads again, even one shown before in another (that showed white for a moment)
+            if o.tex ~= p then wait = max(wait, V.loaded[p] and max(0.15, V.loaded[p] + 0.3 - now) or 0.4) end
+            skin(o, p); f.pics[i] = o
             V.loaded[p] = V.loaded[p] or now
         end
         f.t = now - 0.4 + min(0.4, wait)
@@ -1169,7 +1224,7 @@ local function still(slot, look, x, y, size, a, now, own_pic)
     m.seen = now
     local o = ui.mons[m.n]
     if o.tex ~= p then                             -- a new picture: hidden a moment while it loads, unless it's been shown already
-        skin(o, p); V.loaded[p] = V.loaded[p] or now; m.t = V.loaded[p] + 0.15     -- (hidden until it's had time to load)
+        skin(o, p); V.loaded[p] = V.loaded[p] or now; m.t = max(V.loaded[p], now - 0.05)   -- (hidden until it's had time to load: new to this tile, at least a moment)
     end
     local gb = floor(255 * (1 - 0.55 * (V.heat or 0)))
     tint(o, now - (m.t or 0) < 0.15 and 1 or a or 255, 255, gb, gb)
@@ -2385,7 +2440,7 @@ windower.register_event('prerender', function()
         V.scanning = nil
         chat('The game didn\'t answer the wide scan.' .. (track and ' You\'re tracking ' .. (track.name or 'something') .. ': try Stop Tracking first.' or ' Nothing in range, or it wants a moment between scans.'))
     end
-    if VEIL.on and (ui and V.placed and now - VEIL.on > 0.25 and (V.missing or 0) == 0 or now - VEIL.on > 1.2) then lift() end
+    if VEIL.on and (ui and V.placed and now - VEIL.on > 0.25 and (V.missing or 0) == 0 and (V.loading or 0) == 0 or now - VEIL.on > 1.2) then lift() end
     if measure() then dirty = true end
     if in_focus and ZONEPIC.work(0.003) then dirty = true end
     if cut_some(now) and (V.missing or 0) > 0 then V.redo = true end
@@ -2473,6 +2528,8 @@ end)
 -- Temenos / Apollyon: the game names the floor you're on ("NW_Floor_#2", "North_Tower_F1") in its Limbus display (0x075)
 function V.limbus_key(name)
     local n = (name or ''):lower()
+    local b = n:match('_b(%d)')
+    if b and n:find('^cent') then return 'TCB' .. b end
     local f = n:match('#(%d)') or n:match('_f(%d)') or n:match('(%d)$')
     if not f then return nil end
     for _, w in ipairs({{'nw', 'ANW'}, {'sw', 'ASW'}, {'ne', 'ANE'}, {'se', 'ASE'}}) do if n:find('^' .. w[1] .. '_') then return w[2] .. f end end
@@ -2897,7 +2954,7 @@ function V.fit_load()
             local f = io.open(windower.addon_path .. 'data/' .. n, 'r')
             for l in (f and f:read('*a') or ''):gmatch('[^\n]+') do
                 local z, k, a, b, c, t = l:match('^(%d+) (%d+) (%-?[%d%.]+) (%-?[%d%.]+) ([%d%.]+) (%d+)')
-                local key = z and z .. ' ' .. k
+                local key = z and tonumber(t) > 1797863000 and z .. ' ' .. k   -- (fits from before 5.26's exact Limbus maps no longer apply)
                 if key and (not V.fits[key] or V.fits[key][4] < tonumber(t)) then V.fits[key] = {tonumber(a), tonumber(b), tonumber(c), tonumber(t)} end
             end
             if f then f:close() end
@@ -3248,7 +3305,7 @@ windower.register_event('zone change', function() V.close_menu(); V.hit_by, V.ho
 -- one map at a time: the FFXIDB plugin goes when this loads, and again a little later in case Windower was still starting it
 -- (5.25.3) is the FFXIDB plugin loaded by something (Windower's settings or init script, or AddonManager)? Unloading a
 -- plugin that isn't loaded only prints a red "not loaded" error
-local function ffxidb_loads()
+function V.ffxidb_loads()
     local root = windower.windower_path or ''
     for _, path in ipairs({root .. 'scripts/init.txt', root .. 'settings.xml', windower.addon_path .. '../AddonManager/data/settings.xml'}) do
         local f = io.open(path, 'r')
@@ -3263,7 +3320,7 @@ local function ffxidb_loads()
     end
     return false
 end
-local function no_ffxidb() if ffxidb_loads() then windower.send_command('unload ffxidb') end end
+local function no_ffxidb() if V.ffxidb_loads() then windower.send_command('unload ffxidb') end end
 no_ffxidb()
 if not windower.ffxi.get_player() then coroutine.schedule(no_ffxidb, 15) end
 windower.register_event('login', function() who = nil; t_floor = 0 end)
