@@ -427,6 +427,8 @@ An update of RandomMount by Xurion of Bismarck. `//rm` opens a window with every
 
 
 ## Anon — other names for everyone, on your own screen
+![Anon](previews/anon.png)
+
 `//anon` gives every player another name on your screen only, for streams, videos and screenshots: in your addons, the chat log, over heads, the target bar and the party list. Turn it off and the real names come back.
 
 - Random names, or your own choice: `//anon Corwin` for you, `//anon <name> <new name>` or `//anon <t> <new name>` for someone else
