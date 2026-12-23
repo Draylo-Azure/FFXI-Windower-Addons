@@ -1,6 +1,6 @@
 _addon.name     = 'Anon'
 _addon.author   = 'Draylo'
-_addon.version  = '1.6.16'
+_addon.version  = '1.6.17'
 _addon.commands = {'anon'}
 
 --[[
@@ -11,7 +11,7 @@ _addon.commands = {'anon'}
     * other addons      - libs/anon_names.lua (loaded by libs/texts.lua and functions.lua) changes names as they're drawn
     * the game's own    - libs/_AnonNames7.dll keeps the names over heads, in the target bar and in the party list changed;
                           addons that ask the game for a name are still given the real one
-    * window title      - libs/_AnonTitle.dll puts the shown name in place of yours in this game window's title and taskbar
+    * window title      - libs/_AnonTitle2.dll puts the shown name in place of yours in this game window's title and taskbar
     * linkshells        - made-up names ("AzureTigers") in your bags, /check and linkshell messages, the message of the day hidden
                           (idea and words from Lili's WitnessProtection)
     * members list      - libs/_AnonList5.dll: the linkshell members list, while it's open
@@ -52,6 +52,7 @@ local theme_names = {'classic', 'slate', 'vanadiel', 'azure', 'gold', 'crimson',
 ----------------------------------------------------------------------------- settings (one file per character)
 local defaults = {x = 300, y = 200, scale = 1, theme = 'vanadiel', open = false, on = false,
     others = true,                               -- people who aren't in your party too
+    titled = {},                                 -- (1.6.17) names this window's title has had, to take them out again
     stamp = 0,                                   -- (1.6.12) when the names last changed: the newest set wins between windows
     game = 'hold', v = 1,                        -- names the game draws: 'hold' | 'frame' (real ones can flash) | 'off'
     lx = 360, ly = 160, lscale = 1,              -- the look window
@@ -762,26 +763,51 @@ function E.members(now)
     end
 end
 ----------------------------------------------------------------------------- the game window's title (and taskbar)
--- libs/_AnonTitle.dll: your name in this game window's title becomes the shown one while it's on. Looked at every 2 seconds, so a
+-- libs/_AnonTitle2.dll: your name in this game window's title becomes the shown one while it's on. Looked at every 2 seconds, so a
 -- title the game or Windower writes again is changed again. Off, or unloaded: the title it had goes back.
 function E.title_lib()
     if E.tl == nil then
         local ok, m = pcall(function()
             if not package.cpath:find('Anon[/\\]libs') then package.cpath = package.cpath .. ';' .. windower.addon_path .. 'libs/?.dll' end
-            return require('_AnonTitle')
+            return require('_AnonTitle2')
         end)
-        E.tl = ok and type(m) == 'table' and m.swap and m or false
+        E.tl = ok and type(m) == 'table' and m.swap and m.mend and m or false
     end
     return E.tl or nil
+end
+function E.title_names(but)                      -- the names this window's title can have had: kept, chosen, or random ones
+    if E.title_me ~= me then E.title_me, E.title_random = me, {}
+        local roll = st.roll[me]
+        for i = 0, math.min(roll or 0, 100) do st.roll[me] = i; for try = 1, 5 do E.title_random[make(me, try)] = true end end
+        st.roll[me] = roll
+    end
+    local o, l = {}, {}
+    for n in pairs(E.title_random) do o[n] = true end
+    for n in pairs(st.titled) do o[n] = true end
+    if st.names[me] then o[st.names[me]] = true end
+    for n in pairs(o) do if valid(n) and n ~= me and n ~= but then l[#l + 1] = n end end
+    return table.concat(l, ' ')
 end
 function E.title(now)
     if now and now < (E.title_at or 0) then return end
     E.title_at = (now or os.clock()) + 2
     local t = E.title_lib()
     if not t then return end
-    local q = st and st.on and me and names.map[me]
-    if E.titled and (not q or q[1] ~= E.titled) then pcall(t.restore); E.titled = nil end      -- (off, or another name now)
-    if q and q[1] ~= me then pcall(t.swap, me, q[1]); E.titled = q[1] end
+    if not st or not me then return end
+    local q = st.on and names.map[me]
+    q = q and q[1] ~= me and q[1] or nil
+    -- (1.6.17) off, loaded, or another name now: every name the title had comes out, looked at again until it's right (a busy
+    -- window doesn't take it the first time, and what was put there before a reload was forgotten)
+    if E.titled ~= (q or false) then
+        if E.title_for ~= (q or false) then E.title_for, E.title_ok = q or false, 0 end
+        local ok, n = pcall(t.mend, me, E.title_names(q))
+        E.title_ok = ok and n == 0 and E.title_ok + 1 or 0
+        if E.title_ok >= (q and 1 or 3) then E.titled = q or false end
+    end
+    if q then
+        if not st.titled[q] then st.titled[q] = true; S.later() end
+        pcall(t.swap, me, q)
+    end
 end
 ----------------------------------------------------------------------------- the names the game draws
 function E.load_dll()
@@ -952,6 +978,7 @@ local function turn(on, quiet)
         if next(st.looks) then local l = st.looks; st.looks = {}; E.was_dressed = l; E.redress(true); st.looks = l end
         E.stand_by()
     end
+    E.title()
     if not quiet then msg(on and 'On: everyone has another name.' or 'Off: real names again.') end
     W.dirty = true
 end
@@ -1330,7 +1357,8 @@ local function stop(gone)
     if st.on then
         if not gone and next(st.looks) then local l = st.looks; st.looks = {}; E.was_dressed = l; E.redress(true); st.looks = l end
     end
-    if E.titled and E.tl then pcall(E.tl.restore); E.titled = nil end
+    if E.tl then pcall(E.tl.mend, me, E.title_names()) end
+    E.titled, E.title_for = nil, nil
     E.list_off()
     S.save()
     W.demo = false; E.win.shut(); E.win.who = nil; E.win.picture_off(); W.shut(true); names.clear()

@@ -1,7 +1,8 @@
-// _AnonTitle.dll - the game window's title (and taskbar name) with the shown name in place of yours, for the Anon addon.
+// _AnonTitle2.dll - the game window's title (and taskbar name) with the shown name in place of yours, for the Anon addon.
 // Only this game's own windows, only where your name stands as a whole word; restore() puts back exactly what was there.
 // Part of Anon (Draylo), BSD 3-Clause.
 //   swap(real, shown) -> how many titles were changed now        restore() -> how many were put back
+//   mend(real, shown names) -> how many still had one of them
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <string>
@@ -70,8 +71,29 @@ int ALIGN __cdecl lua_restore(lua_State* L) {
     g_kept.clear();
     L_.pushinteger(L, n); return 1;
 }
+// Your name back in place of any of these shown names (words with spaces between), whatever is remembered here: also after a
+// reload, or when a window was too busy to take it. -> how many had one; 0 = all right now
+int ALIGN __cdecl lua_mend(lua_State* L) {
+    std::wstring const real = wide(text(L, 1)), all = wide(text(L, 2));
+    std::vector<std::wstring> names;
+    for (std::size_t at = 0; at < all.size();) {
+        std::size_t end = all.find(L' ', at);
+        if (end == std::wstring::npos) end = all.size();
+        if (end - at >= 3) names.push_back(all.substr(at, end - at));
+        at = end + 1;
+    }
+    int n = 0;
+    if (real.size() >= 3) for (HWND w : mine()) {
+        std::wstring to = title(w);
+        bool any = false;
+        for (std::wstring const& x : names) if (x != real) to = replaced(to, x, real, &any);
+        if (any) { ++n; put(w, to); }
+    }
+    g_kept.clear();
+    L_.pushinteger(L, n); return 1;
 }
-extern "C" __declspec(dllexport) int ALIGN __cdecl luaopen__AnonTitle(lua_State* L) {
+}
+extern "C" __declspec(dllexport) int ALIGN __cdecl luaopen__AnonTitle2(lua_State* L) {
     for (char const* host : {"LuaCore.dll", "lua51.dll", "lua5.1.dll"}) {
         HMODULE const m = GetModuleHandleA(host);
         if (!m) continue;
@@ -82,6 +104,7 @@ extern "C" __declspec(dllexport) int ALIGN __cdecl luaopen__AnonTitle(lua_State*
         L_.createtable(L, 0, 2);
         L_.pushcclosure(L, lua_swap, 0); L_.setfield(L, -2, "swap");
         L_.pushcclosure(L, lua_restore, 0); L_.setfield(L, -2, "restore");
+        L_.pushcclosure(L, lua_mend, 0); L_.setfield(L, -2, "mend");
         return 1;
     }
     return 0;
