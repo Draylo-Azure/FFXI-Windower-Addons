@@ -426,6 +426,20 @@ An update of RandomMount by Xurion of Bismarck. `//rm` opens a window with every
 *Entrance positions from LandSandBoat. By Draylo.* [Download](downloads/Vanish.zip)
 
 
+## Anon — other names for everyone, on your own screen
+`//anon` gives every player another name on your screen only, for streams, videos and screenshots: in your addons, the chat log, over heads, the target bar and the party list. Turn it off and the real names come back.
+
+- Random names, or your own choice: `//anon Corwin` for you, `//anon <name> <new name>` or `//anon <t> <new name>` for someone else
+- Your other characters keep the same names in every game window; `//anon on here` / `off here` for one window only
+- `//anon look` opens a window to pick the gear you seem to wear, with item pictures and a preview of your character; `//anon look random` for a matching set
+- `//anon game light | off` if you'd rather the names the game draws itself stay real; `//anon demo` for screenshots, `//anon help` for everything
+
+**Install:** unzip into `Windower/addons/` (it also puts `anon_names.lua` in `addons/libs`), then `//anon fix` once and restart your game windows, so your other addons show the names too. `//anon fix` adds one line to `libs/texts.lua` and `libs/functions.lua` and keeps copies of the old ones.
+
+**What it sends to the server:** nothing about names: they're only changed on your screen. The fake gear is too, as DressUp does it. Programs outside Windower that read the game's memory (Tako, for one) see the shown names, so close them while it's on.
+
+*Idea from Lili's WitnessProtection; SceneHook and TargetRing by Broguypal. By Draylo.* [Download](downloads/Anon.zip)
+
 ## Notes
 
 - **Terms of service:** like all Windower addons, these are against Square Enix's terms of service in principle. LimbusTarget changes your target and can disengage on its own, Hoxne equips and uses the Ampulla on its own, PeculiarFoes sets and removes Records of Eminence objectives (the same request the RoE menu sends), AvatarHUD uses blood pacts, Avatar's Favor and summons when you click them, and InvSpacePlus drops, moves and sorts items when you ask it to (the same requests the item menus send; its inventory Sort presses that character's own menu keys). BuffBar cancels a buff when you click Cancel This Buff (the same request as the game's own menu). InvSpacePlus' small helper (`libs/_ISPMenu5.dll`, source in `src/`), BuffBar's (`libs/_BuffMenu2.dll`) and TimersPlus' (`libs/_TimersMenu3.dll`) only read the game's memory, never write to it. AvatarHUD's helper (`libs/_AvatarLook4.dll`, source in `src/`) only reads the game's model files. Libra only displays things and sends nothing to the server; its helper (`libs/_LibraEyes6.dll`, source in `src/`) only works out where things are drawn on screen. Use them at your own risk.

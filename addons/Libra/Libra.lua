@@ -27,7 +27,7 @@
     The target's level and ID are shown by InfoBarPlus, next to its name.
 ]]
 _addon.name = 'Libra'
-_addon.version = '1.92.60'
+_addon.version = '1.92.61'
 _addon.author = 'Draylo'
 _addon.commands = {'libra'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
@@ -2176,8 +2176,18 @@ local function plain(s) return (s or ''):gsub('\\cs%(%d+,%d+,%d+%)', ''):gsub('\
 -- guess until then. Centring uses this, so a new text can sit a pixel off for one frame at most.
 local MEAS = setmetatable({}, {__mode = 'k'})      -- text object -> {key, seen} (kept outside the object)
 local SHAPE = {}                                    -- "0:00|size|font" -> width, for any text of that shape
+-- (1.92.61) what is really on screen: with Anon on, a name is drawn as another one, often longer or shorter, so
+-- that's what is measured (a width kept for the real name put a shown name off centre)
+function D.shown(txt)
+    local a = package.loaded['anon_names']
+    if type(a) == 'table' and a.on and type(a.change) == 'function' then
+        local ok, s = pcall(a.change, txt)
+        if ok and type(s) == 'string' then return s end
+    end
+    return txt
+end
 local function width_of(o, size, bold)
-    local txt = tostring(o:text() or '')
+    local txt = D.shown(tostring(o:text() or ''))
     local key = txt .. '|' .. tostring(size)
     -- every digit is as wide as every other, so "4:05" measures the same as "4:04": a shape measured once is
     -- known at once from then on (a countdown no longer shifts a pixel each second, while its new text is measured)
@@ -4759,7 +4769,7 @@ function G.draw_mob(b, t, now)
     o:text(nm); o:show()
     -- (1.92.60) never less than the aggro list's letter-by-letter guess: until the game reports the name's width
     -- (and when it doesn't), the quick guess came out about a quarter too narrow and the job sat on the name
-    local nw = math.max(width_of(o, fn, false), D.aggro.wide(nm, fn))
+    local nw = math.max(width_of(o, fn, false), D.aggro.wide(D.shown(nm), fn))
     -- the job: small, right after the name, the two centred together
     local ncx = cx
     if job then

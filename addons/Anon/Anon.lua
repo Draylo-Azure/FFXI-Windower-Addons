@@ -1,0 +1,1215 @@
+_addon.name     = 'Anon'
+_addon.author   = 'Draylo'
+_addon.version  = '1.6.2'
+_addon.commands = {'anon'}
+
+--[[
+  Other names for everyone, on your own screen: //anon turns it on and off. For streams, videos and screenshots.
+
+  Only what's drawn changes; nothing is sent, and the game and the addons keep working with the real names:
+    * chat log          - every line is changed as it's printed
+    * other addons      - libs/anon_names.lua (loaded by libs/texts.lua and functions.lua) changes names as they're drawn
+    * the game's own    - libs/_AnonNames3.dll keeps the names over heads, in the target bar and in the party list changed;
+                          addons that ask the game for a name are still given the real one
+    * your gear         - //anon look: what the server says you're wearing is changed on the way in, as DressUp does
+  //anon help lists the commands. Settings: data/<character>.lua, one file each.
+  The idea of renaming everyone, and which messages carry names, come from Lili's WitnessProtection.
+]]
+
+local bit   = require('bit')
+require('updatecheck')                          -- says when a newer version is out (//anon updates off: don't)
+local names = require('anon_names')              -- the shared part: how a text is changed, and the list other addons read
+local ontop = require('ontop')
+local DATA  = windower.addon_path .. 'data/'
+
+local themes = {
+    classic    = {{12, 16, 28}},                     slate     = {{16, 18, 24}, {150, 160, 180}},
+    vanadiel   = {{10, 20, 60}, {170, 190, 255}},    azure     = {{4, 22, 40}, {60, 180, 230}},
+    gold       = {{20, 14, 4}, {220, 180, 90}},      crimson   = {{30, 6, 8}, {200, 70, 70}},
+    glass      = {{62, 69, 75}, {255, 255, 255}},    sandoria  = {{40, 8, 12}, {200, 200, 215}},
+    bastok     = {{18, 26, 36}, {80, 150, 230}},     windurst  = {{8, 28, 14}, {220, 190, 80}},
+    jeuno      = {{30, 12, 34}, {225, 185, 90}},     ahturhgan = {{4, 32, 34}, {215, 180, 110}},
+    adoulin    = {{34, 40, 44}, {225, 240, 225}},    ffwindow  = {{8, 16, 96}, {225, 230, 240}},
+    promathia  = {{8, 6, 12}, {190, 170, 230}},      abyssea   = {{24, 6, 30}, {220, 60, 200}},
+    dynamis    = {{16, 2, 4}, {170, 20, 30}},        moghouse  = {{40, 26, 16}, {235, 220, 180}},
+    crystal    = {{47, 63, 72}, {235, 250, 255}},    fire      = {{36, 8, 4}, {240, 90, 40}},
+    ice        = {{10, 26, 40}, {170, 230, 255}},    wind      = {{6, 30, 16}, {90, 220, 120}},
+    earth      = {{34, 24, 6}, {220, 160, 50}},      lightning = {{24, 8, 40}, {190, 120, 255}},
+    water      = {{4, 12, 40}, {50, 120, 240}},      light     = {{40, 36, 24}, {255, 245, 200}},
+    dark       = {{8, 4, 14}, {120, 70, 170}},       moogle    = {{40, 34, 40}, {230, 50, 70}},
+    chocobo    = {{44, 36, 6}, {250, 210, 60}},      mythril   = {{28, 32, 38}, {200, 210, 225}},
+    tonberry   = {{14, 30, 20}, {255, 150, 40}},
+}
+local theme_names = {'classic', 'slate', 'vanadiel', 'azure', 'gold', 'crimson', 'glass', 'sandoria', 'bastok',
+    'windurst', 'jeuno', 'ahturhgan', 'adoulin', 'ffwindow', 'promathia', 'abyssea', 'dynamis', 'moghouse',
+    'crystal', 'fire', 'ice', 'wind', 'earth', 'lightning', 'water', 'light', 'dark', 'moogle', 'chocobo',
+    'mythril', 'tonberry'}
+
+----------------------------------------------------------------------------- settings (one file per character)
+local defaults = {x = 300, y = 200, scale = 1, theme = 'vanadiel', open = false, on = false,
+    others = true,                               -- people who aren't in your party too
+    game = 'hold', v = 1,                        -- names the game draws: 'hold' | 'frame' (real ones can flash) | 'off'
+    lx = 360, ly = 160, lscale = 1,              -- the look window
+    hollow = false,                              -- its picture: helmets with nobody in them
+    looks = {}, sets = {},                       -- character -> the armour that's shown; your saved looks, by name
+    seed = 0,                                    -- the random names come from this and the real name, the same in every window
+    names = {}, roll = {},                       -- chosen names; how often a random one was drawn again
+    mine = {},                                   -- your characters, as they were seen
+    ids = {}}                                    -- your party and characters: their ids, so the party list gets real names back even after a reload
+local st, me = nil, nil
+local S, E, W = {}, {}, require('gui')           -- settings, names, window
+local U = W.U
+
+local function msg(s) windower.add_to_chat(207, '[Anon] ' .. s) end
+local function ser(v, ind)
+    if type(v) ~= 'table' then return type(v) == 'string' and ('%q'):format(v) or tostring(v) end
+    local keys, out = {}, {'{\n'}
+    for k in pairs(v) do keys[#keys + 1] = k end
+    table.sort(keys)
+    for _, k in ipairs(keys) do out[#out + 1] = ('%s    [%q] = %s,\n'):format(ind, k, ser(v[k], ind .. '    ')) end
+    out[#out + 1] = ind .. '}'
+    return table.concat(out)
+end
+function S.save()
+    S.due = nil
+    if not st or not me then return end
+    local f = io.open(DATA .. me .. '.lua', 'w')
+    if not f then return end
+    f:write('return ' .. ser(st, '') .. '\n'); f:close()
+end
+function S.later() S.due = os.clock() + 1 end
+local TAKEN = {}                                 -- words that mean something in commands: nobody can be called that
+for w in ('on off here all me real random new menu list help check fix clear look game others theme size center sync demo toggle updates'):gmatch('%a+') do TAKEN[w] = true end
+function S.load()
+    st = {}
+    local fn = loadfile(DATA .. me .. '.lua')
+    local ok, t = false, nil
+    if fn then setfenv(fn, {}); ok, t = pcall(fn) end
+    t = ok and type(t) == 'table' and t or {}
+    for k, v in pairs(defaults) do
+        if type(t[k]) == type(v) then st[k] = t[k] elseif type(v) == 'table' then st[k] = {} else st[k] = v end
+    end
+    if not themes[st.theme] then st.theme = defaults.theme end
+    if st.game ~= 'frame' and st.game ~= 'off' or st.v < 2 and st.game == 'frame' then st.game = 'hold' end
+    st.v = 2
+    if st.seed == 0 then st.seed = E.new_seed() end
+    for k, v in pairs(st.names) do if TAKEN[v:lower()] or TAKEN[k:lower()] then st.names[k] = nil end end
+    st.mine[me] = true
+    -- your other characters: the ones with a settings file in an addon of yours, even if they're not on now
+    for _, a in ipairs({'Vanish', 'Libra', 'TimersPlus', 'InvSpacePlus', 'MiniMap'}) do
+        pcall(function()
+            for _, f in pairs(windower.get_dir(windower.windower_path .. 'addons/' .. a .. '/data/') or {}) do
+                local n = tostring(f):match('^(%u%l+)%.lua$')
+                if n and #n >= 3 and #n <= 15 then st.mine[n] = true end
+            end
+        end)
+    end
+end
+
+----------------------------------------------------------------------------- making names
+math.randomseed(os.time() + math.floor(os.clock() * 1000)); math.random()
+function E.new_seed() return math.random(1, 2 ^ 30) end
+local FIRST = {'Al', 'Ar', 'Bel', 'Bran', 'Cal', 'Cor', 'Dar', 'Del', 'El', 'Er', 'Fal', 'Fen', 'Gal', 'Gar', 'Hal', 'Hol', 'Il', 'Jar',
+    'Jor', 'Kal', 'Ker', 'Lor', 'Lum', 'Mar', 'Mir', 'Nal', 'Nor', 'Ol', 'Or', 'Per', 'Pol', 'Ren', 'Ros', 'Sal', 'Sel', 'Tal', 'Tor',
+    'Ul', 'Val', 'Ver', 'Wen', 'Wil', 'Yor', 'Zan', 'Zel'}
+local MID = {'a', 'e', 'i', 'o', 'u', 'ia', 'ea'}
+local ROOT = {'b', 'd', 'f', 'g', 'k', 'l', 'm', 'n', 'r', 's', 't', 'v', 'w', 'z', 'th', 'br', 'dr', 'st', 'nd', 'lm'}
+local LAST = {'a', 'an', 'ar', 'el', 'en', 'eth', 'ia', 'in', 'ion', 'is', 'o', 'on', 'or', 'us', 'y'}
+local BAD = {'anal', 'anus', 'arse', 'ass', 'coc', 'cum', 'dic', 'dik', 'fag', 'fuk', 'kik', 'naz', 'nig', 'penis', 'pis', 'poo', 'porn', 'rap', 'sex', 'shit', 'slut', 'tit', 'wank', 'whor', 'vag'}
+
+-- Words that mean something in the game or in a sentence. Someone can be called Cure or Light, and those can't be swapped
+-- wherever they stand.
+local COMMON = [[the and you your for are not but all any can was his her its our out who how why what when where with this that
+    from have has had will just like need want come here there they them then than very good nice thanks thank please sorry hello hey
+    yes yeah okay lol inv invite party alliance raid pop pull heal tank healer support dps main sub job jobs level master merit
+    points point help back wait stop ready start attack attacks casts uses hits misses gains loses readies defeats takes target
+    mob mobs name names time day hour min sec total left right top bottom open close show hide save load reload reset next prev
+    north south east west red blue green yellow black white gold silver light dark fire ice wind earth water thunder lightning
+    moon sun star rain snow none off set sets list lists map maps zone home moogle auto manual follow following mirroring new old
+    damage defense accuracy evasion magic spell spells ability abilities item items weapon skill armor empty full max low high
+    mon tue wed thu fri sat sun chaos hope love king queen angel devil demon dragon wolf cat dog bear lion tiger bird]]
+local words
+local function is_word(n)
+    if not words then
+        words = {}
+        for w in COMMON:gmatch('%a+') do words[w] = true end
+        local ok, res = pcall(require, 'resources')
+        if ok then
+            for _, r in ipairs({'spells', 'job_abilities', 'weapon_skills', 'buffs', 'jobs', 'zones', 'skills', 'elements', 'days', 'weather'}) do
+                pcall(function()
+                    for _, e in pairs(res[r]) do
+                        for w in tostring(e.en or e.english or ''):gmatch('%a%a%a+') do words[w:lower()] = true end
+                    end
+                end)
+            end
+        end
+    end
+    return words[n:lower()] or false
+end
+
+local function maker(text)                       -- the same numbers every time for the same text
+    local h = 5381
+    for i = 1, #text do h = (h * 33 + text:byte(i)) % 2147483647 end
+    return function(n) h = (h * 16807) % 2147483647; return math.floor(h / 2147483647 * n) + 1 end
+end
+local function make(real, try)                   -- about as long as the real one, so it fits where that did
+    local r = maker(st.seed .. '/' .. real .. '/' .. (st.roll[real] or 0) .. '/' .. try)
+    r(2); r(2)
+    local want = math.max(try > 60 and 6 or 4, math.min(9, #real))
+    local s = FIRST[r(#FIRST)]
+    while #s < want - 2 do s = s .. MID[r(#MID)] .. ROOT[r(#ROOT)] end
+    if #s < want then s = s .. (s:find('[aeiou]$') and ROOT[r(14)] or LAST[r(#LAST)]) end
+    return s:sub(1, want)
+end
+local function fits(s, real)
+    if s == real or names.map[s] or E.seen[s] or (names.back[s] and names.back[s] ~= real) or is_word(s) then return false end
+    local l = s:lower()
+    for _, b in ipairs(BAD) do if l:find(b, 1, true) then return false end end
+    for k, v in pairs(st.names) do if v == s and k ~= real then return false end end
+    return not s:find('[^aeiouy][^aeiouy][^aeiouy][^aeiouy]')
+end
+
+----------------------------------------------------------------------------- who is called what
+E.seen, E.kind, E.count = {}, {}, 0              -- every real name we know; o = your character, p = party, n = anyone
+E.mates, E.ids = {}, {}
+local function valid(n) return type(n) == 'string' and #n >= 3 and #n <= 15 and n:find('^%u%l+$') ~= nil end
+local function titled(n) return (n or ''):sub(1, 1):upper() .. (n or ''):sub(2):lower() end
+
+function E.write(all)                            -- the list other addons read
+    local p = names.path(me)
+    if not p or not E.live then return end
+    local head = ('%08d %010d %d %d\n'):format(E.epoch % 100000000, os.time(), (E.dll or not E.why) and st.game ~= 'off' and 1 or 0, st.on and 1 or 0)
+    E.up = E.up or os.clock()
+    E.wrote = os.clock()
+    local function each(path)
+        local f = not all and io.open(path, 'r+b')
+        if f then
+            f:write(head); f:seek('end', 0); f:write(table.concat(E.add))
+        else
+            f = io.open(path, 'wb')
+            if not f then return end
+            f:write(head); f:write(table.concat(E.lines))
+        end
+        f:close()
+    end
+    each(p)
+    if st.game ~= 'off' and names.map[me] then each(names.path(names.map[me][1])) end     -- (an addon loaded now may read that as your name)
+    E.add = {}
+end
+function E.unwrite()
+    for _, n in ipairs({me, names.map[me] and names.map[me][1]}) do
+        local p = names.path(n)
+        if p then os.remove(p) end
+    end
+end
+function E.learn(n, kind, id)
+    if not st or not (st.on or E.standing) or not valid(n) then return end
+    if names.back[n] and st.names[names.back[n]] == n then return end     -- a name you chose: it's yours, whoever else has it
+    if kind == 'n' and st.mine[n] then kind = 'o' end
+    if id and id > 0 and id < 0x1000000 then
+        E.ids[n] = id
+        if kind ~= 'n' and st.ids[n] ~= id then st.ids[n] = id; S.later() end
+    end
+    local had = E.kind[n]
+    if had and (had == kind or had == 'o' or (had == 'p' and kind == 'n')) and (E.sent[n] or 0) == (E.ids[n] or 0) then return end
+    if kind == 'n' and not st.others and not st.names[n] then return end
+    if not had then
+        E.seen[n], E.count = true, E.count + 1
+        local clash = names.back[n]              -- someone really has a name we gave away: that one gets another
+        if clash then st.roll[clash] = (st.roll[clash] or 0) + 1; S.later(); E.rebuild = true end
+    end
+    E.kind[n] = had == 'o' and 'o' or had == 'p' and kind == 'n' and 'p' or kind
+    local shown = st.names[n] or names.map[n] and names.map[n][1]
+    if not shown then
+        for try = 1, 200 do
+            shown = make(n, try)
+            if fits(shown, n) then break end
+        end
+    end
+    local mark = E.kind[n] == 'o' and 'o' or is_word(n) and 'w' or 'n'
+    if not names.map[n] or names.map[n][2] ~= mark or names.map[n][1] ~= shown then
+        if names.map[n] then E.rebuild = true else names.add(n, shown, mark) end
+        local line = n .. ' ' .. shown .. ' ' .. mark .. '\n'
+        E.lines[#E.lines + 1] = line; E.add[#E.add + 1] = line
+        if kind ~= 'n' then E.hurry = true end
+    end
+    E.sent[n] = E.ids[n] or 0
+    if E.dll then E.dll.set(n, shown, E.kind[n] ~= 'n' and E.ids[n] or 0) end
+    W.dirty = true
+end
+function E.start_list()                          -- from the top: everyone gets their name again
+    local old = E.kind
+    names.clear()
+    E.kind, E.sent, E.lines, E.add, E.count, E.rebuild = {}, {}, {}, {}, 0, nil
+    E.epoch = ((E.epoch or os.time()) + 1) % 100000000
+    if E.dll then E.dll.clear() end
+    -- your characters first and in order, so every window gives them the same names
+    local l = {}
+    for n in pairs(st.mine) do l[#l + 1] = {1, n, 'o'} end
+    for n in pairs(st.names) do l[#l + 1] = {2, n, 'n'} end
+    for n, k in pairs(old) do l[#l + 1] = {k == 'p' and 3 or 4, n, k} end
+    table.sort(l, function(a, b) if a[1] ~= b[1] then return a[1] < b[1] end return a[2] < b[2] end)
+    for _, q in ipairs(l) do E.learn(q[2], q[3]) end
+    E.rebuild, E.whole = nil, true
+    if E.dll then E.dll.apply() end              -- (no frame in between with the real ones)
+end
+local function u32(d, at) local a, b, c, e = d:byte(at, at + 3); return a + b * 256 + c * 65536 + e * 16777216 end
+local function truth(n) return names.back[n] or n end      -- (what the game says now can be a name we gave; only the server's word is final)
+function E.around()                              -- your party, and who you're looking at
+    for _, m in pairs(windower.ffxi.get_party() or {}) do
+        if type(m) == 'table' and m.name then
+            local id = m.mob and m.mob.id
+            if not (m.mob and (m.mob.is_npc or id and id >= 0x1000000)) then E.learn(truth(m.name), 'p', id) end     -- (not trusts)
+        end
+    end
+    local t = windower.ffxi.get_mob_by_target('t')
+    if t and t.id < 0x1000000 then E.learn(truth(t.name), 'n'); E.hurry = true end
+end
+function E.everyone()                            -- all players in sight (once, when it's turned on)
+    for i = 0x400, 0x6FF do
+        local m = windower.ffxi.get_mob_by_index(i)
+        if m and m.name then E.learn(truth(m.name), 'n') end
+    end
+end
+
+-- messages from the server with someone's name in them: where it is
+local AT = {[0x017] = {0x08}, [0x027] = {0x20, 0x40}, [0x070] = {0x1E}, [0x078] = {0x0E}, [0x079] = {0x1D}, [0x0CA] = {0x80}, [0x0CC] = {0x8C},
+    [0x0D3] = {0x16, 0x26}, [0x0DC] = {0x0C}, [0x106] = {0x08}, [0x107] = {0x04}, [0x108] = {0x10}, [0x109] = {0x10}, [0x10A] = {0x0A}, [0x009] = {0x15}}
+local function put_name(d, at, n)                -- the name at the end of a message, with the length in its header put right
+    d = d:sub(1, at) .. n .. '\0'
+    d = d .. ('\0'):rep(-#d % 4)
+    return d:sub(1, 1) .. string.char(math.floor(#d / 4) * 2 % 256) .. d:sub(3)
+end
+windower.register_event('incoming chunk', function(id, original, d, injected, blocked)
+    if st and id == 0x0DD and not injected and #original > 0x2A then          -- party ids, also while off (for putting real names back)
+        local who, n = u32(original, 5), original:match('^%u%l+', 0x29)
+        if n and who > 0 and who < 0x1000000 and st.ids[n] ~= who then st.ids[n] = who; S.later() end
+    end
+    if not st or not st.on or blocked then return end
+    local was = d
+    if id == 0x00D then
+        local n = #d > 0x5C and bit.band(d:byte(0x0B), 8) ~= 0 and d:match('^%a+', 0x5B)
+        if n then
+            n = names.back[n] and injected and names.back[n] or n
+            if u32(d, 5) < 0x1000000 then E.learn(n, 'n') end
+        end
+        d = E.dress(id, d, injected, n, original)
+        if n and E.held() and names.map[n] then d = put_name(d, 0x5A, names.map[n][1]) end
+    elseif id == 0x0DD then
+        local who, n = u32(d, 5), d:match('^%a+', 0x29)
+        if who > 0 and who < 0x1000000 and n then
+            E.learn(n, 'p', who)
+            if E.held() and names.map[n] then d = put_name(d, 0x28, names.map[n][1]) end
+        end
+    elseif id == 0x051 or id == 0x00A then d = E.dress(id, d, injected, me, original)
+    elseif AT[id] then
+        for _, at in ipairs(AT[id]) do
+            local n = d:match('^%a+', at + 1)
+            if n and (id ~= 0x009 or d:find('^%a+%f[%z]', at + 1)) then E.learn(n:sub(1, 15), 'n') end
+        end
+    end
+    if d ~= was then return d end
+end)
+windower.register_event('outgoing chunk', function(id, original, d, injected, blocked)
+    if not st or not st.on or blocked then return end
+    if id == 0x0B6 then E.learn((d:match('^%a+', 7) or ''):sub(1, 15), 'n')      -- a tell you send
+    elseif id == 0x071 or id == 0x077 then       -- kick, or pass the lead: the party menu takes the name it shows
+        local at = id == 0x071 and 0x0C or 0x04
+        local n = names.back[d:match('^%a+', at + 1) or '']
+        if n then return d:sub(1, at) .. n .. ('\0'):rep(16 - #n) .. d:sub(at + 17) end
+    end
+end)
+
+----------------------------------------------------------------------------- gear: what you seem to wear
+-- A look is five model numbers, 'head.body.hands.legs.feet' (0 = leave that one as it is). The server's messages about
+-- your (or your other characters') gear get those numbers. Six more can follow: kind and number for main, sub and ranged
+-- (kind 0 = leave it as it is, 97 = not in the list, 98 = empty). Any weapon can be shown; how you swing depends on the real one.
+local SLOTS = {'head', 'body', 'hands', 'legs', 'feet'}
+local ARMS = {'main', 'sub', 'ranged'}
+local TWO = {[4] = true, [6] = true, [7] = true, [8] = true, [10] = true, [12] = true}      -- kinds that need both hands
+local function items()                           -- which piece has which number (looks.lua; only read when it's needed)
+    if not E.data then local ok, t = pcall(require, 'looks'); E.data = ok and type(t) == 'table' and t or {sets = {}, types = {}} end
+    return E.data
+end
+local function kind(slot, n) return n > 0 and (items().types[slot] or {})[n] or 0 end
+local MODELS = {[0x051] = 6, [0x00A] = 0x46, [0x00D] = 0x4A}                    -- where the head's number is
+E.worn = {}                                      -- the real numbers, as last heard
+local function u16(d, at) local a, b = d:byte(at, at + 1); return a + b * 256 end
+local function parts(look) local t = {}; for n in (look or ''):gmatch('%d+') do t[#t + 1] = tonumber(n) end return t end
+function E.dress(id, d, injected, name, original)
+    local at = MODELS[id]
+    if #d < at + 16 or id == 0x00D and bit.band(d:byte(0x0B), 0x10) == 0 then return d end
+    if id == 0x00D and not name then             -- gear without a name: whose is it?
+        local m = windower.ffxi.get_mob_by_index(u16(d, 9))
+        name = m and m.id == u32(d, 5) and truth(m.name) or nil
+    end
+    if not name or u16(d, at + 15) == 0xFFFF then return d end                  -- (0xFFFF: someone playing a monster)
+    local was = original and #original >= at + 16 and original:sub(at - 1, at + 16) or d:sub(at - 1, at + 16)      -- face, race, then eight numbers
+    if not injected and st.mine[name] then E.worn[name] = was end
+    -- DressUpPlus (or another addon like it) dressed this one already: its look stays, the name is still ours
+    if d:sub(at - 1, at + 16) ~= was or id == 0x051 and d:sub(0x17, 0x18) == 'DU' then return d end
+    local look = st.looks[name]
+    if not look then return d end
+    return E.mix(d, at, look)
+end
+function E.mix(d, at, look)                      -- the numbers from a look, over the real ones
+    local o, p = {}, parts(look)
+    for i = 1, 8 do
+        local n = p[i] or 0
+        local on = n > 0
+        if i > 5 then
+            local k = p[i * 2 - 6] or 0          -- 6, 7 | 8, 9 | 10, 11
+            n, on = p[i * 2 - 5] or 0, k > 0
+            if i == 7 and not on and (p[6] or 0) > 0 then      -- another main weapon, and nothing said about the other hand
+                if p[6] == 1 then n, on = p[7], true           -- hand-to-hand: one on each
+                elseif TWO[p[6]] or kind('main', u16(d, at + 11) % 0x1000) == 1 then n, on = 0, true end
+            end
+        end
+        o[i] = on and string.char(n % 256, math.floor(n / 256) + i * 16) or d:sub(at + i * 2 - 1, at + i * 2)
+    end
+    local new = table.concat(o)
+    return d:sub(1, at) .. new .. d:sub(at + #new + 1)
+end
+local function wearing()                         -- your real numbers now
+    if E.worn[me] then return E.worn[me] end
+    local p = windower.ffxi.get_player()
+    local m = p and windower.ffxi.get_mob_by_index(p.index or -1)
+    if not m or not m.models or not m.models[9] or not m.race then return nil end
+    local s = string.char(m.models[1] % 256, m.race % 256)
+    for i = 2, 9 do local v = m.models[i] % 0x1000 + (i - 1) * 0x1000; s = s .. string.char(v % 256, math.floor(v / 256)) end
+    return s
+end
+-- face and gear as they'd look, for the picture: {race, face, head, body, hands, legs, feet, main, other hand, ranged}. look nil: the real gear
+function E.numbers(who, look, demo)
+    local w = demo and string.char(2, 2, 0, 16, 0, 32, 0, 48, 0, 64, 0, 80, 0, 96, 0, 112, 0, 128) or who == me and wearing() or E.worn[who]
+    if not w or #w < 18 then return nil end
+    if look then w = E.mix(w, 2, look) end
+    local t = {w:byte(2), w:byte(1)}
+    if t[1] < 1 or t[1] > 8 then return nil end
+    for i = 1, 8 do t[i + 2] = u16(w, 1 + i * 2) % 0x1000 end
+    return t
+end
+function E.redress(others)                       -- show it now, not at the next change of gear
+    if not E.worn[me] then E.worn[me] = wearing() end
+    local w = E.worn[me]
+    if w then windower.packets.inject_incoming(0x051, E.dress(0x051, '\81\12\0\0' .. w .. '\0\0', true, me)) end
+    if not others then return end
+    -- your other characters near you: ask the server for them again, as the game does when it meets someone
+    for i = 0x400, 0x6FF do
+        local m = windower.ffxi.get_mob_by_index(i)
+        local n = m and m.name and truth(m.name)
+        if n and n ~= me and st.mine[n] and st.looks[n] ~= (E.was_dressed or {})[n] then
+            windower.packets.inject_outgoing(0x016, '\22\4\0\0' .. string.char(i % 256, math.floor(i / 256)) .. '\0\0')
+        end
+    end
+    E.was_dressed = {}
+    for n, l in pairs(st.looks) do E.was_dressed[n] = l end
+end
+function E.held() return E.dll and E.deep and st.game == 'hold' end
+
+----------------------------------------------------------------------------- the chat log, and what you type
+windower.register_event('incoming text', function(original, modified, mode, modified_mode, blocked)
+    if blocked or not st or not st.on then return end
+    local s = names.change(modified, true)
+    if s ~= modified then return s end
+end)
+-- A name you read on screen works in commands: //anon doesn't get in the way of /tell, /check, /ma ... <name>.
+-- Only the place where the name goes is looked at, never the words you say.
+local SECOND = {tell = true, t = true, invite = true, pcmd = true, partycmd = true, acmd = true, alliancecmd = true, lcmd = true}
+local LASTW = {ma = true, magic = true, ja = true, jobability = true, ws = true, weaponskill = true, ra = true, range = true, shoot = true,
+    item = true, pet = true, so = true, song = true, nin = true, ninjutsu = true, ta = true, target = true, targetnpc = true, assist = true, as = true,
+    follow = true, check = true, c = true, attack = true, a = true, blockhelp = true, trade = true, bazaar = true}
+windower.register_event('outgoing text', function(original, modified, blocked)
+    if blocked or not st or not st.on or modified:sub(1, 1) ~= '/' then return end
+    local cmd = (modified:match('^/(%a+)') or ''):lower()
+    local function real(n) return names.back[titled(n)] end
+    local s = modified
+    if SECOND[cmd] then
+        s = s:gsub('^(/%a+%s+)(%a+)', function(a, n) if real(n) then return a .. real(n) end end)
+        if cmd ~= 't' and cmd ~= 'tell' then s = s:gsub('^(/%a+%s+%a+%s+)(%a+)%s*$', function(a, n) if real(n) then return a .. real(n) end end) end
+    elseif LASTW[cmd] then
+        s = s:gsub('(%s)(%a+)(%s*)$', function(a, n, z)
+            -- (held: the game itself only knows the other name)
+            if E.held() then local m = names.map[titled(n)]; return m and m[2] ~= 'w' and a .. m[1] .. z or nil end
+            if real(n) then return a .. real(n) .. z end
+        end)
+    end
+    if s ~= modified then return s end
+end)
+
+----------------------------------------------------------------------------- the names the game draws
+function E.load_dll()
+    if E.dll or E.tried then return E.dll end
+    E.tried = true
+    local ok, m = pcall(function()
+        package.cpath = package.cpath .. ';' .. windower.addon_path .. 'libs/?.dll'
+        return require('_AnonNames3')
+    end)
+    if not ok or type(m) ~= 'table' then
+        E.why = 'libs/_AnonNames3.dll could not be loaded'
+        return nil
+    end
+    E.helper = m
+    return m
+end
+-- Off for real: the game makes copies of the names it shows, so what's left of them is looked for and put right.
+-- Also when Anon is loaded while it's off: a name can be stuck from before.
+function E.my_id() local p = windower.ffxi.get_player(); return p and p.id or 0 end
+-- the id of one of your other characters, from its own window: the party list gets its real name back even when it's in
+-- another zone and the server hasn't said who it is since Anon was loaded
+function E.got_id(n, id)
+    if not id or id <= 0 or id >= 0x1000000 or n == me then return end
+    if not E.ids[n] then E.ids[n] = id end
+    if st.ids[n] ~= id then st.ids[n] = id; S.later() end
+    if not st.on then E.mends = 0; E.mend_at = os.clock() + 1 end        -- (names left from before: put right now)
+end
+function E.mend()
+    if st.game == 'off' then return end
+    local m = E.helper or E.load_dll()
+    local p = windower.ffxi.get_player()
+    if not m or not m.mend then return end
+    if not p or not p.index or truth(m.peek(p.index)) ~= me then      -- not in the world yet: again in a moment
+        E.mends = (E.mends or 0) + 1
+        E.mend_at = E.mends < 60 and os.clock() + 1 or nil
+        return
+    end
+    E.mends, E.mend_at = 0, nil
+    E.ids[me] = p.id
+    for n, id in pairs(st.ids) do if not E.ids[n] then E.ids[n] = id end end
+    for _, q in pairs(windower.ffxi.get_party() or {}) do      -- (also those in another zone: not in the list below)
+        if type(q) == 'table' and q.name then
+            local r, id = truth(q.name), tonumber(q.id) or q.mob and q.mob.id
+            if id and id > 0 and id < 0x1000000 and not E.ids[r] then E.ids[r] = id end
+        end
+    end
+    for i = 0x400, 0x6FF do
+        local b = windower.ffxi.get_mob_by_index(i)
+        local r = b and b.name and names.back[b.name]
+        if r and st.mine[r] and not E.ids[r] then E.ids[r] = b.id end
+    end
+    m.mode(0); m.clear()
+    for n, q in pairs(names.map) do m.set(n, q[1], E.ids[n] or 0) end
+    m.mend(); m.clear()
+end
+function E.game_names()                          -- turn that part on or off, as it should be now
+    if not st.on or st.game == 'off' then
+        if E.dll then E.dll.mode(0); E.dll = nil end
+        E.deep, E.deep_at = nil, nil
+        return
+    end
+    local m = E.helper or E.load_dll()
+    if not m then return end
+    local p = windower.ffxi.get_player()
+    if not E.checked then                        -- is the name where we think it is? Otherwise leave the game's memory alone
+        local at = p and p.index
+        if not at then return end
+        E.look = (E.look or 0) + 1
+        local seen = m.peek(at)
+        if truth(seen) ~= me then
+            if seen ~= '' or E.look > 60 then
+                E.why, E.helper = 'your name isn\'t where it used to be in the game\'s memory (game update?)', nil
+                msg('The names the game draws itself can\'t be changed: ' .. E.why .. '.')
+            end
+            return
+        end
+        E.checked = true
+    end
+    -- names are held from the first moment, unless Anon was loaded just now: the other addons have to read the list first
+    if st.game == 'hold' and not E.deep then
+        local at = (E.up or os.clock()) + 3
+        if os.clock() >= at then E.deep = true else E.deep_at = at end
+    end
+    local how = m.mode(st.game == 'hold' and E.deep and 2 or 1)
+    if how ~= 'running' then
+        E.why, E.helper = how, nil
+        return msg('The names the game draws itself can\'t be changed: ' .. how .. '.')
+    end
+    E.dll, E.why = m, nil
+    m.clear()
+    for n in pairs(E.kind) do m.set(n, names.map[n][1], E.kind[n] ~= 'n' and E.ids[n] or 0) end
+    m.apply()
+end
+
+----------------------------------------------------------------------------- on and off
+local LIBS = {{'texts', '\nreturn texts', 0}, {'functions', '\n_libs = _libs or {}', 1}}      -- files that load the shared part, and where
+local function patched(name)                     -- do they? (a Windower update puts the old ones back)
+    for _, l in ipairs(LIBS) do
+        if not name or name == l[1] then
+            local f = io.open(windower.windower_path .. 'addons/libs/' .. l[1] .. '.lua', 'rb')
+            local s = f and f:read('*a')
+            if f then f:close() end
+            if name then return s and s:find('anon_names', 1, true) ~= nil, s end
+            if not s or not s:find('anon_names', 1, true) then return false end
+        end
+    end
+    return true
+end
+-- Off: the list stays, with just your characters and the names you chose, so the other addons are ready for the next time.
+function E.stand_by()
+    E.kind, E.seen, E.standing, E.live = {}, {}, true, true
+    E.start_list(); E.standing = nil
+    E.write(true); E.whole = nil
+end
+local function turn(on, quiet)
+    st.on = on; S.later()
+    if on then
+        E.tried, E.look, E.live = E.helper ~= nil, 0, true
+        E.kind, E.seen = {}, {}
+        E.start_list()
+        E.around(); E.everyone()
+        E.game_names()
+        E.write(true); E.whole = nil
+        if next(st.looks) then E.redress(true) end
+        if not patched() then msg('Other addons still show real names: a Windower update replaced files in addons/libs. //anon fix puts it right.') end
+    else
+        E.game_names(); E.mend()
+        if next(st.looks) then local l = st.looks; st.looks = {}; E.was_dressed = l; E.redress(true); st.looks = l end
+        E.stand_by()
+    end
+    if not quiet then msg(on and 'On: everyone has another name.' or 'Off: real names again.') end
+    W.dirty = true
+end
+local function again()                           -- names were chosen or drawn again
+    S.later(); W.dirty = true
+    if st.on then E.start_list(); E.write(true); E.whole = nil elseif E.live then E.stand_by() end
+end
+
+----------------------------------------------------------------------------- your other characters
+local function say(...) windower.send_ipc_message(table.concat({'anon', ...}, '|')) end
+local function join(t) local o = {}; for k, v in pairs(t) do o[#o + 1] = v == true and k or (k .. '=' .. v) end; table.sort(o); return table.concat(o, ';') end
+local function split(s, num)
+    local o = {}
+    for n in (s or ''):gmatch('[^;]+') do
+        local k, v = n:match('^([^=]+)=(.+)$')
+        if k then o[k] = num and tonumber(v) or not num and v or nil else o[n] = true end
+    end
+    return o
+end
+function E.ask_worn(who) say('worn?', who) end    -- what another of your characters wears, for the picture
+function S.share(on) say('names', on == nil and '-' or on and '1' or '0', st.seed, join(st.names), join(st.roll), join(st.mine), st.others and 1 or 0, join(st.looks), join(st.sets)) end
+function S.sync()                                -- also what AddonManager's //adm sync runs
+    S.share()
+    say('look', st.x, st.y, st.scale, st.theme, st.game, st.lx, st.ly, st.lscale, st.hollow and 1 or 0)
+    msg('Sent the names and this window\'s place, size, colours and options to your other characters.')
+end
+windower.register_event('ipc message', function(m)
+    if not st or m:sub(1, 5) ~= 'anon|' then return end
+    local f = {}
+    for p in (m .. '|'):gmatch('([^|]*)|') do f[#f + 1] = p end
+    if f[2] == 'hello' or f[2] == 'here' then
+        if valid(f[3]) then
+            E.mates[f[3]] = true
+            if not st.mine[f[3]] then st.mine[f[3]] = true; again() end
+            E.got_id(f[3], tonumber(f[4]))
+        end
+        if f[2] == 'hello' then say('here', me, E.my_id()) end
+    elseif f[2] == 'names' and tonumber(f[4]) then
+        st.seed, st.names, st.roll = tonumber(f[4]), split(f[5]), split(f[6], true)
+        for n in pairs(split(f[7])) do st.mine[n] = true end
+        st.others = f[8] ~= '0'
+        local looks = join(st.looks)
+        st.looks, st.sets = split(f[9]), split(f[10])
+        if f[3] == '-' then again()
+        elseif f[3] == '1' and st.on then again()
+        elseif f[3] ~= '-' and (f[3] == '1') ~= st.on then turn(f[3] == '1', true); looks = join(st.looks) end
+        if st.on and looks ~= join(st.looks) then E.redress(true) end
+        S.later()
+    elseif f[2] == 'worn?' then
+        if f[3] == me then local w = wearing(); if w then say('worn', me, (w:gsub('.', function(x) return ('%02x'):format(x:byte()) end))) end end
+    elseif f[2] == 'worn' then
+        if st.mine[f[3]] and #(f[4] or '') == 36 and f[4]:find('^%x+$') then E.worn[f[3]] = f[4]:gsub('%x%x', function(x) return string.char(tonumber(x, 16)) end) end
+    elseif f[2] == 'wipe' then E.wipe = {}
+    elseif f[2] == 'look' then
+        st.x, st.y, st.scale = tonumber(f[3]) or st.x, tonumber(f[4]) or st.y, tonumber(f[5]) or st.scale
+        st.theme = themes[f[6]] and f[6] or st.theme
+        if f[7] ~= st.game and (f[7] == 'frame' or f[7] == 'hold' or f[7] == 'off') then st.game = f[7]; E.tried = E.helper ~= nil; E.game_names(); if st.on then again() end end
+        st.lx, st.ly, st.lscale = tonumber(f[8]) or st.lx, tonumber(f[9]) or st.ly, tonumber(f[10]) or st.lscale
+        if f[11] then st.hollow = f[11] == '1' end
+        S.later(); W.dirty = true; E.win.dirty = true
+    end
+end)
+
+----------------------------------------------------------------------------- the window (gui.lua draws it)
+local C = {GREEN = {130, 235, 130}, RED = {255, 95, 95}, GOLD = {255, 218, 110}, BLUE = {130, 205, 255}, GREY = {165, 165, 170},
+    WHITE = {240, 240, 240}, DIM = {125, 125, 135}}
+local DEMO = {{'Alpaca', 'Corwin', 'o', true}, {'Bomkin', 'Marelda', 'o'}, {'Cactua', 'Torvin', 'o'}, {'Dhalia', 'Selene', 'p', true}, {'Moguta', 'Yoreth', 'p'}}
+local GAME = {{'hold', 'Normal', C.GREEN, 'Always changed; your addons still get the real names'},
+    {'frame', 'Light', C.GOLD, 'Only while the game draws. Real names can flash for a moment!'},
+    {'off', 'Off', C.GREY, 'Names over heads and in the game\'s own windows stay real'}}
+local WIDE, HIGH = 400, 401
+W.scroll, W.most = 0, 220
+local function hidden(n) return n:sub(1, 1) .. ('*'):rep(#n - 1) end
+function W.rows()
+    if W.demo then return DEMO end
+    local l, have = {}, {}
+    local function add(n, k)
+        if have[n] then return end
+        have[n] = true
+        l[#l + 1] = {n, st.names[n] or names.map[n] and names.map[n][1] or '', k, st.names[n] ~= nil}
+    end
+    local t = {}
+    for n in pairs(st.mine) do t[#t + 1] = {1, n, 'o'} end
+    for n, k in pairs(E.kind) do if k == 'p' then t[#t + 1] = {2, n, 'p'} end end
+    for n in pairs(st.names) do t[#t + 1] = {3, n, 'n'} end
+    table.sort(t, function(a, b) if a[1] ~= b[1] then return a[1] < b[1] end return a[2] < b[2] end)
+    for _, q in ipairs(t) do add(q[2], q[3]) end
+    return l
+end
+local run
+function W.draw(d)
+    local ws = windower.get_windower_settings()
+    local th = themes[st.theme]
+    local bg, bcol = th[1], th[2] or {150, 160, 180}
+    local tile, edge = U.mix(bg, bcol, 0.13), U.mix(bg, bcol, 0.34)
+    local hov, soft = U.mix(bg, bcol, 0.27), U.mix(bcol, {255, 255, 255}, 0.35)
+    local deep = U.mix(bg, {0, 0, 0}, 0.35)
+    local on = W.demo or st.on
+    local function button(x, y, w, h, name, s, act, lit, col, tip)
+        local hot = d.over(name)
+        d.fill(x, y, w, h, (hot or lit) and bcol or edge)
+        d.fill(x, y, w, h, (hot or lit) and hov or tile, 1)
+        d.lab(x + w / 2, y + h / 2, s, 9, col or C.WHITE, 'c')
+        d.hit(x, y, w, h, name, act, tip)
+    end
+    local function live(f) return function() if not W.demo then f() end end end
+
+    ---- title
+    d.lab(14, 16, 'Anon', 12, C.GOLD)
+    d.lab(70, 17, on and (W.demo and 27 or E.count) .. ' names changed' or 'real names are showing', 9, soft)
+    button(WIDE - 112, 5, 62, 22, 'power', on and 'ON' or 'OFF', live(function() run('') end), on, on and C.GREEN or C.RED, 'On or off, in all your game windows')
+    button(WIDE - 36, 5, 26, 22, 'close', 'x', function() W.shut() end, false, d.over('close') and C.RED or C.WHITE, 'Close')
+
+    ---- your characters and your party
+    local y0, show, l = 40, 7, W.rows()
+    W.scroll = U.clamp(W.scroll, 0, math.max(0, #l - show))
+    d.fill(8, y0, WIDE - 16, 30 + show * 26, edge)
+    d.fill(8, y0, WIDE - 16, 30 + show * 26, deep, 1)
+    d.lab(22, y0 + 14, 'Who', 9, soft); d.lab(150, y0 + 14, 'Shown as', 9, soft)
+    if #l > show then d.lab(WIDE - 22, y0 + 14, ('%d more: wheel'):format(#l - show), 8, C.DIM, 'r') end
+    for i = 1, show do
+        local q = l[i + W.scroll]
+        if q then
+            local y, key = y0 + 26 + (i - 1) * 26, 'row' .. q[1]
+            local hot = d.over(key)
+            d.fill(14, y, WIDE - 28, 24, hot and hov or tile)
+            d.hit(14, y, 246, 24, key, nil, (q[3] == 'o' and 'Your character' or q[3] == 'p' and 'In your party' or 'A name you chose') .. '. To choose: //anon <real name> <new name>')
+            d.lab(22, y + 12, (hot or not on) and q[1] or hidden(q[1]), 9, q[3] == 'o' and C.WHITE or C.GREY)      -- the real one only under the mouse
+            d.lab(150, y + 12, q[2] == '' and '(when it\'s on)' or q[2], 9, q[2] == '' and C.DIM or q[4] and C.GOLD or C.GREEN)
+            button(264, y + 2, 116, 20, 'new' .. q[1], q[4] and 'Random instead' or 'Another name', live(function() E.another(q[1]) end), false, nil,
+                q[4] and 'Drop the name you chose' or 'Draw a different random name')
+        end
+    end
+
+    ---- options
+    local y = y0 + 30 + show * 26 + 8
+    local function line(s, tip, act)
+        d.fill(8, y, WIDE - 16, 26, act and d.over('line' .. s) and hov or tile)
+        d.lab(18, y + 13, s, 9, C.WHITE)
+        d.hit(8, y, WIDE - 16, 26, 'line' .. s, act, tip)
+    end
+    local function choice(list, now, set, w)
+        for j, v in ipairs(list) do
+            local x, is, name = WIDE - 12 - (#list - j + 1) * w, v[1] == now, v[2] .. y
+            d.fill(x, y + 2, w, 22, edge)
+            d.fill(x, y + 2, w, 22, is and U.mix(bg, v[3], 0.36) or d.over(name) and hov or deep, 1)
+            d.lab(x + w / 2, y + 13, v[2], 8, is and v[3] or C.DIM, 'c')
+            d.hit(x, y + 2, w, 22, name, live(function() set(v[1]) end), v[4])
+        end
+        y = y + 29
+    end
+    line('Names the game draws', E.why and 'Not working: ' .. E.why or 'Over heads, target bar, party list')
+    choice(GAME, st.game, function(v) run('game ' .. v) end, 60)
+    line('Everyone else', 'People outside your party')
+    choice({{true, 'Change too', C.GREEN, 'Strangers get other names as well'}, {false, 'Leave', C.GOLD, 'Only you and your party'}}, st.others, function(v) run(v and 'others on' or 'others off') end, 90)
+    local shown, text = E.look_name(me), 'What you really wear'
+    if W.demo then shown, text = 'random', 'Ares\' Cuirass' elseif st.looks[me] then text = U.cut(E.look_text(me), 9, 120) end
+    line('Your gear: ' .. text, 'Click: choose each piece in the look window', function() E.win.open_up(me) end)
+    choice({{'real', 'Real', C.GREY, 'What you really wear'}, {'random', 'Random', C.GREEN, 'A random matching set. Click again for another'},
+        {'saved', 'Saved', C.GOLD, next(st.sets) and 'Your saved looks, one after the other' or 'None yet: //anon look save <name> keeps what you wear now'}}, shown,
+        function(v) run('look ' .. (v == 'saved' and 'next' or v)) end, 56)
+    button(8, y + 2, 92, 25, 'all', 'New names', live(function() run('new') end), false, nil, 'For everyone. The ones you chose stay')
+    button(105, y + 2, 92, 25, 'wipe', 'Clear chat', live(function() run('clear') end), false, nil, 'Wipes both chat logs')
+    button(203, y + 2, 92, 25, 'theme', U.cut(st.theme, 9, 84), function() run('theme next') end, false, nil, 'Next colours. //adm theme does all your addons')
+    button(300, y + 2, 92, 25, 'sync', 'Copy to others', live(function() S.sync() end), false, nil, 'Place, size, colours and options, to your other characters')
+
+    local tip = W.tip()
+    local say = tip or W.demo and 'Demo: nothing here is real.' or 'Drag to move. Ctrl + wheel: size. Esc: close.'
+    d.lab(14, HIGH - 14, U.cut(say, 9, WIDE - 28), 9, tip and soft or C.DIM)
+    local k = math.min(st.scale, (ws.ui_y_res - 4) / HIGH, (ws.ui_x_res - 4) / WIDE)
+    return {w = WIDE, h = HIGH, x = st.x, y = st.y, k = k, bg = bg, bcol = bcol, bar = U.mix({0, 0, 0}, bcol, 0.26), bw = th[2] and math.max(1, U.round(2 * k)) or 1, top = 32}
+end
+function E.look_name(n) local l = st.looks[n]; if not l then return 'real' end for _, v in pairs(st.sets) do if v == l then return 'saved' end end return 'random' end
+function E.look_text(n)                          -- what to call a look
+    local l = st.looks[n]
+    for k, v in pairs(st.sets) do if v == l then return k end end
+    if E.called and E.called[1] == l then return E.called[2] end
+    local p, best = parts(l), nil
+    for name, m in pairs(items().body or {}) do if m == p[2] and (not best or #name < #best or #name == #best and name < best) then best = name end end
+    E.called = {l, best and E.win.title(best) or 'custom'}
+    return E.called[2]
+end
+function W.moved(x, y) st.x, st.y = x, y end
+function W.size(by)
+    local n = U.clamp(U.round((st.scale + by) * 100) / 100, 0.6, 2)
+    if n == st.scale then return end
+    if W.geo then st.x, st.y = U.round(W.geo.x + (W.geo.w - WIDE * n) / 2), W.geo.y end
+    st.scale = n; S.later(); W.dirty = true
+end
+function W.open_up()
+    if not st.open then st.open = true; S.later() end
+    W.show(); E.front = W; ontop.focus()
+end
+function W.shut(keep)
+    W.close(); if E.win.open then E.front = E.win else ontop.release() end
+    if st and not keep then st.open = false; S.later() end
+end
+
+E.items, E.kind_of, E.parts = items, kind, parts
+E.win = assert(loadfile(windower.addon_path .. 'lookwin.lua'))()({E = E, S = S, themes = themes, names = names, hidden = hidden, main = W,
+    st = function() return st end, me = function() return me end, run = function(l) run(l) end,
+    closed = function() if W.open then E.front = W else ontop.release() end end})
+E.front = W                                      -- the window that was clicked last
+W.newer, E.win.newer = ontop.newer, ontop.newer
+function W.other() return E.win.open and E.win.made_at or nil end
+E.win.other = function() return W.open and W.made_at or nil end
+
+local ctrl, esc = false, false
+windower.register_event('keyboard', function(dik, down, flags, blocked)
+    if dik == 29 or dik == 157 then ctrl = down end
+    if st and not (down and (blocked or windower.ffxi.get_info().chat_open)) and E.win.key(dik, down) then return true end      -- typing in a list
+    if dik ~= 1 then return end                  -- Esc closes the window if it's the last thing you opened or clicked
+    if not down then local mine = esc; esc = false; return mine or nil end
+    if esc then return true end
+    local w = E.front
+    if blocked or not st or not w.open or not w.revealed or not ontop.focused() or windower.ffxi.get_info().chat_open then return end
+    esc = true
+    w.shut()
+    return true
+end)
+local function pointer(w, t, x, y, delta)        -- the mouse, for one window
+    if w.pull then                               -- turning the picture
+        if t == 0 then w.pull.pull(x - w.pull_x); w.pull_x = x elseif t == 2 then w.pull = nil end
+        return true
+    end
+    if w.drag then
+        if t == 0 then
+            if not w.ghosting and (math.abs(x - w.drag.x0) > 3 or math.abs(y - w.drag.y0) > 3) then w.ghost_on() end
+            if w.ghosting then w.ghost_move(x - w.drag.dx, y - w.drag.dy) end
+        elseif t == 2 then
+            local moved = w.ghosting
+            w.drag = nil
+            if moved then w.ghost_off(); S.later() end
+        end
+        return true
+    end
+    local h = w.hit(x, y)
+    if t == 2 and w.press then
+        local was = w.press
+        w.press = nil
+        if h and h.name == was and h.act then h.act(); w.dirty = true end
+        return true
+    end
+    if t == 0 then
+        local name = h and h.name or 'window'
+        if name ~= w.hover then w.hover = name; w.dirty = true end
+        return
+    elseif t == 1 then
+        if h and h.pull then w.pull, w.pull_x = h, x
+        elseif h and h.act then w.press = h.name
+        else w.drag = {dx = x - w.geo.x, dy = y - w.geo.y, x0 = x, y0 = y} end
+    elseif t == 10 then
+        if ctrl then w.size(delta > 0 and 0.05 or -0.05) else w.wheel(delta > 0) end
+    end
+    return true
+end
+function W.wheel(up) W.scroll = math.max(0, W.scroll + (up and -1 or 1)); W.dirty = true end
+windower.register_event('mouse', ontop.wrap(function(t, x, y, delta, blocked)
+    if not st then return end
+    if t == 3 then t = 1 end
+    local two = {E.front, E.front == W and E.win or W}
+    local at
+    for _, w in ipairs(two) do if w.drag or w.pull or w.press and t == 2 then at = w end end
+    if not at and not blocked then for _, w in ipairs(two) do if not at and w.open and w.geo and U.inside(w.geo, x, y) then at = w end end end
+    for _, w in ipairs(two) do if w ~= at and w.hover and t == 0 then w.hover = nil; w.dirty = true end end
+    if not at or not at.geo then return end
+    if t == 1 and at ~= E.front then E.front = at; at.raise() end
+    return pointer(at, t, x, y, delta)
+end, {
+    windows = function()
+        local l = {}
+        for _, w in ipairs({E.front, E.front == W and E.win or W}) do if st and w.open and w.geo and w.revealed then l[#l + 1] = w.geo end end
+        return #l > 0 and l or nil
+    end,
+    busy = function() return W.drag or W.press or E.win.drag or E.win.press or E.win.pull end,
+    raise = function() E.front.raise() end,
+}))
+
+----------------------------------------------------------------------------- every frame
+local last = {around = 0, try = 0}
+windower.register_event('prerender', function()
+    if E.dll then E.dll.out() end                -- first: the game has drawn, the real names go back
+    if not st then return end
+    local now = os.clock()
+    if S.due and now >= S.due then S.save() end
+    if W.dirty then E.win.dirty = true; if not W.open then W.dirty = false end end       -- (names, theme, on and off show there too)
+    if E.wipe then E.wiping() end
+    if E.mend_at and now >= E.mend_at then E.mend_at = nil; if not st.on then E.mend() end end
+    if st.on then
+        if E.deep_at and now >= E.deep_at and E.dll then E.deep, E.deep_at = true, nil; E.game_names() end
+        if E.dll then
+            local l = E.dll.unknown()
+            if l ~= '' then for n in l:gmatch('%a+') do E.learn(truth(n), 'n') end end
+            if not st.others and l ~= '' then for n in l:gmatch('%a+') do if not E.kind[n] then E.dll.set(n, n, 0) end end end
+        elseif E.helper ~= nil and st.game ~= 'off' and not E.checked and now - last.try > 1 then last.try = now; E.game_names() end
+        if now - last.around > 0.5 then last.around = now; E.around() end
+    end
+    if E.live then
+        if E.rebuild and st.on then E.start_list() end
+        if E.whole then E.whole, E.hurry = nil, nil; E.write(true)
+        elseif #E.add > 0 and (E.hurry or now - E.wrote > 2) or now - E.wrote > 10 then E.hurry = nil; E.write() end
+    end
+    W.tick(now); E.win.tick(now); E.win.step(now)
+    -- the look window in front of this one: nothing of this one where its pictures are (words are drawn over pictures)
+    local c = E.front == E.win and W.open and E.win.open and E.win.revealed and not E.win.ghosting and E.win.geo and E.win.holes or nil
+    local key = ''
+    for _, q in ipairs(c or {}) do key = key .. q.x .. ',' .. q.y .. ',' .. q.w .. ',' .. q.h .. ';' end
+    if key ~= (W.cover_key or '') then W.cover, W.cover_key, W.dirty = c, key, true end
+end)
+-- The game has no way to empty a chat log, but each one only keeps so many lines: enough blank ones and everything above is
+-- gone, scrolled back or not. Which log a line goes to depends on its kind, so it takes several kinds to fill both.
+local FILL = {207, 5, 207, 5, 6, 121}
+function E.wiping()
+    local w = E.wipe
+    for _ = 1, 48 do
+        w.n = (w.n or 0) + 1
+        windower.add_to_chat(FILL[w.n % #FILL + 1], ' ')
+    end
+    if w.n >= 1800 then E.wipe = nil end         -- (and no word about it: the logs stay empty)
+end
+windower.register_event('zone change', function()
+    if st and st.on and E.count > 600 then       -- don't carry half the server around
+        for n, k in pairs(E.kind) do if k == 'n' then E.kind[n], E.seen[n] = nil, nil end end
+        E.rebuild = true
+    end
+end)
+
+----------------------------------------------------------------------------- start / stop
+local function start(name)
+    local p = windower.ffxi.get_player()
+    me = name or (p and p.name)
+    if not me then return end
+    if not windower.dir_exists(DATA) then windower.create_dir(DATA) end
+    E.kind, E.seen, E.mates, E.sent, E.lines, E.add, E.count, E.wrote = {}, {}, {}, {}, {}, {}, 0, 0
+    E.ids, E.checked, E.worn, E.deep, E.deep_at, E.was_dressed = {}, nil, {}, nil, nil, nil
+    S.load(); S.save()
+    for n, id in pairs(st.ids) do if type(id) == 'number' then E.ids[n] = id end end
+    if not patched() then msg('Once, to change names in your other addons too: //anon fix, then restart your game windows.') end
+    say('hello', me, E.my_id())
+    E.up, E.live = nil, nil
+    if st.on then turn(true, true); msg('On, as you left it. //anon turns it off.') else E.stand_by(); E.mends = 0; E.mend() end
+    if st.open then W.open_up() end
+end
+local function stop(gone)
+    if not st then return end
+    if E.dll then E.dll.mode(0); E.dll = nil; if not gone then pcall(E.mend) end end
+    E.deep, E.deep_at, E.mend_at = nil, nil, nil
+    E.unwrite(); E.live = nil
+    if st.on then
+        if not gone and next(st.looks) then local l = st.looks; st.looks = {}; E.was_dressed = l; E.redress(true); st.looks = l end
+    end
+    S.save()
+    W.demo = false; E.win.shut(); E.win.who = nil; E.win.picture_off(); W.shut(true); names.clear()
+    st, me = nil, nil
+end
+windower.register_event('load', function() if windower.ffxi.get_info().logged_in then start() end end)
+windower.register_event('login', function(name) coroutine.schedule(function() if not st then start(name) end end, 2) end)
+windower.register_event('logout', function() stop(true) end)
+windower.register_event('unload', function() stop(); W.destroy(); E.win.destroy() end)
+
+----------------------------------------------------------------------------- commands
+local HELP = {
+    '//anon                         on or off, in all your game windows',
+    '//anon on | off                the same, or only this window: //anon on here',
+    '//anon <name>                  be called that yourself, e.g. //anon Corwin',
+    '//anon <real name> <name>      someone else, e.g. one of your characters',
+    '//anon <real name> random      back to a random one (me = yourself)',
+    '//anon <t> <name>              whoever you\'re targeting, e.g. //anon <t> Corwin   (<t> random gives a random one back)',
+    '//anon new [real name]         other random names, for everyone or for one',
+    '//anon menu                    the window     //anon list   who is called what',
+    '//anon others on | off         people outside your party too, or only your party',
+    '//anon game normal|light|off   the names the game draws itself (over heads, target bar, party list)',
+    '//anon look                    the look window: choose every piece from a list',
+    '//anon look random | real      gear you seem to wear: a random matching set, or what you really wear',
+    '//anon look save <name>        keep what you wear now as a look; //anon look <name> shows it',
+    '//anon look help               more about looks',
+    '//anon clear                   wipe both chat logs (clear all: in all your game windows)',
+    '//anon check                   what works right now     //anon fix   after a Windower update',
+    '//anon theme <name>|next|prev   //anon size <60-200>   //anon center   //anon sync   //anon demo',
+}
+function E.another(n)
+    if st.names[n] then st.names[n] = nil else st.roll[n] = (st.roll[n] or 0) + 1 end
+    again(); S.share()
+end
+local function choose(real, new)
+    new = titled(new)
+    if not valid(new) then return msg('A name is 3 to 15 letters, nothing else.') end
+    if TAKEN[new:lower()] or TAKEN[real:lower()] then return msg('I don\'t know that command. //anon help lists them.') end
+    if new == real then return msg('That is the real name.') end
+    if st.mine[new] or E.kind[new] then return msg('Someone really has that name. Choose another.') end
+    for k, v in pairs(st.names) do if v == new and k ~= real then return msg(hidden(k) .. ' is called that already.') end end
+    st.names[real] = new
+    if st.on then again(); S.share() else turn(true, true); S.share(true) end
+    msg((real == me and 'You show' or hidden(real) .. ' shows') .. ' as ' .. new .. ' now.')
+end
+local function known(w)                          -- a real name, or 'me'
+    if w:lower() == 'me' then return me end
+    w = titled(w)
+    if st.mine[w] or E.kind[w] or st.names[w] then return w end
+    for _, m in pairs(windower.ffxi.get_party() or {}) do if type(m) == 'table' and m.name == w then return w end end
+    return names.back[w]                         -- (or the one they go by now)
+end
+local LOOK_HELP = {
+    '//anon look random                  a random matching set (again for another)     //anon look real   what you really wear',
+    '//anon look save <name>             keep what you wear right now (your lockstyle counts) as a look of your own',
+    '//anon look <name> | next           show a saved look, or the next one     //anon look list   //anon look delete <name>',
+    '//anon look set <body armour>       a whole set by its body, e.g. //anon look set ares',
+    '//anon look <slot> <piece>          one piece: head, body, hands, legs, feet, main, sub or ranged, e.g. //anon look main excalibur',
+    '                                    <slot> real gives that piece back, <slot> none shows nothing there (weapons)',
+    '//anon look for <character> ...     the same for another of yours, e.g. //anon look for <name> random',
+}
+local function find_item(slot, text)             -- exact name; else one starting with it, then one with it inside; the shortest
+    local t, best, score = items()[slot] or {}, nil, nil
+    if t[text] then return t[text], text end
+    for n in pairs(t) do
+        local at = n:find(text, 1, true)
+        if at then
+            local sc = (at == 1 and 0 or n:sub(at - 1, at - 1):find('%A') and 100 or 200) + #n
+            if not best or sc < score or sc == score and n < best then best, score = n, sc end
+        end
+    end
+    return best and t[best], best
+end
+function E.random_look(who)
+    local s = items().sets
+    if #s == 0 then return nil end
+    local n, t = s[math.random(#s)], {}
+    for k = 1, 5 do t[k] = n end
+    local w = who == me and wearing() or E.worn[who]
+    local function any(slot, ok)             -- and any weapons: one each, or one for both hands
+        local l = {}
+        for m, q in pairs(items().types[slot] or {}) do if not ok or ok(q) then l[#l + 1] = m end end
+        table.sort(l)
+        return l[math.random(#l)]
+    end
+    local m = any('main')
+    t[6], t[7] = kind('main', m), m
+    t[8], t[9] = 0, 0                        -- (nothing, or the other fist)
+    if t[6] ~= 1 and not TWO[t[6]] then
+        local o = any('sub', function(q) return q == 99 or q == t[6] end)
+        t[8], t[9] = kind('sub', o), o
+    end
+    t[10], t[11] = 0, 0
+    if w and u16(w, 17) % 0x1000 > 0 then t[11] = any('ranged'); t[10] = kind('ranged', t[11]) end
+    return table.concat(t, '.')
+end
+function E.wear(who, look)                       -- put a look on (nil: the real gear)
+    if look == st.looks[who] and st.on then return end
+    st.looks[who] = look; S.later(); W.dirty = true
+    if st.on then E.redress(true); S.share() else turn(true, true); S.share(true) end
+end
+function E.look_cmd(a)
+    local who, i = me, 2
+    if (a[2] or ''):lower() == 'for' then
+        who = known(a[3] or '')
+        if not who or not st.mine[who] then return msg('//anon look for <one of your characters> ...') end
+        i = 4
+    end
+    if not a[i] then                             -- just //anon look: the window
+        if E.win.open and E.win.who == who then E.win.shut() else E.win.open_up(who); E.front = E.win; ontop.focus() end
+        return
+    end
+    local sub, rest = a[i]:lower(), table.concat(a, ' ', i + 1):lower()
+    local whose = who == me and 'You' or hidden(who)
+    local function wear(look, text)
+        E.wear(who, look); E.win.dirty = true
+        msg((look and (whose == 'You' and 'You seem to wear: ' or whose .. ' seems to wear: ') or (whose == 'You' and 'You look' or whose .. ' looks') .. ' ') .. text .. '.')
+    end
+    local saved = {}
+    for n in pairs(st.sets) do saved[#saved + 1] = n end
+    table.sort(saved)
+    if sub == 'help' then for _, l in ipairs(LOOK_HELP) do windower.add_to_chat(207, l) end
+    elseif sub == 'real' or sub == 'off' then
+        if not st.looks[who] then return msg('That\'s what is showing already.') end
+        wear(nil, 'real again')
+    elseif sub == 'random' then
+        local l = E.random_look(who)
+        if not l then return msg('looks.lua is missing.') end
+        wear(l, 'a random set'); msg('It\'s ' .. E.look_text(who) .. '.')
+    elseif sub == 'list' then msg(#saved > 0 and 'Saved looks: ' .. table.concat(saved, ', ') or 'No saved looks yet. //anon look save <name> keeps what you wear now.')
+    elseif sub == 'next' then
+        if #saved == 0 then return msg('No saved looks yet. //anon look save <name> keeps what you wear now.') end
+        local at = 0
+        for k, n in ipairs(saved) do if st.sets[n] == st.looks[who] then at = k end end
+        local n = saved[at % #saved + 1]
+        wear(st.sets[n], n)
+    elseif sub == 'save' then
+        if not rest:find('^%w+$') or rest == 'help' or rest == 'random' or rest == 'real' or rest == 'list' or rest == 'next' then return msg('//anon look save <name>: one word, letters and numbers.') end
+        local look = st.looks[who]               -- a look that's showing is saved as it is; otherwise what you wear
+        if not look then
+            local w = who == me and wearing() or E.worn[who]
+            if not w then return msg('I haven\'t seen your gear yet. Change a piece of gear, then try again.') end
+            local t = {}
+            for k = 1, 5 do t[k] = u16(w, 1 + k * 2) % 0x1000 end
+            for k, slot in ipairs(ARMS) do
+                local m = u16(w, 11 + k * 2) % 0x1000
+                local q = kind(slot, m)
+                t[4 + k * 2], t[5 + k * 2] = m == 0 and 98 or q > 0 and q or 97, m
+            end
+            look = table.concat(t, '.')
+        end
+        st.sets[rest] = look; S.later(); S.share(); W.dirty = true
+        msg('Saved. //anon look ' .. rest .. ' shows it, whatever you wear.')
+    elseif sub == 'delete' or sub == 'remove' then
+        if not st.sets[rest] then return msg('There\'s no look called that. //anon look list') end
+        st.sets[rest] = nil; S.later(); S.share(); W.dirty = true; msg('Deleted.')
+    elseif sub == 'set' and rest ~= '' then
+        local n, name = find_item('body', rest)
+        if not n then return msg('I don\'t know a body piece like that. Wear it and use //anon look save.') end
+        local have = {}
+        for k, slot in ipairs(SLOTS) do have[k] = 0; for _, m in pairs(items()[slot]) do if m == n then have[k] = n; break end end end
+        for k, v in ipairs(parts(st.looks[who])) do if k > 5 then have[k] = v end end
+        wear(table.concat(have, '.'), name)
+    elseif (sub == 'head' or sub == 'body' or sub == 'hands' or sub == 'legs' or sub == 'feet') and rest ~= '' then
+        local n, name = find_item(sub, rest)
+        if rest == 'real' then n, name = 0, 'your own ' .. sub end
+        if not n then return msg('I don\'t know a piece like that.') end
+        local t = parts(st.looks[who] or '0.0.0.0.0')
+        for k, slot in ipairs(SLOTS) do if slot == sub then t[k] = n end end
+        wear(table.concat(t, '.'), name)
+    elseif (sub == 'main' or sub == 'sub' or sub == 'ranged') and rest ~= '' then
+        local n, name = find_item(sub, rest)
+        if rest == 'real' then n, name = 0, 'your own ' .. sub .. ' weapon' elseif rest == 'none' then n, name = 0, 'nothing in ' .. sub end
+        if not n then return msg('I don\'t know a ' .. sub .. ' weapon like that.') end
+        local t, q = parts(st.looks[who] or '0.0.0.0.0'), rest == 'none' and 98 or kind(sub, n)
+        for k = 6, 11 do t[k] = t[k] or 0 end
+        for k, slot in ipairs(ARMS) do if slot == sub then t[4 + k * 2], t[5 + k * 2] = q, n end end
+        wear(table.concat(t, '.'), name)
+    elseif st.sets[sub] then wear(st.sets[sub], sub)
+    else msg('There\'s no look called that. //anon look help') end
+end
+local TARGETS = {['<t>'] = 't', ['<st>'] = 'st', ['<bt>'] = 'bt', ['<lastst>'] = 'lastst'}
+function run(line)
+    line = (line or ''):gsub('^%s+', ''):gsub('%s+$', '')
+    local a = {}
+    for w in line:gmatch('%S+') do a[#a + 1] = w end
+    -- <t>, <st>, <bt>, <lastst>: the one you're targeting, by their real name (also when Windower already put the name in)
+    for i, w in ipairs(a) do
+        local k = TARGETS[w:lower()]
+        if k then
+            local m = windower.ffxi.get_mob_by_target(k)
+            if not m or not m.name or m.name == '' then return msg('Nobody is targeted.') end
+            if m.is_npc or (m.id or 0) >= 0x1000000 then return msg('Only players get other names, not NPCs, trusts or monsters.') end
+            a[i] = truth(m.name)
+            if #a == 1 then return msg('Add the name after it, e.g. //anon <t> Corwin, or //anon <t> random.') end
+        end
+    end
+    local cmd, a1 = (a[1] or ''):lower(), (a[2] or ''):lower()
+    if cmd == '' or cmd == 'on' or cmd == 'off' or cmd == 'toggle' then
+        local on = not st.on
+        if cmd == 'on' then on = true elseif cmd == 'off' then on = false end
+        if on ~= st.on then turn(on) else msg(on and 'It\'s on already.' or 'It\'s off already.') end
+        if a1 ~= 'here' then S.share(on) end
+    elseif cmd == 'menu' or cmd == 'window' then
+        if W.open then W.shut() else W.open_up() end
+    elseif cmd == 'list' then
+        if not st.on then return msg('It\'s off: everyone has their real name.') end
+        for _, q in ipairs(W.rows()) do windower.add_to_chat(207, ('  %s  %s%s'):format(hidden(q[1]), q[2], q[4] and '  (chosen)' or '')) end
+        msg(('%d names changed in all. //anon menu shows the real ones under the mouse.'):format(E.count))
+    elseif cmd == 'new' then
+        if a1 ~= '' then
+            local n = known(a[2])
+            if not n then return msg('I don\'t know anyone called that.') end
+            E.another(n); return msg('Another name for ' .. hidden(n) .. '.')
+        end
+        st.seed, st.roll = E.new_seed(), {}
+        again(); S.share(); msg('Everyone has a new random name. The ones you chose stay.')
+    elseif cmd == 'others' then
+        if a1 ~= 'on' and a1 ~= 'off' then return msg('//anon others on | off') end
+        st.others = a1 == 'on'
+        E.kind = {}; E.seen = {}
+        if st.on then again(); E.around(); if st.others then E.everyone() end end
+        S.later(); S.share(); W.dirty = true
+        msg(st.others and 'Everyone gets another name.' or 'Only you and your party get other names.')
+    elseif cmd == 'game' then
+        local to = ({normal = 'hold', hold = 'hold', strong = 'hold', light = 'frame', frame = 'frame', off = 'off'})[a1]
+        if not to then return msg('//anon game normal | light | off') end
+        st.game = to; E.tried, E.look, E.why = E.helper ~= nil, 0, nil
+        if E.dll then E.dll.mode(0); E.dll = nil end
+        E.deep, E.deep_at = nil, nil
+        E.game_names(); if st.on then E.whole = true end
+        S.later(); W.dirty = true
+        msg('Names the game draws: ' .. ({hold = 'normal', frame = 'light (real ones can flash for a moment)', off = 'real'})[to] .. '.')
+    elseif cmd == 'look' or cmd == 'looks' or cmd == 'gear' then E.look_cmd(a)
+    elseif cmd == 'clear' or cmd == 'wipe' or cmd == 'scramble' then
+        E.wipe = {}
+        if a1 == 'all' then say('wipe') end
+    elseif cmd == 'check' then
+        msg('Version ' .. _addon.version .. ', ' .. (st.on and 'on' or 'off') .. ', ' .. E.count .. ' names changed.')
+        msg('Other addons: ' .. (patched() and 'ready (those loaded before Anon was installed need a reload).' or 'addons/libs needs //anon fix.'))
+        msg('Names the game draws (' .. st.game .. '): ' .. (E.helper and E.helper.status() or E.why or 'starts with //anon') .. '.')
+    elseif cmd == 'fix' then
+        if patched() then return msg('Nothing to fix: addons/libs is ready.') end
+        local path = windower.windower_path .. 'addons/libs/'
+        for _, l in ipairs(LIBS) do
+            local ok, s = patched(l[1])
+            if not ok then
+                local eol = s and s:find('\r\n', 1, true) and '\r\n' or '\n'
+                local a, b = (s or ''):find(l[2], 1, true)
+                if not a then return msg('libs/' .. l[1] .. '.lua isn\'t the file I know. I left it alone.') end
+                local f = io.open(path .. l[1] .. '_before_anon.lua.txt', 'wb')
+                if not f then return msg('I can\'t write in addons/libs.') end
+                f:write(s); f:close()
+                local at = l[3] == 0 and a or b + #eol   -- before that line, or after it
+                f = io.open(path .. l[1] .. '.lua', 'wb')
+                f:write(s:sub(1, at) .. 'pcall(require, \'anon_names\')                     -- (Anon, by Draylo: other names while //anon is on)' .. eol .. s:sub(at + 1)); f:close()
+            end
+        end
+        msg('Done. Restart your game windows so every addon picks it up.')
+    elseif cmd == 'theme' or cmd == 'themes' then
+        local at = 1
+        for i, n in ipairs(theme_names) do if n == st.theme then at = i end end
+        if a1 == 'next' then a1 = theme_names[at % #theme_names + 1] elseif a1 == 'prev' then a1 = theme_names[(at - 2) % #theme_names + 1] end
+        if not themes[a1] then return msg('Themes: ' .. table.concat(theme_names, ', ')) end
+        st.theme = a1; S.later(); W.dirty = true
+    elseif cmd == 'size' then
+        local n = tonumber(a1)
+        if not n then return msg('//anon size <60-200>, in percent') end
+        st.scale = U.clamp(n / 100, 0.6, 2); S.later(); W.dirty = true
+    elseif cmd == 'center' or cmd == 'centre' then
+        local ws = windower.get_windower_settings()
+        st.x, st.y = math.floor((ws.ui_x_res - WIDE * st.scale) / 2), math.floor((ws.ui_y_res - HIGH * st.scale) / 2); S.later()
+        if W.open then W.dirty = true else W.open_up() end
+    elseif cmd == 'sync' then S.sync()
+    elseif cmd == 'demo' then
+        W.demo = not W.demo; W.dirty = true
+        if E.win.open then E.win.open_up() end
+        if W.demo and not W.open then W.open_up() end
+        msg(W.demo and 'Demo: made-up names in the window, nothing changes in game. //anon demo again to stop.' or 'Demo off.')
+    elseif cmd == 'help' then for _, l in ipairs(HELP) do windower.add_to_chat(207, l) end
+    elseif #a == 1 then
+        if known(cmd) and cmd ~= 'me' then return msg('That\'s someone you know. Add their new name after it, or "random".') end
+        if not cmd:find('^%a+$') then return msg('I don\'t know that. //anon help lists the commands.') end
+        choose(me, cmd)
+    elseif #a == 2 then
+        local n = known(a[1]) or (a[1]:find('^%a+$') and titled(a[1]))
+        if not n or not valid(n) then return msg('I don\'t know that. //anon help lists the commands.') end
+        if a1 == 'random' then
+            st.names[n] = nil; again(); S.share(); msg((n == me and 'You have' or hidden(n) .. ' has') .. ' a random name.')
+        else choose(n, a[2]) end
+    else msg('I don\'t know that. //anon help lists the commands.') end
+end
+windower.register_event('addon command', function(...)
+    if require('updatecheck').command(...) then return end
+    if not st then return msg('Log in first.') end
+    run(table.concat({...}, ' '))
+end)

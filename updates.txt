@@ -55,6 +55,7 @@
 1.59.2 | Tells you in chat when a newer version is out and what changed. //isp updates off turns that off.
 
 [Libra]
+1.92.61 | With Anon on, your target's name is centred on the bar again: Libra measured the real name, not the other one Anon shows in its place.
 1.92.60 | A monster's job (BLU/NIN) no longer sits on top of its name on the target bar: the name's width was guessed too narrow before the game reported it.
 1.92.59 | Layout can put the target's what-it's-doing line on its own: drag it anywhere, Ctrl + mouse wheel to size it (Icons Above/Under, Line Anywhere). The demo now labels each part in small gold words.
 1.92.58 | One Layout choice (Settings > Target > Debuffs And Buffs) for the icons and the what-it's-doing line. A line on top now goes above the name, so the name and icons stay right by the HP bar instead of floating up.
@@ -136,3 +137,6 @@
 
 [Vanish]
 1.6.0 | First public version: hide players, NPCs, other people's trusts and pets, dead or idle monsters, Geomancer circles and others' effects; //van <name>, //van <t>, //van only for lottery NMs, entrances, focus and peek.
+
+[Anon]
+1.6.2 | First public version: other names for everyone on your own screen, in addons, the chat log and over heads, plus a look of any gear. //anon <t> <name> names whoever you target.
