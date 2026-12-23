@@ -1,6 +1,6 @@
 _addon.name     = 'Anon'
 _addon.author   = 'Draylo'
-_addon.version  = '1.6.15'
+_addon.version  = '1.6.16'
 _addon.commands = {'anon'}
 
 --[[
@@ -277,6 +277,31 @@ function E.owner_of(n)
     return E.given[n] or n
 end
 function E.learn_seen(n, kind, id) if valid(n) then n = E.owner_of(n); local g = E.given[n]; E.learn(n, kind, id); E.given[n] = g end end
+-- (1.6.16) A name chosen by typing someone's shown name could be kept for that shown name, as if it were a real one. The random
+-- names can be worked out again from the seed, so it's known whose it was: the chosen name goes to them.
+function E.tidy_names()
+    local wrong
+    for k in pairs(st.names) do if not st.mine[k] and not st.party[k] and not st.ids[k] then wrong = true end end
+    if not wrong then return end
+    local mine = {}
+    for r in pairs(st.mine) do mine[#mine + 1] = r end
+    table.sort(mine)
+    for _, r in ipairs(mine) do
+        local roll = st.roll[r]
+        for i = 0, math.min(roll or 0, 200) do
+            st.roll[r] = i
+            for try = 1, 5 do
+                local k = make(r, try)
+                local new = st.names[k]
+                if new and not st.mine[k] and not st.party[k] and not st.ids[k] then
+                    st.names[k] = nil; S.later()
+                    if not st.names[r] then st.names[r] = new end
+                end
+            end
+        end
+        st.roll[r] = roll
+    end
+end
 function E.start_list()                          -- from the top: everyone gets their name again
     local old = E.kind
     names.clear()
@@ -1289,7 +1314,7 @@ local function start(name)
     if not windower.dir_exists(DATA) then windower.create_dir(DATA) end
     E.kind, E.seen, E.mates, E.sent, E.lines, E.add, E.count, E.wrote = {}, {}, {}, {}, {}, {}, 0, 0
     E.ids, E.checked, E.worn, E.deep, E.deep_at, E.was_dressed = {}, nil, {}, nil, nil, nil
-    S.load(); E.tidy_ids(); S.save()
+    S.load(); E.tidy_ids(); E.tidy_names(); S.save()
     for n, id in pairs(st.ids) do if type(id) == 'number' then E.ids[n] = id end end
     if not patched() then msg('Once, to change names in your other addons too: //anon fix, then restart your game windows.') end
     say('hello', me, E.my_id())
@@ -1418,7 +1443,7 @@ local function choose(real, new)
     if TAKEN[new:lower()] or TAKEN[real:lower()] then return msg('I don\'t know that command. //anon help lists them.') end
     if new == real then return msg('That is the real name.') end
     if st.mine[new] or E.kind[new] then return msg('Someone really has that name. Choose another.') end
-    for k, v in pairs(st.names) do if v == new and k ~= real then return msg(hidden(k) .. ' is called that already.') end end
+    for k, v in pairs(st.names) do if v == new and k ~= real then return msg(hidden(k) .. ' is called that already. //anon ' .. v:lower() .. ' random takes it away from them.') end end
     st.names[real] = new
     if st.on then again(); S.share() else turn(true, true); S.share(true) end
     msg((real == me and 'You show' or hidden(real) .. ' shows') .. ' as ' .. new .. ' now.')
@@ -1427,9 +1452,14 @@ end
 local function known(w)                          -- a real name, or 'me'
     if w:lower() == 'me' then return me end
     w = titled(w)
-    if st.mine[w] or E.kind[w] or st.names[w] then return w end
+    if st.mine[w] then return w end
+    -- (1.6.16) the one they go by now comes first: while names are held the game's own party list has that one too, and it was
+    -- taken for a real name there (a new name was then given to nobody)
+    if names.back[w] then return names.back[w] end
+    if st.names[w] or E.kind[w] then return w end
+    local o = E.chosen_of(w)                     -- (also while it's off; not names someone had before)
+    if o then return o end
     for _, m in pairs(windower.ffxi.get_party() or {}) do if type(m) == 'table' and m.name == w then return w end end
-    return names.back[w]                         -- (or the one they go by now)
 end
 local LOOK_HELP = {
     '//anon look random                  a random matching set (again for another)     //anon look real   what you really wear',

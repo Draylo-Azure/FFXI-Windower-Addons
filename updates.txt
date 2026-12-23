@@ -140,6 +140,7 @@
 1.6.0 | First public version: hide players, NPCs, other people's trusts and pets, dead or idle monsters, Geomancer circles and others' effects; //van <name>, //van <t>, //van only for lottery NMs, entrances, focus and peek.
 
 [Anon]
+1.6.16 | Renaming someone by the name you see (//anon <shown name> <new name>) now always renames that person; before, it could be saved for nobody and not be undone. Names saved wrongly for your own characters are put right when it loads.
 1.6.15 | Invites work for characters in other zones too, by real or shown name, and chosen names can be any length again. Old or cut-off shown names left in the party list are put right and no longer taken for new people.
 1.6.14 | /invite and /pcmd add work for your characters near you while names are hidden, also from an alias. A window that starts late or comes back after a crash gets the newest names. Chosen names can't be longer than the real one (those can't be invited).
 1.6.11 | The linkshell members list shows shown names too (//anon members all, mine or off); /search results are not covered. Your own name no longer flickers in the game's party list.
