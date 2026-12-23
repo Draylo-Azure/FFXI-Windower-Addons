@@ -429,11 +429,12 @@ An update of RandomMount by Xurion of Bismarck. `//rm` opens a window with every
 ## Anon — other names for everyone, on your own screen
 ![Anon](previews/anon.png)
 
-`//anon` gives every player another name on your screen only, for streams, videos and screenshots: in your addons, the chat log, over heads, the target bar, the party list and your game window's title. Linkshells get made-up names too. Turn it off and the real names come back.
+`//anon` gives every player another name on your screen only, for streams, videos and screenshots: in your addons, the chat log, over heads, the target bar, the party list, the linkshell members list, /search results and your game window's title. Linkshells get made-up names too. Turn it off and the real names come back.
 
 - Random names, or your own choice: `//anon Corwin` for you, `//anon <name> <new name>` or `//anon <t> <new name>` for someone else
 - Your other characters keep the same names in every game window; `//anon on here` / `off here` for one window only
 - `//anon look` opens a window to pick the gear you seem to wear, with item pictures and a preview of your character; `//anon look random` for a matching set
+- `//anon members all | mine | off`: the linkshell members list and /search results for everyone, only you and your characters, or real names (open the list once before streaming: the first time can take a few seconds)
 - `//anon game light | off` if you'd rather the names the game draws itself stay real; `//anon demo` for screenshots, `//anon help` for everything
 
 **Install:** unzip into `Windower/addons/` (it also puts `anon_names.lua` in `addons/libs`), then `//anon fix` once and restart your game windows, so your other addons show the names too. `//anon fix` adds one line to `libs/texts.lua` and `libs/functions.lua` and keeps copies of the old ones.

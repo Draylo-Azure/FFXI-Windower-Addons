@@ -61,6 +61,7 @@ struct Owner { std::string real; DWORD id; bool cut; };
 std::unordered_map<std::string, Owner> g_back;               // a shown name, or one cut to the length of the real one -> whose it is
 bool g_back_old = true;
 std::vector<Put> g_put;
+std::string g_self;                                          // your own real name (from Anon)
 std::vector<std::uintptr_t> g_places;                        // where party names were found in the game's own memory
 std::size_t g_sweep_at = 0;
 volatile LONG g_mode = Off;
@@ -239,7 +240,10 @@ void change_fixed() {
             continue;
         }
         bool const party = it->second.id && word(at + kPartyId) == it->second.id;
-        put_at(at, 0, n, party ? kName - 1 : n, it->second.shown, !party);   // elsewhere, never past the end of the real name
+        // (4) your own name is yours wherever it is: held there too, not only while drawing (the party list read your own
+        // name from such a place, in between, and it flickered), but still never past the end of the real name
+        bool const self = !g_self.empty() && it->first == g_self;
+        put_at(at, 0, n, party ? kName - 1 : n, it->second.shown, !party && !self);   // elsewhere, never past the end of the real name
     }
 }
 
@@ -382,6 +386,8 @@ int SCENEHOOK_ALIGN_STACK __cdecl lua_set(lua_State* L) {
     g_unknown.erase(real);
     return 0;
 }
+// self(name): your own real name
+int SCENEHOOK_ALIGN_STACK __cdecl lua_self(lua_State* L) { std::string const n = text_arg(L, 1); Lock lock; if (good(n)) { put_back_brief(); g_self = n; } return 0; }
 int SCENEHOOK_ALIGN_STACK __cdecl lua_clear(lua_State*) {
     Lock lock;
     put_back();
@@ -446,15 +452,15 @@ bool bind_lua() {
 static int open_names(lua_State* L) {
     if (!bind_lua()) return 0;
     { Lock lock; put_back(); g_mode = Off; g_names.clear(); g_fakes.clear(); g_unknown.clear(); g_places.clear(); g_sweep_at = 0; g_back_old = true; }
-    L_.createtable(L, 0, 10);
+    L_.createtable(L, 0, 11);
     struct { char const* name; lua_CFunction f; } const all[] = {{"mode", lua_mode}, {"out", lua_out}, {"set", lua_set},
-        {"clear", lua_clear}, {"apply", lua_apply}, {"mend", lua_mend}, {"unknown", lua_unknown}, {"peek", lua_peek}, {"status", lua_status}};
+        {"clear", lua_clear}, {"apply", lua_apply}, {"mend", lua_mend}, {"unknown", lua_unknown}, {"peek", lua_peek}, {"status", lua_status}, {"self", lua_self}};
     for (auto const& q : all) { L_.pushcclosure(L, q.f, 0); L_.setfield(L, -2, q.name); }
     return 1;
 }
 
 // (a helper stays loaded until the game closes, so each new one needs a name of its own)
-extern "C" __declspec(dllexport) int SCENEHOOK_ALIGN_STACK __cdecl luaopen__AnonNames3(lua_State* L) { return open_names(L); }
+extern "C" __declspec(dllexport) int SCENEHOOK_ALIGN_STACK __cdecl luaopen__AnonNames4(lua_State* L) { return open_names(L); }
 
 BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) InitializeCriticalSection(&g_lock);

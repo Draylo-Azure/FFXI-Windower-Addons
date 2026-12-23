@@ -1,6 +1,6 @@
 _addon.name     = 'Anon'
 _addon.author   = 'Draylo'
-_addon.version  = '1.6.5'
+_addon.version  = '1.6.11'
 _addon.commands = {'anon'}
 
 --[[
@@ -9,11 +9,12 @@ _addon.commands = {'anon'}
   Only what's drawn changes; nothing is sent, and the game and the addons keep working with the real names:
     * chat log          - every line is changed as it's printed
     * other addons      - libs/anon_names.lua (loaded by libs/texts.lua and functions.lua) changes names as they're drawn
-    * the game's own    - libs/_AnonNames3.dll keeps the names over heads, in the target bar and in the party list changed;
+    * the game's own    - libs/_AnonNames4.dll keeps the names over heads, in the target bar and in the party list changed;
                           addons that ask the game for a name are still given the real one
     * window title      - libs/_AnonTitle.dll puts the shown name in place of yours in this game window's title and taskbar
     * linkshells        - made-up names ("AzureTigers") in your bags, /check and linkshell messages, the message of the day hidden
                           (idea and words from Lili's WitnessProtection)
+    * members list      - libs/_AnonList5.dll: the linkshell members list and /search results, while they're open
     * your gear         - //anon look: what the server says you're wearing is changed on the way in, as DressUp does
   //anon help lists the commands. Settings: data/<character>.lua, one file each.
   The idea of renaming everyone, and which messages carry names, come from Lili's WitnessProtection.
@@ -60,7 +61,8 @@ local defaults = {x = 300, y = 200, scale = 1, theme = 'vanadiel', open = false,
     mine = {},                                   -- your characters, as they were seen
     ids = {},                                    -- your party and characters: their ids, so the party list gets real names back even after a reload
     party = {},                                  -- the server's last party message about each of them (hex), to put a real name back with
-    lsitems = {}}                                -- your linkshells and pearls in your bags: the server's message about each (hex)
+    lsitems = {},                                -- your linkshells and pearls in your bags: the server's message about each (hex)
+    members = 'all'}                             -- the linkshell members list and /search results: 'all' | 'mine' (you and your characters) | 'off'
 local st, me = nil, nil
 local S, E, W = {}, {}, require('gui')           -- settings, names, window
 local U = W.U
@@ -84,7 +86,7 @@ function S.save()
 end
 function S.later() S.due = os.clock() + 1 end
 local TAKEN = {}                                 -- words that mean something in commands: nobody can be called that
-for w in ('on off here all me real random new menu list help check fix clear look game others theme size center sync demo toggle updates'):gmatch('%a+') do TAKEN[w] = true end
+for w in ('on off here all me real random new menu list help check fix clear look game others theme size center sync demo toggle updates members'):gmatch('%a+') do TAKEN[w] = true end
 function S.load()
     st = {}
     local fn = loadfile(DATA .. me .. '.lua')
@@ -533,6 +535,50 @@ windower.register_event('outgoing text', function(original, modified, blocked)
     if s ~= modified then return s end
 end)
 
+----------------------------------------------------------------------------- the linkshell members list and /search results
+-- (1.6.6) They come from the game's search server, which addons never see, so libs/_AnonList5.dll finds the open list in the
+-- game's memory and writes the shown names over the real ones (and puts the real ones back when it's turned off). Anon tells it
+-- which: everyone ('all'), or only you, your characters and the names you chose ('mine').
+E.list_sent = {}
+function E.list_lib()
+    if E.al == nil then
+        local ok, m = pcall(function()
+            if not package.cpath:find('Anon[/\\]libs') then package.cpath = package.cpath .. ';' .. windower.addon_path .. 'libs/?.dll' end
+            return require('_AnonList5')
+        end)
+        E.al = ok and type(m) == 'table' and m.start and m or false
+    end
+    return E.al or nil
+end
+function E.list_off()
+    if E.list_on and E.al then pcall(E.al.restore); pcall(E.al.clear) end
+    E.list_on, E.list_sent = nil, {}
+end
+function E.members(now)
+    if now < (E.list_at or 0) then return end
+    E.list_at = now + 0.25
+    local want_on = st.on and st.members ~= 'off' and st.game ~= 'off'
+    if not want_on then if E.list_on then E.list_off() end return end
+    local m = E.list_lib()
+    if not m then return end
+    if not E.list_on then pcall(m.start); E.list_on = true end
+    pcall(m.focus, (not windower.has_focus or windower.has_focus()) and '1' or '0')
+    local ok, found = pcall(m.found)
+    if not ok or type(found) ~= 'string' then return end
+    for n in found:gmatch('[^\n]+') do
+        if valid(n) then
+            local wanted = st.members == 'all' or n == me or st.mine[n] or st.names[n]
+            if wanted and not names.map[n] then E.learn(n, 'n') end
+            local q = wanted and names.map[n]
+            local shown = q and q[1] ~= n and q[1] or nil
+            if E.list_sent[n] ~= shown then
+                if shown then pcall(m.set, n, shown) end
+                E.list_sent[n] = shown
+                if not shown then pcall(m.clear); E.list_sent = {} end     -- (one to drop: all are told again next time)
+            end
+        end
+    end
+end
 ----------------------------------------------------------------------------- the game window's title (and taskbar)
 -- libs/_AnonTitle.dll: your name in this game window's title becomes the shown one while it's on. Looked at every 2 seconds, so a
 -- title the game or Windower writes again is changed again. Off, or unloaded: the title it had goes back.
@@ -561,10 +607,12 @@ function E.load_dll()
     E.tried = true
     local ok, m = pcall(function()
         package.cpath = package.cpath .. ';' .. windower.addon_path .. 'libs/?.dll'
+        local ok4, m4 = pcall(require, '_AnonNames4')
+        if ok4 and type(m4) == 'table' then return m4 end
         return require('_AnonNames3')
     end)
     if not ok or type(m) ~= 'table' then
-        E.why = 'libs/_AnonNames3.dll could not be loaded'
+        E.why = 'libs/_AnonNames4.dll could not be loaded'
         return nil
     end
     E.helper = m
@@ -672,6 +720,7 @@ function E.game_names()                          -- turn that part on or off, as
     end
     E.dll, E.why = m, nil
     m.clear()
+    if m.self then m.self(me) end                -- (your own name: held everywhere it's found, so the party list doesn't flicker)
     for n in pairs(E.kind) do m.set(n, names.map[n][1], E.kind[n] ~= 'n' and E.ids[n] or 0) end
     m.apply()
 end
@@ -1001,6 +1050,7 @@ windower.register_event('prerender', function()
     if W.dirty then E.win.dirty = true; if not W.open then W.dirty = false end end       -- (names, theme, on and off show there too)
     if E.wipe then E.wiping() end
     E.title(now)
+    E.members(now)
     if E.mend_at and now >= E.mend_at then E.mend_at = nil; if not st.on then E.mend() end end
     if st.on then
         if E.deep_at and now >= E.deep_at and E.dll then E.deep, E.deep_at = true, nil; E.game_names() end
@@ -1066,6 +1116,7 @@ local function stop(gone)
         if not gone and next(st.looks) then local l = st.looks; st.looks = {}; E.was_dressed = l; E.redress(true); st.looks = l end
     end
     if E.titled and E.tl then pcall(E.tl.restore); E.titled = nil end
+    E.list_off()
     S.save()
     W.demo = false; E.win.shut(); E.win.who = nil; E.win.picture_off(); W.shut(true); names.clear()
     st, me = nil, nil
@@ -1086,6 +1137,7 @@ local HELP = {
     '//anon new [real name]         other random names, for everyone or for one',
     '//anon menu                    the window     //anon list   who is called what',
     '//anon others on | off         people outside your party too, or only your party',
+    '//anon members all|mine|off    the linkshell members list and /search results: everyone, only your characters, or real',
     '//anon game normal|light|off   the names the game draws itself (over heads, target bar, party list)',
     '//anon look                    the look window: choose every piece from a list',
     '//anon look random | real      gear you seem to wear: a random matching set, or what you really wear',
@@ -1299,6 +1351,12 @@ function run(line)
         E.game_names(); if st.on then E.whole = true end
         S.later(); W.dirty = true
         msg('Names the game draws: ' .. ({hold = 'normal', frame = 'light (real ones can flash for a moment)', off = 'real'})[to] .. '.')
+    elseif cmd == 'members' then
+        if a1 ~= 'all' and a1 ~= 'mine' and a1 ~= 'off' then
+            return msg('//anon members all | mine | off: the linkshell members list and /search results (now: ' .. st.members .. ')')
+        end
+        st.members = a1; S.later(); E.list_off()
+        msg(({all = 'Members lists and searches: everyone gets their shown name.', mine = 'Members lists and searches: only you and your characters.', off = 'Members lists and searches: real names.'})[a1])
     elseif cmd == 'look' or cmd == 'looks' or cmd == 'gear' then E.look_cmd(a)
     elseif cmd == 'clear' or cmd == 'wipe' or cmd == 'scramble' then
         E.wipe = {}
@@ -1307,6 +1365,8 @@ function run(line)
         msg('Version ' .. _addon.version .. ', ' .. (st.on and 'on' or 'off') .. ', ' .. E.count .. ' names changed.')
         msg('Other addons: ' .. (patched() and 'ready (those loaded before Anon was installed need a reload).' or 'addons/libs needs //anon fix.'))
         msg('Names the game draws (' .. st.game .. '): ' .. (E.helper and E.helper.status() or E.why or 'starts with //anon') .. '.')
+        local al = E.list_lib()
+        msg('Members list (' .. st.members .. '): ' .. (not al and 'libs/_AnonList5.dll could not be loaded' or al.status and al.status() or 'loaded') .. '.')
     elseif cmd == 'fix' then
         if patched() then return msg('Nothing to fix: addons/libs is ready.') end
         local path = windower.windower_path .. 'addons/libs/'
