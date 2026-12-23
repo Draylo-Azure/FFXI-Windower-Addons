@@ -429,7 +429,7 @@ An update of RandomMount by Xurion of Bismarck. `//rm` opens a window with every
 ## Anon — other names for everyone, on your own screen
 ![Anon](previews/anon.png)
 
-`//anon` gives every player another name on your screen only, for streams, videos and screenshots: in your addons, the chat log, over heads, the target bar and the party list. Turn it off and the real names come back.
+`//anon` gives every player another name on your screen only, for streams, videos and screenshots: in your addons, the chat log, over heads, the target bar, the party list and your game window's title. Linkshells get made-up names too. Turn it off and the real names come back.
 
 - Random names, or your own choice: `//anon Corwin` for you, `//anon <name> <new name>` or `//anon <t> <new name>` for someone else
 - Your other characters keep the same names in every game window; `//anon on here` / `off here` for one window only
@@ -440,7 +440,7 @@ An update of RandomMount by Xurion of Bismarck. `//rm` opens a window with every
 
 **What it sends to the server:** nothing about names: they're only changed on your screen. The fake gear is too, as DressUp does it. Programs outside Windower that read the game's memory (Tako, for one) see the shown names, so close them while it's on.
 
-*Idea from Lili's WitnessProtection; SceneHook and TargetRing by Broguypal. By Draylo.* [Download](downloads/Anon.zip)
+*Idea and linkshell names from Lili's WitnessProtection; SceneHook and TargetRing by Broguypal. By Draylo.* [Download](downloads/Anon.zip)
 
 ## Notes
 

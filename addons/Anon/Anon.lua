@@ -1,6 +1,6 @@
 _addon.name     = 'Anon'
 _addon.author   = 'Draylo'
-_addon.version  = '1.6.2'
+_addon.version  = '1.6.5'
 _addon.commands = {'anon'}
 
 --[[
@@ -11,6 +11,9 @@ _addon.commands = {'anon'}
     * other addons      - libs/anon_names.lua (loaded by libs/texts.lua and functions.lua) changes names as they're drawn
     * the game's own    - libs/_AnonNames3.dll keeps the names over heads, in the target bar and in the party list changed;
                           addons that ask the game for a name are still given the real one
+    * window title      - libs/_AnonTitle.dll puts the shown name in place of yours in this game window's title and taskbar
+    * linkshells        - made-up names ("AzureTigers") in your bags, /check and linkshell messages, the message of the day hidden
+                          (idea and words from Lili's WitnessProtection)
     * your gear         - //anon look: what the server says you're wearing is changed on the way in, as DressUp does
   //anon help lists the commands. Settings: data/<character>.lua, one file each.
   The idea of renaming everyone, and which messages carry names, come from Lili's WitnessProtection.
@@ -55,7 +58,9 @@ local defaults = {x = 300, y = 200, scale = 1, theme = 'vanadiel', open = false,
     seed = 0,                                    -- the random names come from this and the real name, the same in every window
     names = {}, roll = {},                       -- chosen names; how often a random one was drawn again
     mine = {},                                   -- your characters, as they were seen
-    ids = {}}                                    -- your party and characters: their ids, so the party list gets real names back even after a reload
+    ids = {},                                    -- your party and characters: their ids, so the party list gets real names back even after a reload
+    party = {},                                  -- the server's last party message about each of them (hex), to put a real name back with
+    lsitems = {}}                                -- your linkshells and pearls in your bags: the server's message about each (hex)
 local st, me = nil, nil
 local S, E, W = {}, {}, require('gui')           -- settings, names, window
 local U = W.U
@@ -280,13 +285,104 @@ local function put_name(d, at, n)                -- the name at the end of a mes
     d = d .. ('\0'):rep(-#d % 4)
     return d:sub(1, 1) .. string.char(math.floor(#d / 4) * 2 % 256) .. d:sub(3)
 end
+----------------------------------------------------------------------------- linkshells
+-- (1.6.5) Linkshell names give you away as much as your own name: while it's on, a linkshell is shown with a made-up name like
+-- "AzureTigers" in your bags, in /check and in linkshell messages, and its message of the day is hidden. The idea and the
+-- colour and animal words are from Lili's WitnessProtection. The name is worked out from the real one, the same in every window.
+local LS_A = {'Yellow', 'Green', 'Purple', 'Rose', 'Azure', 'Red', 'Violet', 'Blue', 'Alabaster', 'Amber', 'Black', 'Bronze', 'Carmine',
+    'Charcoal', 'Copper', 'Crimson', 'Desert', 'Emerald', 'Iron', 'Heliotrope', 'Honeydew', 'Iceberg', 'Indigo', 'Ivory', 'Lemon',
+    'Liberty', 'Lilac', 'Mauve', 'Mint', 'Peachy', 'Platinum', 'Saffron', 'Shamrock', 'Snow', 'Teal', 'Tomato', 'Vanilla', 'Xanthic',
+    'PolkaDot', 'Rainbow', 'Lime', 'Golden', 'Cerise', 'Pink', 'Bicolor', 'Scarlet', 'Blonde', 'Evergreen'}
+local LS_B = {'Rats', 'Oxen', 'Tigers', 'Rabbits', 'Dragons', 'Snakes', 'Horses', 'Goats', 'Monkeys', 'Roosters', 'Dogs', 'Pigs',
+    'Antelopes', 'Deer', 'Salmons', 'Cats', 'Spiders', 'Bats', 'Bugbears'}
+local LS_CHARS = '`abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'      -- 6 bits a letter: 0 = `, 1-26 = a-z, 27-52 = A-Z
+function E.ls_read(b)                            -- packed bytes -> the name
+    local bits = {}
+    for i = 1, #b do local c = b:byte(i); for k = 7, 0, -1 do bits[#bits + 1] = math.floor(c / 2 ^ k) % 2 end end
+    local out = {}
+    for i = 1, #bits - 5, 6 do
+        local v = 0
+        for k = 0, 5 do v = v * 2 + bits[i + k] end
+        if v == 0 or v > 52 then break end
+        out[#out + 1] = LS_CHARS:sub(v + 1, v + 1)
+    end
+    return table.concat(out)
+end
+function E.ls_pack(name, size)                   -- the name -> exactly size bytes, as the game packs it
+    local bits = {}
+    local function put(v) for k = 5, 0, -1 do bits[#bits + 1] = math.floor(v / 2 ^ k) % 2 end end
+    for i = 1, #name do put(LS_CHARS:find(name:sub(i, i), 1, true) - 1) end
+    put(#name % 4 == 2 and 60 or 63)
+    local out = {}
+    for i = 1, #bits, 8 do
+        local v = 0
+        for k = 0, 7 do v = v * 2 + (bits[i + k] or 0) end
+        out[#out + 1] = string.char(v)
+    end
+    local s = table.concat(out)
+    return (s .. ('\0'):rep(size)):sub(1, size)
+end
+function E.ls_name(real)                         -- a made-up name for a linkshell, the same every time for the same one
+    if real == '' then return nil end
+    for try = 0, 20 do
+        local m = maker(st.seed .. '/ls/' .. real .. '/' .. try)
+        local n = LS_A[m(#LS_A)] .. LS_B[m(#LS_B)]
+        if #n <= 19 and n ~= real then return n end
+    end
+end
+function E.ls_swap(d, at, size)                  -- the packed name at 'at' (counted from 1) in a message, given a made-up one
+    if #d < at + size - 1 then return d end
+    local real = E.ls_read(d:sub(at, at + size - 1))
+    if not real:find('^%a%a%a') then return d end
+    local fake = E.ls_name(real)
+    if not fake then return d end
+    return d:sub(1, at - 1) .. E.ls_pack(fake, size) .. d:sub(at + size)
+end
+local LS_HIDDEN = '(Linkshell message hidden by Anon)'
+function E.linkshells(id, d)
+    if id == 0x0CC and #d >= 0xAB then           -- a linkshell's message of the day: hidden, and its name made up
+        d = d:sub(1, 8) .. (LS_HIDDEN .. ('\0'):rep(128)):sub(1, 128) .. d:sub(0x89)
+        return E.ls_swap(d, 0x9D, 15)
+    elseif id == 0x0C9 and #d >= 0x20 and d:byte(0x0B) == 0x01 then return E.ls_swap(d, 0x11, 16)     -- /check: their linkshell
+    elseif id == 0x020 and #d >= 0x29 then       -- a linkshell, pearlsack or linkpearl in your bags
+        local item = d:byte(0x0D) + d:byte(0x0E) * 256
+        if item >= 513 and item <= 528 and d:byte(0x12 + 8) ~= 0 then return E.ls_swap(d, 0x12 + 9, 15) end
+    end
+    return d
+end
+local function hex(s) return (s:gsub('.', function(c) return ('%02X'):format(c:byte()) end)) end
+local function unhex(h) return type(h) == 'string' and #h % 2 == 0 and h:find('^%x+$') and (h:gsub('%x%x', function(x) return string.char(tonumber(x, 16)) end)) or nil end
+-- shown again when it's turned on or off (kept in the settings file, so also after a reload), but only if that slot still holds
+-- that same linkshell or pearl: never a picture of something that's no longer there
+function E.ls_again()
+    for key, h in pairs(st.lsitems) do
+        local d = unhex(h)
+        local bag, slot = key:match('^(%d+)/(%d+)$')
+        local it = d and #d >= 0x29 and bag and windower.ffxi.get_items(tonumber(bag), tonumber(slot))
+        if it and it.id == d:byte(0x0D) + d:byte(0x0E) * 256 and it.id >= 513 and it.id <= 528 then
+            windower.packets.inject_incoming(0x020, d)
+        else st.lsitems[key] = nil; S.later() end
+    end
+end
 windower.register_event('incoming chunk', function(id, original, d, injected, blocked)
+    if st and id == 0x020 and not injected and #original >= 0x29 then
+        local item = original:byte(0x0D) + original:byte(0x0E) * 256
+        local key = original:byte(0x0F) .. '/' .. original:byte(0x10)
+        local was = st.lsitems[key]
+        if item >= 513 and item <= 528 then st.lsitems[key] = hex(original) else st.lsitems[key] = nil end
+        if was ~= st.lsitems[key] then S.later() end
+    end
     if st and id == 0x0DD and not injected and #original > 0x2A then          -- party ids, also while off (for putting real names back)
         local who, n = u32(original, 5), original:match('^%u%l+', 0x29)
-        if n and who > 0 and who < 0x1000000 and st.ids[n] ~= who then st.ids[n] = who; S.later() end
+        if n and who > 0 and who < 0x1000000 then
+            if st.ids[n] ~= who then st.ids[n] = who; S.later() end
+            if not st.party[n] then S.later() end
+            st.party[n] = (original:gsub('.', function(c) return ('%02X'):format(c:byte()) end))
+        end
     end
     if not st or not st.on or blocked then return end
     local was = d
+    if id == 0x0CC or id == 0x0C9 or id == 0x020 then d = E.linkshells(id, d) end
     if id == 0x00D then
         local n = #d > 0x5C and bit.band(d:byte(0x0B), 8) ~= 0 and d:match('^%a+', 0x5B)
         if n then
@@ -437,6 +533,28 @@ windower.register_event('outgoing text', function(original, modified, blocked)
     if s ~= modified then return s end
 end)
 
+----------------------------------------------------------------------------- the game window's title (and taskbar)
+-- libs/_AnonTitle.dll: your name in this game window's title becomes the shown one while it's on. Looked at every 2 seconds, so a
+-- title the game or Windower writes again is changed again. Off, or unloaded: the title it had goes back.
+function E.title_lib()
+    if E.tl == nil then
+        local ok, m = pcall(function()
+            if not package.cpath:find('Anon[/\\]libs') then package.cpath = package.cpath .. ';' .. windower.addon_path .. 'libs/?.dll' end
+            return require('_AnonTitle')
+        end)
+        E.tl = ok and type(m) == 'table' and m.swap and m or false
+    end
+    return E.tl or nil
+end
+function E.title(now)
+    if now and now < (E.title_at or 0) then return end
+    E.title_at = (now or os.clock()) + 2
+    local t = E.title_lib()
+    if not t then return end
+    local q = st and st.on and me and names.map[me]
+    if E.titled and (not q or q[1] ~= E.titled) then pcall(t.restore); E.titled = nil end      -- (off, or another name now)
+    if q and q[1] ~= me then pcall(t.swap, me, q[1]); E.titled = q[1] end
+end
 ----------------------------------------------------------------------------- the names the game draws
 function E.load_dll()
     if E.dll or E.tried then return E.dll end
@@ -487,9 +605,37 @@ function E.mend()
         local r = b and b.name and names.back[b.name]
         if r and st.mine[r] and not E.ids[r] then E.ids[r] = b.id end
     end
+    -- party members met before (their ids are kept): their shown names are worked out again, the same as when it was on, so any
+    -- left in the game's memory are known and put right (off, or just loaded, nobody else is on the list)
+    local was = E.standing; E.standing = true
+    for n, id in pairs(st.ids) do if not names.map[n] and valid(n) then pcall(E.learn, n, 'p', id) end end
+    E.standing = was
     m.mode(0); m.clear()
     for n, q in pairs(names.map) do m.set(n, q[1], E.ids[n] or 0) end
     m.mend(); m.clear()
+    E.party_names()
+end
+-- The party list can be left with a shown name, or only the start of one ("Pero" for "Peromet"), for someone in another zone:
+-- nothing in it says whose it is. The server's own last message about them (kept as it came, real name and all) is given
+-- to the game again, so it writes the real name back. Only to this game: nothing is sent to the server.
+function E.party_names()
+    for _, q in pairs(windower.ffxi.get_party() or {}) do
+        local n = type(q) == 'table' and q.name
+        if n and valid(n) and n ~= me and not st.ids[n] and not st.mine[n] and not (q.mob and q.mob.is_npc) then
+            local whose
+            for real, m in pairs(names.map) do
+                if real ~= n and st.party[real] and (m[1] == n or #n >= 3 and m[1]:sub(1, #n) == n) then
+                    if whose and whose ~= real then whose = false; break end         -- (could be either: leave it)
+                    whose = real
+                end
+            end
+            local hex = whose and st.party[whose]
+            if hex and #hex % 2 == 0 and #hex >= 0x50 and hex:find('^%x+$') then
+                local d = hex:gsub('%x%x', function(h) return string.char(tonumber(h, 16)) end)
+                if d:byte(1) == 0xDD and d:match('^%u%l+', 0x29) == whose then windower.packets.inject_incoming(0x0DD, d) end
+            end
+        end
+    end
 end
 function E.game_names()                          -- turn that part on or off, as it should be now
     if not st.on or st.game == 'off' then
@@ -560,9 +706,10 @@ local function turn(on, quiet)
         E.game_names()
         E.write(true); E.whole = nil
         if next(st.looks) then E.redress(true) end
+        E.ls_again()
         if not patched() then msg('Other addons still show real names: a Windower update replaced files in addons/libs. //anon fix puts it right.') end
     else
-        E.game_names(); E.mend()
+        E.game_names(); E.mend(); E.ls_again()
         if next(st.looks) then local l = st.looks; st.looks = {}; E.was_dressed = l; E.redress(true); st.looks = l end
         E.stand_by()
     end
@@ -853,6 +1000,7 @@ windower.register_event('prerender', function()
     if S.due and now >= S.due then S.save() end
     if W.dirty then E.win.dirty = true; if not W.open then W.dirty = false end end       -- (names, theme, on and off show there too)
     if E.wipe then E.wiping() end
+    E.title(now)
     if E.mend_at and now >= E.mend_at then E.mend_at = nil; if not st.on then E.mend() end end
     if st.on then
         if E.deep_at and now >= E.deep_at and E.dll then E.deep, E.deep_at = true, nil; E.game_names() end
@@ -917,6 +1065,7 @@ local function stop(gone)
     if st.on then
         if not gone and next(st.looks) then local l = st.looks; st.looks = {}; E.was_dressed = l; E.redress(true); st.looks = l end
     end
+    if E.titled and E.tl then pcall(E.tl.restore); E.titled = nil end
     S.save()
     W.demo = false; E.win.shut(); E.win.who = nil; E.win.picture_off(); W.shut(true); names.clear()
     st, me = nil, nil
@@ -960,6 +1109,7 @@ local function choose(real, new)
     st.names[real] = new
     if st.on then again(); S.share() else turn(true, true); S.share(true) end
     msg((real == me and 'You show' or hidden(real) .. ' shows') .. ' as ' .. new .. ' now.')
+    if #new > #real then msg('(It\'s longer than the real name: in a few places, like the party list of someone in another zone, the game may only show its first ' .. #real .. ' letters.)') end
 end
 local function known(w)                          -- a real name, or 'me'
     if w:lower() == 'me' then return me end

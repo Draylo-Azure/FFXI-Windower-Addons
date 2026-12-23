@@ -44,12 +44,14 @@ Only what is drawn changes. Nothing is sent to the server, and the game, `//send
 - **Your gear:** what the server says you wear is changed on the way in, as DressUp does, so only you see it. Any weapon can be shown, whatever you really hold; your swings and weapon skills still follow the real one, so they can look odd.
 
 - **The picture in the look window:** `libs/_AnonLook3.dll` draws your race, face and gear from the game's own model files. It only reads those files, never the running game. Without the DLL the rest of the window still works. Item pictures are made from the game's files too, and kept in `icons/`.
+- **The game window's title and taskbar name:** `libs/_AnonTitle.dll` puts the shown name in place of yours, only in this game's own windows, and puts the old title back when Anon is turned off or unloaded.
+- **Linkshells:** while it's on, each linkshell gets a made-up name ("AzureTigers") in your bags, in /check and in linkshell messages, and its message of the day is hidden. The same linkshell always gets the same name. The idea and the colour and animal words are from Lili's WitnessProtection.
 - **Programs outside Windower** that read the game's memory themselves (Tako, EasyFarm, Scripted...) see the shown names, and can take you for a different character. Close them while Anon is on, or use `//anon game light` (names can flash) or `off`.
 
 ## What it doesn't change
 
-Lines already in the chat log (`//anon clear`), the game window's title bar, pictures, Windower plugins, linkshell names, and game lists of people you haven't met (search results). Someone whose name is also a game word (Haste, Light) is only changed at the start of a chat line, in brackets, or standing alone.
+Lines already in the chat log (`//anon clear`), pictures, Windower plugins, linkshell colours, and game lists of people you haven't met (search results). Someone whose name is also a game word (Haste, Light) is only changed at the start of a chat line, in brackets, or standing alone.
 
 ## Credits
 
-By Draylo. The idea, and which messages carry names, from Lili's WitnessProtection. The draw hook is Broguypal's SceneHook, and finding the character list is from TargetRing (both Copyright (c) 2026, Broguypal, BSD 3-Clause, see THIRD_PARTY_NOTICES.txt). The gear list is from LandSandBoat's item tables (GPL-3.0), DressUp by Cairthenn (Copyright (c) 2013, BSD 3-Clause) and Windower's item list. Item pictures use Rubenator's icon_extractor (Copyright (c) 2021, BSD 3-Clause, notice in the file). The model file layouts are from the Vanalytics project (Copyright (c) 2026 Soverance Studios, MIT). Source and build lines are in `src/`.
+By Draylo. The idea, which messages carry names, and the linkshell names from Lili's WitnessProtection. The draw hook is Broguypal's SceneHook, and finding the character list is from TargetRing (both Copyright (c) 2026, Broguypal, BSD 3-Clause, see THIRD_PARTY_NOTICES.txt). The gear list is from LandSandBoat's item tables (GPL-3.0), DressUp by Cairthenn (Copyright (c) 2013, BSD 3-Clause) and Windower's item list. Item pictures use Rubenator's icon_extractor (Copyright (c) 2021, BSD 3-Clause, notice in the file). The model file layouts are from the Vanalytics project (Copyright (c) 2026 Soverance Studios, MIT). Source and build lines are in `src/`.
