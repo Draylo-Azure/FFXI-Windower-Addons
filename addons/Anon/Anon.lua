@@ -1,6 +1,6 @@
 _addon.name     = 'Anon'
 _addon.author   = 'Draylo'
-_addon.version  = '1.6.11'
+_addon.version  = '1.6.14'
 _addon.commands = {'anon'}
 
 --[[
@@ -52,6 +52,7 @@ local theme_names = {'classic', 'slate', 'vanadiel', 'azure', 'gold', 'crimson',
 ----------------------------------------------------------------------------- settings (one file per character)
 local defaults = {x = 300, y = 200, scale = 1, theme = 'vanadiel', open = false, on = false,
     others = true,                               -- people who aren't in your party too
+    stamp = 0,                                   -- (1.6.12) when the names last changed: the newest set wins between windows
     game = 'hold', v = 1,                        -- names the game draws: 'hold' | 'frame' (real ones can flash) | 'off'
     lx = 360, ly = 160, lscale = 1,              -- the look window
     hollow = false,                              -- its picture: helmets with nobody in them
@@ -513,6 +514,23 @@ windower.register_event('incoming text', function(original, modified, mode, modi
 end)
 -- A name you read on screen works in commands: //anon doesn't get in the way of /tell, /check, /ma ... <name>.
 -- Only the place where the name goes is looked at, never the words you say.
+-- The name as the game knows it right now: the shown one while it's held in the game's memory near you or in your party,
+-- else the real one (a word that isn't anyone's name stays as it is).
+function E.as_game(typed)
+    local n = titled(typed)
+    local r = names.back[n] or n
+    local m = names.map[r]
+    local shown = m and m[1] ~= r and m[2] ~= 'w' and m[1] or nil
+    if not shown or not E.held() then return names.back[n] and r or typed end
+    local function here(x)
+        local mob = windower.ffxi.get_mob_by_name(x)
+        if mob and not mob.is_npc then return true end
+        for _, p in pairs(windower.ffxi.get_party() or {}) do if type(p) == 'table' and p.name == x then return true end end
+    end
+    if here(r) then return r end
+    if here(shown) then return shown end
+    return r
+end
 local SECOND = {tell = true, t = true, invite = true, pcmd = true, partycmd = true, acmd = true, alliancecmd = true, lcmd = true}
 local LASTW = {ma = true, magic = true, ja = true, jobability = true, ws = true, weaponskill = true, ra = true, range = true, shoot = true,
     item = true, pet = true, so = true, song = true, nin = true, ninjutsu = true, ta = true, target = true, targetnpc = true, assist = true, as = true,
@@ -523,8 +541,16 @@ windower.register_event('outgoing text', function(original, modified, blocked)
     local function real(n) return names.back[titled(n)] end
     local s = modified
     if SECOND[cmd] then
-        s = s:gsub('^(/%a+%s+)(%a+)', function(a, n) if real(n) then return a .. real(n) end end)
-        if cmd ~= 't' and cmd ~= 'tell' then s = s:gsub('^(/%a+%s+%a+%s+)(%a+)%s*$', function(a, n) if real(n) then return a .. real(n) end end) end
+        if cmd == 't' or cmd == 'tell' or cmd == 'lcmd' then   -- (the server finds the person: the real name)
+            s = s:gsub('^(/%a+%s+)(%a+)', function(a, n) if real(n) then return a .. real(n) end end)
+        else
+            -- (1.6.12, back in 1.6.14) /invite and /pcmd add, kick, leader...: the game looks for the person near you and in your
+            -- party itself, and while names are held it only knows the shown one there. So: the name the game has now.
+            -- (Tested in game: an alias typing the real names didn't invite nearby characters until this.)
+            local function ask(n) local w = E.as_game(n); return w ~= n and w or nil end
+            s = s:gsub('^(/%a+%s+)(%a+)', function(a, n) local w = ask(n); if w then return a .. w end end)
+            s = s:gsub('^(/%a+%s+%a+%s+)(%a+)%s*$', function(a, n) local w = ask(n); if w then return a .. w end end)
+        end
     elseif LASTW[cmd] then
         s = s:gsub('(%s)(%a+)(%s*)$', function(a, n, z)
             -- (held: the game itself only knows the other name)
@@ -782,7 +808,11 @@ local function split(s, num)
     return o
 end
 function E.ask_worn(who) say('worn?', who) end    -- what another of your characters wears, for the picture
-function S.share(on) say('names', on == nil and '-' or on and '1' or '0', st.seed, join(st.names), join(st.roll), join(st.mine), st.others and 1 or 0, join(st.looks), join(st.sets)) end
+-- keep: the names didn't change here (on/off only, or an answer to a window that just started), so don't make this set the newest
+function S.share(on, keep)
+    if not keep then st.stamp = math.max(os.time(), (st.stamp or 0) + 1); S.later() end
+    say('names', keep == 'r' and 'r' or on == nil and '-' or on and '1' or '0', st.seed, join(st.names), join(st.roll), join(st.mine), st.others and 1 or 0, join(st.looks), join(st.sets), st.stamp)
+end
 function S.sync()                                -- also what AddonManager's //adm sync runs
     S.share()
     say('look', st.x, st.y, st.scale, st.theme, st.game, st.lx, st.ly, st.lscale, st.hollow and 1 or 0)
@@ -798,14 +828,24 @@ windower.register_event('ipc message', function(m)
             if not st.mine[f[3]] then st.mine[f[3]] = true; again() end
             E.got_id(f[3], tonumber(f[4]))
         end
-        if f[2] == 'hello' then say('here', me, E.my_id()) end
+        -- (1.6.12) a window that just started (or came back after a crash) has the names from its own file, maybe old ones:
+        -- tell it ours, and it keeps whichever set is newest
+        if f[2] == 'hello' then say('here', me, E.my_id()); S.share(nil, 'r') end
     elseif f[2] == 'names' and tonumber(f[4]) then
+        local when = tonumber(f[11]) or 0
+        -- an older set than ours (a window that started with an old file): keep ours and send it back, only on/off counts
+        if when < (st.stamp or 0) or f[3] == 'r' and when == (st.stamp or 0) then
+            if f[3] == '0' or f[3] == '1' then if (f[3] == '1') ~= st.on then turn(f[3] == '1', true) end end
+            if when < (st.stamp or 0) then S.share(nil, 'r') end
+            return
+        end
+        st.stamp = when
         st.seed, st.names, st.roll = tonumber(f[4]), split(f[5]), split(f[6], true)
         for n in pairs(split(f[7])) do st.mine[n] = true end
         st.others = f[8] ~= '0'
         local looks = join(st.looks)
         st.looks, st.sets = split(f[9]), split(f[10])
-        if f[3] == '-' then again()
+        if f[3] == '-' or f[3] == 'r' then again()
         elseif f[3] == '1' and st.on then again()
         elseif f[3] ~= '-' and (f[3] == '1') ~= st.on then turn(f[3] == '1', true); looks = join(st.looks) end
         if st.on and looks ~= join(st.looks) then E.redress(true) end
@@ -1105,6 +1145,9 @@ local function start(name)
     say('hello', me, E.my_id())
     E.up, E.live = nil, nil
     if st.on then turn(true, true); msg('On, as you left it. //anon turns it off.') else E.stand_by(); E.mends = 0; E.mend() end
+    for real, new in pairs(st.names) do      -- (chosen before 1.6.14)
+        if #new > #real and (real == me or not st.mine[real]) then msg((real == me and 'Your name' or hidden(real) .. '\'s name') .. ' ' .. new .. ' is longer than the real one, so it can\'t be invited to a party. //anon ' .. (real == me and 'me' or new:lower()) .. ' random, or a name of up to ' .. #real .. ' letters.') end
+    end
     if st.open then W.open_up() end
 end
 local function stop(gone)
@@ -1157,11 +1200,13 @@ local function choose(real, new)
     if TAKEN[new:lower()] or TAKEN[real:lower()] then return msg('I don\'t know that command. //anon help lists them.') end
     if new == real then return msg('That is the real name.') end
     if st.mine[new] or E.kind[new] then return msg('Someone really has that name. Choose another.') end
+    -- (1.6.14) the game keeps copies of names cut to the real name's length, and finds people for /invite and /pcmd there:
+    -- a longer name can't be invited (tested in game: neither the real, the shown nor the cut name worked)
+    if #new > #real then return msg('Up to ' .. #real .. ' letters, as long as the real name: a longer one can\'t be invited to a party.') end
     for k, v in pairs(st.names) do if v == new and k ~= real then return msg(hidden(k) .. ' is called that already.') end end
     st.names[real] = new
     if st.on then again(); S.share() else turn(true, true); S.share(true) end
     msg((real == me and 'You show' or hidden(real) .. ' shows') .. ' as ' .. new .. ' now.')
-    if #new > #real then msg('(It\'s longer than the real name: in a few places, like the party list of someone in another zone, the game may only show its first ' .. #real .. ' letters.)') end
 end
 local function known(w)                          -- a real name, or 'me'
     if w:lower() == 'me' then return me end
@@ -1320,7 +1365,7 @@ function run(line)
         local on = not st.on
         if cmd == 'on' then on = true elseif cmd == 'off' then on = false end
         if on ~= st.on then turn(on) else msg(on and 'It\'s on already.' or 'It\'s off already.') end
-        if a1 ~= 'here' then S.share(on) end
+        if a1 ~= 'here' then S.share(on, true) end
     elseif cmd == 'menu' or cmd == 'window' then
         if W.open then W.shut() else W.open_up() end
     elseif cmd == 'list' then

@@ -16,7 +16,7 @@ After a Windower update puts those two files back, `//anon fix` again. To undo i
 | `//anon Corwin` | be called Corwin yourself |
 | `//anon <real name> <new name>` | choose for someone else, such as one of your characters |
 | `//anon <real name> random` | back to a random name (`me` = yourself) |
-| `//anon <t> <name>` | whoever you're targeting gets that name (`<t> random` gives a random one back; `<st>` works too) |
+| `//anon <t> <name>` | whoever you're targeting gets that name (`<t> random` gives a random one back; `<st>` works too). A chosen name can be as long as the real one, not longer: the game couldn't invite a longer one to a party |
 | `//anon new` / `new <real name>` | other random names, for everyone or for one |
 | `//anon menu` | the window; a real name only shows while the mouse is on it |
 | `//anon list` | who is called what |
@@ -42,6 +42,8 @@ Only what is drawn changes. Nothing is sent to the server, and the game, `//send
 - **Chat log:** each line is changed as it is printed.
 - **Other addons:** `libs/texts.lua` and `libs/functions.lua` load `libs/anon_names.lua`, which changes names as an addon draws them. Addons that were loaded before Anon was installed need a reload.
 - **Names the game draws:** `libs/_AnonNames4.dll` keeps the names in the game's memory changed, and addons that ask for a name are still given the real one. The game also copies names around by itself; turning Anon off (or loading it while off) finds those copies and puts the real names back. Only in the first 3 seconds after Anon is loaded can a real name flash: the other addons have to read its list first. "Light" only changes them while the game draws, and real names can flash. If the game crashes with it, delete the DLL; the rest still works.
+- **Typing names:** a name you read on screen works in commands. /tell gets the real name (the server finds the person). /invite and /pcmd add, kick or leader get the name the game itself has for that person near you or in your party right now, so both the real and the shown name work, also when an alias or another addon types the command (auto-invites).
+- **Your other game windows:** the names are shared between them. A window that starts later, or comes back after a crash, gets the newest names from the others instead of the old ones in its own settings file.
 - **Your gear:** what the server says you wear is changed on the way in, as DressUp does, so only you see it. Any weapon can be shown, whatever you really hold; your swings and weapon skills still follow the real one, so they can look odd.
 
 - **The picture in the look window:** `libs/_AnonLook3.dll` draws your race, face and gear from the game's own model files. It only reads those files, never the running game. Without the DLL the rest of the window still works. Item pictures are made from the game's files too, and kept in `icons/`.
