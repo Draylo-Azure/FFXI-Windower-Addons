@@ -61,6 +61,7 @@ local defaults = {
 	swapSingleAlliance = false, -- when only one alliance party exists, show the members in the 2nd alliance list
 
 	rangeNumeric = false, -- enables numeric display of party member distances
+	rangeTextSize = 0, -- size of those numbers, 4 to 16. 0 = the layout's own size (//xp range size <n>|default)
 	rangeIndicator = 0, -- if party members are closer than this distance, they will be marked. 0 = off
 	rangeIndicatorFar = 0, -- a second distance for range indication, further away, displaying a hollow icon. 0 = off
 
@@ -95,4 +96,4 @@ local defaults = {
 	}
 }
 
-return defaults
+return defaults

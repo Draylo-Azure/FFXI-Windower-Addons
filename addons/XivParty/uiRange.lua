@@ -48,6 +48,9 @@ function uiRange:init(layout, player)
 		self.imgFar:hide(const.visFeature)
 
 		self.txtDistance = self:addChild(uiText.new(layout.txtDistance))
+		self.textX, self.textY = self.txtDistance.posX, self.txtDistance.posY
+		self.layoutSize = tonumber(layout.txtDistance and layout.txtDistance.size) or 6
+		self:updateTextSize()
 	end
 end
 
@@ -82,7 +85,21 @@ function uiRange:updateIndicators()
 	self.imgFar:visible(visibilityFar, const.visFeature)
 end
 
+-- //xp range size <n>: bigger or smaller distance numbers. Bigger ones start a little higher, up to where the HP number
+-- stands, so they grow towards the bar as well as away from it.
+function uiRange:updateTextSize()
+	local size = tonumber(Settings.rangeTextSize) or 0
+	if size == self.sizeShown then return end
+	self.sizeShown = size
+
+	local own = size > 0 and size or nil
+	self.txtDistance:fontSize(own)
+	self.txtDistance:pos(self.textX, self.textY - (own and math.max(0, math.min(2, (own - self.layoutSize) * 0.4)) or 0))
+end
+
 function uiRange:updateNumeric()
+	self:updateTextSize()
+
 	local distanceString = ''
 
 	if Settings.rangeNumeric and not self.player.isMainPlayer and not self.player.isOutsideZone then
@@ -102,4 +119,4 @@ function uiRange:updateNumeric()
 	self.txtDistance:update(distanceString)
 end
 
-return uiRange
+return uiRange

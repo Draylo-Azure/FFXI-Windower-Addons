@@ -28,7 +28,7 @@
 
 _addon.name = 'XivParty'
 _addon.author = 'Tylas'
-_addon.version = '2.1.0-draylo.9' -- XivParty 2.1.0 by Tylas, with Draylo's changes
+_addon.version = '2.1.0-draylo.10' -- XivParty 2.1.0 by Tylas, with Draylo's changes
 _addon.commands = {'xp', 'xivparty'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
 -- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
@@ -289,6 +289,7 @@ local function showHelp()
 	log('range - display party member distances as icons or numeric values')
 	log('   <near> <far> - shows a marker for each party member closer than the set distances (off or 0 to disable)')
 	log('   num - numeric display mode, disables near/far markers.')
+	log('   size <4-16> - shows the distance numbers at this size (size default = the layout\'s own)')
 	log('customOrder - toggles custom buff order (customize in bufforder.lua)')
 	log('hideSolo - hides the UI while solo')
 	log('hideAlliance - hides alliance party lists')
@@ -667,6 +668,27 @@ windower.register_event('addon command', function(...)
 				Settings.rangeIndicatorFar = 0
 				Settings:save()
 				log('Range numeric display mode enabled.')
+			elseif string.lower(args[2]) == 'size' then
+				local arg = args[3] and string.lower(args[3])
+				local size = tonumber(arg)
+				if arg == 'default' or arg == 'reset' then
+					Settings.rangeTextSize = 0
+					Settings:save()
+					log('Range text size: the layout\'s own.')
+				elseif size and size >= 4 and size <= 16 then
+					Settings.rangeTextSize = size
+					local wasOff = not Settings.rangeNumeric
+					if wasOff then -- a size for the numbers means they're wanted: the same as //xp range num
+						Settings.rangeNumeric = true
+						Settings.rangeIndicator = 0
+						Settings.rangeIndicatorFar = 0
+					end
+					Settings:save()
+					log('Range text size set to ' .. tostring(size) .. '.' .. (wasOff and ' Distance numbers are on now (//xp range off hides them).' or ''))
+				else
+					local now = Settings.rangeTextSize
+					log('Range text size is ' .. (now and now > 0 and tostring(now) or 'the layout\'s own') .. '. Change it: //xp range size <4-16>, or //xp range size default')
+				end
 			else
 				local range1 = getRange(args[2])
 				local range2 = getRange(args[3])

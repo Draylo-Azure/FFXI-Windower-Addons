@@ -149,6 +149,19 @@ function uiText:applyLayout()
     self.wrappedText:visible(self.absoluteVisibility)
 end
 
+-- changes the font size (nil = back to the layout's own)
+function uiText:fontSize(size)
+    if not self.isEnabled then return end
+
+    local p = private[self]
+    if not p.layoutSize then p.layoutSize = p.fontSize end
+    size = size or p.layoutSize
+    if p.fontSize ~= size then
+        p.fontSize = size
+        self:applyLayout()
+    end
+end
+
 function uiText:update(text)
     if not self.isEnabled then return end
     -- the parent calls this on every child each frame, without a text: that isn't a change. (It used to count as one, so every
@@ -204,4 +217,4 @@ function uiText:alpha(a)
     end
 end
 
-return uiText
+return uiText
