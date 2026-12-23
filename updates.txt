@@ -139,6 +139,6 @@
 1.6.0 | First public version: hide players, NPCs, other people's trusts and pets, dead or idle monsters, Geomancer circles and others' effects; //van <name>, //van <t>, //van only for lottery NMs, entrances, focus and peek.
 
 [Anon]
-1.6.11 | The linkshell members list and /search results show shown names too (//anon members all, mine or off). Your own name no longer flickers in the game's party list.
+1.6.11 | The linkshell members list shows shown names too (//anon members all, mine or off); /search results should work the same way but are not tried yet. Your own name no longer flickers in the game's party list.
 1.6.5 | Your game window's title and taskbar show your shown name too. Linkshells get made-up names in your bags, /check and linkshell messages (idea from Lili's WitnessProtection). Fake party names left for members in another zone are put back far more reliably when it is turned off.
 1.6.2 | First public version: other names for everyone on your own screen, in addons, the chat log and over heads, plus a look of any gear. //anon <t> <name> names whoever you target.
