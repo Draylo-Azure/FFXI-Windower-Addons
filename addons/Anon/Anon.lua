@@ -1,6 +1,6 @@
 _addon.name     = 'Anon'
 _addon.author   = 'Draylo'
-_addon.version  = '1.6.14'
+_addon.version  = '1.6.15'
 _addon.commands = {'anon'}
 
 --[[
@@ -9,7 +9,7 @@ _addon.commands = {'anon'}
   Only what's drawn changes; nothing is sent, and the game and the addons keep working with the real names:
     * chat log          - every line is changed as it's printed
     * other addons      - libs/anon_names.lua (loaded by libs/texts.lua and functions.lua) changes names as they're drawn
-    * the game's own    - libs/_AnonNames4.dll keeps the names over heads, in the target bar and in the party list changed;
+    * the game's own    - libs/_AnonNames7.dll keeps the names over heads, in the target bar and in the party list changed;
                           addons that ask the game for a name are still given the real one
     * window title      - libs/_AnonTitle.dll puts the shown name in place of yours in this game window's title and taskbar
     * linkshells        - made-up names ("AzureTigers") in your bags, /check and linkshell messages, the message of the day hidden
@@ -87,7 +87,7 @@ function S.save()
 end
 function S.later() S.due = os.clock() + 1 end
 local TAKEN = {}                                 -- words that mean something in commands: nobody can be called that
-for w in ('on off here all me real random new menu list help check fix clear look game others theme size center sync demo toggle updates members'):gmatch('%a+') do TAKEN[w] = true end
+for w in ('on off here all me real random new menu list help check fix clear look game others theme size center sync demo toggle updates members watch raw invitetest'):gmatch('%a+') do TAKEN[w] = true end
 function S.load()
     st = {}
     local fn = loadfile(DATA .. me .. '.lua')
@@ -210,9 +210,28 @@ function E.unwrite()
         if p then os.remove(p) end
     end
 end
+-- (1.6.15) The real name for an id, as the server or your own characters said it: one id is one character. A name read from
+-- the game's memory with that id but another name (old shown names left in the party list) is not a person of its own.
+function E.real_of(id, n)
+    if not id then return nil end
+    for r, v in pairs(st.ids) do if v == id and r ~= n and (st.mine[r] or st.party[r]) then return r end end
+end
+function E.tidy_ids()                            -- old shown names kept as people before 1.6.15: gone
+    for n, id in pairs(st.ids) do
+        if not st.mine[n] and not st.party[n] and E.real_of(id, n) then st.ids[n] = nil; S.later() end
+    end
+end
+-- (1.6.15) whose chosen name this is: known even when that character isn't on the list now (away, in another zone)
+function E.chosen_of(n)
+    n = titled(n)
+    for r, v in pairs(st.names) do if v == n then return r end end
+end
 function E.learn(n, kind, id)
     if not st or not (st.on or E.standing) or not valid(n) then return end
+    E.given[n] = nil                                                      -- (someone is really called that)
+    if id and id > 0 and id < 0x1000000 and not st.mine[n] and not st.party[n] then n = E.real_of(id, n) or n end
     if names.back[n] and st.names[names.back[n]] == n then return end     -- a name you chose: it's yours, whoever else has it
+    if E.chosen_of(n) and not st.mine[n] and not st.party[n] then return end   -- (also when its owner isn't on the list now)
     if kind == 'n' and st.mine[n] then kind = 'o' end
     if id and id > 0 and id < 0x1000000 then
         E.ids[n] = id
@@ -237,6 +256,8 @@ function E.learn(n, kind, id)
     local mark = E.kind[n] == 'o' and 'o' or is_word(n) and 'w' or 'n'
     if not names.map[n] or names.map[n][2] ~= mark or names.map[n][1] ~= shown then
         if names.map[n] then E.rebuild = true else names.add(n, shown, mark) end
+        E.given[shown] = n
+        if #shown > #n then E.given[shown:sub(1, #n)] = n end
         local line = n .. ' ' .. shown .. ' ' .. mark .. '\n'
         E.lines[#E.lines + 1] = line; E.add[#E.add + 1] = line
         if kind ~= 'n' then E.hurry = true end
@@ -245,6 +266,17 @@ function E.learn(n, kind, id)
     if E.dll then E.dll.set(n, shown, E.kind[n] ~= 'n' and E.ids[n] or 0) end
     W.dirty = true
 end
+-- (1.6.15) A name read from the game's memory, not said by the server. It can be one we gave: an older one, or a chosen one the
+-- game cut to the real name's length ("Pris" for a four-letter name shown as Prishe). That's still them, not a new person who
+-- gets a name of their own. Someone the server says is really called that is learned from its messages as always.
+E.given = {}
+function E.owner_of(n)
+    if E.kind[n] or st.mine[n] or st.party[n] then return n end
+    if names.back[n] then return names.back[n] end
+    for r, v in pairs(st.names) do if v == n or #v > #r and v:sub(1, #r) == n then return r end end
+    return E.given[n] or n
+end
+function E.learn_seen(n, kind, id) if valid(n) then n = E.owner_of(n); local g = E.given[n]; E.learn(n, kind, id); E.given[n] = g end end
 function E.start_list()                          -- from the top: everyone gets their name again
     local old = E.kind
     names.clear()
@@ -267,16 +299,16 @@ function E.around()                              -- your party, and who you're l
     for _, m in pairs(windower.ffxi.get_party() or {}) do
         if type(m) == 'table' and m.name then
             local id = m.mob and m.mob.id
-            if not (m.mob and (m.mob.is_npc or id and id >= 0x1000000)) then E.learn(truth(m.name), 'p', id) end     -- (not trusts)
+            if not (m.mob and (m.mob.is_npc or id and id >= 0x1000000)) then E.learn_seen(m.name, 'p', id) end     -- (not trusts)
         end
     end
     local t = windower.ffxi.get_mob_by_target('t')
-    if t and t.id < 0x1000000 then E.learn(truth(t.name), 'n'); E.hurry = true end
+    if t and t.id < 0x1000000 then E.learn_seen(t.name, 'n'); E.hurry = true end
 end
 function E.everyone()                            -- all players in sight (once, when it's turned on)
     for i = 0x400, 0x6FF do
         local m = windower.ffxi.get_mob_by_index(i)
-        if m and m.name then E.learn(truth(m.name), 'n') end
+        if m and m.name then E.learn_seen(m.name, 'n') end
     end
 end
 
@@ -379,6 +411,7 @@ windower.register_event('incoming chunk', function(id, original, d, injected, bl
         local who, n = u32(original, 5), original:match('^%u%l+', 0x29)
         if n and who > 0 and who < 0x1000000 then
             if st.ids[n] ~= who then st.ids[n] = who; S.later() end
+            for k, v in pairs(st.ids) do if v == who and k ~= n and not st.mine[k] then st.ids[k] = nil; st.party[k] = nil; S.later() end end
             if not st.party[n] then S.later() end
             st.party[n] = (original:gsub('.', function(c) return ('%02X'):format(c:byte()) end))
         end
@@ -509,6 +542,7 @@ function E.held() return E.dll and E.deep and st.game == 'hold' end
 ----------------------------------------------------------------------------- the chat log, and what you type
 windower.register_event('incoming text', function(original, modified, mode, modified_mode, blocked)
     if blocked or not st or not st.on then return end
+    if E.watch and (original:find('[Anon] typed:', 1, true) or original:find('[Anon]   ', 1, true)) then return end     -- (//anon watch shows the real names it sends)
     local s = names.change(modified, true)
     if s ~= modified then return s end
 end)
@@ -518,35 +552,88 @@ end)
 -- else the real one (a word that isn't anyone's name stays as it is).
 function E.as_game(typed)
     local n = titled(typed)
-    local r = names.back[n] or n
+    local r = E.chosen_of(n) or names.back[n] or n
     local m = names.map[r]
     local shown = m and m[1] ~= r and m[2] ~= 'w' and m[1] or nil
-    if not shown or not E.held() then return names.back[n] and r or typed end
+    if not shown or not E.held() then return r ~= n and r or names.back[n] and r or typed end
     local function here(x)
         local mob = windower.ffxi.get_mob_by_name(x)
         if mob and not mob.is_npc then return true end
         for _, p in pairs(windower.ffxi.get_party() or {}) do if type(p) == 'table' and p.name == x then return true end end
     end
-    if here(r) then return r end
-    if here(shown) then return shown end
-    return r
+    -- (1.6.15) the real name, whatever else: it goes back into the game's memory while the game reads this command, everywhere the
+    -- helper holds the shown one (the game also looks people up in tables kept by id, where the shown name is held too)
+    local function real_now()
+        if E.dll and E.dll.release then E.dll.release(r, 0); E.watch_note = ' (real name put back for this command)' end
+        if r:lower() == typed:lower() then return typed end      -- (only the capitals differ: the line goes on as typed)
+        return r
+    end
+    if here(r) then return real_now() end
+    if here(shown) then
+        -- a shown name longer than the real one: the game keeps it cut to the real length where it looks people up, and
+        -- finds them by neither name (tested in game). So the real name goes back into the game's memory just while it reads
+        -- this command, and is hidden again before the next picture is drawn.
+        if #shown > #r and E.dll then
+            E.watch_note = ' (real name put back for this command)'
+            if E.dll.release then E.dll.release(r, 0)  -- (back before the next frame is drawn, by the helper itself)
+            else E.dll.set(r, r, 0); E.unhide = E.unhide or {}; E.unhide[r] = true end
+            return r
+        end
+        return shown
+    end
+    return real_now()
 end
 local SECOND = {tell = true, t = true, invite = true, pcmd = true, partycmd = true, acmd = true, alliancecmd = true, lcmd = true}
 local LASTW = {ma = true, magic = true, ja = true, jobability = true, ws = true, weaponskill = true, ra = true, range = true, shoot = true,
     item = true, pet = true, so = true, song = true, nin = true, ninjutsu = true, ta = true, target = true, targetnpc = true, assist = true, as = true,
     follow = true, check = true, c = true, attack = true, a = true, blockhelp = true, trade = true, bazaar = true}
-windower.register_event('outgoing text', function(original, modified, blocked)
-    if blocked or not st or not st.on or modified:sub(1, 1) ~= '/' then return end
+-- (1.6.15) An invite to someone who isn't near: the game first asks for them by name and compares the answer, and only then
+-- sends the invite, 0.7 to 1 second later (measured with //anon invitetest). While it waits, the name is in its memory, and
+-- hiding it there made it never send. So that one real name is left alone until the invite has gone, 6 seconds at most.
+-- Not over heads or in the members list: those stay changed (tested in game: the invite goes out all the same).
+function E.invite_open(r)
+    if not (E.dll and E.dll.release) then return end
+    if E.opened and E.opened.name ~= r then E.invite_close() end
+    E.dll.release(r, 600)
+    E.opened = {name = r, till = os.clock() + 6}
+end
+function E.invite_close()
+    local o = E.opened
+    E.opened = nil
+    if o and E.dll and E.dll.release then E.dll.release(o.name, 1) end         -- (one frame more, then it's hidden again)
+end
+windower.register_event('outgoing chunk', function(id) if id == 0x06E and E.opened then E.opened.till = 0 end end)
+windower.register_event('prerender', function()
+    local o = E.opened
+    if not o then return end
+    if os.clock() >= o.till then E.invite_close() end
+end)
+function E.out_text(original, modified, blocked)
+    if blocked or not st or modified:sub(1, 1) ~= '/' then return end
     local cmd = (modified:match('^/(%a+)') or ''):lower()
-    local function real(n) return names.back[titled(n)] end
+    if not st.on then
+        -- (1.6.15) off: the game has the real names again, but a name you chose still works in /tell, /invite, /pcmd...
+        if not SECOND[cmd] then return end
+        local chosen = E.chosen_of
+        local s = modified:gsub('^(/%a+%s+)(%a+)', function(a, n) local r = chosen(n); if r then return a .. r end end)
+        if cmd ~= 't' and cmd ~= 'tell' then s = s:gsub('^(/%a+%s+%a+%s+)(%a+)%s*$', function(a, n) local r = chosen(n); if r then return a .. r end end) end
+        if s ~= modified then return s end
+        return
+    end
+    local function real(n) return E.chosen_of(n) or names.back[titled(n)] end
     local s = modified
     if SECOND[cmd] then
         if cmd == 't' or cmd == 'tell' or cmd == 'lcmd' then   -- (the server finds the person: the real name)
             s = s:gsub('^(/%a+%s+)(%a+)', function(a, n) if real(n) then return a .. real(n) end end)
         else
-            -- (1.6.12, back in 1.6.14) /invite and /pcmd add, kick, leader...: the game looks for the person near you and in your
+            -- /pcmd kick, leader...: the game looks for the person near you and in your
             -- party itself, and while names are held it only knows the shown one there. So: the name the game has now.
-            -- (Tested in game: an alias typing the real names didn't invite nearby characters until this.)
+            local n = cmd == 'invite' and modified:match('^/%a+%s+(%a+)%s*$') or modified:match('^/%a+%s+[Aa][Dd][Dd]%s+(%a+)%s*$')
+            if n then                                -- an invite: always the real name, near or away (see invite_open)
+                local r = real(n) or titled(n)
+                E.invite_open(r)
+                return r:lower() ~= n:lower() and (modified:gsub('%a+%s*$', r)) or nil
+            end
             local function ask(n) local w = E.as_game(n); return w ~= n and w or nil end
             s = s:gsub('^(/%a+%s+)(%a+)', function(a, n) local w = ask(n); if w then return a .. w end end)
             s = s:gsub('^(/%a+%s+%a+%s+)(%a+)%s*$', function(a, n) local w = ask(n); if w then return a .. w end end)
@@ -554,11 +641,55 @@ windower.register_event('outgoing text', function(original, modified, blocked)
     elseif LASTW[cmd] then
         s = s:gsub('(%s)(%a+)(%s*)$', function(a, n, z)
             -- (held: the game itself only knows the other name)
-            if E.held() then local m = names.map[titled(n)]; return m and m[2] ~= 'w' and a .. m[1] .. z or nil end
+            if E.held() then local w = E.as_game(n); return w ~= n and a .. w .. z or nil end
             if real(n) then return a .. real(n) .. z end
         end)
     end
     if s ~= modified then return s end
+end
+-- //anon watch: what becomes of an invite, on both sides, also while Anon is off. It only looks, and changes nothing.
+function E.trace_say(t) local x = E.traced; if E.test then E.test_log(t) elseif x and x.to == me then msg(t) elseif x then windower.send_ipc_message('anon|trace|' .. x.to .. '|' .. t) end end
+function E.trace_state()
+    local n, pool = 0, 0
+    local p, i = windower.ffxi.get_party() or {}, windower.ffxi.get_items() or {}
+    for k = 0, 5 do if p['p' .. k] then n = n + 1 end end
+    for _ in pairs(i.treasure or {}) do pool = pool + 1 end
+    return ('  %s: Anon %s, zone %s, party of %d%s, %d in the treasure pool'):format(me, st.on and 'on' or 'off', tostring((windower.ffxi.get_info() or {}).zone), n,
+        p.party1_leader and (p.party1_leader == (windower.ffxi.get_player() or {}).id and ' (leader)' or ' (not the leader)') or '', pool)
+end
+function E.trace_start(line)
+    local c, w = line:match('^/(%a+)'), line:match('(%a+)%s*$')
+    if not (E.watch and st and c and w) then return end
+    c = c:lower()
+    if not (c == 'invite' or (c == 'pcmd' or c == 'partycmd' or c == 'acmd') and line:lower():find('^/%a+%s+add%s')) then return end
+    if E.traced and E.traced.at and os.clock() - E.traced.at < 1 then return end      -- (the same line, sent again)
+    w = E.chosen_of(w) or names.back[titled(w)] or titled(w)
+    E.traced = {to = me, at = os.clock(), till = os.clock() + 8}
+    msg(E.trace_state()); windower.send_ipc_message('anon|trace?|' .. me .. '|' .. w)
+end
+windower.register_event('outgoing chunk', function(id, d)
+    local x = E.traced
+    if not x or not st or os.clock() > x.till or id == 0x015 then return end
+    if id == 0x06E and #d >= 12 then
+        E.trace_say(('  %s: INVITE SENT to id %d (index %d)'):format(me, d:byte(5) + d:byte(6) * 256 + d:byte(7) * 65536 + d:byte(8) * 16777216, d:byte(9) + d:byte(10) * 256))
+    elseif id == 0x074 then E.trace_say('  ' .. me .. ': answered the invite')
+    elseif x.at then E.trace_say(('  %s: sent message 0x%03X'):format(me, id)) end
+end)
+windower.register_event('incoming chunk', function(id, d)
+    local x = E.traced
+    if not x or not st or os.clock() > x.till then return end
+    if id == 0x0DC then E.trace_say('  ' .. me .. ': INVITE ARRIVED')
+    elseif x.at and (id == 0x009 or id == 0x053) then
+        E.trace_say(('  %s: the server answered 0x%03X %s'):format(me, id, (d:sub(5, 20):gsub('.', function(ch) return ('%02X '):format(ch:byte()) end))))
+    end
+end)
+windower.register_event('outgoing text', function(original, modified, blocked)
+    if E.watch and not blocked then E.trace_start(modified) end
+    if E.resend and modified == E.resend then E.resend = nil; return end      -- (//anon raw: exactly as written)
+    local r = E.out_text(original, modified, blocked)
+    if E.watch then msg('typed: ' .. tostring(modified) .. (blocked and ' (blocked by another addon)' or '') .. ' -> ' .. tostring(r or 'unchanged') .. (E.watch_note or '')) end
+    E.watch_note = nil
+    return r
 end)
 
 ----------------------------------------------------------------------------- the linkshell members list
@@ -594,7 +725,7 @@ function E.members(now)
     for n in found:gmatch('[^\n]+') do
         if valid(n) then
             local wanted = st.members == 'all' or n == me or st.mine[n] or st.names[n]
-            if wanted and not names.map[n] then E.learn(n, 'n') end
+            if wanted and not names.map[n] then E.learn_seen(n, 'n') end
             local q = wanted and names.map[n]
             local shown = q and q[1] ~= n and q[1] or nil
             if E.list_sent[n] ~= shown then
@@ -633,12 +764,14 @@ function E.load_dll()
     E.tried = true
     local ok, m = pcall(function()
         package.cpath = package.cpath .. ';' .. windower.addon_path .. 'libs/?.dll'
-        local ok4, m4 = pcall(require, '_AnonNames4')
-        if ok4 and type(m4) == 'table' then return m4 end
+        for _, v in ipairs({'_AnonNames7', '_AnonNames6', '_AnonNames5', '_AnonNames4'}) do
+            local okv, mv = pcall(require, v)
+            if okv and type(mv) == 'table' then return mv end
+        end
         return require('_AnonNames3')
     end)
     if not ok or type(m) ~= 'table' then
-        E.why = 'libs/_AnonNames4.dll could not be loaded'
+        E.why = 'libs/_AnonNames7.dll could not be loaded'
         return nil
     end
     E.helper = m
@@ -693,16 +826,21 @@ end
 -- nothing in it says whose it is. The server's own last message about them (kept as it came, real name and all) is given
 -- to the game again, so it writes the real name back. Only to this game: nothing is sent to the server.
 function E.party_names()
+    local byid = {}
+    for r, id in pairs(st.ids) do if type(id) == 'number' and (st.mine[r] or st.party[r] or not byid[id]) then byid[id] = r end end
     for _, q in pairs(windower.ffxi.get_party() or {}) do
         local n = type(q) == 'table' and q.name
         if n and valid(n) and n ~= me and not st.ids[n] and not st.mine[n] and not (q.mob and q.mob.is_npc) then
-            local whose
-            for real, m in pairs(names.map) do
+            -- (1.6.15) first by the id the game keeps beside the name: that also finds old shown names (from another set of
+            -- names, as after a crash), which no shown name of now matches
+            local id = tonumber(q.id) or q.mob and q.mob.id
+            local whose = id and byid[id] ~= n and st.party[byid[id] or ''] and byid[id] or nil
+            if not whose then for real, m in pairs(names.map) do
                 if real ~= n and st.party[real] and (m[1] == n or #n >= 3 and m[1]:sub(1, #n) == n) then
                     if whose and whose ~= real then whose = false; break end         -- (could be either: leave it)
                     whose = real
                 end
-            end
+            end end
             local hex = whose and st.party[whose]
             if hex and #hex % 2 == 0 and #hex >= 0x50 and hex:find('^%x+$') then
                 local d = hex:gsub('%x%x', function(h) return string.char(tonumber(h, 16)) end)
@@ -782,6 +920,7 @@ local function turn(on, quiet)
         E.write(true); E.whole = nil
         if next(st.looks) then E.redress(true) end
         E.ls_again()
+        E.party_names()                          -- (1.6.15) old names left in the party list: the server's own message again
         if not patched() then msg('Other addons still show real names: a Windower update replaced files in addons/libs. //anon fix puts it right.') end
     else
         E.game_names(); E.mend(); E.ls_again()
@@ -854,6 +993,10 @@ windower.register_event('ipc message', function(m)
         if f[3] == me then local w = wearing(); if w then say('worn', me, (w:gsub('.', function(x) return ('%02x'):format(x:byte()) end))) end end
     elseif f[2] == 'worn' then
         if st.mine[f[3]] and #(f[4] or '') == 36 and f[4]:find('^%x+$') then E.worn[f[3]] = f[4]:gsub('%x%x', function(x) return string.char(tonumber(x, 16)) end) end
+    elseif f[2] == 'trace?' then                 -- (//anon watch in another window is inviting: only the invited one answers)
+        if f[4] == me then E.traced = {to = f[3], till = os.clock() + 8}; E.trace_say(E.trace_state()) end
+    elseif f[2] == 'trace' then if f[3] == me then if E.test then E.test_log(f[4] or '') elseif E.watch then msg(f[4] or '') end end
+    elseif f[2] == 'test' then if f[3] == me and (f[4] == '1') ~= st.on then turn(f[4] == '1', true) end      -- (//anon invitetest: only on or off)
     elseif f[2] == 'wipe' then E.wipe = {}
     elseif f[2] == 'look' then
         st.x, st.y, st.scale = tonumber(f[3]) or st.x, tonumber(f[4]) or st.y, tonumber(f[5]) or st.scale
@@ -1084,6 +1227,13 @@ end, {
 local last = {around = 0, try = 0}
 windower.register_event('prerender', function()
     if E.dll then E.dll.out() end                -- first: the game has drawn, the real names go back
+    if E.unhide then                             -- (a long name shown for a command: hidden again)
+        for r in pairs(E.unhide) do
+            local m = names.map[r]
+            if E.dll and m and st and st.on then E.dll.set(r, m[1], E.kind[r] and E.kind[r] ~= 'n' and E.ids[r] or 0) end
+        end
+        E.unhide = nil
+    end
     if not st then return end
     local now = os.clock()
     if S.due and now >= S.due then S.save() end
@@ -1096,7 +1246,7 @@ windower.register_event('prerender', function()
         if E.deep_at and now >= E.deep_at and E.dll then E.deep, E.deep_at = true, nil; E.game_names() end
         if E.dll then
             local l = E.dll.unknown()
-            if l ~= '' then for n in l:gmatch('%a+') do E.learn(truth(n), 'n') end end
+            if l ~= '' then for n in l:gmatch('%a+') do E.learn_seen(n, 'n') end end
             if not st.others and l ~= '' then for n in l:gmatch('%a+') do if not E.kind[n] then E.dll.set(n, n, 0) end end end
         elseif E.helper ~= nil and st.game ~= 'off' and not E.checked and now - last.try > 1 then last.try = now; E.game_names() end
         if now - last.around > 0.5 then last.around = now; E.around() end
@@ -1139,15 +1289,12 @@ local function start(name)
     if not windower.dir_exists(DATA) then windower.create_dir(DATA) end
     E.kind, E.seen, E.mates, E.sent, E.lines, E.add, E.count, E.wrote = {}, {}, {}, {}, {}, {}, 0, 0
     E.ids, E.checked, E.worn, E.deep, E.deep_at, E.was_dressed = {}, nil, {}, nil, nil, nil
-    S.load(); S.save()
+    S.load(); E.tidy_ids(); S.save()
     for n, id in pairs(st.ids) do if type(id) == 'number' then E.ids[n] = id end end
     if not patched() then msg('Once, to change names in your other addons too: //anon fix, then restart your game windows.') end
     say('hello', me, E.my_id())
     E.up, E.live = nil, nil
     if st.on then turn(true, true); msg('On, as you left it. //anon turns it off.') else E.stand_by(); E.mends = 0; E.mend() end
-    for real, new in pairs(st.names) do      -- (chosen before 1.6.14)
-        if #new > #real and (real == me or not st.mine[real]) then msg((real == me and 'Your name' or hidden(real) .. '\'s name') .. ' ' .. new .. ' is longer than the real one, so it can\'t be invited to a party. //anon ' .. (real == me and 'me' or new:lower()) .. ' random, or a name of up to ' .. #real .. ' letters.') end
-    end
     if st.open then W.open_up() end
 end
 local function stop(gone)
@@ -1167,6 +1314,77 @@ end
 windower.register_event('load', function() if windower.ffxi.get_info().logged_in then start() end end)
 windower.register_event('login', function(name) coroutine.schedule(function() if not st then start(name) end end, 2) end)
 windower.register_event('logout', function() stop(true) end)
+-- //anon invitetest <name>: invites one of your characters with each part of Anon on or off in turn, and writes what happened
+-- to data/invitetest.txt. Everything is put back as it was afterwards.
+E.TESTS = {                                      -- here, the invited one, names in the game's memory, members list, typed with the shown name
+    {'off everywhere', false, false, 'hold', 'all'}, {'on, real name typed', true, true, 'hold', 'all'},
+    {'on, shown name typed', true, true, 'hold', 'all', true}, {'on, light, shown name typed', true, true, 'frame', 'all', true},
+}
+function E.test_log(t) local x = E.test; x.out[#x.out + 1] = ('%6.1f %s'):format(os.clock() - x.t0, t) end
+function E.test_set(here, there, game, members)
+    local x = E.test
+    if st.on then turn(false, true) end
+    st.game, st.members = game, members
+    E.tried, E.look, E.why = E.helper ~= nil, 0, nil
+    if E.list_on then E.list_off() end
+    if here then turn(true, true) end
+    say('test', x.who, there and '1' or '0')
+end
+function E.test_party()                          -- how many, and is the invited one there (asked while it's off: real names)
+    local n, there = 0, false
+    for _, m in pairs(windower.ffxi.get_party() or {}) do if type(m) == 'table' and m.name then n = n + 1; there = there or m.name == E.test.who end end
+    return n, there
+end
+function E.test_send(line) E.resend = line; windower.send_command('@input ' .. line) end
+function E.test_end(why)
+    local x = E.test
+    E.test_set(x.was[1], x.was[1], x.was[2], x.was[3])
+    E.test_log(why)
+    local f = io.open(DATA .. 'invitetest.txt', 'w')
+    if f then f:write('Anon ', _addon.version, ' invite test\n', table.concat(x.sum, '\n'), '\n\n', table.concat(x.out, '\n'), '\n'); f:close() end
+    E.test, E.traced = nil, nil; S.later()
+    msg('Invite test: ' .. why); for _, l in ipairs(x.sum) do msg(l) end
+end
+function E.test_run(now)
+    local x = E.test
+    if not x or now < x.at then return end
+    if x.step == 'clean' then                    -- off, and the invited one out of the party
+        E.traced = nil; E.test_set(false, false, 'hold', 'all'); x.step, x.at = 'kick', now + 2
+    elseif x.step == 'kick' then
+        local _, there = E.test_party()
+        if not there then x.n = x.n + 1; x.step, x.tries = 'set', 0; return end
+        if x.tries >= 3 then return E.test_end('stopped, that character could not be taken out of the party (are you the leader?).') end
+        x.tries = x.tries + 1; E.test_send('/pcmd kick ' .. x.who); x.at = now + 3
+    elseif x.step == 'set' then
+        local c = E.TESTS[x.n]
+        if not c then return E.test_end('done.') end
+        E.test_log('== ' .. x.n .. '. ' .. c[1]); msg('Invite test ' .. x.n .. ' of ' .. #E.TESTS .. ': ' .. c[1])
+        E.test_set(c[2], c[3], c[4], c[5]); x.step, x.at = 'invite', now + 4
+    elseif x.step == 'invite' then
+        x.count, x.from, x.till = E.test_party(), #x.out + 1, now + 9
+        E.traced = {to = me, at = now, till = now + 9}
+        E.test_log(E.trace_state()); say('trace?', me, x.who); x.step = 'look'
+        local c = E.TESTS[x.n]
+        windower.send_command('@input /pcmd add ' .. (c[6] and names.map[x.who] and names.map[x.who][1] or x.who))     -- (as typed: Anon changes it)
+    elseif x.step == 'look' then
+        local joined = E.test_party() > x.count
+        if not joined and now < x.till then return end
+        local all = table.concat(x.out, '\n', x.from)
+        local function yes(t) return all:find(t, 1, true) and 'yes' or 'NO' end
+        x.sum[#x.sum + 1] = ('%d. %s: sent %s, arrived %s, answered %s, joined %s'):format(x.n, E.TESTS[x.n][1], yes('INVITE SENT'), yes('INVITE ARRIVED'), yes('answered the invite'), joined and 'yes' or 'NO')
+        E.test_log(x.sum[#x.sum]); x.step, x.at = 'clean', now + (joined and 2 or 0)
+    end
+end
+function E.test_start(w)
+    if E.test then return E.test_end('stopped.') end
+    w = w and (E.chosen_of(w) or names.back[titled(w)] or titled(w))
+    if not w or w == me or not st.mine[w] then return msg('//anon invitetest <one of your characters>, from the party leader. It takes about a minute.') end
+    E.watch = nil
+    E.test = {who = w, t0 = os.clock(), at = 0, step = 'clean', n = 0, tries = 0, out = {}, sum = {}, was = {st.on, st.game, st.members}}
+    msg('Invite test: about a minute. Names go on and off by themselves; don\'t type anything until it says done.')
+end
+windower.register_event('prerender', function() if E.test and st then E.test_run(os.clock()) end end)
+windower.register_event('unload', function() if E.test then E.test_end('stopped, Anon was unloaded.') end end)
 windower.register_event('unload', function() stop(); W.destroy(); E.win.destroy() end)
 
 ----------------------------------------------------------------------------- commands
@@ -1200,13 +1418,11 @@ local function choose(real, new)
     if TAKEN[new:lower()] or TAKEN[real:lower()] then return msg('I don\'t know that command. //anon help lists them.') end
     if new == real then return msg('That is the real name.') end
     if st.mine[new] or E.kind[new] then return msg('Someone really has that name. Choose another.') end
-    -- (1.6.14) the game keeps copies of names cut to the real name's length, and finds people for /invite and /pcmd there:
-    -- a longer name can't be invited (tested in game: neither the real, the shown nor the cut name worked)
-    if #new > #real then return msg('Up to ' .. #real .. ' letters, as long as the real name: a longer one can\'t be invited to a party.') end
     for k, v in pairs(st.names) do if v == new and k ~= real then return msg(hidden(k) .. ' is called that already.') end end
     st.names[real] = new
     if st.on then again(); S.share() else turn(true, true); S.share(true) end
     msg((real == me and 'You show' or hidden(real) .. ' shows') .. ' as ' .. new .. ' now.')
+    if #new > #real then msg('(It\'s longer than the real name: in a few places, like the party list of someone in another zone, the game may only show its first ' .. #real .. ' letters.)') end
 end
 local function known(w)                          -- a real name, or 'me'
     if w:lower() == 'me' then return me end
@@ -1366,6 +1582,14 @@ function run(line)
         if cmd == 'on' then on = true elseif cmd == 'off' then on = false end
         if on ~= st.on then turn(on) else msg(on and 'It\'s on already.' or 'It\'s off already.') end
         if a1 ~= 'here' then S.share(on, true) end
+    elseif cmd == 'raw' then                     -- (a command sent exactly as written, Anon changes nothing in it: for finding out what the game takes)
+        local line = table.concat(a, ' ', 2)
+        if line:sub(1, 1) ~= '/' or line:find('[;\n\r]') then return msg('//anon raw /command ... sends a game command exactly as written, e.g. //anon raw /pcmd add Name') end
+        E.resend = line
+        windower.send_command('@input ' .. line)
+    elseif cmd == 'invitetest' then E.test_start(a[2])
+    elseif cmd == 'watch' then                   -- (what Anon does with each command you type, to find out why one didn't work)
+        E.watch = not E.watch; msg(E.watch and 'Showing what Anon does with each command you type. //anon watch again to stop.' or 'Stopped showing typed commands.')
     elseif cmd == 'menu' or cmd == 'window' then
         if W.open then W.shut() else W.open_up() end
     elseif cmd == 'list' then

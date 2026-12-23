@@ -62,6 +62,7 @@ std::unordered_map<std::string, Owner> g_back;               // a shown name, or
 bool g_back_old = true;
 std::vector<Put> g_put;
 std::string g_self;                                          // your own real name (from Anon)
+std::unordered_map<std::string, int> g_pause;               // (7) real names left in the game's own tables for a few frames
 std::vector<std::uintptr_t> g_places;                        // where party names were found in the game's own memory
 std::size_t g_sweep_at = 0;
 volatile LONG g_mode = Off;
@@ -155,6 +156,25 @@ Owner const* owner(std::string const& name, DWORD id) {
     if (o.cut && (!o.id || !id)) return nullptr;             // (cut: only if it's certain)
     return &o;
 }
+// (6) The real name for the id beside a name in the party list, whatever name is there now: also old shown names, from
+// another set of names (after a crash, or "new"), that no shown name of now matches.
+bool by_id(DWORD id, std::string const& here, Owner& o) {
+    if (!id || id >= 0x1000000) return false;
+    for (auto const& kv : g_names) if (kv.second.id == id) {
+        if (kv.first == here) return false;
+        o = Owner {kv.first, id, false};
+        return true;
+    }
+    return false;
+}
+bool name_like(std::uintptr_t at) {                          // 3 to 15 letters, capital first, then the end
+    if (!can_read(at, kName)) return false;
+    auto const* b = reinterpret_cast<unsigned char const*>(at);
+    if (b[0] < 'A' || b[0] > 'Z') return false;
+    int i = 1;
+    while (i < kName && b[i] >= 'a' && b[i] <= 'z') ++i;
+    return i >= 3 && i < kName && b[i] == 0;
+}
 void put_known(std::uintptr_t at, DWORD index, int now, Owner const& o, std::string const& shown) {      // what goes back later is the real name
     Put p {};
     p.at = at; p.index = index;
@@ -198,6 +218,8 @@ void sweep() {
     owner("", 0);
     for (auto const& kv : g_back) if (kv.second.id) by_letter[kv.first[0] - 'A'].push_back({kv.first.c_str(), kv.first.size() + 1});
     if (!any) return;
+    std::vector<DWORD> ids;                                  // (6) and by the id beside the name, whatever the name is now
+    for (auto const& kv : g_names) if (kv.second.id && kv.second.id < 0x1000000) ids.push_back(kv.second.id);
     auto const* nt = reinterpret_cast<IMAGE_NT_HEADERS32 const*>(base + reinterpret_cast<IMAGE_DOS_HEADER const*>(base)->e_lfanew);
     auto const* s = IMAGE_FIRST_SECTION(nt);
     std::size_t skip = g_sweep_at;
@@ -223,6 +245,17 @@ void sweep() {
                 if (!have && g_places.size() < 400) g_places.push_back(start + o);
             }
         }
+        for (std::size_t o = kPartyId; o + 4 <= all; ++o) {
+            DWORD v; std::memcpy(&v, b + o, 4);
+            bool hit = false;
+            for (DWORD const id : ids) if (v == id) { hit = true; break; }
+            if (!hit) continue;
+            std::uintptr_t const at = start + o - kPartyId;
+            if (!name_like(at)) continue;
+            bool have = false;
+            for (std::uintptr_t const p : g_places) if (p == at) have = true;
+            if (!have && g_places.size() < 400) g_places.push_back(at);
+        }
         return;
     }
     g_sweep_at = 0;                                          // all of it done: from the top
@@ -236,9 +269,11 @@ void change_fixed() {
         std::string const here(reinterpret_cast<char const*>(name), static_cast<std::size_t>(n));
         auto const it = g_names.find(here);
         if (it == g_names.end()) {                           // (a copy of a shown name: only where the id beside it says whose it is)
-            if (Owner const* const o = owner(here, word(at + kPartyId))) if (word(at + kPartyId) == o->id && o->id) put_known(at, 0, n, *o, g_names[o->real].shown);
+            if (Owner const* const o = owner(here, word(at + kPartyId))) { if (word(at + kPartyId) == o->id && o->id && !g_pause.count(o->real)) put_known(at, 0, n, *o, g_names[o->real].shown); }
+            else { Owner o2; if (by_id(word(at + kPartyId), here, o2) && !g_pause.count(o2.real)) put_known(at, 0, n, o2, g_names[o2.real].shown); }
             continue;
         }
+        if (g_pause.count(here)) continue;                   // (7) left real for a moment: the game is reading a command with it
         bool const party = it->second.id && word(at + kPartyId) == it->second.id;
         // (4) your own name is yours wherever it is: held there too, not only while drawing (the party list read your own
         // name from such a place, in between, and it flickered), but still never past the end of the real name
@@ -275,7 +310,8 @@ int mend() {
         int const n = name_length(name);
         std::string const here(reinterpret_cast<char const*>(name), static_cast<std::size_t>(n));
         if (!n || g_names.count(here)) continue;
-        if (Owner const* const o = owner(here, word(at + kPartyId))) if (o->id && word(at + kPartyId) == o->id) fix(at, n, *o);
+        if (Owner const* const o = owner(here, word(at + kPartyId))) { if (o->id && word(at + kPartyId) == o->id) fix(at, n, *o); }
+        else { Owner o2; if (by_id(word(at + kPartyId), here, o2)) fix(at, n, o2); }
     }
     return count;
 }
@@ -297,6 +333,7 @@ void before_frame() {
             sweep();
             change_players();
             change_fixed();
+            for (auto i = g_pause.begin(); i != g_pause.end();) { if (--i->second <= 0) i = g_pause.erase(i); else ++i; }
             g_changed = static_cast<unsigned long>(g_put.size());
         }
     }
@@ -388,6 +425,24 @@ int SCENEHOOK_ALIGN_STACK __cdecl lua_set(lua_State* L) {
 }
 // self(name): your own real name
 int SCENEHOOK_ALIGN_STACK __cdecl lua_self(lua_State* L) { std::string const n = text_arg(L, 1); Lock lock; if (good(n)) { put_back_brief(); g_self = n; } return 0; }
+// (5) The real name back in the game's memory until the next frame is drawn, the way it is now: before that frame the names
+// are changed again as always. For a command the game reads right now (an invite to someone whose shown name is longer).
+// (7) frames: and left real in the game's own tables (not over heads) for that many frames more: the game reads some commands
+// a little later (an invite read nothing while the name was only back until the next frame)
+int SCENEHOOK_ALIGN_STACK __cdecl lua_release(lua_State* L) {
+    std::string const real = text_arg(L, 1);
+    int const frames = static_cast<int>(L_.tonumber(L, 2));
+    if (!good(real)) return 0;
+    Lock lock;
+    if (frames > 0) g_pause[real] = frames > 600 ? 600 : frames;
+    std::size_t k = 0;
+    for (std::size_t i = 0; i < g_put.size(); ++i) {
+        Put const& p = g_put[i];
+        if (real == reinterpret_cast<char const*>(p.real)) restore(p); else g_put[k++] = p;
+    }
+    g_put.resize(k);
+    return 0;
+}
 int SCENEHOOK_ALIGN_STACK __cdecl lua_clear(lua_State*) {
     Lock lock;
     put_back();
@@ -454,13 +509,13 @@ static int open_names(lua_State* L) {
     { Lock lock; put_back(); g_mode = Off; g_names.clear(); g_fakes.clear(); g_unknown.clear(); g_places.clear(); g_sweep_at = 0; g_back_old = true; }
     L_.createtable(L, 0, 11);
     struct { char const* name; lua_CFunction f; } const all[] = {{"mode", lua_mode}, {"out", lua_out}, {"set", lua_set},
-        {"clear", lua_clear}, {"apply", lua_apply}, {"mend", lua_mend}, {"unknown", lua_unknown}, {"peek", lua_peek}, {"status", lua_status}, {"self", lua_self}};
+        {"clear", lua_clear}, {"apply", lua_apply}, {"mend", lua_mend}, {"unknown", lua_unknown}, {"peek", lua_peek}, {"status", lua_status}, {"self", lua_self}, {"release", lua_release}};
     for (auto const& q : all) { L_.pushcclosure(L, q.f, 0); L_.setfield(L, -2, q.name); }
     return 1;
 }
 
 // (a helper stays loaded until the game closes, so each new one needs a name of its own)
-extern "C" __declspec(dllexport) int SCENEHOOK_ALIGN_STACK __cdecl luaopen__AnonNames4(lua_State* L) { return open_names(L); }
+extern "C" __declspec(dllexport) int SCENEHOOK_ALIGN_STACK __cdecl luaopen__AnonNames7(lua_State* L) { return open_names(L); }
 
 BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) InitializeCriticalSection(&g_lock);
