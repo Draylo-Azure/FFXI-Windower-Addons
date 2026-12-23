@@ -29,7 +29,7 @@ After a Windower update puts those two files back, `//anon fix` again. To undo i
 | `//anon clear` | wipe both chat logs (`clear all`: in all your game windows) |
 | `//anon check` | what works right now |
 | `//anon fix` | after a Windower update replaced files in `addons/libs` |
-| `//anon members all \| mine \| off` | names in the linkshell members list and /search results: everyone, only your characters, or real |
+| `//anon members all \| mine \| off` | names in the linkshell members list: everyone, only your characters, or real |
 | `//anon updates` | look for a newer version now (`updates off` / `on`: whether it tells you when you log in) |
 | `//anon theme, size, center, sync, demo, help` | |
 
@@ -47,12 +47,12 @@ Only what is drawn changes. Nothing is sent to the server, and the game, `//send
 - **The picture in the look window:** `libs/_AnonLook3.dll` draws your race, face and gear from the game's own model files. It only reads those files, never the running game. Without the DLL the rest of the window still works. Item pictures are made from the game's files too, and kept in `icons/`.
 - **The game window's title and taskbar name:** `libs/_AnonTitle.dll` puts the shown name in place of yours, only in this game's own windows, and puts the old title back when Anon is turned off or unloaded.
 - **Linkshells:** while it's on, each linkshell gets a made-up name ("AzureTigers") in your bags, in /check and in linkshell messages, and its message of the day is hidden. The same linkshell always gets the same name. The idea and the colour and animal words are from Lili's WitnessProtection.
-- **The linkshell members list and /search results:** these come from the game's search server, which addons never see, so `libs/_AnonList5.dll` finds the open list in the game's memory and writes the shown names over the real ones (real ones back when Anon is off). `//anon members all | mine | off`: everyone, only you and your own characters, or real names. It looks for a list just before each frame is drawn, where lists turned up before, so once it has seen the list it changes the names before they're drawn. The very first time you open one after loading, it can take a few seconds: before streaming, open the members list once.
+- **The linkshell members list:** it comes from the game's search server, which addons never see, so `libs/_AnonList5.dll` finds the open list in the game's memory and writes the shown names over the real ones (real ones back when Anon is off). `//anon members all | mine | off`: everyone, only you and your own characters, or real names. It looks for a list just before each frame is drawn, where lists turned up before, so once it has seen the list it changes the names before they're drawn. The very first time you open one after loading, it can take a few seconds: before streaming, open the members list once.
 - **Programs outside Windower** that read the game's memory themselves (Tako, EasyFarm, Scripted...) see the shown names, and can take you for a different character. Close them while Anon is on, or use `//anon game light` (names can flash) or `off`.
 
 ## What it doesn't change
 
-Lines already in the chat log (`//anon clear`), pictures, Windower plugins and linkshell colours. Someone whose name is also a game word (Haste, Light) is only changed at the start of a chat line, in brackets, or standing alone.
+Lines already in the chat log (`//anon clear`), pictures, Windower plugins, linkshell colours and /search results (the game doesn't keep those names as text). Someone whose name is also a game word (Haste, Light) is only changed at the start of a chat line, in brackets, or standing alone.
 
 ## Credits
 

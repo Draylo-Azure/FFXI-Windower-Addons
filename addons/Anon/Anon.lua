@@ -14,7 +14,7 @@ _addon.commands = {'anon'}
     * window title      - libs/_AnonTitle.dll puts the shown name in place of yours in this game window's title and taskbar
     * linkshells        - made-up names ("AzureTigers") in your bags, /check and linkshell messages, the message of the day hidden
                           (idea and words from Lili's WitnessProtection)
-    * members list      - libs/_AnonList5.dll: the linkshell members list and /search results, while they're open
+    * members list      - libs/_AnonList5.dll: the linkshell members list, while it's open
     * your gear         - //anon look: what the server says you're wearing is changed on the way in, as DressUp does
   //anon help lists the commands. Settings: data/<character>.lua, one file each.
   The idea of renaming everyone, and which messages carry names, come from Lili's WitnessProtection.
@@ -62,7 +62,7 @@ local defaults = {x = 300, y = 200, scale = 1, theme = 'vanadiel', open = false,
     ids = {},                                    -- your party and characters: their ids, so the party list gets real names back even after a reload
     party = {},                                  -- the server's last party message about each of them (hex), to put a real name back with
     lsitems = {},                                -- your linkshells and pearls in your bags: the server's message about each (hex)
-    members = 'all'}                             -- the linkshell members list and /search results: 'all' | 'mine' (you and your characters) | 'off'
+    members = 'all'}                             -- the linkshell members list: 'all' | 'mine' (you and your characters) | 'off'
 local st, me = nil, nil
 local S, E, W = {}, {}, require('gui')           -- settings, names, window
 local U = W.U
@@ -535,7 +535,7 @@ windower.register_event('outgoing text', function(original, modified, blocked)
     if s ~= modified then return s end
 end)
 
------------------------------------------------------------------------------ the linkshell members list and /search results
+----------------------------------------------------------------------------- the linkshell members list
 -- (1.6.6) They come from the game's search server, which addons never see, so libs/_AnonList5.dll finds the open list in the
 -- game's memory and writes the shown names over the real ones (and puts the real ones back when it's turned off). Anon tells it
 -- which: everyone ('all'), or only you, your characters and the names you chose ('mine').
@@ -1137,7 +1137,7 @@ local HELP = {
     '//anon new [real name]         other random names, for everyone or for one',
     '//anon menu                    the window     //anon list   who is called what',
     '//anon others on | off         people outside your party too, or only your party',
-    '//anon members all|mine|off    the linkshell members list and /search results: everyone, only your characters, or real',
+    '//anon members all|mine|off    the linkshell members list: everyone, only your characters, or real',
     '//anon game normal|light|off   the names the game draws itself (over heads, target bar, party list)',
     '//anon look                    the look window: choose every piece from a list',
     '//anon look random | real      gear you seem to wear: a random matching set, or what you really wear',
@@ -1353,10 +1353,10 @@ function run(line)
         msg('Names the game draws: ' .. ({hold = 'normal', frame = 'light (real ones can flash for a moment)', off = 'real'})[to] .. '.')
     elseif cmd == 'members' then
         if a1 ~= 'all' and a1 ~= 'mine' and a1 ~= 'off' then
-            return msg('//anon members all | mine | off: the linkshell members list and /search results (now: ' .. st.members .. ')')
+            return msg('//anon members all | mine | off: the linkshell members list (now: ' .. st.members .. ')')
         end
         st.members = a1; S.later(); E.list_off()
-        msg(({all = 'Members lists and searches: everyone gets their shown name.', mine = 'Members lists and searches: only you and your characters.', off = 'Members lists and searches: real names.'})[a1])
+        msg(({all = 'Linkshell members list: everyone gets their shown name.', mine = 'Linkshell members list: only you and your characters.', off = 'Linkshell members list: real names.'})[a1])
     elseif cmd == 'look' or cmd == 'looks' or cmd == 'gear' then E.look_cmd(a)
     elseif cmd == 'clear' or cmd == 'wipe' or cmd == 'scramble' then
         E.wipe = {}
