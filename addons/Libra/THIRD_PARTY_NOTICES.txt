@@ -35,3 +35,7 @@ Corsair roll values (what each roll number gives, lucky and unlucky numbers) are
   Copyright (c) 2013-2014, Thomas Rogers. All rights reserved.
   Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
   conditions of its BSD licence are met (https://github.com/Windower/Lua/tree/dev/addons/rolltracker).
+
+moblevels.txt: the level ranges of monsters in each area, taken from the monster list of the InfoBar addon
+(Windower's addon collection, github.com/Windower/Lua). Used for the level shown on the bars over heads until a
+/check or Widescan gives the exact level.
