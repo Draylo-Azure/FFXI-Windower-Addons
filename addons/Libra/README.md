@@ -12,7 +12,7 @@ Your target, big and clear. Private addon by Draylo, v1.0.0.
   `//libra panel` puts the theme background behind it (off by default, like FocusTarget)
 - Settings per character in `data/<name>.lua`; each game window only works for itself
 - `//libra demo` shows a made-up target for testing and screenshots
-- Level and ID: shown by InfoBarPlus next to the target's name
+- Level and ID: not part of Libra. My own copy of [Oyukisan's InfoBarPlus](https://github.com/OyukisanFFXI/InfobarPlus) shows them, but that version isn't public
 
 Commands: theme, panel, size, width, pos, reset, hp, action, fighting, debuffs, timers, mine,
 dur, lock, show, hide, demo, help.
