@@ -9,6 +9,9 @@
 3.0.4 | If the old plugin_manager is still in your addons folder, it asks once: //adm retire unloads it and renames its folder to plugin_managerOLD so it cannot be loaded by mistake. //adm retire undo puts it back.
 3.0.3 | Tells you in chat when a newer version is out and what changed. //adm updates off turns that off.
 
+[AutoTargetPlus]
+3.7.3 | First public version, replacing LimbusTarget. Works everywhere: fast switching the moment your target dies, a settings window (//atp), zone rules (Agon first in Odyssey), lock back on after gear swaps, and a Smooth mode (off by default).
+
 [AvatarHUD]
 1.26.1 | The icon window keeps the earlier icons as choices too: the game's original icons and the ones with a crystal, moon or ruby behind them. Drag a picture or a ready-made layout into the Make Your Own frame, or just click it
 1.26.0 | New avatar icons made from each avatar's 3D model (portraits and face close-ups from many angles) with its crystal, moon or ruby behind it. Choose Icons (right-click, or //avh icons) opens a window to pick them, drag or Ctrl + wheel the background and avatar, or click one of 20 ready-made layouts
@@ -84,6 +87,7 @@
 1.23.1 | Tells you in chat when a newer version is out and what changed. //ls updates off turns that off.
 
 [LimbusTarget]
+1.0.2 | LimbusTarget is now AutoTargetPlus: it works everywhere, has a settings window (//atp), zone rules (Agon first in Odyssey) and faster switching. Download AutoTargetPlus; //atp retire then puts LimbusTarget away for you.
 1.0.1 | Tells you in chat when a newer version is out and what changed. //lt updates off turns that off.
 
 [PeculiarFoes]
