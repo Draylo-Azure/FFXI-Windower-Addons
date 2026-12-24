@@ -124,6 +124,7 @@
 2.1.0-draylo.2.1 | Sharper trust pictures, in full color from the front. Tells you in chat when a newer version is out and what changed. //xp updates off turns that off.
 
 [MiniMap]
+5.29.2 | Walk of Echoes: a map for every floor of Sheol A, B and C (C had none), named in the title (Sheol C Floor 2), without the big flat rectangles. The map switches floor by where you stand.
 5.29.1 | Maps for 58 zones that had none (Talacca Cove...), with wading water in blue, dead-end signs and battlefield entrances. Edge arrows point to warps and battlefields off the map. Temenos: the way up is a swirl, the way in says Entrance, the exit is a door.
 5.26.6 | Zoom Per Zone is now on for everyone: each zone keeps the zoom you set there. Click the magnifier under the small map to turn it off (it then stays off).
 5.26.5 | The buttons that hide a kind there are lots of are now off unless you turn them on (right-click > Turn On Hide Buttons), and sit in a column on the map's left side instead of looking like monsters loose beside it.
