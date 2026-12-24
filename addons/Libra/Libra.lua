@@ -27,7 +27,7 @@
     The target's level and ID are shown by InfoBarPlus, next to its name.
 ]]
 _addon.name = 'Libra'
-_addon.version = '1.92.61'
+_addon.version = '1.93.2'
 _addon.author = 'Draylo'
 _addon.commands = {'libra'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
@@ -243,7 +243,7 @@ local defaults = {
     visible = true,
     show_self = true,           -- the bar of your own actions
     cast_look = 'bar',
-    bar_style = 'classic',      -- the target's HP bar: classic, crystal, cells, trail, gold, ring, pulse
+    bar_style = 'classic',      -- the target's HP bar: classic, crystal, cells, trail, gold, divider, ring, pulse
     heal_fx = 'rise',           -- healing on bars over heads: 'rise' (the piece floats up) or 'motes' (green motes gather into the bar)
     match = {},                 -- Match The Attack, your own pick per kind of hit (Hit Effects tab): kind -> effect; missing = the usual one
     anim_size = 200,            -- Animated effects (1.77): their size, in percent
@@ -270,7 +270,10 @@ local defaults = {
         jobs = true,            -- a monster's job next to its HP bar
         jobs_all = true,        -- ...and over ones close by that have no bar showing
         mob_bars = true,        -- HP bars over monsters: while they're taking damage, and always at 25% or below
-        bar_style = 'classic',  -- the bars over heads: classic, crystal, cells, trail, gold, ring, pulse (as the target's)
+        mob_all = false,        -- (1.93) ...or over every monster close by, before you pull
+        mob_level = false,      -- (1.93) how it checks and its level, on the left of the bar (moblevel.lua)
+        mob_pct = false,        -- (1.93) HP % inside the bar
+        bar_style = 'classic',  -- the bars over heads: classic, crystal, cells, trail, gold, divider, ring, pulse (as the target's)
         fx = true,              -- + / - over party members
         fx_self = true,         -- + / - over your own head
         fx_max = '6',           -- debuff icons under a monster's bar: '4', '6', '8' or 'all'
@@ -1815,6 +1818,80 @@ end
 D.self_buffs = {}       -- from 0x063: {id, end_c}
 D.pbuffs = {}           -- party member id -> list of buff ids (0x076)
 D.fbuffs = {}           -- character id -> buff id -> end_c (from spells seen landing on them)
+-- (1.93.1) Buffs on others: the game says how long a buff lasts only on yourself, so a buff seen landing on someone
+-- else got the spell's base time (Haste 3:00, Regen V 1:00, songs 2:00), whatever the caster's gear. Now each
+-- character notes, for every buff that lands on it, how long it really lasts (the game's own end time), filed under
+-- who cast it and the spell: data/lengths_<you>.lua (each character writes only its own file). A buff on someone
+-- else then takes the caster's real time from your notes or your party members' notes (read as data only).
+D.LEN = {mine = nil, files = {}, pend = {}}
+function D.LEN.load()
+    if not D.LEN.mine then D.LEN.mine = (me and S.read_table(DATA .. 'lengths_' .. me .. '.lua')) or {} end
+    return D.LEN.mine
+end
+function D.LEN.save()
+    if not me then return end
+    if not windower.dir_exists(DATA) then windower.create_dir(DATA) end
+    local file, tmp = DATA .. 'lengths_' .. me .. '.lua', DATA .. 'lengths_' .. me .. '.tmp'
+    local f = io.open(tmp, 'w')
+    if not f then return end
+    f:write('return ' .. U.ser(D.LEN.mine, '') .. '\n')
+    f:close()
+    os.remove(file); os.rename(tmp, file)
+end
+-- (1.93.2) Your other windows: each sends its own buffs' exact time left (from the game) whenever the game updates
+-- them: "libra buffs <character id> <buff>:<seconds>,...". Read as numbers only (nothing in it is run).
+function D.LEN.share(list, now_c)
+    if not D.me_id then return end
+    local parts = {}
+    for _, b in ipairs(list) do
+        if b.end_c and #parts < 32 then parts[#parts + 1] = ('%d:%d'):format(b.id, math.max(0, U.round(b.end_c - now_c))) end
+    end
+    windower.send_ipc_message(('libra buffs %d %s'):format(D.me_id, table.concat(parts, ',')))
+end
+function D.LEN.take(m)
+    local id, rest = m:match('^libra buffs (%d+) ([%d:,]*)$')
+    id = tonumber(id)
+    if not id or id == D.me_id then return false end
+    local now = os.clock()
+    local f = {}
+    for bs, ss in rest:gmatch('(%d+):(%d+)') do
+        local b, sec = tonumber(bs), tonumber(ss)
+        if b and sec and b > 0 and b < 1024 and sec <= 6 * 3600 then
+            local e = now + sec
+            if not f[b] or e < f[b] then f[b] = e end        -- (two of a kind, two Marches: the one that ends first)
+        end
+    end
+    D.exact[id] = {t = now, ends = f}
+    local fb = D.fbuffs[id] or {}
+    D.fbuffs[id] = fb
+    for b, e in pairs(f) do fb[b] = e end
+    return true
+end
+D.exact = {}            -- (1.93.2) character id -> {t, ends}: exact times your other windows sent
+D.fland = {}            -- (1.93.2) character id -> buff -> {key, t, base}: when a buff was seen landing on them
+function D.LEN.key(caster, spell) return (caster or '?'):lower() .. '|' .. (spell or ''):lower() end
+-- how long caster's spell really lasts, from anyone's notes in your party (nil: never seen)
+function D.LEN.get(caster, spell)
+    if not caster or not spell then return nil end
+    local k = D.LEN.key(caster, spell)
+    local v = D.LEN.load()[k]
+    if v then return v end
+    local party = windower.ffxi.get_party()
+    local now = os.clock()
+    for _, slot in ipairs({'p1', 'p2', 'p3', 'p4', 'p5'}) do
+        local pm = party and party[slot]
+        local n = pm and pm.name
+        if n and n:match('^%a+$') then
+            local c = D.LEN.files[n]
+            if not c or now - c.t > 20 then
+                c = {t = now, d = S.read_table(DATA .. 'lengths_' .. n .. '.lua') or {}}
+                D.LEN.files[n] = c
+            end
+            if type(c.d[k]) == 'number' then return c.d[k] end
+        end
+    end
+    return nil
+end
 function D.take_self(data)
     if not data or #data < 0xC8 or u16(data, 0x04) ~= 9 then return end
     local now_c, now_t = os.clock(), os.time()
@@ -1831,6 +1908,20 @@ function D.take_self(data)
             list[#list + 1] = {id = id, end_c = (left > 0 and left <= 6 * 3600) and (now_c + left) or nil}
         end
     end
+    -- (1.93.1) a buff that just landed on you: how long it really lasts, noted under its caster and spell
+    local changed = false
+    for _, b in ipairs(list) do
+        local pd = D.LEN.pend[b.id]
+        if pd and b.end_c and now_c - pd.t < 6 then
+            local d = U.round(b.end_c - pd.t)
+            local mine = D.LEN.load()
+            if d >= 10 and d <= 3 * 3600 and mine[pd.key] ~= d then mine[pd.key] = d; changed = true end
+            D.LEN.pend[b.id] = nil
+        end
+    end
+    for id, pd in pairs(D.LEN.pend) do if now_c - pd.t > 6 then D.LEN.pend[id] = nil end end
+    if changed then D.LEN.save() end
+    D.LEN.share(list, now_c)                                -- (1.93.2) your exact times, to your other windows
     local had = D.self_had
     local have = {}
     for _, b in ipairs(list) do have[b.id] = true end
@@ -1853,6 +1944,27 @@ function D.take_party(data)
             end
             local old = D.pbuffs[id]
             if old then for _, b in ipairs(old) do if not have[b] then D.fx_off(id, b) end end end
+            -- (1.93.2) a buff gone from them: the time since it landed is how long it really lasts. Not learned when
+            -- everything went at once (they zoned, died, or the list was emptied) or when it ended well before its
+            -- base time (dispelled, overwritten), or for one of your own characters (their windows send exact times)
+            local fl = D.fland[id]
+            if fl and old and #list > 0 and not (D.exact[id] and os.clock() - D.exact[id].t < 600) then
+                local m = windower.ffxi.get_mob_by_id(id)
+                local alive = not m or (m.hpp or 1) > 0
+                local now, changed = os.clock(), false
+                for b, ld in pairs(fl) do
+                    if not have[b] then
+                        local d = U.round(now - ld.t)
+                        local base = tonumber(ld.base) or 0
+                        if alive and d >= 10 and d <= 3 * 3600 and d >= base * 0.9 then
+                            local mine = D.LEN.load()
+                            if mine[ld.key] ~= d then mine[ld.key] = d; changed = true end
+                        end
+                        fl[b] = nil
+                    end
+                end
+                if changed then D.LEN.save() end
+            end
             D.pbuffs[id] = list
             local f = D.fbuffs[id]
             if f then for b in pairs(f) do if not have[b] then f[b] = nil end end end
@@ -1869,9 +1981,21 @@ function D.buff_landed(act)
     for _, t in ipairs(act.targets or {}) do
         for _, a in ipairs(t.actions or {}) do
             if BUFF_MSG[a.message] and a.param and a.param > 0 and not D.is_enemy(t.id) then
-                local d = dur_of(sp.en, sp.duration)
+                local cm = windower.ffxi.get_mob_by_id(act.actor_id)
+                local cname = cm and cm.name
+                if t.id == D.me_id and cname then D.LEN.pend[a.param] = {key = D.LEN.key(cname, sp.en), t = now} end   -- (1.93.1) its real length comes with the game's buff times
+                local k = sp.en:lower()
+                local d = st.dur[k] or D.LEN.get(cname, sp.en) or dur_of(sp.en, sp.duration)   -- (1.93.1) the caster's real time, when known
                 D.fbuffs[t.id] = D.fbuffs[t.id] or {}
-                D.fbuffs[t.id][a.param] = d and (now + d) or true      -- true: on, its time not known
+                local ex = D.exact[t.id]
+                if not (ex and now - ex.t < 1 and ex.ends[a.param]) then        -- (1.93.2) (its own window's exact time came first: kept)
+                    D.fbuffs[t.id][a.param] = d and (now + d) or true      -- true: on, its time not known
+                end
+                -- (1.93.2) on anyone but you: when it lands, to learn its real length when it wears off
+                if t.id ~= D.me_id and cname then
+                    D.fland[t.id] = D.fland[t.id] or {}
+                    D.fland[t.id][a.param] = {key = D.LEN.key(cname, sp.en), t = now, base = sp.duration}
+                end
             end
         end
     end
@@ -2863,10 +2987,10 @@ end
 -- classic: FocusTarget's thin bar. crystal: ten crystals that fill from the bottom and go dark as HP drops, a glint
 -- running along them. cells: ten cells; one that empties cracks in two and falls away. trail: the HP lost stays
 -- behind, white-hot for a moment, then red, and drains slowly down. gold: a gold frame with jewels at the ends and a
--- shining fill. ring: dots all round the name and bar, going out as HP drops. pulse: the classic bar, glowing and
+-- shining fill. divider (1.93): a rounded bar with a thin gold rim, under a gold line with a gem. ring: dots all round the name and bar, going out as HP drops. pulse: the classic bar, glowing and
 -- pulsing at 25% or less (red and faster at 10%).
 local BAR_STYLES = {{'classic', 'Classic'}, {'crystal', 'Crystals'}, {'cells', 'Breaking Cells'}, {'trail', 'Damage Trail'},
-    {'gold', 'Gold Frame'}, {'ring', 'Ring'}, {'pulse', 'Low-HP Pulse'}}
+    {'gold', 'Gold Frame'}, {'divider', 'Gold Divider'}, {'ring', 'Ring'}, {'pulse', 'Low-HP Pulse'}}
 G.BAR_STYLES = BAR_STYLES
 -- (1.92.48) fonts to pick from (Look > Font): ones every Windows PC has. The game draws its own text from pictures in
 -- its files, not from a Windows font, so it can't be used here; Trebuchet is the one the XIView UI mod puts in its
@@ -4371,12 +4495,19 @@ end
 function G.style_core(holder, hs, style, x, by, w, barh, fw, cur, col, now, k, fh, off, amul, n_dots)
     local pool = holder.sty
     if not pool then pool = {}; holder.sty = pool end
+    if holder.sty_of ~= style then                          -- (1.93) another style: its pieces made afresh (some are pictures)
+        for _, o in ipairs(pool) do o:destroy() end
+        pool = {}; holder.sty, holder.sty_of = pool, style
+    end
     local n = 0
     amul = amul or 1
-    local function R(px, py, pw, ph, c, a)
+    local function R(px, py, pw, ph, c, a, pic)
         n = n + 1
         local o = pool[n]
-        if not o then o = rect(); pool[n] = o end
+        if not o then
+            if pic then o = picture(); o:path(windower.addon_path .. 'img/bars/' .. pic .. '.png') else o = rect() end
+            pool[n] = o
+        end
         box_at(o, U.round(px), U.round(py), math.max(1, U.round(pw)), math.max(1, U.round(ph)), c, math.floor(U.clamp((a or 255) * amul, 0, 255)))
     end
     local function classic_off() off(true) end
@@ -4478,6 +4609,36 @@ function G.style_core(holder, hs, style, x, by, w, barh, fw, cur, col, now, k, f
             R(jx + js * 0.25, jy + js * 0.22, js * 0.22, js * 0.22, WHITE, 110 + 130 * sp)
         end
         G.popping = true
+    elseif style == 'divider' then
+        classic_off()
+        local GOLD = {226, 186, 92}
+        local lead = holder.lead or 0                       -- (over monsters: the level's part, joined on at the left)
+        local x0, w0 = x - lead, w + lead
+        local r = math.max(2, math.floor(barh / 2))         -- the ends are round
+        local function pill(px, py, pw, ph, rr, c, a)
+            R(px + rr, py, pw - 2 * rr, ph, c, a); R(px, py, rr, ph, c, a, 'cap_l'); R(px + pw - rr, py, rr, ph, c, a, 'cap_r')
+        end
+        pill(x0 - e, by - e, w0 + 2 * e, barh + 2 * e, r + e, GOLD, 255)
+        pill(x0, by, w0, barh, r, {16, 15, 22}, 255)
+        -- the HP (every piece is always asked for, so each one keeps its place in the pool; none left: see-through)
+        local fl = lead == 0 and r or 0
+        local mid = math.max(0, math.min(fw, w - r) - fl)
+        local h1 = math.max(1, U.round(barh * 0.4))
+        R(x + fl, by, mid, barh, fill, mid > 0 and 255 or 0)
+        R(x + fl, by, mid, h1, mix(fill, WHITE, 0.3), mid > 0 and 255 or 0)
+        R(x, by, math.min(r, fw), barh, fill, fl > 0 and fw > 0 and 255 or 0, 'cap_l')
+        R(x + w - r, by, fw - (w - r), barh, fill, fw > w - r and 255 or 0, 'cap_r')
+        R(x - e, by, e, barh, GOLD, lead > 0 and 255 or 0)
+        -- the gold line over it, fading out to both sides, with a gem in the middle
+        local ccx, ly = x0 + w0 / 2, by - e - math.max(3, U.round(4 * k))
+        local g = math.max(6, U.round(8 * k))
+        local seg = w0 * 0.42 / 3
+        if fh > 0 then ly = by + barh; g = math.max(6, U.round(6 * k)) end          -- (the target's bar: its name is right above, so only the gem, on the rim)
+        for i, a in ipairs(fh > 0 and {} or {245, 170, 80}) do
+            local d = g / 2 + 2 * e + (i - 1) * seg
+            R(ccx + d, ly, seg, e, GOLD, a); R(ccx - d - seg, ly, seg, e, GOLD, a)
+        end
+        R(ccx - g / 2, ly + e / 2 - g / 2, g, g, {150, 185, 255}, 255, 'gem')
     elseif style == 'ring' then
         classic_off()
         local N = n_dots or 48
@@ -5607,6 +5768,7 @@ function O.draw(now)
                 local od = b.od or {}; b.od = od          -- (what a drag of this bar needs to know)
                 od.index, od.name, od.ppy, od.above, od.own = m.index, m.name, ppy0, hs.above, not m.pet and not m.trust
                 od.look = od.own and O.dup_look(m.name) or nil
+                if (st.over.bar_style or 'classic') == 'divider' then y = y + U.round(8 * k) end      -- (1.93) room for its gold line
                 if hs.above then                             -- over the name and its stars: they sit higher over the point the closer the camera is,
                     -- so part of it is in yalms (pixels a yalm takes there, from the camera's lens and how far they are) and part in pixels
                     O.cam_dist()
@@ -6074,6 +6236,7 @@ function O.mob_array(now)
     if not O.marr or now - (O.marr_t or -1e9) >= 1 then O.marr_t, O.marr = now, windower.ffxi.get_mob_array() or {} end
     return O.marr
 end
+O.mob_hp_color = mob_hp_color
 function O.mob_list(now)
     local bars, jobs = st.over.mob_bars, st.over.jobs and st.over.jobs_all
     if not bars and not st.over.jobs then return {} end
@@ -6087,7 +6250,7 @@ function O.mob_list(now)
         seen[mb.id] = true
         list[#list + 1] = {id = mb.id, index = mb.index, name = mb.name, hpp = mb.hpp, model_size = mb.model_size, d = mb.distance or 0,
             job = st.over.jobs and {D.job_of(mb.name)} or nil,
-            nobar = why == 'job' or (why == 'fx' and st.over.fx_bars == false) or nil, last = why == 'job'}
+            nobar = why == 'job' or (why == 'fx' and st.over.fx_bars == false) or nil, last = why == 'job' or why == 'all'}
     end
     for id, t in pairs(D.mob_hit or {}) do
         local mb = windower.ffxi.get_mob_by_id(id)
@@ -6111,6 +6274,12 @@ function O.mob_list(now)
             end
         end
     end
+    -- (1.93) every monster close by: its bar before anything hits it
+    if bars and (st.over.mob_all or D.demo) then
+        for _, mb in pairs(arr) do
+            if mb.spawn_type == 16 and not seen[mb.id] and (mb.distance or 1e9) < 40 * 40 then add(mb, 'all') end
+        end
+    end
     -- close by with a job worth showing: just the job
     if jobs then
         for _, mb in pairs(arr) do
@@ -6119,6 +6288,9 @@ function O.mob_list(now)
     end
     table.sort(list, function(a, b) if a.last ~= b.last then return b.last end return a.d < b.d end)     -- ones with a bar first
     while #list > (jobs and 16 or 12) do table.remove(list) end
+    for _, m in ipairs(list) do                             -- (1.93) the shared list can be a second old: fresh HP for the few shown
+        if m.last then local f = windower.ffxi.get_mob_by_id(m.id); if f then m.hpp = f.hpp or m.hpp end end
+    end
     O.mlist = list
     return list
 end
@@ -6134,6 +6306,48 @@ function O.mbar_up(mb)
     for _, f in ipairs(MOB_NAME_ADJ) do if n:find(f[1], 1, true) then adj = f[2]; break end end
     return O.mob_up({index = mb.index, name = mb.name, size = mb.model_size}) - 0.3 + adj + (st.over.mbar_up or 0)
 end
+-- (1.93) what stands inside a monster's bar: how tall that makes it, and how wide the level's part is.
+-- o: the bar's pieces (lvbg, lv, pct); returns the letters' size, the bar's height, the level part's width
+O.LV = require('moblevel')
+function O.level_text(m, now)
+    if not O.lv_z or now - O.lv_z.t > 1 then
+        local z = res.zones[windower.ffxi.get_info().zone]
+        local p = windower.ffxi.get_player()
+        O.lv_z = {t = now, z = z and (z.en or z.english) or '', lv = p and p.main_job_level or 1}
+    end
+    return O.LV.of(m.name, m.index, O.lv_z.z, O.lv_z.lv)
+end
+function O.bar_words(o, k, sz, txt, c, pct)
+    local h = math.max(3, U.round(6 * k))
+    if not txt and not pct then return 0, h, 0 end
+    local fs = math.max(7, U.round(7.5 * sz))
+    h = math.max(U.round(fs * 1.55), U.round(11 * k))
+    if not txt then return fs, h, 0 end
+    local t = o.lv
+    t:font(st.font); t:size(fs); t:color(c[1], c[2], c[3]); t:stroke_color(0, 0, 0); t:stroke_width(1); t:stroke_alpha(230); t:text(txt)
+    return fs, h, U.round(width_of(t, fs, true) + 8 * k)
+end
+-- the room between the level and the bar: for the styles with something at the bar's ends
+function O.lead_gap(style, h, k)
+    local e = math.max(1, U.round(k))
+    return style == 'gold' and U.round((h + 6 * e) * 0.75 + 2 * e) or style == 'ring' and U.round(6 * k) or style == 'crystal' and U.round(2 * k) or 0
+end
+function O.bar_words_at(o, u, x, y, w, h, fs, lead, pct, edge, style, k)
+    u.lead = lead
+    local gap = lead > 0 and O.lead_gap(style, h, k) or 0
+    if lead > 0 then
+        lead, x = lead - gap, x - gap
+        if style == 'divider' then o.lvbg:hide(); o.lvedge:hide()
+        else box_at(o.lvedge, x - lead - 1, y - 1, lead, h + 2, edge, 230); box_at(o.lvbg, x - lead, y, lead - 1, h, {16, 18, 28}, 235) end
+        o.lv:pos(U.round(x - lead / 2 - width_of(o.lv, fs, true) / 2), U.round(y + h / 2 - fs * 0.84)); o.lv:show()
+    else o.lvbg:hide(); o.lvedge:hide(); o.lv:hide() end
+    x = x + gap
+    if pct then
+        local t = o.pct
+        t:font(st.font); t:size(fs); t:color(255, 255, 255); t:stroke_color(0, 0, 0); t:stroke_width(1); t:stroke_alpha(230); t:text(pct .. '%')
+        t:pos(U.round(x + w / 2 - width_of(t, fs, true) / 2), U.round(y + h / 2 - fs * 0.84)); t:show()
+    else o.pct:hide() end
+end
 function O.draw_mob_bars(now)
     local e = O.eyes
     local xres, yres = screen()
@@ -6146,7 +6360,7 @@ function O.draw_mob_bars(now)
                 if not u then
                     local hw = D.hp_was and D.hp_was[m.id]
                     local was = hw and now - hw.t < 2 and hw.hpp > m.hpp and hw.hpp or m.hpp
-                    u = {o = {edge = rect(), empty = rect(), chunk = rect(), fill = rect(), drop = rect(), drop2 = rect(), rise = rect(), num = label(false, true), job = label(false, true)},
+                    u = {o = {lvedge = rect(), lvbg = rect(), lv = label(false, true), pct = label(false, true), edge = rect(), empty = rect(), chunk = rect(), fill = rect(), drop = rect(), drop2 = rect(), rise = rect(), num = label(false, true), job = label(false, true)},
                         lag = was, last = was, t = now, ic = {}}
                     O.mbar[m.id] = u
                 end
@@ -6168,13 +6382,21 @@ function O.draw_mob_bars(now)
                 u.last = m.hpp
                 local near = U.clamp(12 / math.max(depth or 12, 1), 0.6, 1.15)
                 local k = st.over.scale * near
-                local w, h = U.round(70 * k), math.max(3, U.round(6 * k))
                 local cx, cy = sx * xres / vw, sy * yres / vh
+                -- (1.93) its level and how it checks on the left, HP % inside: the bar is taller then, and all of it stays centred
+                local sty = st.over.bar_style or 'classic'
+                local ltxt, lcol
+                if st.over.mob_level and not m.nobar then ltxt, lcol = O.level_text(m, now) end
+                local pct = st.over.mob_pct and not m.nobar and m.hpp or nil
+                local fs_in, h, lead = O.bar_words(o, k, st.over.scale * (math.floor(near * 4 + 0.5) / 4), ltxt, lcol, pct)
+                if lead > 0 then lead = lead + O.lead_gap(sty, h, k) end
+                local w = U.round(70 * k)
                 -- just under that point (the name's height)
-                local x, y = U.round(cx - w / 2), U.round(cy + U.round(2 * k))
+                local x, y = U.round(cx - (w + lead) / 2) + lead, U.round(cy + U.round(2 * k))
+                if sty == 'divider' and not m.nobar then y = y + U.round(8 * k) end       -- (room for its gold line)
                 x = x + G.wobble(m.id, now, k)
                 local edge = st.border or {20, 20, 25}
-                if st.over.fx_icons ~= false then O.put_fx_icons(u.ic, O.fx_ids(m.id, true), cx, y, k, near, yres) else O.hide_fx_icons(u.ic) end
+                if st.over.fx_icons ~= false then O.put_fx_icons(u.ic, O.fx_ids(m.id, true), cx, y + h - math.max(3, U.round(6 * k)), k, near, yres) else O.hide_fx_icons(u.ic) end
                 if m.nobar then
                     for _, ob in pairs(o) do ob:hide() end
                     G.style_off(u)
@@ -6215,7 +6437,8 @@ function O.draw_mob_bars(now)
                 else
                     u.rise = nil; o.rise:hide(); G.heal_off(u)
                 end
-                G.style_core(u, u, st.over.bar_style or 'classic', x, y, w, h, fw, U.clamp(m.hpp, 0, 100), {fill = mob_hp_color(m.hpp), edge = edge, empty = {25, 25, 30}},
+                O.bar_words_at(o, u, x, y, w, h, fs_in, lead, pct, edge, sty, k)
+                G.style_core(u, u, sty, x, y, w, h, fw, U.clamp(m.hpp, 0, 100), {fill = mob_hp_color(m.hpp), edge = edge, empty = {25, 25, 30}},
                     now, k, 0, function(all) if all then o.edge:hide(); o.empty:hide(); o.fill:hide() end; o.chunk:hide(); o.drop:hide(); o.drop2:hide() end, 1, 28)
                 -- the chunk's number, as on the target bar: -1,234 (and what did it, e.g. (SB)) rising off the
                 -- piece that broke away, or +567 in green when it heals
@@ -6256,6 +6479,66 @@ function O.draw_mob_bars(now)
     for id, u in pairs(O.mbar) do
         if not seen[id] then for _, ob in pairs(u.o) do ob:destroy() end; O.drop_fx_icons(u.ic); G.style_gone(u); O.mbar[id] = nil end
     end
+end
+-- (1.93) pointing at a line of Over Heads > Monsters: a made-up monster's bar beside the window, with what's set there
+-- (or the choice under the mouse)
+G.MPV = nil
+function G.monster_preview(now)
+    local P = G.MPV
+    local hov = W and W.open and W.tab == 'heads' and W.geo and not W.picker and not W.ghosting and not (W.away and W.away()) and (W.hover or '')
+    local lst = hov and W.drop and W.drop.name == 'Monsters1' and W.drop.list
+    local line = lst and 1 or hov and tonumber(hov:match('^Monsters(%d+)'))
+    if not line or (W.drop and not lst) then
+        if P and P.on then for _, ob in pairs(P.o) do ob:hide() end; G.style_off(P); P.on = false end
+        return
+    end
+    if not P then
+        P = {o = {frame = rect(), bg = rect(), lvedge = rect(), lvbg = rect(), edge = rect(), empty = rect(), fill = rect(),
+            lv = label(false, true), pct = label(false, true), name = label(false, true), job = label(false, true), title = label(false, false)}}
+        G.MPV = P
+    end
+    P.on = true
+    local o, ov = P.o, st.over
+    local mode = not ov.mob_bars and 'off' or ov.mob_all and 'all' or 'hurt'
+    local i = lst and tonumber(hov:match('^drop_(%d+)$'))
+    if i and lst[i] then mode = lst[i][1] end
+    local k0 = W.k or 1
+    local fw, fh = U.round(300 * k0), U.round(110 * k0)
+    local sw, sh = screen()
+    local x0 = W.geo.x - fw - U.round(8 * k0)
+    if x0 < 0 then x0 = math.min(W.geo.x + W.geo.w + U.round(8 * k0), math.max(0, sw - fw)) end
+    local y0 = U.clamp(W.geo.y + U.round(370 * k0), 0, math.max(0, sh - fh))
+    box_at(o.frame, x0 - 2, y0 - 2, fw + 4, fh + 4, W.bcol or {200, 170, 90}, 255)
+    box_at(o.bg, x0, y0, fw, fh, {40, 44, 40}, 255)
+    local function put(t, txt, size, c, cx, y, left)
+        t:font(st.font); t:size(size); t:color(c[1], c[2], c[3]); t:stroke_color(0, 0, 0); t:stroke_width(2); t:stroke_alpha(230); t:text(txt)
+        t:pos(U.round(left and cx or cx - width_of(t, size, true) / 2), U.round(y)); t:show()
+    end
+    put(o.title, mode == 'off' and 'No Bars' or mode == 'all' and 'Even Before It\'s Hit' or 'While It\'s Hurt', math.max(7, U.round(9 * k0)), {255, 215, 90}, x0 + 10 * k0, y0 + 6 * k0, true)
+    local step = math.floor(now) % 6
+    local hpp = mode == 'all' and step < 2 and 100 or 100 - step * 15
+    local cx, k = x0 + fw / 2, 1.5 * k0
+    put(o.name, 'Young Quadav', U.round(12 * k0), {245, 235, 130}, cx, y0 + 30 * k0)
+    if mode == 'off' then
+        for _, q in ipairs({'lvedge', 'lvbg', 'edge', 'empty', 'fill', 'lv', 'pct', 'job'}) do o[q]:hide() end
+        G.style_off(P)
+        return
+    end
+    local sty = ov.bar_style or 'classic'
+    local pct = ov.mob_pct and hpp or nil
+    local fs, h, lead = O.bar_words(o, k, k, ov.mob_level and 'EP 41-43' or nil, O.LV.COL.EP, pct)
+    if lead > 0 then lead = lead + O.lead_gap(sty, h, k) end
+    local w = U.round(70 * k)
+    local x, y = U.round(cx - (w + lead) / 2) + lead, U.round(y0 + 56 * k0 + (sty == 'divider' and 8 * k or 0))
+    local edge, col = st.border or {20, 20, 25}, O.mob_hp_color(hpp)
+    box_at(o.edge, x - 1, y - 1, w + 2, h + 2, edge, 230); box_at(o.empty, x, y, w, h, {25, 25, 30}, 210)
+    local fill = U.round(w * hpp / 100)
+    box_at(o.fill, x, y, fill, h, col, 255)
+    O.bar_words_at(o, P, x, y, w, h, fs, lead, pct, edge, sty, k)
+    P.hs = P.hs or {}
+    G.style_core(P, P.hs, sty, x, y, w, h, fill, hpp, {fill = col, edge = edge, empty = {25, 25, 30}}, now, k, 0,
+        function(all) if all then o.edge:hide(); o.empty:hide(); o.fill:hide() end end, 1, 28)
+    if ov.jobs then put(o.job, 'PLD', U.round(9 * k0), {150, 210, 255}, x + w + 6 * k, y + h / 2 - 8 * k0, true) else o.job:hide() end
 end
 -- the +/- over mobs' names: its own small pool, one per mob that just got something
 O.mui = {}
@@ -6407,7 +6690,7 @@ end
 ----------------------------------------------------------------------------- the settings window (//libra setup)
 -- Drawn by view.lua (SynergyPlus's window, as in TimersPlus): Windower texts only, so it sits above other addons' words.
 W = require('view')
-W.WIDTH, W.HEIGHT, W.MINI = 640, 570, 200      -- (1.92.54) 60 taller: Over Heads' Monsters part was under the buttons
+W.WIDTH, W.HEIGHT, W.MINI = 640, 594, 200      -- (1.92.54) 60 taller: Over Heads' Monsters part was under the buttons
 W.roomy = true          -- (1.92.9) the help at the bottom wraps onto a second line instead of being cut off (the window is 14 taller for it)
 W.tab, W.top = 'target', 0
 W.TITLE = 31                                        -- the title bar's height: ontop.lua always leaves that to this window
@@ -6630,7 +6913,10 @@ do
             {'d', 'Bar Style', (function() local t = {}; for _, s2 in ipairs(G.BAR_STYLES) do t[#t + 1] = {s2[1], s2[2]} end return t end)(), o.bar_style or 'classic', function(v) o.bar_style = v end, 'Party members\' and monsters\' bars. Try them with //libra demo', 4},
         })
         part(p, L1, y, WD, 'Monsters', {
-            {'s', o, 'mob_bars', 'HP Bars', 'While they take damage, and always at 25% or less'},
+            {'d', 'HP Bars', {{'off', 'Off'}, {'hurt', 'While Hurt', 'While they take damage, and always at 25% or less'}, {'all', 'Every One Close By', 'Before you pull too: the nearest 12'}},
+                not o.mob_bars and 'off' or o.mob_all and 'all' or 'hurt', function(v) o.mob_bars = v ~= 'off'; o.mob_all = v == 'all' end, 'Over monsters. While Hurt: gone 6 seconds after the last hit'},
+            {'s', o, 'mob_level', 'Level And Difficulty', 'On the left of the bar: EP 43. A range (EP 41-43) until you /check it or Widescan shows it'},
+            {'s', o, 'mob_pct', 'HP % Inside The Bar'},
             {'s', o, 'jobs', 'Job Next To The HP Bar', 'In Dynamis - Divergence, or everywhere (Aggro and jobs)'},
             {'s', o, 'jobs_all', 'Job Over Ones With No Bar Too', 'Close by: to see who\'s who before you pull'},
         })
@@ -6992,7 +7278,7 @@ end
 
 -- the Hit Effects preview in the settings window (only while that tab is showing)
 windower.register_event('prerender', function()
-    if W and (W.open or G.pv_was) then G.pv_was = W.open; G.preview(os.clock()); G.style_preview(os.clock()); G.font_preview(os.clock()); G.font_tab(os.clock()) end
+    if W and (W.open or G.pv_was) then G.pv_was = W.open; G.preview(os.clock()); G.style_preview(os.clock()); G.monster_preview(os.clock()); G.font_preview(os.clock()); G.font_tab(os.clock()) end
 end)
 
 -- the game's equipment menu: while it's open, the buff lists step aside (on the target bar and over heads). Its name is
@@ -7315,6 +7601,7 @@ function D.take_action(act, injected, blocked)
 end
 windower.register_event('incoming chunk', function(id, data, modified, injected, blocked)
     if not st then return end
+    if id == 0x0F4 or id == 0x029 or id == 0x00E then O.LV.on_chunk(id, data) end      -- (1.93) monsters' levels
     if id == 0x028 then
         local ok, act = pcall(windower.packets.parse_action, data)
         if ok and act then
@@ -7342,6 +7629,7 @@ windower.register_event('incoming chunk', function(id, data, modified, injected,
         end
     elseif id == 0x00B then
         O.model = {}
+        O.LV.clear()
         D.zoning = true; D.clear(); G.hide()
     elseif id == 0x00A then
         D.zoning = false
@@ -7407,6 +7695,7 @@ local function help()
     msg('  self | sub   - your actions bar / the sub target bar on / off')
     msg('  overhead  - HP bars and + / - over heads on / off; overhead bars | self | names | fx | selffx | mobs  - each part')
     msg('  overhead lift <yalms> | moblift <yalms> | iconheight <pixels> | status')
+    msg('  overhead moball | level | percent  - monsters\' bars: over every one close by, their level and difficulty, HP % inside')
     msg('  overhead mobheight up | down | <yalms> | reset  (the monster you\'re targeting)')
     msg('  size <0.4-2.5> | width <150-900> [target|sub|self] | pos <x> <y> | reset')
     msg('  hp | action | fighting | debuffs | buffs (party) | mybuffs | timers | mine  - turn each part on / off')
@@ -7588,6 +7877,9 @@ windower.register_event('addon command', function(cmd, ...)
             if n then st.over.fx_y = U.clamp(math.floor(n), -80, 80); S.save(); D.fx_preview() end
             msg('+ / - icons sit ' .. (st.over.fx_y or 0) .. ' pixels lower than normal (negative = higher).')
         elseif sub == 'mobs' then st.over.mobs = not st.over.mobs; S.save(); msg('+ / - over monsters: ' .. (st.over.mobs and 'on' or 'off'))
+        elseif sub == 'moball' then st.over.mob_all = not st.over.mob_all; if st.over.mob_all then st.over.mob_bars = true end; O.mlist_t = -1e9; S.save(); msg('Monsters\' HP bars: ' .. (st.over.mob_all and 'over every one close by' or 'while hurt'))
+        elseif sub == 'level' then flip('mob_level', 'Level and difficulty on monsters\' bars')
+        elseif sub == 'percent' then flip('mob_pct', 'HP % inside monsters\' bars')
         elseif sub == 'mobbars' then st.over.mob_bars = not st.over.mob_bars; S.save(); msg('Monsters\' HP bars: ' .. (st.over.mob_bars and 'on' or 'off'))
         elseif sub == 'mobbar' then                -- //libra overhead mobbar up|down|<yalms>|reset
             local v = (args[2] or ''):lower()
@@ -7940,6 +8232,7 @@ end)
 
 -- another window ran //libra sync: take on its setup (places, sizes, options, theme)
 windower.register_event('ipc message', function(m)
+    if D.LEN.take(m) then return end                        -- (1.93.2) another window's exact buff times
     local from, stamp = m:match('^libra sync (%S+) (%d+)$')
     if from and st and S.adopt(from, tonumber(stamp)) then
         G.destroy(); G.build()

@@ -55,6 +55,7 @@
 1.59.2 | Tells you in chat when a newer version is out and what changed. //isp updates off turns that off.
 
 [Libra]
+1.93.2 | Buff timers on others are now real: your characters share their exact times with each other, and other players' buffs are learned when they wear off (not the base time). New bar styles, and monsters' levels on the bars over heads.
 1.92.61 | With Anon on, your target's name is centred on the bar again: Libra measured the real name, not the other one Anon shows in its place.
 1.92.60 | A monster's job (BLU/NIN) no longer sits on top of its name on the target bar: the name's width was guessed too narrow before the game reported it.
 1.92.59 | Layout can put the target's what-it's-doing line on its own: drag it anywhere, Ctrl + mouse wheel to size it (Icons Above/Under, Line Anywhere). The demo now labels each part in small gold words.
