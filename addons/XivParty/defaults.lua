@@ -60,6 +60,24 @@ local defaults = {
 	buffsAlignRight = false, -- '//xp buffs right' was asked for: also moves them right on layouts made with buffs on the left (ffxi2)
 	swapSingleAlliance = false, -- when only one alliance party exists, show the members in the 2nd alliance list
 
+	-- (draylo.12) look settings, changed in the Settings window (//xp menu) or with //xp look <setting> <value>.
+	-- 0 (or 100 for the % ones) = the layout's own; see look.lua
+	lookBarWidth = 100, -- bar length, % of the layout's own
+	lookBarHeight = 100, -- bar thickness, %
+	lookBarSpace = 0, -- extra space between the HP, MP and TP bars (may be negative)
+	lookValueSize = 0, -- size of the numbers on the bars
+	lookNameSize = 0, -- size of the names
+	lookNameChars = 0, -- longest name before it's cut short
+	lookJobSize = 0, -- size of the job / sub job text
+	lookActionSize = 0, -- size of party actions
+	lookRowExtra = 0, -- extra height for each row (may be negative)
+	lookIconScale = 100, -- job picture size, %
+	lookBuffSize = 0, -- buff icon size
+	lookCompact = false, -- compact mode: HP, MP and TP stacked under the name instead of side by side (//xp compact)
+	menuX = 360, -- the Settings window's place and size (drag it, Ctrl + mouse wheel over it)
+	menuY = 160,
+	menuSize = 1,
+
 	rangeNumeric = false, -- enables numeric display of party member distances
 	rangeTextSize = 0, -- size of those numbers, 4 to 16. 0 = the layout's own size (//xp range size <n>|default)
 	rangeIndicator = 0, -- if party members are closer than this distance, they will be marked. 0 = off
@@ -96,4 +114,4 @@ local defaults = {
 	}
 }
 
-return defaults
+return defaults

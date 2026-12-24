@@ -36,6 +36,7 @@ local uiPartyList = require('uiPartyList')
 local layoutDefaults = require('layout')
 local const = require('const')
 local utils = require('utils')
+local look = require('look')     -- (draylo.12) bar sizes, text sizes, compact mode (//xp menu)
 
 -- create the class, derive from uiContainer
 local uiView = classes.class(uiContainer)
@@ -106,9 +107,14 @@ local function applyActionColumn(layout)
 	local o = actionOriginals[a]
 	-- the column is measured for a wide list (xiv, ffxi): a narrow one, or a layout made that way, keeps its own places
 	local moveColumn = Settings.buffsLeft and not madeBuffsLeft(layout) and (tonumber(layout.columnWidth) or 0) >= WIDE_LIST
+	-- (draylo.12) measured from where the TP bar is now (bar length and spacing can move it, //xp menu)
+	local tpEl = layout.listItem.tp
+	local tpX = tpEl and tpEl.pos and utils:coord(tpEl.pos).x or 281
+	local tpW = tpEl and tpEl.bar and tpEl.bar.scale and utils:coord(tpEl.bar.scale).x or 1
+	local actionStart = tpX + (ACTION_START_BUFFS_LEFT - 281)
 	if moveColumn then
-		a.startX = ACTION_START_BUFFS_LEFT
-		a.pos = L{ ACTION_START_BUFFS_LEFT, ACTION_Y_BUFFS_LEFT }
+		a.startX = actionStart
+		a.pos = L{ actionStart, ACTION_Y_BUFFS_LEFT }
 		a.size = ACTION_SIZE_BUFFS_LEFT
 		a.maxChars = ACTION_MAX_CHARS   -- a very long name ends in ... rather than running out of the box
 	else
@@ -123,7 +129,7 @@ local function applyActionColumn(layout)
 		local oz = actionOriginals[z]
 		if moveColumn then
 			z.alignRight = true
-			z.pos = L{ ZONE_RIGHT_BUFFS_LEFT, utils:coord(oz.pos).y }
+			z.pos = L{ tpX + (ZONE_RIGHT_BUFFS_LEFT - 281) * tpW, utils:coord(oz.pos).y }
 		else
 			z.alignRight, z.pos = oz.alignRight, oz.pos
 		end
@@ -366,10 +372,13 @@ function uiView:reload()
 
 	checkLayout(Settings.layout)
 	self.layout, self.layoutAlliance = loadLayout(Settings.layout)
+	-- (draylo.12) the look settings first: everything below builds on the sizes they set
+	local lookExtra = look.apply(self.layout.partyList)  -- (the alliance lists keep their own small look)
 	applyBuffSide(self.layout.partyList)
 	applyActionColumn(self.layout.partyList)
 	uiPartyList.extraRight = applySpacing(self.layout.partyList)   -- the solid box grows with a wider list
 		+ (Settings.buffsLeft and ACTION_BOX_EXTRA or 0)            -- ...and with room for long actions
+		+ lookExtra                                                 -- ...and with longer or shorter bars, or compact mode
 	-- solo card: decided from the main party's size right now (the list rebuilds itself when that changes)
 	local soloNow = false
 	if Settings.soloCard ~= false and self.model and self.model.parties and self.model.parties[0] then

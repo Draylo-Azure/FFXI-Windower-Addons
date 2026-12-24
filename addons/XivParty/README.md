@@ -33,6 +33,10 @@ This is Tylas's XivParty 2.1.0 with these changes. The original is at https://gi
 * **Your other characters' jobs:** each game window shares its own character's job, so your other characters' rows show their job and moogle right after a reload instead of waiting for the game's next party update.
 * **Party leader:** the leader's job picture gets a pulsing gold border. The leader is read from the game all the time, so it shows straight after a reload.
 * **`//xp anon`:** shows everyone as Player1, Player2... for videos and screenshots. Not saved; type it again to go back.
+* **Settings window:** `//xp menu` opens a window with every size and look setting, picked from lists in four tabs (Bars, Text And Rows, Look, More): bar length and thickness, space between the bars, number, name, job text and action sizes, longest name, row height, job picture and buff icon size, theme, solid box, portraits and more. Point at a setting to read what it does; drag the window anywhere, CTRL + mouse wheel to resize it. Every change shows at once and is saved for that character; Preview Party shows a made-up full party to try it on.
+* **Compact mode:** `//xp compact on|off` stacks HP, MP and TP under each name, with the numbers beside them, for a list little more than half as wide. Not for the mirrored layout.
+* **`//xp look <setting> <value>`** sets the window's sizes by typing (`barwidth`, `barheight`, `barspace`, `valuesize`, `namesize`, `namechars`, `jobsize`, `actionsize`, `rowextra`, `iconscale`, `buffsize`); `//xp look reset` puts every size back. The layout files are never changed.
+* Party buffs show straight after a reload, and the list does less work each frame (less lag with a full party).
 * Fixed a typo that reset a custom bar color after HP went back above 75%.
 
 ## Installation

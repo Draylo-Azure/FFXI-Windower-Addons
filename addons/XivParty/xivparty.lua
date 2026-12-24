@@ -28,7 +28,7 @@
 
 _addon.name = 'XivParty'
 _addon.author = 'Tylas'
-_addon.version = '2.1.0-draylo.10' -- XivParty 2.1.0 by Tylas, with Draylo's changes
+_addon.version = '2.1.0-draylo.12' -- XivParty 2.1.0 by Tylas, with Draylo's changes
 _addon.commands = {'xp', 'xivparty'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
 -- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
@@ -106,6 +106,7 @@ local view = nil
 Settings = nil
 
 local setupModel = nil
+local previewMode = 'off' -- (draylo.12) 'off' | 'setup' | 'showcase', for the Settings window
 local isSetupEnabled = false
 
 math.randomseed(os.time())
@@ -128,6 +129,7 @@ end
 
 local function dispose()
 	if isInitialized then
+		require('xpmenu').close() -- (draylo.12) the Settings window goes with the settings it shows
 		if view then
 			view:dispose()
 		end
@@ -137,10 +139,49 @@ local function dispose()
 	end
 end
 
+-- party buffs (Credit: Kenshi, PartyBuffs). 'only': ids to take, for a packet from before this addon was loaded
+local function takePartyBuffs(data, only)
+	for k = 0, 4 do
+		if #data < k*48+5+47 then break end
+		local playerId = data:unpack('I', k*48+5)
+
+		if playerId ~= 0 and (not only or only[playerId]) then -- NOTE: main player buffs are not available here
+			local buffsList = {}
+
+			for i = 1, const.maxBuffs do -- starting at 1 to match the offset in windower.ffxi.get_player().buffs
+				local buff = data:byte(k*48+5+16+i-1) + 256*( math.floor( data:byte(k*48+5+8+ math.floor((i-1)/4)) / 4^((i-1)%4) )%4) -- Credit: Byrth, GearSwap
+
+				if buff == 255 then -- empty buff
+					buff = nil
+				end
+				buffsList[i] = buff
+			end
+
+			local foundPlayer = model:getPlayer(nil, playerId, 'buffs')
+			foundPlayer:updateBuffs(buffsList)
+			utils:log('Updated buffs for player with ID ' .. tostring(playerId), 1)
+		end
+	end
+end
+
+-- the game only sends party buffs when they change, so after a reload they stayed empty until then (Draylo): the last
+-- ones it sent are read again, for whoever is in the party now
+local function restorePartyBuffs()
+	local data = windower.packets.last_incoming(0x076)
+	if not data then return end
+	local party, ids = windower.ffxi.get_party() or {}, {}
+	for i = 1, 5 do
+		local m = party['p' .. i]
+		if m and m.mob and m.mob.id then ids[m.mob.id] = true end
+	end
+	takePartyBuffs(data, ids)
+end
+
 windower.register_event('load', function()
 	-- settings must only be loaded when logged in, as they are separate for every character
 	if windower.ffxi.get_info().logged_in then
 		init()
+		restorePartyBuffs()
 	end
 end)
 
@@ -234,27 +275,8 @@ windower.register_event('incoming chunk',function(id,original,modified,injected,
 		end
 	end
 
-	if id == 0x076 then -- party buffs (Credit: Kenshi, PartyBuffs)
-		for k = 0, 4 do
-			local playerId = original:unpack('I', k*48+5)
-
-			if playerId ~= 0 then -- NOTE: main player buffs are not available here
-				local buffsList = {}
-
-				for i = 1, const.maxBuffs do -- starting at 1 to match the offset in windower.ffxi.get_player().buffs
-					local buff = original:byte(k*48+5+16+i-1) + 256*( math.floor( original:byte(k*48+5+8+ math.floor((i-1)/4)) / 4^((i-1)%4) )%4) -- Credit: Byrth, GearSwap
-
-					if buff == 255 then -- empty buff
-						buff = nil
-					end
-					buffsList[i] = buff
-				end
-
-				local foundPlayer = model:getPlayer(nil, playerId, 'buffs')
-				foundPlayer:updateBuffs(buffsList)
-				utils:log('Updated buffs for player with ID ' .. tostring(playerId), 1)
-			end
-		end
+	if id == 0x076 then -- party buffs
+		takePartyBuffs(original)
 	end
 
 	if id == 0xB then -- zoning, also happens on log out
@@ -279,6 +301,9 @@ end)
 
 local function showHelp()
 	log('Commands: //xivparty or //xp')
+	log('menu - opens the Settings window: bar sizes, text sizes, compact mode, theme and more, picked from lists')
+	log('compact on|off - HP, MP and TP stacked under each name instead of side by side, for a narrower list')
+	log('look <setting> <value> | reset - the window\'s sizes typed: barwidth, barheight, barspace, valuesize, namesize, namechars, jobsize, actionsize, rowextra, iconscale, buffsize')
 	log('filter - hides specified buffs in party list. Use command \"buffs\" to find out IDs.')
 	log('   add <ID> - adds filter for a buff (e.g. //xp filter add 123)')
 	log('   remove <ID> - removes filter for a buff')
@@ -423,6 +448,69 @@ local function setSetupEnabled(enabled)
 
 	view:setModel(isSetupEnabled and setupModel or model) -- lua style ternary operator
 	view:setUiLocked(not isSetupEnabled)
+	if not isSetupEnabled then previewMode = 'off' elseif previewMode == 'off' then previewMode = 'setup' end
+end
+
+-- (draylo.12) the Settings window (//xp menu): what it needs from here
+local menu = require('xpmenu')
+menu.ctx = {
+	reload = function() if view then view:reload() end end,
+	previewMode = function() return isSetupEnabled and previewMode or 'off' end,
+	preview = function(mode)
+		if mode == 'off' then
+			if isSetupEnabled then setSetupEnabled(false) end
+		elseif mode == 'showcase' then
+			setupModel = model.new()
+			setupModel:createShowcaseData()
+			setSetupEnabled(true)
+			previewMode = 'showcase'
+			setupModel = nil -- next //xp setup builds the normal preview again
+		else
+			if isSetupEnabled then setSetupEnabled(false) end
+			setupModel = nil
+			setSetupEnabled(true)
+			previewMode = 'setup'
+		end
+	end,
+}
+
+-- (draylo.12) //xp look <setting> <value> | reset: the Settings window's sizes, typed
+local LOOK_NAMES = {
+	barwidth = 'lookBarWidth', barlength = 'lookBarWidth', barheight = 'lookBarHeight', barthickness = 'lookBarHeight',
+	barspace = 'lookBarSpace', valuesize = 'lookValueSize', numbersize = 'lookValueSize', namesize = 'lookNameSize',
+	namechars = 'lookNameChars', namelength = 'lookNameChars', jobsize = 'lookJobSize', actionsize = 'lookActionSize',
+	rowextra = 'lookRowExtra', rowheight = 'lookRowExtra', iconscale = 'lookIconScale', jobpicture = 'lookIconScale',
+	buffsize = 'lookBuffSize',
+}
+local LOOK_RANGE = {
+	lookBarWidth = {30, 300}, lookBarHeight = {30, 400}, lookBarSpace = {-40, 80}, lookValueSize = {0, 30},
+	lookNameSize = {0, 30}, lookNameChars = {0, 40}, lookJobSize = {0, 20}, lookActionSize = {0, 24},
+	lookRowExtra = {-20, 80}, lookIconScale = {40, 250}, lookBuffSize = {0, 48},
+}
+local function lookCommand(args)
+	local look = require('look')
+	local name = args[2] and args[2]:lower() or ''
+	if name == 'reset' then
+		for k, v in pairs(look.DEFAULTS) do Settings[k] = v end
+		Settings:save(); view:reload(); menu.refresh()
+		log('Look: every size back to the layout\'s own, compact mode off.')
+		return
+	end
+	local key = LOOK_NAMES[name]
+	local n = tonumber(args[3])
+	if not key or not n then
+		local now = {}
+		for _, k in ipairs({'barwidth', 'barheight', 'barspace', 'valuesize', 'namesize', 'namechars', 'jobsize', 'actionsize', 'rowextra', 'iconscale', 'buffsize'}) do
+			now[#now + 1] = k .. ' ' .. tostring(Settings[LOOK_NAMES[k]])
+		end
+		log('Usage: //xp look <setting> <value> | reset (or //xp menu). Now: ' .. table.concat(now, ', '))
+		return
+	end
+	local r = LOOK_RANGE[key]
+	n = math.max(r[1], math.min(r[2], math.floor(n)))
+	Settings[key] = n
+	Settings:save(); view:reload(); menu.refresh()
+	log('Look: ' .. name .. ' ' .. n)
 end
 
 windower.register_event('addon command', function(...)
@@ -433,7 +521,19 @@ windower.register_event('addon command', function(...)
 		command = string.lower(args[1])
 	end
 
-	if command == 'setup' then
+	if (command == 'menu' or command == 'settings' or command == 'config' or command == 'options' or command == 'compact' or command == 'look') and not Settings then
+		log('Log in to a character first: the settings are kept for each character.')
+	elseif command == 'menu' or command == 'settings' or command == 'config' or command == 'options' then
+		menu.toggle()
+	elseif command == 'compact' then
+		local ret = handleCommandOnOff(Settings.lookCompact == true, args[2], 'Compact mode (HP, MP and TP stacked)')
+		Settings.lookCompact = ret
+		Settings:save()
+		view:reload()
+		menu.refresh()
+	elseif command == 'look' then
+		lookCommand(args)
+	elseif command == 'setup' then
 		local ret = handleCommandOnOff(isSetupEnabled, args[2], 'Setup mode')
 		setSetupEnabled(ret)
 	elseif command == 'showcase' then
@@ -444,6 +544,7 @@ windower.register_event('addon command', function(...)
 			setupModel = model.new()
 			setupModel:createShowcaseData()
 			setSetupEnabled(true)
+			previewMode = 'showcase'
 			setupModel = nil -- next //xp setup builds the normal preview again
 		end
 	elseif command == 'hidesolo' then

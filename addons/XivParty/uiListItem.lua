@@ -180,7 +180,15 @@ function uiListItem:update()
 	if not self.isEnabled or not self.player then return end
 
 	if self.player.name then
-		self.txtName:update(uiListItem.shownName(self.player.name))
+		-- (draylo.9) while an action shows and the name is already known to be cut, write the cut name straight away:
+		-- writing the full name and then the cut one changed the text twice on every update for the whole action
+		local shown = uiListItem.shownName(self.player.name)
+		local cut = self.cutName
+		if cut and cut.full == shown and cut.text and partyActions.current(self.player) then
+			self.txtName:update(cut.text)
+		else
+			self.txtName:update(shown)
+		end
 	else
 		self.txtName:update('???')
 	end

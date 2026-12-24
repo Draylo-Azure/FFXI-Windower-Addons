@@ -126,6 +126,17 @@ local function readJob(name)
 	return j, tonumber(jl), sj ~= '' and sj or nil, tonumber(sl)
 end
 
+-- (draylo.9) your player record and the zone info, fetched once per update and shared by every party row:
+-- they were fetched again for each member, about 20 times per update, with the same answers each time
+local FRAME = {t = -1}
+local function frameData()
+	local t = os.clock()
+	if t - FRAME.t > 0.005 then
+		FRAME.t, FRAME.player, FRAME.info = t, windower.ffxi.get_player(), windower.ffxi.get_info()
+	end
+	return FRAME.player, FRAME.info
+end
+
 function player:update(member, target, subtarget)
 	self.name = member.name
 
@@ -140,7 +151,8 @@ function player:update(member, target, subtarget)
 	self.isSubTarget = subtarget and member.mob and subtarget.id == member.mob.id
 
 	self.zone = member.zone
-	self.isOutsideZone = self.zone and self.zone ~= windower.ffxi.get_info().zone
+	local _, info = frameData()
+	self.isOutsideZone = self.zone and info and self.zone ~= info.zone
 
 	self.distance = nil
 
@@ -173,8 +185,8 @@ function player:update(member, target, subtarget)
 	self.isInCastingRange = self.distance and self.distance < const.castRange
 	self.isInTargetingRange = self.distance and self.distance < const.targetRange
 
-	local mainPlayer = windower.ffxi.get_player()
-	self.isMainPlayer = self.name == mainPlayer.name
+	local mainPlayer = frameData()
+	self.isMainPlayer = mainPlayer ~= nil and self.name == mainPlayer.name
 
 	if self.isMainPlayer then -- set buffs and job info for main player
 		-- sorted again only when they changed

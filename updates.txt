@@ -127,6 +127,7 @@
 1.9.1 | Tells you in chat when a newer version is out and what changed. //wyv updates off turns that off.
 
 [XivParty]
+2.1.0-draylo.12 | New: //xp menu opens a Settings window to change bar length and thickness, text sizes, row height, theme and more from lists. //xp compact on stacks HP, MP and TP for a much narrower list. Party buffs show right after a reload; less lag.
 2.1.0-draylo.10 | New: //xp range size 4-16 shows party members' distance as numbers at the size you pick. //xp range size default goes back to the normal size.
 2.1.0-draylo.9 | //xp icons xivparty|pack|own: buff pictures from XivParty's own pack, your XIPivot icon pack (see-through packs like HideStatus skipped), or your own folder, data\icons, which updates never touch.
 2.1.0-draylo.8 | Buff timers (//xp timers on) now also show on buffs with up to 6 hours left, like a capacity point bonus (4 hours before).
