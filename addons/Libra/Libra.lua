@@ -27,7 +27,7 @@
     The target's level and ID are shown by InfoBarPlus, next to its name.
 ]]
 _addon.name = 'Libra'
-_addon.version = '1.93.3'
+_addon.version = '1.93.5'
 _addon.author = 'Draylo'
 _addon.commands = {'libra'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
@@ -2377,6 +2377,26 @@ local function each(u, f)
     for _, p in ipairs(u.gpic or {}) do f(p) end         -- (1.92) debuffs wearing off
 end
 local G = {}
+-- (1.93.4) a picture given a new file shows as a white square until that file has loaded, and loading can take more
+-- than a frame when several new ones come at once (a buff landing, Tenebral Crush, Boost-STR...). Over heads the
+-- pictures were shown straight away, so the + pop and the buff icons flashed white. Now a picture with a new file
+-- stays on but clear (so it still loads) for 0.2 s, then shows. Every over-head picture goes through here.
+-- (1.93.5) is an animation's set of pictures loaded? A spell that lands on several monsters at once (Dreamflower) makes
+-- a new set for each, all loading together, and 0.15 s wasn't enough: they showed as white boxes. Now a new set waits
+-- 0.4 s and at least 4 drawings. A set loaded earlier (at the start of your cast, say) plays at once, as before.
+function G.an_ready(a, now)
+    if a._ok then return true end
+    if a._dn_t ~= now then a._dn_t = now; a._dn = (a._dn or 0) + 1 end
+    if now - a.t_load > 0.4 and a._dn >= 4 then a._ok = true end
+    return a._ok or false
+end
+function G.tex(p, path, a)
+    local now = os.clock()
+    if p._want ~= path then p._want = path; p._tw = now; p:path(path) end
+    if p._tw and now - p._tw < 0.2 then p:alpha(0); G.popping = true
+    else p._tw = nil; p:alpha(a or 255) end
+    p:show()
+end
 R.XV.on_change = function() G.dirty = true end     -- (1.92.54) XivParty's icon choice changed: redraw
 function G.build()
     for _, k in ipairs(ORDER) do
@@ -2937,7 +2957,7 @@ local function put_line(u, line, icon, dim, cx, cy, is, fa, k, framed, verb, res
     local iy = under and (cy + U.round((fa * 1.55 - is) / 2)) or (cy + U.round((ch - is) / 2))   -- level with the name
     if icon then
         local p = u.act_icon
-        p:path(icon); p:pos(left, iy); p:size(is, is); p:alpha(dim and 170 or 255); p:show()
+        p:pos(left, iy); p:size(is, is); G.tex(p, icon, dim and 170 or 255)
     else
         u.act_icon:hide()
     end
@@ -2949,7 +2969,7 @@ local function put_line(u, line, icon, dim, cx, cy, is, fa, k, framed, verb, res
         if new then u.clip_key, u.clip_t0 = clip.key, now end
         local n = #clip.frames
         local fi = math.floor((now - u.clip_t0) * 14) % n + 1
-        local ready = now - u.clip_t0 > 0.12                -- a moment to load the pictures first
+        local ready = now - u.clip_t0 > 0.3                 -- (1.93.4) a moment to load the pictures first (0.12 s was too short for 55)
         local cx0, cy0 = left, cy + U.round((math.max(ch, (ub and ub[3] or cy + ch) - cy) - clip_h) / 2)
         for i = 1, math.max(n, #u.clip) do
             local p = u.clip[i]
@@ -2966,7 +2986,7 @@ local function put_line(u, line, icon, dim, cx, cy, is, fa, k, framed, verb, res
     end
     if two then
         local p = u.act_icon2
-        p:path(icon); p:pos(U.round(left + sp + tw + extra + 5 * k), iy); p:size(is, is); p:alpha(dim and 170 or 255); p:show()
+        p:pos(U.round(left + sp + tw + extra + 5 * k), iy); p:size(is, is); G.tex(p, icon, dim and 170 or 255)
     elseif u.act_icon2 then
         u.act_icon2:hide()
     end
@@ -3172,6 +3192,7 @@ function G.warm_flush(a)
     for _, i in ipairs(a.warm) do G.warm_one(a, i) end
     a.warm = nil
     if a.t_load > os.clock() then a.t_load = os.clock() end
+    a._ok, a._dn = nil, 0
 end
 function G.warm_step()
     local q = G.warmq
@@ -3432,6 +3453,7 @@ function G.anim_on_top(a, newest, now, dr)
         a.pics[i] = G.anim_vis(q)
     end
     a.born, a.t_load = images._libra_n or 0, now
+    a._ok, a._dn = nil, 0
 end
 end
 
@@ -3511,7 +3533,7 @@ function G.drop_piece(holder, o1, o2, x1, x2, y, h, p, k, amul, dr)
         if a then
             holder.anim, a.owner, a.last = a, holder, now
             G.anim_on_top(a, math.max(o1 and o1._n or 0, o2 and o2._n or 0, G.newest_in(holder), G.newest_in(holder.under)), now, dr)
-            local ready = now - a.t_load > 0.15
+            local ready = G.an_ready(a, now)
             if ready and a.old then for _, pic in ipairs(a.old) do pic:destroy() end a.old = nil end
             local nf = #a.pics
             local fi = math.min(nf, math.floor(p * nf) + 1)
@@ -3930,7 +3952,7 @@ function G.mark_anim(holder, m, cx, cy, k, pa, amul, now)
     if not a then return end
     hh.anim, a.owner, a.last = a, hh, now
     G.anim_on_top(a, G.newest_in(holder), now, m)
-    local ready = now - a.t_load > 0.15
+    local ready = G.an_ready(a, now)
     if ready and a.old then for _, pic in ipairs(a.old) do pic:destroy() end a.old = nil end
     local sz = (tonumber(st.anim_size) or 100) / 100
     local aw, ah = U.round(120 * k * sz), U.round(60 * k * sz)
@@ -4741,7 +4763,7 @@ function G.deb_place(u, e, path, ix, iy, di, bad, now)
     return U.round(x + (di - sz) / 2), U.round(y + (di - sz) / 2), sz, math.floor(255 * math.min(1, land * 5))
 end
 function G.deb_frame(a, h, cx, cy, size, p, c, al, now)
-    local ready = now - a.t_load > 0.15
+    local ready = G.an_ready(a, now)
     if ready and a.old then for _, pic in ipairs(a.old) do pic:destroy() end a.old = nil end
     local sz = U.round(size)
     local ax, ay = U.round(cx - sz / 2), U.round(cy - sz / 2)
@@ -5904,7 +5926,7 @@ function O.draw(now)
                 local path = fx.icon or R.icon(fx.status, fx.bad)
                 if path then
                     local ic = b.fx_icon
-                    ic:path(path); ic:pos(left + U.round(sw) + 2, top); ic:size(isz, isz); ic:alpha(alpha); ic:show()
+                    ic:pos(left + U.round(sw) + 2, top); ic:size(isz, isz); G.tex(ic, path, alpha)
                 else
                     b.fx_icon:hide()
                 end
@@ -6198,7 +6220,7 @@ function O.put_fx_icons(pool, ids, cx, y, k, near, yres, over)       -- over: th
             if not p then p = picture(); pool[i] = p end
             local ix = x0
             x0 = x0 + isz + (has[i] and tw0 or 0) + gap * 3
-            p:path(path); p:pos(ix, iy); p:size(isz, isz); p:alpha(235); p:show()
+            p:pos(ix, iy); p:size(isz, isz); G.tex(p, path, 235)
             local ec = timers and ids.ends and ids.ends[ids[i]]
             local left = ec and (ec - now)
             if left and left > 0 then
@@ -6581,7 +6603,7 @@ function O.draw_mob_fx(now)
                     local left = U.round(cx - (sw + 2 + isz) / 2)
                     sg:pos(left, top + U.round((isz - fs * 1.55) / 2))
                     local path = fx.icon or R.icon(fx.status, fx.bad)
-                    if path then u.icon:path(path); u.icon:pos(left + U.round(sw) + 2, top); u.icon:size(isz, isz); u.icon:alpha(alpha); u.icon:show()
+                    if path then u.icon:pos(left + U.round(sw) + 2, top); u.icon:size(isz, isz); G.tex(u.icon, path, alpha)
                     else u.icon:hide() end
                     G.popping = true
                 end

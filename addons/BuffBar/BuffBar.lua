@@ -27,7 +27,7 @@
 ]]
 _addon.name = 'BuffBar'
 _addon.author = 'Draylo'
-_addon.version = '1.11.2'
+_addon.version = '1.11.3'
 _addon.commands = {'bb', 'buffbar'}
 
 local config = require('config')
@@ -2252,6 +2252,20 @@ windower.register_event('keyboard', function(dik, down)
     else return end
     if down then MAC.t = os.clock() end
     if (MAC.ctrl or MAC.alt) ~= was and st and (st.in_macro or 'faded') ~= 'normal' then last_sig = nil; draw() end
+end)
+-- (1.11.3) a Ctrl or Alt let go during a loading screen is never seen, so the bar stayed see-through after zoning
+-- (into Limbus, say) until Ctrl or Alt was pressed again. Zoning lets both go, and again a moment later unless a new
+-- press came since (the zone change can come before the loading screen ends).
+windower.register_event('zone change', function()
+    local z = os.clock()
+    local function let_go()
+        if not (MAC.ctrl or MAC.alt) then return end
+        if (MAC.t or 0) > z then return end
+        MAC.ctrl, MAC.alt = false, false
+        if st then last_sig = nil; draw() end
+    end
+    let_go()
+    coroutine.schedule(let_go, 3)
 end)
 
 local drag = nil

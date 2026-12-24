@@ -24,6 +24,7 @@
 1.17.0 | First public version.
 
 [BuffBar]
+1.11.3 | Icons no longer stay faint after zoning: a Ctrl or Alt let go during the loading screen was never seen, so the bar stayed see-through (macro bar mode) until Ctrl or Alt was pressed again. Zoning now lets both go.
 1.11.2 | Buffs that can't be cancelled (songs, rolls, Aftermath, Signet, Food, Colure Active...) say Can't Be Cancelled in the right-click menu, read from the game's own status file. Ones it doesn't cover are learned when the server refuses.
 1.11.1 | Right-clicking your buffs works in a fight again: the game reports some fighting windows as open menus, and BuffBar left every click to the game then. Now only while the game's buff menu is open.
 1.11.0 | Icons From (Settings > Look, or //bb icons): BuffBar's own icons, your XIPivot icon pack (see-through packs like HideStatus skipped), or your own folder, data\icons, which updates never touch.
@@ -55,6 +56,7 @@
 1.59.2 | Tells you in chat when a newer version is out and what changed. //isp updates off turns that off.
 
 [Libra]
+1.93.5 | No more white boxes over heads: the + pop, buff icons and action icons wait for their picture to load before showing, and an animation landing on several monsters at once (Dreamflower) waits until its new pictures are loaded.
 1.93.3 | A new target's name no longer jumps a little as it appears: it shows up already in its place.
 1.93.2 | Buff timers on others are now real: your characters share their exact times with each other, and other players' buffs are learned when they wear off (not the base time). New bar styles, and monsters' levels on the bars over heads.
 1.92.61 | With Anon on, your target's name is centred on the bar again: Libra measured the real name, not the other one Anon shows in its place.
