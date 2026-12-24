@@ -27,7 +27,7 @@
     The target's level and ID are shown by InfoBarPlus, next to its name.
 ]]
 _addon.name = 'Libra'
-_addon.version = '1.93.2'
+_addon.version = '1.93.3'
 _addon.author = 'Draylo'
 _addon.commands = {'libra'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
@@ -2316,16 +2316,17 @@ local function width_of(o, size, bold)
     -- every digit is as wide as every other, so "4:05" measures the same as "4:04": a shape measured once is
     -- known at once from then on (a countdown no longer shifts a pixel each second, while its new text is measured)
     local shape = txt:gsub('%d', '0') .. '|' .. tostring(size) .. (bold and 'b' or '') .. tostring(o:font() or '')
-    if SHAPE[shape] then return SHAPE[shape] end
+    -- (1.93.3) the second value says whether it's the real width (false: a guess, for the frame or two before the game reports it)
+    if SHAPE[shape] then return SHAPE[shape], true end
     local m = MEAS[o]
     if not m or m.key ~= key then m = {key = key, seen = 0}; MEAS[o] = m end
-    if m.w then return m.w end                         -- measured already: no need to ask again
+    if m.w then return m.w, true end                   -- measured already: no need to ask again
     m.seen = m.seen + 1
     if m.seen > 1 then
         local w = o:extents()
-        if w and w > 0 then m.w = w; SHAPE[shape] = w; return w end
+        if w and w > 0 then m.w = w; SHAPE[shape] = w; return w, true end
     end
-    return #plain(txt) * size * (bold and 0.62 or 0.56)
+    return #plain(txt) * size * (bold and 0.62 or 0.56), m.seen > 4     -- (never reported: the guess stands, after a few frames)
 end
 
 local MAXDEB = 32
@@ -4930,18 +4931,27 @@ function G.draw_mob(b, t, now)
     o:text(nm); o:show()
     -- (1.92.60) never less than the aggro list's letter-by-letter guess: until the game reports the name's width
     -- (and when it doesn't), the quick guess came out about a quarter too narrow and the job sat on the name
-    local nw = math.max(width_of(o, fn, false), D.aggro.wide(D.shown(nm), fn))
+    local nw0, nok = width_of(o, fn, false)
+    local nw = math.max(nw0, D.aggro.wide(D.shown(nm), fn))
+    local jok = true
     -- the job: small, right after the name, the two centred together
     local ncx = cx
     if job then
         local c, jo = is_nm and NM_COL or JOB_COL, u.job
         jo:font(st.font); jo:size(js); jo:color(c[1], c[2], c[3]); jo:stroke_color(0, 0, 0); jo:stroke_width(1); jo:stroke_alpha(255)
         jo:text(job); jo:show()
-        local jw = math.max(width_of(jo, js, true), D.aggro.wide(job, js) * 1.08)    -- (1.92.60) (bold)
+        local jw0
+        jw0, jok = width_of(jo, js, true)
+        local jw = math.max(jw0, D.aggro.wide(job, js) * 1.08)    -- (1.92.60) (bold)
         ncx = cx - (jw + fn * 0.4) / 2
         jo:pos(U.round(ncx + nw / 2 + fn * 0.4), ny + fh - U.round(js * 1.6))
     else u.job:hide() end
     o:pos(U.round(ncx - nw / 2), ny)
+    -- (1.93.3) a new target's name (and job): drawn see-through for the frame or two until the game says how wide it is, so
+    -- it shows up already in its place instead of jumping a little once measured
+    local na = (nok and jok) and 255 or 0
+    o:alpha(na); o:stroke_alpha(na)
+    if job then u.job:alpha(na); u.job:stroke_alpha(na) end
     -- locked on while the name sits up above a buff/debuff row (away from the » « at the bar): underline it
     if t.locked and by - ny > fh then
         box_at(u.name_line, U.round(ncx - nw / 2), ny + U.round(fn * 1.4), U.round(nw), math.max(2, U.round(2 * k)), col.fill, 255)

@@ -1,6 +1,6 @@
 _addon.name     = 'Segments'
 _addon.author   = 'Draylo'
-_addon.version  = '4.6'
+_addon.version  = '4.7.1'
 _addon.commands = {'segments', 'seg'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
 -- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
@@ -95,6 +95,10 @@ require('updatecheck')                          -- says when a newer version is 
                        Unbroken / Breached / Shattered, and the picture falls
                        over when they're all defeated
     //seg agon demo    play the Agon corner through (for screenshots)
+    //seg chest on|off open Sheol's chests, coffers and strongboxes by themselves
+                       when the opener is next to one (the character you play)
+    //seg chest <name> [on|off]  have another character open them (one that
+                       doesn't fight, say), for all your windows
     //seg icon <id>    item icon in the header when the moogles are off, e.g.
                        10429 Moogle Masque, 268 N. Moogle Statue,
                        10127 Cipher: Moogle, 10059 Moogle (mount)
@@ -1793,6 +1797,7 @@ windower.register_event('zone change', function(new_id, old_id)
     sheol_letter, sheol_checked, echo_tries = nil, 0, 0
     agon_reset(); agon_px, agon_py = nil, nil
     SG.floor, SG.fx, SG.fy = 1, nil, nil
+    SG.chest_tried = {}                               -- (4.7)
     SG.pop.zone()
     if rb_start then rb_start = nil; rb_hide_all() end
     coroutine.schedule(check_zone, 4)
@@ -1839,6 +1844,63 @@ SG.ctx = {
     agon_name = function() return SG.KING_NAME[AG.type or ''] or 'Agon Halo' end,
 }
 SG.pop.init(SG.ctx); SG.map.init(SG.ctx)
+-- (4.7) //seg chest: a chest, coffer or strongbox within reach (6 yalms) of the opener is opened by itself, as if clicked.
+-- (4.7.1) Who opens them is shared by all your windows (data/_chest.lua, like //seg main): the character you play, or
+-- one you name (//seg chest Typral), even one that only tallies. Only in Sheol A, B or C, never while a game screen or
+-- cutscene is up, one chest at a time, each at most 3 times 8 s apart. Only that one window ever tries.
+SG.chest_tried = {}
+local CHEST_FILE = windower.addon_path .. 'data/_chest.lua'
+function SG.chest_cfg(now)
+    if not SG.chest_c or now - SG.chest_t > 5 then
+        SG.chest_t = now
+        local t = {}
+        local fn = loadfile(CHEST_FILE)                       -- read as data only: no globals, so it can only build a table
+        if fn then setfenv(fn, {}); local ok, r = pcall(fn); if ok and type(r) == 'table' then t = r end end
+        SG.chest_c = {who = type(t.who) == 'string' and t.who:match('^%a+$') or nil, on = t.on == true}
+    end
+    return SG.chest_c
+end
+function SG.chest_save(who, on)
+    if not windower.dir_exists(windower.addon_path .. 'data') then windower.create_dir(windower.addon_path .. 'data') end
+    local f = io.open(CHEST_FILE, 'w')
+    if not f then return end
+    f:write(('return {who = %s, on = %s}\n'):format(who and ('%q'):format(who) or 'nil', tostring(on and true or false)))
+    f:close()
+    SG.chest_c, SG.chest_t = {who = who, on = on and true or false}, os.clock()
+end
+function SG.chest_who(now)                               -- the character that opens them (nil: nobody)
+    local c = SG.chest_cfg(now)
+    return c.who or SG.main_name() or char_name
+end
+function SG.chest_step(now)
+    local c = SG.chest_cfg(now)
+    if not c.on or not char_name then return end
+    local who = SG.chest_who(now)
+    if not who or who:lower() ~= char_name:lower() then return end
+    local L = find_sheol()
+    if not L then return end
+    local p = windower.ffxi.get_player()
+    if not p or p.status == 4 or p.status == 33 then return end          -- a game screen or cutscene is up
+    local me = windower.ffxi.get_mob_by_target('me')
+    if not me then return end
+    for _, m in pairs(SG.mobs(now)) do
+        local nm = m.name
+        if nm and m.id and m.index and m.valid_target and m.x and (nm:find('Chest', 1, true) or nm:find('Coffer', 1, true) or nm:find('Strongbox', 1, true))
+                and ((m.x - me.x) ^ 2 + (m.y - me.y) ^ 2 + ((m.z or 0) - (me.z or 0)) ^ 2) <= 36 then
+            local t = SG.chest_tried[m.id]
+            if not t or (t.n < 3 and now - t.t >= 8) then
+                local ok, pk = pcall(packets.new, 'outgoing', 0x01A, {['Target'] = m.id, ['Target Index'] = m.index, ['Category'] = 0, ['Param'] = 0})
+                if ok and pk then
+                    pcall(packets.inject, pk)
+                    if not t then msg('Opening the ' .. nm .. '.') end
+                    SG.chest_tried[m.id] = {t = now, n = (t and t.n or 0) + 1}
+                end
+                return                                                    -- one at a time
+            end
+        end
+    end
+end
+
 -- floor: back to 1 on entering, and a change whenever you're moved a long way at once
 -- (a conflux or translocator), unless your position already says which floor it is.
 SG.fx, SG.fy, SG.fcheck = nil, nil, 0
@@ -1848,6 +1910,7 @@ windower.register_event('prerender', function()
     SG.pop.animate(now)
     if now - SG.fcheck < 0.5 then return end
     SG.fcheck = now
+    SG.chest_step(now)                                -- (4.7.1) //seg chest (runs in a window that only tallies, too)
     if not active then SG.map.leave(); SG.map.save_spots(); return end
     local me = windower.ffxi.get_mob_by_target('me')
     if not me then return end
@@ -1936,12 +1999,34 @@ windower.register_event('addon command', function(cmd, ...)
         local file = cmd == 'parade' and 'images/parade/moogle_00.png' or 'images/halo.png'
         msg(cmd .. ' ' .. (data[cmd] and 'on' or 'off') ..
             ((data[cmd] and not windower.file_exists(windower.addon_path .. file)) and (' - waiting for ' .. file) or ''))
+    elseif cmd == 'chest' or cmd == 'chests' then      -- (4.7.1) //seg chest on|off, //seg chest <name> [on|off] (no word: switch it)
+        local now = os.clock()
+        local c = SG.chest_cfg(now)
+        local w1, w2 = (arg or ''):match('^(%S*)%s*(%S*)')
+        local who, on = c.who, c.on
+        local l1 = (w1 or ''):lower()
+        if l1 == 'on' then on = true
+        elseif l1 == 'off' then on = false
+        elseif l1 == 'main' or l1 == 'me' then who = nil; on = (w2 or ''):lower() ~= 'off'
+        elseif l1 ~= '' and w1:match('^%a+$') then who = w1:sub(1, 1):upper() .. w1:sub(2):lower(); on = (w2 or ''):lower() ~= 'off'
+        elseif l1 == '' then on = not on
+        else msg('//seg chest on|off, or //seg chest <name> [on|off]'); return end
+        SG.chest_save(who, on)
+        local opener = who or SG.main_name() or char_name or '?'
+        msg('Opening chests by themselves: ' .. (on and ('on - ' .. opener .. ' opens them when next to one') or 'off'))
     elseif cmd == 'pop' then
         if arg == 'demo' then SG.pop.demo() else SG.pop.command(arg) end
     elseif cmd == 'map' then
+        local here = active and find_sheol()
+        local L = arg and ({a = 'A', b = 'B', c = 'C'})[arg:lower()]
+        local function look(letter)
+            SG.map.open(false, letter)
+            msg(('Not in a Sheol: showing Sheol %s\'s floors to look at. [<] [>] change floor; //seg map a, b or c for another Sheol.'):format(letter))
+        end
         if arg == 'demo' then SG.map.open(true)
         elseif arg == 'off' or arg == 'close' then SG.map.close()
-        elseif arg == 'on' then SG.map.open()
+        elseif L then if here then SG.map.open() else look(L) end
+        elseif arg == 'on' or (not arg and not SG.map.is_open()) then if here then SG.map.open() else look('A') end
         elseif arg == 'spots' then
             data.map_spots = data.map_spots == false
             save()
@@ -2015,6 +2100,6 @@ windower.register_event('addon command', function(cmd, ...)
     else
         msg(('this run +%s | owned %s | last run +%s | best +%s'):format(
             commas(data.run), commas(owned_now()), commas(data.last_run), commas(data.best)))
-        msg('commands: main [off], tally, reset, show, hide, size <n>, mog on|off, parade on|off, halo on|off, agon on|off|demo, agon is <type>, pop [name|demo|reset], map [demo|spots], floor <n>, mastery <A|B|C> <n>, rabao on|off, bomb, icon <item id>, debug')
+        msg('commands: main [off], tally, reset, show, hide, size <n>, mog on|off, parade on|off, halo on|off, agon on|off|demo, agon is <type>, pop [name|demo|reset], map [a|b|c|demo|spots], chest [<name>] on|off, floor <n>, mastery <A|B|C> <n>, rabao on|off, bomb, icon <item id>, debug')
     end
 end)

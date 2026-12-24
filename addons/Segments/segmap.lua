@@ -175,7 +175,7 @@ function M.watch(L, me, now)
         if nm and m.x and (m.x ~= 0 or m.y ~= 0) and m.valid_target and (m.x - me.x) ^ 2 + (m.y - me.y) ^ 2 < 2500 then
             if nm == 'Agon Halo' and (m.hpp or 0) > 0 then seen('h', m.x, m.y)
             elseif nm:find('Chest', 1, true) or nm:find('Coffer', 1, true) or nm:find('Strongbox', 1, true) then
-                live[#live + 1] = {name = nm, x = m.x, y = m.y, z = m.z or 0}
+                live[#live + 1] = {name = nm, x = m.x, y = m.y, z = m.z or 0, id = m.id, index = m.index}   -- (4.7: id and index, to open it)
                 seen('c', m.x, m.y)
             else
                 -- which way a conflux leads, by its number: odd goes up a floor, even goes back down
@@ -265,14 +265,15 @@ end
 
 ---------------------------------------------------------------- state
 local open, demo = false, false
+local preview = nil     -- outside Sheol: which Sheol's floors you're looking at ('A', 'B' or 'C')
 local cur_key, shown_key = nil, nil
 local geo = nil
 local last = 0
 local function size() return math.max(120, math.min(700, ctx.data().map_size or 260)) end
 function M.key()
-    local L = demo and 'A' or ctx.sheol()
+    local L = demo and 'A' or ctx.sheol() or preview
     if not L then return nil end
-    return L .. math.max(1, math.min(M.FLOORS[L], browse or (demo and 1) or ctx.floor() or 1))
+    return L .. math.max(1, math.min(M.FLOORS[L], browse or (demo and 1) or (preview and 1) or ctx.floor() or 1))
 end
 
 -- game (x, y) -> map picture pixels (512 space) for this floor
@@ -306,9 +307,14 @@ function M.layout()
     local d = ctx.data()
     local key = M.key() or shown_key or 'A1'
     local s = size()
-    local x, y = d.map_x or 40, d.map_y or 300
     local pad = math.floor(s * 0.03) + 3
     local th = math.floor(s * 0.075) + 8
+    local x, y = d.map_x, d.map_y
+    if not x or not y then          -- never moved: the middle of the screen, clear of the panels at the sides
+        local ws = windower.get_windower_settings()
+        x = math.floor((ws.ui_x_res or 1280) / 2 - (s + pad * 2) / 2)
+        y = math.floor((ws.ui_y_res or 720) / 2 - (s + pad * 2 + th * 2) / 2)
+    end
     geo = {key = key, x = x, y = y, w = s + pad * 2, h = s + pad * 2 + th * 2, mx = x + pad, my = y + pad + th, ms = s, th = th, pad = pad}
     P.frame:pos(x, y); P.frame:size(geo.w, geo.h)
     P.edge:pos(x, y + th + pad - 2); P.edge:size(geo.w, 1)
@@ -322,10 +328,10 @@ function M.layout()
     local fs = math.max(7, math.floor(s / 26))
     local L, fl = key:sub(1, 1), tonumber(key:sub(2))
     P.title:size(fs + 1)
-    P.title:text(('\\cs(255,214,96)Sheol %s\\cr  floor %d%s'):format(L, fl, browse and '  \\cs(150,200,255)(looking around)\\cr' or ''))
+    P.title:text(('\\cs(255,214,96)Sheol %s\\cr  Floor %d%s'):format(L, fl, (preview and not ctx.sheol()) and '  \\cs(150,200,255)(Preview)\\cr' or browse and '  \\cs(150,200,255)(Looking Around)\\cr' or ''))
     P.title:pos(x + pad, y + pad - 1)
     P.btn:size(fs)
-    P.btn:text('[<] [>]  [Back to me ]  [x]')
+    P.btn:text('[<] [>]  [Back To Me ]  [x]')
     P.btn:pos(x + pad, y + geo.h - th + 2)
     local cs = math.max(6, fs - 2)
     P.credit:size(cs)
@@ -574,17 +580,20 @@ function M.show_all(v)
     end
 end
 
-function M.open(is_demo)
+-- L: open outside Sheol to look at that Sheol's floors (stays open until you close it or go into a Sheol)
+function M.open(is_demo, L)
     make()
     demo = is_demo and true or false
-    browse = nil
+    preview = not demo and L or nil
+    browse = preview and 1 or nil
     open = true
-    if not demo and not ctx.data().map_open then ctx.data().map_open = true; ctx.save() end
+    if not demo and not preview and not ctx.data().map_open then ctx.data().map_open = true; ctx.save() end
     M.layout(); M.show_all(true)
 end
-function M.leave() if open and not demo then M.hide() end end
-function M.hide() if open then open, demo, browse = false, false, nil; M.show_all(false) end end
-function M.close() ctx.data().map_open = nil; ctx.save(); open, demo, browse = false, false, nil; if P.frame then M.show_all(false) end end
+function M.leave() if open and not demo and not preview then M.hide() end end
+function M.hide() if open then open, demo, browse, preview = false, false, nil, nil; M.show_all(false) end end
+function M.close() ctx.data().map_open = nil; ctx.save(); open, demo, browse, preview = false, false, nil, nil; if P.frame then M.show_all(false) end end
+function M.previewing() return open and preview end
 function M.toggle() if open then M.close() else M.open() end end
 function M.is_open() return open end
 
@@ -593,6 +602,7 @@ function M.step(now)
     if not open then return end
     if now - last < 0.1 then return end
     last = now
+    if preview and ctx.sheol() then preview, browse = nil, nil end      -- walked into a Sheol: follow you there
     if (M.key() or shown_key) ~= (geo and geo.key) then M.layout() end
     M.draw_marks(now)
 end
@@ -603,7 +613,7 @@ local drag = nil
 function M.look(f)
     local L = geo.key:sub(1, 1)
     browse = math.max(1, math.min(M.FLOORS[L], f))
-    if not demo and browse == ctx.floor() then browse = nil end
+    if not demo and not preview and browse == ctx.floor() then browse = nil end
     view.manual = false
     M.layout(); M.draw_marks(os.clock())
 end
@@ -627,7 +637,7 @@ function M.mouse(type, x, y, delta, ctrl)
             if c >= 1 and c <= 3 then M.look(fl - 1); return true end
             if c >= 5 and c <= 7 then M.look(fl + 1); return true end
             if c >= 10 and c <= 22 then
-                browse, view.manual = nil, false; M.layout(); M.draw_marks(os.clock())
+                browse, view.manual = preview and 1 or nil, false; M.layout(); M.draw_marks(os.clock())
                 return true
             end
             if c >= 25 and c <= 27 then M.close(); return true end
@@ -690,4 +700,5 @@ end
 -- for ontop.lua: where the map is while it's open, and whether it's being dragged
 function M.rect() return open and geo and geo.w and {x = geo.x, y = geo.y, w = geo.w + 1, h = geo.h + 1} or nil end
 function M.busy() return (open and (drag or pan)) and true or false end
+function M.chests() return live end              -- (4.7) the chests in sight right now (for //seg chest)
 return M

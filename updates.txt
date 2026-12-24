@@ -55,6 +55,7 @@
 1.59.2 | Tells you in chat when a newer version is out and what changed. //isp updates off turns that off.
 
 [Libra]
+1.93.3 | A new target's name no longer jumps a little as it appears: it shows up already in its place.
 1.93.2 | Buff timers on others are now real: your characters share their exact times with each other, and other players' buffs are learned when they wear off (not the base time). New bar styles, and monsters' levels on the bars over heads.
 1.92.61 | With Anon on, your target's name is centred on the bar again: Libra measured the real name, not the other one Anon shows in its place.
 1.92.60 | A monster's job (BLU/NIN) no longer sits on top of its name on the target bar: the name's width was guessed too narrow before the game reported it.
@@ -90,6 +91,7 @@
 1.1.1 | Tells you in chat when a newer version is out and what changed. //rr updates off turns that off.
 
 [Segments]
+4.7.1 | //seg chest on opens Sheol chests, coffers and strongboxes by themselves when you're next to one; //seg chest <name> has another of your characters do it (one that doesn't fight). //seg map a, b or c shows a Sheol's floors from anywhere.
 4.6 | The //seg pop box also trades to a ??? (not only a numbered Ethereal Junction): whichever is nearest within 6 yalms, no need to target it.
 4.5 | New: Agon corner with the floor beastmen, //seg pop box to pop NMs at the junction, //seg map Sheol floor maps, Moogle Mastery, and //seg main so your other windows only tally. Fixed: it no longer opens in other Walk of Echoes fights such as Lilith.
 3.2.1 | Tells you in chat when a newer version is out and what changed. //seg updates off turns that off.
