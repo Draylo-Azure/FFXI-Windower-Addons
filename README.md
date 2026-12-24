@@ -16,7 +16,7 @@ When you log in or load one of these addons, it tells you in chat if a newer ver
 - `//<command> updates off` turns it off for that addon, `//<command> updates offall` for all of them. `on` and `onall` turn it back on.
 
 ### Old versions
-AddonManager, InvSpacePlus, EquipViewerPlus, SkillchainsPlus and AutoTargetPlus each replace an older addon (plugin_manager, InvSpace, EquipViewer, Skillchains, LimbusTarget). If the old one is still in your addons folder, the new one says so once in chat and asks. `//<command> retire` (for example `//isp retire`) unloads the old addon and renames its folder to `<name>OLD`, so it can't be loaded by mistake next to the new one. Nothing is deleted or changed unless you type it.
+AddonManager, InvSpacePlus, EquipViewerPlus, SkillchainsPlus, AutoTargetPlus and DressUpPlus each replace an older addon (plugin_manager, InvSpace, EquipViewer, Skillchains, LimbusTarget, DressUp). If the old one is still in your addons folder, the new one says so once in chat and asks. `//<command> retire` (for example `//isp retire`) unloads the old addon and renames its folder to `<name>OLD`, so it can't be loaded by mistake next to the new one. Nothing is deleted or changed unless you type it.
 
 - `//<command> retire undo` renames it back, `//<command> retire no` stops the question.
 - If the old addon is ticked in the Windower launcher, untick it there too, or the launcher downloads it again.
@@ -430,6 +430,27 @@ An update of RandomMount by Xurion of Bismarck. `//rm` opens a window with every
 *Entrance positions from LandSandBoat. By Draylo.* [Download](downloads/Vanish.zip)
 
 
+## DressUpPlus — be any monster, NPC or gear in the game (beta)
+![DressUpPlus](previews/dressupplus_fight.gif)
+
+Turn yourself, your trusts, your pets, other players, NPCs or the enemy in front of you into any monster or NPC in the game, at any size, on your own screen. They fight with that monster's own attacks and moves, pets arrive in their own way, and `//dup odin 2` is something the game never gave us: Odin on foot, with moves made from his cutscenes.
+
+**Beta:** there are over 2,000 models, and many are still being worked on. Please report any that look wrong, with the monster's name and what you saw.
+
+![Sizes](previews/dressupplus_sizes.gif) ![Trusts as monsters](previews/dressupplus_trusts.gif)
+![Odin on foot](previews/dressupplus_odin2.gif)
+
+- **By name:** `//dup tonberry`, `//dup random`, or `//dup` for the window with a picture you can turn
+- **Anyone:** `//dup <t> alexander` for whoever you target, `//dup trusts random`, `//dup pet bahamut`, `//dup all random`
+- **Their own moves:** weapon skills, abilities, Blood Pacts and blue magic show as something that body really does. `//dup play` shows them without a fight
+- **Any size:** `//dup scale 200`, `giant`, `tiny`; the camera follows if you have XICamera
+- **Gear too:** any piece, set, race or face, saved looks (also by job), and no blinking when you swap
+- `//dup normal` is yourself again, `//dup help` shows every command, ready to click. The full list is in [COMMANDS.md](addons/DressUpPlus/COMMANDS.md)
+
+[XIPivot](https://github.com/HealsCodes/XIPivot) is optional, but needed for Odin on foot, the Santa Leafkin and NPCs that learn to fight. The monsters, motions and sounds come from your own copy of the game, and no game file is changed. How you look is never sent to the server. Small helpers in `libs` (source in `src/`) change the running game's memory for sizes, pet names and casting; the [README](addons/DressUpPlus/README.md) says exactly what they do.
+
+*A rework of DressUp by Cairthenn (BSD 3-Clause), with numbers and names from LandSandBoat (GPL-3.0) and a memory helper from Hokuten's XICamera (BSD 3-Clause). DressUpPlus is under the GPL-3.0. By Draylo.* [Download](downloads/DressUpPlus.zip)
+
 ## Anon — other names for everyone, on your own screen
 ![Anon](previews/anon.png)
 
@@ -449,8 +470,8 @@ An update of RandomMount by Xurion of Bismarck. `//rm` opens a window with every
 
 ## Notes
 
-- **Terms of service:** like all Windower addons, these are against Square Enix's terms of service in principle. AutoTargetPlus changes your target and can engage and disengage on its own (the same requests the game sends; in Smooth mode it also shows its own pick in place of the game's auto-target pick), Hoxne equips and uses the Ampulla on its own, PeculiarFoes sets and removes Records of Eminence objectives (the same request the RoE menu sends), AvatarHUD uses blood pacts, Avatar's Favor and summons when you click them, and InvSpacePlus drops, moves and sorts items when you ask it to (the same requests the item menus send; its inventory Sort presses that character's own menu keys). BuffBar cancels a buff when you click Cancel This Buff (the same request as the game's own menu). InvSpacePlus' small helper (`libs/_ISPMenu5.dll`, source in `src/`), BuffBar's (`libs/_BuffMenu2.dll`) and TimersPlus' (`libs/_TimersMenu3.dll`) only read the game's memory, never write to it. AvatarHUD's helper (`libs/_AvatarLook4.dll`, source in `src/`) only reads the game's model files. Libra only displays things and sends nothing to the server; its helper (`libs/_LibraEyes6.dll`, source in `src/`) only works out where things are drawn on screen. Use them at your own risk.
+- **Terms of service:** like all Windower addons, these are against Square Enix's terms of service in principle. AutoTargetPlus changes your target and can engage and disengage on its own (the same requests the game sends; in Smooth mode it also shows its own pick in place of the game's auto-target pick), Hoxne equips and uses the Ampulla on its own, PeculiarFoes sets and removes Records of Eminence objectives (the same request the RoE menu sends), AvatarHUD uses blood pacts, Avatar's Favor and summons when you click them, and InvSpacePlus drops, moves and sorts items when you ask it to (the same requests the item menus send; its inventory Sort presses that character's own menu keys). BuffBar cancels a buff when you click Cancel This Buff (the same request as the game's own menu). InvSpacePlus' small helper (`libs/_ISPMenu5.dll`, source in `src/`), BuffBar's (`libs/_BuffMenu2.dll`) and TimersPlus' (`libs/_TimersMenu3.dll`) only read the game's memory, never write to it. AvatarHUD's helper (`libs/_AvatarLook4.dll`, source in `src/`) only reads the game's model files. DressUpPlus changes only what your own screen shows, but its helpers (source in `src/`, and `_WindowerMemory.dll` from XICamera) do write to the running game's memory, and it now and then asks the server to say again what somebody looks like. Libra only displays things and sends nothing to the server; its helper (`libs/_LibraEyes6.dll`, source in `src/`) only works out where things are drawn on screen. Use them at your own risk.
 - **Built with AI help:** written with Claude and tested on my own multibox setup. Bug reports are welcome in the Issues tab.
-- **Licence:** AutoTargetPlus (based on Toast's ATA, also BSD 3-Clause) and Draylo's additions are BSD 3-Clause (see [`LICENSE`](LICENSE)). AddonManager (Byrth's plugin_manager), WyvHUD (Nalfey), Reraise (DTR), TreasurePool and InvSpacePlus (Kenshi), SkillchainsPlus (Ivaar's Skillchains), XivParty (Tylas) and AvatarHUD's SMN-HUD parts (Nalfey) keep their original authors' licences, which are in their files.
+- **Licence:** DressUpPlus is under the GPL-3.0 (its folder has the full text). AutoTargetPlus (based on Toast's ATA, also BSD 3-Clause) and Draylo's additions are BSD 3-Clause (see [`LICENSE`](LICENSE)). AddonManager (Byrth's plugin_manager), WyvHUD (Nalfey), Reraise (DTR), TreasurePool and InvSpacePlus (Kenshi), SkillchainsPlus (Ivaar's Skillchains), XivParty (Tylas) and AvatarHUD's SMN-HUD parts (Nalfey) keep their original authors' licences, which are in their files.
 - **Credits:** thanks to Byrth (plugin_manager), Nalfey, DTR, Kenshi, Ivaar and Nsane (Skillchains), Tylas (XivParty), KenshiDRK (the buff icons in BuffBar and XivParty, XiView), Heals (XIPivot), Key / Keylesta (Bars, the idea for party actions and Libra's target and aggro parts), Xurion (FocusTarget, Libra's look), Rubenator (icon_extractor), LandSandBoat and BG-Wiki (PeculiarFoes' footprint positions, objective names and routes; InvSpacePlus' sell prices), Remapster (LimbusScout's floor maps, via BG Wiki), Soverance Studios (Vanalytics, which AvatarHUD's model reader learned from), MogSafe and Broguypal (TargetLines and SceneHook, LimbusScout's in-game line to the ???) and the Windower team.
 - **Item icons:** Reraise and TreasurePool pull icons from your own game files the first time they're needed. SkillchainsPlus is the exception: it includes weapon skill icons and effect frames rendered from the game files.
