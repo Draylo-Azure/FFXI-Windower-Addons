@@ -25,7 +25,7 @@
       * //tmr demo shows made-up timers and names, for testing and screenshots
 ]]
 _addon.name = 'TimersPlus'
-_addon.version = '1.8.1'
+_addon.version = '1.8.2'
 _addon.author = 'Draylo'
 _addon.commands = {'timersplus', 'tmr'}
 
@@ -4200,18 +4200,30 @@ end)
 ----------------------------------------------------------------------------- start / stop
 -- (1.7.4) is the Timers plugin loaded by something (Windower's settings or init script, or AddonManager)? Unloading a
 -- plugin that isn't loaded only prints a red "not loaded" error
+-- (1.8.2) only a real load counts: "load timers" on a line of the init script (comments left out), or a <plugin>timers</plugin>
+-- in Windower's or AddonManager's settings. Before, any word "timers" did, even in a comment ("// Recast : Shows Recast
+-- Timers"), so it unloaded a plugin nothing had loaded at every reload, and Windower printed a red "not loaded" each time.
 local function timers_plugin_loads()
     local root = windower.windower_path or ''
-    for _, path in ipairs({root .. 'scripts/init.txt', root .. 'settings.xml', windower.addon_path .. '../AddonManager/data/settings.xml'}) do
+    local function read(path)
         local f = io.open(path, 'r')
-        if f then
-            local txt = (f:read('*a') or ''):lower()
-            f:close()
-            for at in txt:gmatch('()timers') do
-                local before, after = txt:sub(at - 1, at - 1), txt:sub(at + 6, at + 6)
-                if not before:match('[%w_]') and not after:match('[%w_]') then return true end
+        if not f then return nil end
+        local txt = (f:read('*a') or ''):lower()
+        f:close()
+        return txt
+    end
+    local init = read(root .. 'scripts/init.txt')
+    if init then
+        for line in init:gmatch('[^\r\n]+') do
+            local code = line:gsub('//.*$', '')
+            for part in code:gmatch('[^;]+') do
+                if part:match('^%s*load%s+timers%s*$') or part:match('^%s*load%s+timers%s') then return true end
             end
         end
+    end
+    for _, path in ipairs({root .. 'settings.xml', windower.addon_path .. '../AddonManager/data/settings.xml'}) do
+        local txt = read(path)
+        if txt and txt:find('<plugin>%s*timers%s*</plugin>') then return true end
     end
     return false
 end

@@ -60,7 +60,7 @@
 ]]
 _addon.name = 'MiniMap'
 _addon.author = 'Draylo'
-_addon.version = '5.29.2'
+_addon.version = '5.29.3'
 _addon.commands = {'minimap', 'mmp'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
 -- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
@@ -3491,17 +3491,27 @@ windower.register_event('zone change', function() V.close_menu(); V.hit_by, V.ho
 -- (5.25.3) is the FFXIDB plugin loaded by something (Windower's settings or init script, or AddonManager)? Unloading a
 -- plugin that isn't loaded only prints a red "not loaded" error
 function V.ffxidb_loads()
+    -- (5.29.3) only a real load counts: "load ffxidb" in the init script (comments left out) or <plugin>ffxidb</plugin> in a settings file
     local root = windower.windower_path or ''
-    for _, path in ipairs({root .. 'scripts/init.txt', root .. 'settings.xml', windower.addon_path .. '../AddonManager/data/settings.xml'}) do
+    local function read(path)
         local f = io.open(path, 'r')
-        if f then
-            local txt = (f:read('*a') or ''):lower()
-            f:close()
-            for at in txt:gmatch('()ffxidb') do
-                local before, after = txt:sub(at - 1, at - 1), txt:sub(at + 6, at + 6)
-                if not before:match('[%w_]') and not after:match('[%w_]') then return true end
+        if not f then return nil end
+        local txt = (f:read('*a') or ''):lower()
+        f:close()
+        return txt
+    end
+    local init = read(root .. 'scripts/init.txt')
+    if init then
+        for line in init:gmatch('[^\r\n]+') do
+            local code = line:gsub('//.*$', '')
+            for part in code:gmatch('[^;]+') do
+                if part:match('^%s*load%s+ffxidb%s*$') or part:match('^%s*load%s+ffxidb%s') then return true end
             end
         end
+    end
+    for _, path in ipairs({root .. 'settings.xml', windower.addon_path .. '../AddonManager/data/settings.xml'}) do
+        local txt = read(path)
+        if txt and txt:find('<plugin>%s*ffxidb%s*</plugin>') then return true end
     end
     return false
 end
