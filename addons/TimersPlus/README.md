@@ -29,6 +29,15 @@ TimersPlus never uses a see-through status icon file (BuffBar's HideStatus pack,
   * **Boxes:** for each kind of timer, where it goes, its direction, how many are shown and the sorting. Click a name for that box's own theme, size and layout.
   * **Options:** switches for what is shown, alerts and game menus. Point at one and it's explained at the bottom.
   * **Lists:** hidden timers or your whitelist, missing buffs, READY alerts and shared timers. Click a name to take it off.
+* **Skins** (1.8.0): how the timers are built up, apart from the colours, so each one works with every theme. Pick one under
+  *Skin* in the Look tab (each has a small picture), or `//tmr skin <name>`. An own box can have a skin of its own
+  (Boxes tab, or `//tmr skin <name> <box>`).
+  * **Panel**: one background round everything, as before. **Cards**: each timer on its own small card.
+  * **Original**: the old Timers plugin's look. No background, a tall icon, and the name and time over a bar that goes green,
+    orange and red with the plugin's own colours (recasts fill up, the rest runs down). **Original Dark** adds a see-through plate.
+  * **No background:** Floating, Words Only, Ribbon, Glossy, Pill, Fade, Candy, Blocks, Neon, Gauge, Twin.
+  * **Icons** and **Icon Cards**: only the icon and its time. Point at one for its name. Good with Direction: Right.
+* **Bar colours:** per kind, the theme's, or **By Time** (green, orange, red by the time left), with any skin.
 * **Drag** any panel or box to move it, any time (no setup mode). **Ctrl + mouse wheel** over it resizes it. The settings window drags and resizes the same way.
 * **Right-click** a timer to hide it (bring it back from the Hidden list in the window).
 * Each kind of timer goes in the **main panel**, in an **own box** (moved and sized on its own), or is **hidden**. The `^` buttons change their order in the panel.
@@ -59,6 +68,8 @@ TimersPlus never uses a see-through status icon file (BuffBar's HideStatus pack,
 Your buffs use the game's real times. Party buffs and target debuffs start from the game data's base time, and then:
 
 * **Learned:** when a song, buff or debuff wears off, how long it really lasted is remembered for next time (so song and gear bonuses are picked up on their own). Turn this off with *Learn durations* in the window.
+* **On others:** the game only sends real end times for buffs on you. So what you cast on others (Regen V, songs...) uses how long your own cast lasted when it landed on you (gear and job points in); until it has seen that once, its base time plus your duration gear.
+* **Stratagems:** shown as charges used and left ("Stratagems: 2 Used, 3 Left"), counting down to the next charge, by your Scholar level (main or sub) and the 550 job points gift.
 * **Blue magic:** the game data has no durations for most blue magic, so TimersPlus starts from rough base times for the debuffs it lands (Sheep Song, Frightful Roar, Filamented Hold, Bad Breath, Sweeping Gouge...; anything not listed gets 60s). Debuffs from added effects count too, and a spell that lands several (Bad Breath) shows each one. These get corrected by learning the first time they wear off.
 * **Your own:** `//tmr dur Victory March 240` sets it yourself; `//tmr dur Victory March reset` forgets it; `//tmr dur` lists them.
 

@@ -15,6 +15,8 @@
       * //tmr setup opens the settings window; everything in it is a click
       * drag anything any time; Ctrl + mouse wheel over it resizes it; double right-click a timer to hide it
       * 31 colour themes (the same set as the other addons; //adm theme switches them together)
+      * 17 skins (//tmr skin): the old Timers plugin's look, bars with no background, cards, icons only and more;
+        each works with every colour theme, and an own box can have its own
       * bars under the names, behind the rows, or none; icons from the game's own files
       * learns real durations: when a song or debuff wears off, its time is remembered for next time
       * //tmr dur <name> <seconds> sets a duration yourself (for your gear's song or roll bonus)
@@ -23,7 +25,7 @@
       * //tmr demo shows made-up timers and names, for testing and screenshots
 ]]
 _addon.name = 'TimersPlus'
-_addon.version = '1.7.4'
+_addon.version = '1.8.1'
 _addon.author = 'Draylo'
 _addon.commands = {'timersplus', 'tmr'}
 
@@ -112,12 +114,13 @@ local defaults = {
     width = 210,                    -- panel width at size 18
     font = 'Arial',
     theme = 'slate',
+    skin = 'panel',                 -- the shape of it all (B.SKINS); the colours are the theme's
     bg = {16, 18, 24, 190},
     border = {150, 160, 180, 255, 2},   -- false = no border
     cells = {255, 255, 255, 18},        -- the empty part of a bar
     btn = {44, 48, 60}, btn_on = {96, 112, 150},
     bars = 'under',                 -- under | full | none
-    bar_colors = 'group',           -- group (each kind its own colour) | theme (the border colour)
+    bar_colors = 'group',           -- group (each kind its own colour) | theme (the border colour) | time (green, orange, red by the time left)
     colors = {buffs = {90, 200, 110}, debuffs = {200, 90, 210}, sleep = {150, 170, 255}, others = {175, 175, 185}, menu = {80, 150, 240}, party = {230, 180, 70}, target = {220, 90, 90}, recasts = {80, 150, 240}},
     icons = true,
     headers = true,
@@ -129,14 +132,14 @@ local defaults = {
     step = 20,                      -- diagonal: how far each timer moves over
     order = 'buffs,debuffs,party,target,recasts,sleep,others,menu',
     groups = {
-        buffs   = {where = 'panel', max = 14, sort = 'time', x = 820, y = 300, size = 18, theme = '', wrap = 0, step = 20, grow = ''},
-        debuffs = {where = 'panel', max = 8,  sort = 'time', x = 820, y = 420, size = 18, theme = '', wrap = 0, step = 20, grow = ''},
-        party   = {where = 'panel', max = 10, sort = 'time', x = 820, y = 500, size = 18, theme = '', wrap = 0, step = 20, grow = ''},
-        target  = {where = 'panel', max = 8,  sort = 'time', x = 820, y = 650, size = 18, theme = '', wrap = 0, step = 20, grow = ''},
-        recasts = {where = 'panel', max = 10, sort = 'time', x = 820, y = 800, size = 18, theme = '', wrap = 0, step = 20, grow = ''},
-        sleep   = {where = 'hide',  max = 8,  sort = 'time', x = 600, y = 650, size = 18, theme = '', wrap = 0, step = 20, grow = ''},
-        others  = {where = 'panel', max = 10, sort = 'time', x = 600, y = 800, size = 18, theme = '', wrap = 0, step = 20, grow = ''},
-        menu    = {where = 'own',   max = 8,  sort = 'time', x = 1000, y = 300, size = 18, theme = '', wrap = 0, step = 20, grow = 'up'},   -- only while a game menu is open
+        buffs   = {where = 'panel', max = 14, sort = 'time', x = 820, y = 300, size = 18, theme = '', skin = '', wrap = 0, step = 20, grow = ''},
+        debuffs = {where = 'panel', max = 8,  sort = 'time', x = 820, y = 420, size = 18, theme = '', skin = '', wrap = 0, step = 20, grow = ''},
+        party   = {where = 'panel', max = 10, sort = 'time', x = 820, y = 500, size = 18, theme = '', skin = '', wrap = 0, step = 20, grow = ''},
+        target  = {where = 'panel', max = 8,  sort = 'time', x = 820, y = 650, size = 18, theme = '', skin = '', wrap = 0, step = 20, grow = ''},
+        recasts = {where = 'panel', max = 10, sort = 'time', x = 820, y = 800, size = 18, theme = '', skin = '', wrap = 0, step = 20, grow = ''},
+        sleep   = {where = 'hide',  max = 8,  sort = 'time', x = 600, y = 650, size = 18, theme = '', skin = '', wrap = 0, step = 20, grow = ''},
+        others  = {where = 'panel', max = 10, sort = 'time', x = 600, y = 800, size = 18, theme = '', skin = '', wrap = 0, step = 20, grow = ''},
+        menu    = {where = 'own',   max = 8,  sort = 'time', x = 1000, y = 300, size = 18, theme = '', skin = '', wrap = 0, step = 20, grow = 'up'},   -- only while a game menu is open
     },
     untimed = false,                -- buffs that have no timer (Signet, Reraise from gear...)
     recast_min = 2,                 -- recasts shorter than this are left out
@@ -151,6 +154,7 @@ local defaults = {
     only = {},                      -- name (lower case) -> true   (the whitelist)
     dur = {},                       -- name (lower case) -> seconds, set by you
     learned = {},                   -- name (lower case) -> seconds, learned (the middle of its recent times)
+    selfdur = {},                   -- (1.8.1) name (lower case) -> seconds: how long your own cast of it lasted on you (what the game said)
     lhist = {},                     -- name, or name@monster, (lower case) -> its last 8 real times
     win = {x = -1, y = -1, scale = 1, sm = {}},   -- the settings window; sm: how big its background's characters are on this screen
     opacity = 100,                  -- everything (%)
@@ -225,6 +229,7 @@ function U.ser(v, ind)
     return tostring(v)
 end
 function U.clamp(v, a, b) return math.max(a, math.min(b, v)) end
+function U.lighter(c) return {U.round(c[1] + (255 - c[1]) * 0.45), U.round(c[2] + (255 - c[2]) * 0.45), U.round(c[3] + (255 - c[3]) * 0.45)} end
 function U.round(v) return math.floor(v + 0.5) end
 function U.nice(s)              -- 'paralysis' -> 'Paralysis'
     s = tostring(s or '?')
@@ -272,11 +277,13 @@ function S.sanitize()
         if not st.colors[g] then st.colors[g] = U.copy(defaults.colors[g]) end
         c.size = U.clamp(math.floor(c.size), 10, 48)
         if type(c.theme) ~= 'string' or (c.theme ~= '' and not themes[c.theme]) then c.theme = '' end
+        if c.skin ~= '' and not B.SKINS[c.skin] then c.skin = '' end
         if not B.WAY[c.grow] then c.grow = '' end
         c.wrap, c.step = U.clamp(math.floor(c.wrap), 0, 20), U.clamp(math.floor(c.step), 0, 300)
     end
     if st.bars ~= 'under' and st.bars ~= 'full' and st.bars ~= 'none' then st.bars = 'under' end
-    if st.bar_colors ~= 'group' and st.bar_colors ~= 'theme' then st.bar_colors = 'group' end
+    if st.bar_colors ~= 'group' and st.bar_colors ~= 'theme' and st.bar_colors ~= 'time' then st.bar_colors = 'group' end
+    if not B.SKINS[st.skin] then st.skin = 'panel' end
     if not B.WAY[st.grow] then st.grow = 'down' end
     st.wrap, st.step = U.clamp(math.floor(st.wrap), 0, 20), U.clamp(math.floor(st.step), 0, 300)
     st.size = U.clamp(math.floor(st.size), 10, 48)
@@ -332,9 +339,9 @@ function S.adopt(from, stamp)
     if not st or not me or from == me or (st.synced or 0) >= stamp then return false end
     local t = S.read(DATA .. from .. '.lua')
     if not t then return false end
-    local keep_learned, keep_naked, keep_base, keep_hist = st.learned, st.naked_skill3, st.skill_base, st.lhist
+    local keep_learned, keep_naked, keep_base, keep_hist, keep_self = st.learned, st.naked_skill3, st.skill_base, st.lhist, st.selfdur
     st = U.overlay(U.copy(defaults), t)
-    st.learned, st.lhist = keep_learned, keep_hist  -- what this character learned stays its own
+    st.learned, st.lhist, st.selfdur = keep_learned, keep_hist, keep_self or {}  -- what this character learned stays its own
     st.naked_skill3, st.skill_base = keep_naked, keep_base   -- and its own magic skills (they differ per character)
     S.sanitize()
     st.synced = stamp
@@ -602,6 +609,7 @@ local function u32(data, o)
     return (a or 0) + (b or 0) * 256 + (c or 0) * 65536 + (d or 0) * 16777216
 end
 
+D.self_cast = {}                                 -- (1.8.1) status -> {name, t}: your own spell that just landed on you
 -- the game's buff timers (packet 0x063, part 9): your buffs and when each one ends, in server time
 function D.take_buffs(data)
     if not data or #data < 0xC8 or u16(data, 0x04) ~= 9 then return end
@@ -640,8 +648,15 @@ function D.take_buffs(data)
                 if #r >= 2 then aura = true end
             end
             list[#list + 1] = {id = id, end_c = end_c, total = total, aura = aura}
+            local sc = D.self_cast[id]                      -- (1.8.1) your own cast of it, just landed on you: its real length
+            if sc and end_c and now_c - sc.t < 6 then
+                local d = U.round(end_c - sc.t)
+                if d >= 10 and d <= 3 * 3600 then st.selfdur[sc.name:lower()] = d; S.later() end
+                D.self_cast[id] = nil
+            end
         end
     end
+    for id, sc in pairs(D.self_cast) do if now_c - sc.t > 6 then D.self_cast[id] = nil end end
     D.buffs = list
     local have = {}
     for _, b in ipairs(list) do have[b.id] = true end
@@ -739,6 +754,26 @@ local function ability_icon(name)
     return ja and ja.status
 end
 -- recasts: read a few times a second; the time left in between is counted down here
+-- (1.8.1) Stratagems (bg-wiki): the game's recast is the time until every charge is back. Charges and the time
+-- for each by Scholar level (main job, or sub job's own level): 10+ 1 x 4:00, 30+ 2 x 2:00, 50+ 3 x 1:20, 70+ 4 x 1:00,
+-- 90+ 5 x 0:48, and 0:33 with the 550 job points gift. So: charges used = the recast / one charge's time (rounded
+-- up), and the next one is back when what's left over runs out.
+function D.strat(v)
+    local p = windower.ffxi.get_player()
+    if not p then return nil end
+    local lv = p.main_job == 'SCH' and p.main_job_level or (p.sub_job == 'SCH' and p.sub_job_level) or nil
+    if not lv or lv < 10 then return nil end
+    local most, unit = 1, 240
+    if lv >= 90 then most, unit = 5, 48 elseif lv >= 70 then most, unit = 4, 60 elseif lv >= 50 then most, unit = 3, 80 elseif lv >= 30 then most, unit = 2, 120 end
+    if p.main_job == 'SCH' and lv >= 99 then
+        local j = p.job_points and p.job_points.sch
+        if j and (j.jp_spent or 0) >= 550 then unit = 33 end
+    end
+    if v > most * unit + 2 then unit = v / most end  -- (longer than the table allows: whatever it is, spread over the charges)
+    local used = math.min(most, math.max(1, math.ceil(v / unit - 0.02)))
+    local left = v - (used - 1) * unit
+    return {name = ('Stratagems: %d Used, %d Left'):format(used, most - used), left = left, unit = unit}
+end
 function D.poll_recasts()
     local now = os.clock()
     local list, seen = {}, {}
@@ -761,7 +796,9 @@ function D.poll_recasts()
             seen[key] = true
             local name = ability_recast_name(id)
             local icon = (id == 0 or id == 254) and ability_icon(name) or R.recast_status(id)
-            list[#list + 1] = {key = key, name = name, left = v, icon = icon}
+            local sg = id == 231 and D.strat(v)            -- (1.8.1) Stratagems: charges used, and the time to the next one
+            if sg then list[#list + 1] = {key = key, name = sg.name, left = sg.left, icon = icon, unit = sg.unit}
+            else list[#list + 1] = {key = key, name = name, left = v, icon = icon} end
         end
     end
     for _, e in ipairs(list) do
@@ -772,6 +809,7 @@ function D.poll_recasts()
         else
             e.total = (o and e.end_c < o.end_c and o.total) or e.left
         end
+        if e.unit then e.total = e.unit end            -- (a stratagem: its bar runs over one charge)
         D.rec_seen[e.key] = {end_c = e.end_c, total = e.total, name = e.name, icon = e.icon}
     end
     for k, o in pairs(D.rec_seen) do
@@ -1058,7 +1096,13 @@ function D.add_party(sp, tids, status, self_hit)
     local count = #tids + (self_hit and 1 or 0)          -- everyone it landed on, you included
     local aoe = count > 1
     local key = sp.id .. ':' .. (aoe and 'aoe' or tids[1])
-    local d = dur_of(sp.en, sp.duration)
+    -- (1.8.1) the game says nothing of how long it lasts on someone else: the time it lasts when you cast it on
+    -- yourself (Regen V, songs: your gear and job points in), else its base time with your gear's bonus. Before,
+    -- the base time alone: Regen V always 1:00 and songs 2:00 on others.
+    local base = sp.duration
+    local seen = st.selfdur[sp.en:lower()]
+    local est = base and base > 0 and D.dur_bonus(sp, base) or nil
+    local d = dur_of(sp.en, seen or est or base)
     local e = {base = sp.en, status = status or sp.status, start = now, end_c = d and (now + d) or nil, total = d,
         targets = {}, n = #tids}
     for _, t in ipairs(tids) do e.targets[t] = true end
@@ -1648,6 +1692,14 @@ function D.dur_bonus(sp, base)
             if kind == 'lullaby' then add = add + 20; why[#why + 1] = 'job points +20s' end
             if has_buff(231) or (D.marcato_t and os.clock() - D.marcato_t < 60) then add = add + 20; why[#why + 1] = 'Marcato job points +20s' end
         end
+    elseif sk == 'Enhancing Magic' then              -- (1.8.1) on someone else (Composure's x3 is for you alone)
+        local g = gear_sum({'enhancing magic effect duration%+(%d+)%%', 'enhancing magic duration%+(%d+)%%', 'enh%. mag%. eff%. dur%.%+(%d+)'}, 'duration')
+        if g > 0 then pct = pct + g; why[#why + 1] = ('gear +%d%%'):format(g) end
+        if sp.en:find('^Regen') then
+            local rs = gear_sum({'regen effect duration%+(%d+)', 'regen duration%+(%d+)'}, 'regen')
+            if rs > 0 then add = add + rs; why[#why + 1] = ('regen +%ds'):format(rs) end
+        end
+        if has_buff(469) then mult, tag = 2.5, 'Perpetuance'; why[#why + 1] = 'Perpetuance x2.5' end
     elseif sk == 'Dark Magic' then
         local g = gear_sum({'dark magic duration%+(%d+)%%'}, 'duration')
         if g > 0 then pct = pct + g; why[#why + 1] = ('gear +%d%%'):format(g) end
@@ -2001,7 +2053,10 @@ function D.on_action(act)
                 elseif t.id == D.me_id and (m == 230 or m == 266 or m == 319) and a.param and a.param > 0 then
                     D.src[a.param] = {name = sp.en, t = os.clock()}       -- where this buff on you came from
                     if a.param >= 195 and a.param <= 222 then D.song_landed(a.param, sp.en) end
-                    if mine then self_hit = a.param end                    -- your own spell landed on you too (AoE, Diffusion)
+                    if mine then
+                        self_hit = a.param                                 -- your own spell landed on you too (AoE, Diffusion)
+                        D.self_cast[a.param] = {name = sp.en, t = os.clock()}   -- (1.8.1) its real length comes with the game's buff times
+                    end
                 elseif mine and t.id ~= D.me_id and (m == 230 or m == 266) then
                     others[#others + 1] = t.id
                 end
@@ -2892,13 +2947,13 @@ local function picture()
     return o
 end
 SUBCOL = {150, 215, 255}         -- the second line: buff values
-local function label(font, right)
+local function label(font, right, thin)
     local o = texts.new('', {
         pos = {x = -6000, y = -6000},
         text = {font = font or st.font, size = 10, alpha = 255, red = 235, green = 235, blue = 235,
             stroke = {width = 1, alpha = 200, red = 0, green = 0, blue = 0}},
         bg = {visible = false, alpha = 0},
-        flags = {draggable = false, bold = true, right = right or false},
+        flags = {draggable = false, bold = not thin, right = right or false},
         padding = 0,
     })
     fast(o); o:hide()
@@ -2922,6 +2977,57 @@ end
 -- 'panel' holds every kind set to "panel", in the order chosen; each kind set to "own box" has a box
 -- of its own with its own place and size.
 for _, k in ipairs({'panel', 'buffs', 'debuffs', 'party', 'target', 'recasts', 'sleep', 'others', 'menu'}) do B.boxes[k] = {key = k} end
+
+-- (1.8.0) skins: how a timer is built up. The colours still come from the theme and "Bar colours", so each works with all of them.
+--   bg:    panel (one background and border round everything) | card (each timer its own) | none
+--   lay:   (nil) a line | stack: a tall icon, the name and time over the bar | tile: only the icon, its time and a small bar
+--   bar:   under | full | none; nil = the Bars setting.   bh: how thick it is under the name   fa: how solid when it's full
+--   tex, over: pictures in skins/ for the filled part (tinted) and over the whole bar   back: strip | frame, behind it
+--   ramp:  coloured by the time left, as the Timers plugin did: exactly its colours, and recasts fill up while the rest runs down
+B.SKINS = {
+    panel    = {name = 'Panel', bg = 'panel', tip = 'One background around everything, with the Bars setting'},
+    original = {name = 'Original', bg = 'none', lay = 'stack', bar = 'under', bh = 8, ramp = true, thin = true, track = {0, 0, 0, 128}, tip = 'The old Timers plugin: no background, name over a green, orange, red bar'},
+    origdark = {name = 'Original Dark', bg = 'card', lay = 'stack', bar = 'under', bh = 8, ramp = true, thin = true, track = {0, 0, 0, 110}, bgc = {0, 0, 0, 128}, tip = 'The Original on a see-through black plate'},
+    floating = {name = 'Floating', bg = 'none', bar = 'under', bh = 3, track = {0, 0, 0, 140}, tip = 'No background: just names and thin bars'},
+    words    = {name = 'Words Only', bg = 'none', bar = 'none', wordcol = true, tip = 'No background and no bars: coloured names, and times that change colour'},
+    ribbon   = {name = 'Ribbon', bg = 'none', bar = 'under', bh = 2, back = 'strip', tip = 'A dark ribbon behind each timer that fades away'},
+    cards    = {name = 'Cards', bg = 'card', tip = 'Each timer on a small framed card, with the Bars setting'},
+    glossy   = {name = 'Glossy', bg = 'none', bar = 'full', fa = 0.85, tex = 'shade', over = 'shine', track = {0, 0, 0, 150}, tip = 'Shiny bars as tall as the line'},
+    pill     = {name = 'Pill', bg = 'none', bar = 'full', fa = 0.72, caps = true, track = {0, 0, 0, 150}, tip = 'Bars with round ends'},
+    fade     = {name = 'Fade', bg = 'none', bar = 'full', fa = 0.9, tex = 'fadein', track = {0, 0, 0, 90}, tip = 'Bars that get brighter towards their end'},
+    candy    = {name = 'Candy', bg = 'none', bar = 'full', fa = 0.8, tex = 'shade', over = 'candy', track = {0, 0, 0, 150}, tip = 'Bars with slanted stripes'},
+    blocks   = {name = 'Blocks', bg = 'none', bar = 'under', bh = 6, lay = 'stack', over = 'blocks', track = {0, 0, 0, 160}, tip = 'A row of blocks that run out one by one'},
+    neon     = {name = 'Neon', bg = 'none', bar = 'under', bh = 3, glow = true, track = {0, 0, 0, 150}, tip = 'Thin glowing lines'},
+    gauge    = {name = 'Gauge', bg = 'none', lay = 'stack', bar = 'under', bh = 7, tex = 'shade', back = 'frame', track = {10, 10, 16, 235}, tip = 'A framed bar like the game\'s HP gauge'},
+    twin     = {name = 'Twin', bg = 'none', bar = 'under', bh = 4, twin = true, track = {0, 0, 0, 140}, tip = 'The bar closes in from both sides'},
+    icons    = {name = 'Icons', bg = 'none', lay = 'tile', bar = 'under', bh = 3, track = {0, 0, 0, 160}, tip = 'Only icons with their time. Point at one for its name. Good with Direction: Right'},
+    iconcards = {name = 'Icon Cards', bg = 'card', lay = 'tile', bar = 'under', bh = 3, tip = 'Icons with their time, each on a small framed card'},
+}
+B.SKIN_NAMES = {'panel', 'original', 'origdark', 'floating', 'words', 'ribbon', 'cards', 'glossy', 'pill', 'fade', 'candy', 'blocks', 'neon', 'gauge', 'twin', 'icons', 'iconcards'}
+function B.find_skin(n)                          -- "Original Dark", "original dark" or "origdark"
+    n = (n or ''):lower():gsub('[%s_]', '')
+    if B.SKINS[n] then return n end
+    for k, v in pairs(B.SKINS) do if v.name:lower():gsub('%s', '') == n then return k end end
+end
+function B.skin(b)                               -- an own box can have a skin of its own; '' = the main one
+    local n = b.key ~= 'panel' and st.groups[b.key].skin or ''
+    n = B.SKINS[n] and n or st.skin
+    return B.SKINS[n] or B.SKINS.panel, n
+end
+function B.tex(o, n)                             -- a missing picture leaves a plain bar
+    local p = PATH .. 'skins/' .. n .. '.png'
+    if windower.file_exists(p) then o:path(p) end
+    return o
+end
+-- green, orange, red: over half, a quarter to a half, and under a quarter left (a recast the other way round: green is nearly ready)
+B.RAMP = {{90, 210, 110}, {245, 165, 60}, {230, 70, 70}}
+B.RAMP_OLD = {{0, 255, 0}, {255, 160, 0}, {255, 0, 0}}         -- the plugin's own
+function B.ramp(e, frac, recast, old)
+    local c = old and B.RAMP_OLD or B.RAMP
+    if not e.left or e.up then return c[1] end
+    local i = frac > 0.5 and 1 or frac > 0.25 and 2 or 3
+    return c[recast and 4 - i or i]
+end
 
 function B.shown()
     return st and st.visible and not (D.zoning and st.hide_on_zone) and not (D.cutscene and st.hide_on_cutscene)
@@ -2978,7 +3084,7 @@ function B.place(blocks, m)
         for _, blk in ipairs(blocks) do
             blk.cell = {}
             for i, e in ipairs(blk.rows) do
-                local hh = m.bw * 2 + cp * 2 + m.size + (e.sub and m.subh * #(e.sub_lines or {1}) or 0) + (i == 1 and headh or 0)
+                local hh = m.bw * 2 + cp * 2 + m.size + (e.sub and m.subh > 0 and m.subh * #(e.sub_lines or {1}) or 0) + (i == 1 and headh or 0)
                 list[#list + 1] = {blk = blk, i = i, h = hh}
                 tot = tot + hh - m.bw
             end
@@ -3011,7 +3117,7 @@ function B.place(blocks, m)
             local c, r = way.across and a or z, way.across and z or a
             blk.cell[i] = {c = c, r = r}
             cols = math.max(cols, c + 1)
-            tall[r] = math.max(tall[r] or 0, m.size + (e.sub and m.subh * #(e.sub_lines or {1}) or 0))
+            tall[r] = math.max(tall[r] or 0, m.size + m.rgap + (e.sub and m.subh * #(e.sub_lines or {1}) or 0))
         end
         if bi > 1 then cy = cy + m.ggap end
         blk.hy = cy
@@ -3024,7 +3130,7 @@ function B.place(blocks, m)
         for _, q in ipairs(blk.cell) do q.x = m.bw + m.pad + (way.left and cols - 1 - q.c or q.c) * (m.colw + m.cgap) end
         blk.hx = blk.cell[1].x
     end
-    return (m.bw + m.pad) * 2 + cols * m.colw + (cols - 1) * m.cgap, cy + m.pad + m.bw, nil
+    return (m.bw + m.pad) * 2 + cols * m.colw + (cols - 1) * m.cgap, cy - m.rgap + m.pad + m.bw, nil
 end
 -- an own box can have a theme of its own; '' = the main theme
 function B.theme(b)
@@ -3070,21 +3176,32 @@ function B.build(b, need)
     cap = math.min(cap, math.max(6, math.ceil(((need or 0) + 2) / 6) * 6))
     local ui = {all = {}, track = {}, fill = {}, icon = {}, name = {}, time = {}, sub = {}, head = {}, sig = B.sig(b)}
     local function keep(o) ui.all[#ui.all + 1] = o; return o end
+    local sk = B.skin(b)
+    local tex = sk.glow and 'glow' or sk.tex
+    -- (a picture is a plain box until its file has been read, so bars made of pictures wait a moment before they show)
+    if tex or sk.over or sk.caps or sk.back == 'strip' then ui.from = os.clock() + 0.15 end
     ui.bg = keep(rect())
     ui.edge, ui.card = {}, {}
     for i = 1, 4 do ui.edge[i] = keep(rect()) end
-    if B.way(b).diag then                                  -- diagonal: a background and a border for every timer
+    if B.way(b).diag or sk.bg == 'card' then               -- diagonal, or a skin with cards: a background and a border for every timer
         for i = 1, cap do ui.card[i] = {}; for q = 1, 5 do ui.card[i][q] = keep(rect()) end end
     end
-    for i = 1, cap do ui.track[i] = keep(rect()); ui.fill[i] = keep(rect()) end
+    ui.back, ui.over, ui.caps = {}, {}, {}
+    if sk.back then for i = 1, cap do ui.back[i] = keep(sk.back == 'strip' and B.tex(picture(), 'fade') or rect()) end end
+    for i = 1, cap do
+        ui.track[i] = keep(rect()); ui.fill[i] = keep(tex and B.tex(picture(), tex) or rect())
+        if sk.over then ui.over[i] = keep(B.tex(picture(), sk.over)) end
+        if sk.caps then ui.caps[i] = {}; for q = 1, 4 do ui.caps[i][q] = keep(B.tex(picture(), q % 2 == 1 and 'capl' or 'capr')) end end
+    end
     ui.hl = keep(rect())
     for i = 1, cap do ui.icon[i] = keep(picture()) end
     for i = 1, #gs do ui.head[i] = keep(label()) end
-    for i = 1, cap do ui.name[i] = keep(label()); ui.time[i] = keep(label(nil, true)); ui.sub[i] = keep(label()) end
+    for i = 1, cap do ui.name[i] = keep(label(nil, false, sk.thin)); ui.time[i] = keep(label(nil, sk.lay ~= 'tile', sk.thin)); ui.sub[i] = keep(label(nil, false, sk.thin)) end
     b.ui = ui
 end
 function B.sig(b)                -- what the box is made of; a change means building it again
-    local t = {st.font, B.way(b).diag and 'diag' or ''}
+    local _, skin = B.skin(b)
+    local t = {st.font, B.way(b).diag and 'diag' or '', skin}
     for _, g in ipairs(B.groups(b)) do t[#t + 1] = g .. st.groups[g].max end
     return table.concat(t, ',')
 end
@@ -3151,8 +3268,13 @@ function B.draw(b, now, lists)
     local size = B.size(b)
     local k = size / 18
     local th = B.theme(b)
-    local bw = th.border and math.max(1, U.round(th.border[5] * k)) or 0
+    local sk = B.skin(b)
+    local way, lim = B.way(b), B.lines(b)
+    local tile, card = sk.lay == 'tile', sk.bg == 'card' and not way.diag
+    local border = sk.bg ~= 'none' and not sk.bgc and th.border or false
+    local bw = border and math.max(1, U.round(border[5] * k * (card and 0.5 or 1))) or 0
     local pad = U.round(4 * k)
+    if sk.bg == 'card' then pad = U.round(3 * k) end
     local ggap = U.round(5 * k)
     local w = U.round(st.width * k)
     local headh = st.headers and U.round(size * 0.85) or 0
@@ -3160,15 +3282,19 @@ function B.draw(b, now, lists)
     local hfs = math.max(6, U.round(size * 0.42))
     local sfs = math.max(6, U.round(size * 0.42))        -- the second line's words
     local subh = U.round(sfs * 1.6)
-    local way, lim = B.way(b), B.lines(b)
     local xres, yres = screen()
-    local iw = w - bw * 2 - pad * 2
+    local iw = tile and U.round(size * 2.3) or w - bw * 2 - pad * 2
+    local bars = sk.bar or st.bars
+    local barh = math.max(2, U.round((sk.bh or 3) * k))
+    local isz = tile and U.round(size * 1.7) or sk.lay == 'stack' and U.round(size * 25 / 18) or size     -- the icon (the plugin's timers were 25 high)
+    local rowh = tile and isz + U.round(fs * 1.7) + barh + 1 or isz
+    local rgap = card and pad * 2 + bw * 2 + U.round(2 * k) or sk.back == 'strip' and U.round(2 * k) or bars == 'full' and sk.bar and 1 or 0
     -- (1.6.4) the second line wraps (at commas and spaces) onto up to st.sub_lines lines, instead of being cut short
-    local sroom = math.max(8, math.floor((iw - (st.icons and size + U.round(3 * k) or 0) - U.round(4 * k)) / (sfs * 0.68)))
+    local sroom = math.max(8, math.floor((iw - (st.icons and isz + U.round(3 * k) or 0) - U.round(4 * k)) / (sfs * 0.68)))
     local most = math.max(1, math.min(3, tonumber(st.sub_lines) or 3))
     for _, blk in ipairs(blocks) do
         for _, e in ipairs(blk.rows) do
-            if e.sub then
+            if e.sub and not tile then
                 local txt = e.sub:gsub('/t%f[%A]', '/tick')
                 -- whole effects kept together: it breaks between them (after a comma), or between words if there are no commas
                 local parts = {}
@@ -3190,27 +3316,42 @@ function B.draw(b, now, lists)
             end
         end
     end
-    local w, h, cards = B.place(blocks, {way = way, wrap = lim.wrap, step = U.round(lim.step * k), colw = iw, cgap = U.round(8 * k),
-        bw = bw, pad = pad, size = size, subh = subh, headh = headh, ggap = ggap, xres = xres})
+    local w, h, cards = B.place(blocks, {way = way, wrap = lim.wrap, step = U.round(lim.step * k), colw = iw, cgap = card and rgap or U.round(8 * k),
+        bw = bw, pad = pad, size = rowh, rgap = rgap, subh = tile and 0 or subh, headh = headh + (card and headh > 0 and bw + pad or 0), ggap = ggap, xres = xres})
+    if card then                                           -- a card round every timer
+        cards = {}
+        for _, blk in ipairs(blocks) do
+            for i, e in ipairs(blk.rows) do
+                local hh = rowh + (e.sub and not tile and subh * #(e.sub_lines or {1}) or 0)
+                cards[#cards + 1] = {x = blk.cell[i].x - bw - pad, y = blk.cell[i].y - bw - pad, w = iw + (bw + pad) * 2, h = hh + (bw + pad) * 2}
+            end
+        end
+    end
     local ax, ay = B.anchor(b)
     local c = b.key ~= 'panel' and st.groups[b.key]
     if c and c.grow_fix then ay = ay + h; B.set_anchor(b, ax, ay); c.grow_fix = nil; S.later() end   -- once: keep its top edge
     local x, y = way.left and ax - w or ax, way.up and ay - h or ay
     x = U.clamp(x, 0, math.max(0, xres - w)); y = U.clamp(y, 0, math.max(0, yres - h))
-    b.geo, b.cards = {x = x, y = y, w = w, h = h}, cards
+    b.geo, b.cards, b.diag, b.tile = {x = x, y = y, w = w, h = h}, cards, way.diag, tile
 
-    local bga = math.floor((th.bg[4] or 255) * st.bg_opacity / 100)
+    local bgc = sk.bgc or th.bg
+    local bga = math.floor((bgc[4] or 255) * st.bg_opacity / 100)
     local function frame(bg, e, x, y, w, h)
-        box_at(bg, x + bw, y + bw, w - bw * 2, h - bw * 2, th.bg, bga)
-        if th.border then
-            local c = th.border
+        box_at(bg, x + bw, y + bw, w - bw * 2, h - bw * 2, bgc, bga)
+        if border then
+            local c = border
             box_at(e[1], x, y, w, bw, c); box_at(e[2], x, y + h - bw, w, bw, c)
             box_at(e[3], x, y + bw, bw, h - bw * 2, c); box_at(e[4], x + w - bw, y + bw, bw, h - bw * 2, c)
         else
             for i = 1, 4 do e[i]:hide() end
         end
     end
-    if cards then
+    if sk.bg == 'none' then                                -- nothing behind the timers
+        ui.bg:hide()
+        for i = 1, 4 do ui.edge[i]:hide() end
+        for i, q in ipairs(cards or {}) do q.x, q.y = q.x + x, q.y + y end
+        for i = 1, #ui.card do for q = 1, 5 do ui.card[i][q]:hide() end end
+    elseif cards then
         ui.bg:hide()
         for i = 1, 4 do ui.edge[i]:hide() end
         for i, q in ipairs(cards) do
@@ -3225,29 +3366,30 @@ function B.draw(b, now, lists)
 
     local ri, hi = 0, 0
     b.rows = {}
-    local barh = math.max(2, U.round(3 * k))
+    local wait = ui.from and now < ui.from                 -- its pictures are still being read
+    if wait then B.fast = true end
     local blink = (now * 2.5) % 1 < 0.5
     local hl_row = nil
     for _, blk in ipairs(blocks) do
         if st.headers then
             hi = hi + 1
             local o = ui.head[hi]
-            o:font(st.font); o:size(hfs); o:color(GOLD[1], GOLD[2], GOLD[3]); o:text(D.fit_header(D.header(blk.g), iw, hfs)); text_op(o)
+            o:font(st.font); o:size(hfs); o:color(GOLD[1], GOLD[2], GOLD[3]); o:text(tile and TITLE[blk.g] or D.fit_header(D.header(blk.g), iw, hfs)); text_op(o)
             o:pos(x + blk.hx, y + blk.hy + U.round((headh - hfs * 1.55) / 2)); o:show()
         end
         local col = st.bar_colors == 'theme' and (th.border or th.btn_on) or st.colors[blk.g]
         for i, e in ipairs(blk.rows) do
             ri = ri + 1
             local ix, ry = x + blk.cell[i].x, y + blk.cell[i].y
-            b.rows[ri] = {x = ix, y = ry, w = iw, h = size + (e.sub and subh * #(e.sub_lines or {1}) or 0), e = e, g = blk.g}
+            b.rows[ri] = {x = ix, y = ry, w = iw, h = rowh + (e.sub and not tile and subh * #(e.sub_lines or {1}) or 0), e = e, g = blk.g}
             if B.hover and B.hover.box == b.key and B.hover.row == ri then hl_row = b.rows[ri] end
             -- icon
             local nx = ix
             local path = st.icons and R.row_icon(e, blk.g)
-            if st.icons then nx = ix + size + U.round(3 * k) end
+            if tile then path = R.row_icon(e, blk.g) elseif st.icons then nx = ix + isz + U.round(3 * k) end
             if path then
                 local ic = ui.icon[ri]
-                ic:path(path); ic:pos(ix, ry + 1); ic:size(size - 2, size - 2); ic:alpha(math.floor((e.dim and 170 or 255) * OP)); ic:show()
+                ic:path(path); ic:pos(tile and ix + U.round((iw - isz) / 2) + 1 or ix, ry + 1); ic:size(isz - 2, isz - 2); ic:alpha(math.floor((e.dim and 170 or 255) * OP)); ic:show()
             else
                 ui.icon[ri]:hide()
             end
@@ -3259,45 +3401,68 @@ function B.draw(b, now, lists)
             if e.left and e.left < 10 and (st.decimals or (warn and st.blink)) then B.fast = true end
             local fa = (not e.left or e.up) and 110 or 230
             if warn and st.blink and blink then fa = 90 end
-            local track = th.cells or {255, 255, 255, 18}
-            if e.nobar then
-                ui.track[ri]:hide(); ui.fill[ri]:hide()
-            elseif st.bars == 'under' then
-                local bx, bwid = nx, ix + iw - nx
-                box_at(ui.track[ri], bx, ry + size - barh - 1, bwid, barh, track)
-                if frac > 0 then box_at(ui.fill[ri], bx, ry + size - barh - 1, math.max(1, U.round(bwid * frac)), barh, col, fa)
-                else ui.fill[ri]:hide() end
-            elseif st.bars == 'full' then
-                box_at(ui.track[ri], nx, ry + 1, ix + iw - nx, size - 2, track)
-                if frac > 0 then box_at(ui.fill[ri], nx, ry + 1, math.max(1, U.round((ix + iw - nx) * frac)), size - 2, col, math.floor(fa * 0.45))
-                else ui.fill[ri]:hide() end
+            local track = sk.track or th.cells or {255, 255, 255, 18}
+            local recast = blk.g == 'recasts' or blk.g == 'menu' or e.next
+            local col = (sk.ramp or st.bar_colors == 'time') and B.ramp(e, frac, recast, sk.ramp) or col
+            local part = sk.ramp and recast and e.left and 1 - frac or frac       -- (the plugin's recasts filled up)
+            local bx, bwid = nx, ix + iw - nx
+            local by, bh = ry + rowh - barh - 1, barh
+            if bars == 'full' then by, bh, fa = ry + 1, rowh - 2, math.floor(fa * (sk.fa or 0.45)) end
+            local tr, fi, ov, bk, cp = ui.track[ri], ui.fill[ri], ui.over[ri], ui.back[ri], ui.caps[ri]
+            if bk then
+                if wait or sk.back == 'frame' and e.nobar then bk:hide()
+                elseif sk.back == 'strip' then box_at(bk, ix - pad, ry, iw + pad * 2, rowh + (e.sub and subh * #(e.sub_lines or {1}) or 0), th.bg, math.floor(math.max(170, th.bg[4]) * st.bg_opacity / 100))
+                else box_at(bk, bx, by, bwid, bh, th.border or {200, 200, 210}, 255); bx, by, bwid, bh = bx + 1, by + 1, bwid - 2, bh - 2 end
+            end
+            local fw = math.min(bwid, math.max(1, U.round(bwid * part)))
+            if e.nobar or bars == 'none' or wait then
+                tr:hide(); fi:hide()
+                if ov then ov:hide() end
+                if cp then for q = 1, 4 do cp[q]:hide() end end
+            elseif cp then                                 -- round ends: a half circle each side, for the bar and for what's left of it
+                local r = math.floor(bh / 2)
+                box_at(cp[1], bx, by, r, bh, track); box_at(tr, bx + r, by, bwid - r * 2, bh, track); box_at(cp[2], bx + bwid - r, by, r, bh, track)
+                if part > 0 then
+                    local mid = math.floor((bwid - r * 2) * part)
+                    box_at(cp[3], bx, by, r, bh, col, fa); box_at(cp[4], bx + r + mid, by, r, bh, col, fa)
+                    if mid > 0 then box_at(fi, bx + r, by, mid, bh, col, fa) else fi:hide() end
+                else fi:hide(); cp[3]:hide(); cp[4]:hide() end
             else
-                ui.track[ri]:hide(); ui.fill[ri]:hide()
+                box_at(tr, bx, by, bwid, bh, track)
+                if part <= 0 then fi:hide()
+                elseif sk.glow then local g = U.round(bh * 2); box_at(fi, bx, by - g, fw, bh + g * 2, col, fa)
+                elseif sk.twin then fw = math.min(bwid, math.max(2, fw + (bwid - fw) % 2)); box_at(fi, bx + (bwid - fw) / 2, by, fw, bh, col, fa)
+                else box_at(fi, bx, by, fw, bh, col, fa) end
+                if ov then box_at(ov, bx, by, bwid, bh, {255, 255, 255}, 255) end
             end
             -- words
             local ts = e.ts or (e.up and ('+' .. U.fmt(e.left)) or U.fmt(e.left))
-            if e.next and not e.ts then ts = 'Next ' .. ts end
-            local ty = ry + U.round(((st.bars == 'under' and size - barh or size) - fs * 1.55) / 2)
-            local tcol = WHITE
+            if e.next and not e.ts and not tile then ts = 'Next ' .. ts end
+            local ty = ry + U.round(((bars == 'under' and rowh - barh or rowh) - fs * 1.55) / 2)
+            local tcol = sk.wordcol and not e.dim and e.left and B.ramp(e, frac, recast) or WHITE
             if warn and e.left then tcol = e.left <= 3 and RED or ORANGE end
             if e.tcol then tcol = e.tcol end
             local to = ui.time[ri]
             to:font(st.font); to:size(fs); to:color(tcol[1], tcol[2], tcol[3]); to:text(ts)
-            to:pos(-(xres - (ix + iw)), ty); text_op(to); to:show()
-            local nm = B.fit(e.name, fs, ix + iw - nx - B.wide(ts, fs) - fs * 0.6)      -- shortened only if it would run into the time
+            if tile then to:pos(ix + U.round((iw - B.wide(ts, fs)) / 2), ry + isz)
+            else to:pos(-(xres - (ix + iw) + (cp and U.round(4 * k) or 0)), ty) end
+            text_op(to); to:show()
+            local px = cp and nx + U.round(5 * k) or sk.bar == 'full' and nx + U.round(3 * k) or nx      -- (a little off the bar's end)
+            local nm = tile and (path and '' or B.fit(e.name, sfs, iw)) or B.fit(e.name, fs, ix + iw - px - B.wide(ts, fs) - fs * 0.6 - (cp and 4 * k or 0))      -- shortened only if it would run into the time
             if nm ~= e.name then b.rows[ri].cut = true end
             b.rows[ri].ts = ts
             local no = ui.name[ri]
-            local ncol = e.col or (e.dim and GREY) or WHITE
-            no:font(st.font); no:size(fs); no:color(ncol[1], ncol[2], ncol[3]); no:text(nm)
-            no:pos(nx, ty); text_op(no); no:show()
+            local ncol = e.col or (e.dim and GREY) or sk.wordcol and U.lighter(st.bar_colors == 'theme' and (th.border or th.btn_on) or st.colors[blk.g]) or WHITE
+            no:font(st.font); no:size(tile and sfs or fs); no:color(ncol[1], ncol[2], ncol[3]); no:text(nm)
+            no:pos(tile and ix + U.round((iw - B.wide(nm, sfs)) / 2) or px, tile and ry + U.round((isz - sfs * 1.55) / 2) or ty); text_op(no)
+            if nm ~= '' then no:show() else no:hide() end
             local so = ui.sub[ri]
-            if e.sub then
+            if e.sub and not tile then
                 -- (1.6.4) already wrapped to fit: one, two or three lines (st.sub_lines)
                 local st_ = table.concat(e.sub_lines or {e.sub}, '\n')
                 if e.sub_cut then b.rows[ri].cut = true end
                 so:font(st.font); so:size(sfs); so:color(SUBCOL[1], SUBCOL[2], SUBCOL[3]); so:text(st_)
-                so:pos(nx + U.round(4 * k), ry + size - U.round(2 * k)); text_op(so); so:show()
+                so:pos(nx + U.round(4 * k), ry + rowh - (sk.lay == 'stack' and 0 or U.round(2 * k))); text_op(so); so:show()
             else
                 so:hide()
             end
@@ -3308,6 +3473,9 @@ function B.draw(b, now, lists)
     for i = ri + 1, #ui.name do
         ui.name[i]:hide(); ui.time[i]:hide(); ui.icon[i]:hide(); ui.track[i]:hide(); ui.fill[i]:hide()
         if ui.sub[i] then ui.sub[i]:hide() end
+        if ui.back[i] then ui.back[i]:hide() end
+        if ui.over[i] then ui.over[i]:hide() end
+        for _, o in ipairs(ui.caps[i] or {}) do o:hide() end
     end
     for i = hi + 1, #ui.head do ui.head[i]:hide() end
 end
@@ -3373,7 +3541,7 @@ function B.tip()
     for _, l in ipairs(lines) do tw = math.max(tw, #(l:gsub('\\c[sr]%b()', ''):gsub('\\cr', ''))) end
     tw = tw * fs * 0.62 + 12
     local x, y = b.geo.x + b.geo.w + 6, row.y
-    if b.cards or b.geo.w > st.width * B.size(b) / 18 * 1.5 then   -- timers beside it: the details go under it, or over it near the bottom
+    if b.diag or b.geo.w > st.width * B.size(b) / 18 * 1.5 then   -- timers beside it: the details go under it, or over it near the bottom
         local tall = (#lines * fs * 1.7) + 12
         x, y = math.max(0, math.min(row.x, xres - tw)), row.y + row.h + 8
         if y + tall > windower.get_windower_settings().ui_y_res then y = math.max(0, row.y - tall - 6) end
@@ -3388,7 +3556,7 @@ function B.at(x, y)              -- the box under the mouse, and the row
             local on = not b.cards                 -- diagonal: only the timers themselves, not the empty corners
             for _, q in ipairs(b.cards or {}) do on = on or inside(q, x, y) end
             if on then
-                local wide = b.geo.w > st.width * B.size(b) / 18 * 1.5
+                local wide = b.tile or b.geo.w > st.width * B.size(b) / 18 * 1.5
                 for i, r in ipairs(b.rows or {}) do
                     if y >= r.y and y < r.y + r.h and (not wide or inside(r, x, y)) then return b, i, r end
                 end
@@ -3401,7 +3569,7 @@ end
 ----------------------------------------------------------------------------- the settings window
 -- Drawn by view.lua (the window of SynergyPlus): Windower texts only, so it sits above other addons' words and pictures.
 local W = require('view')
-W.WIDTH, W.HEIGHT, W.MINI = 640, 512, 200
+W.WIDTH, W.HEIGHT, W.MINI = 640, 537, 200
 W.tab, W.top = 'look', 0
 W.TITLE = 31                                        -- the title bar's height: ontop.lua always leaves that to this window
 local WHERE_NAME = {panel = 'Main panel', own = 'Own box', hide = 'Hidden'}
@@ -3417,7 +3585,7 @@ end
 W.on_measured = function() S.later() end
 function A.changed(rebuild)
     S.save()
-    if rebuild then B.build_all() end
+    if rebuild then B.build_all(); B.grew = true end       -- (new words draw over the window: it's made again too)
     W.use()
     W.dirty = true; M.dirty = true
 end
@@ -3500,14 +3668,61 @@ do
             local cx, cy = x + 4 + math.floor((i - 1) / lines) * each, y + 4 + (i - 1) % lines * 20
             local name, on = 'drop_' .. i, q[1] == d.cur
             if p.hover == name then p.fill(cx, cy, each, 20, p.hov) elseif on then p.fill(cx, cy, each, 20, p.edge) end
-            p.lab(cx + 8, cy + 10, V.cut(q[2], 8.5, each - 12), 8.5, on and C.GOLD or C.WHITE)
-            p.hit(cx, cy, each, 20, name, function() W.drop = nil; d.pick(q[1]) end)
+            p.lab(cx + 8, cy + 10, V.cut(q[2], 8.5, each - (q[4] and 70 or 12)), 8.5, on and C.GOLD or C.WHITE)
+            if q[4] then q[4](p, cx + each - 60, cy + 2) end
+            p.hit(cx, cy, each, 20, name, function() W.drop = nil; d.pick(q[1]) end, q[3])
         end
     end
     local function row(p, x, y, label, tip_name) p.lab(x + 12, y + 10, tc(label), 9, p.soft) end
     local function theme_list(first)
         local t = first and {{'', first}} or {}
         for _, n in ipairs(theme_names) do t[#t + 1] = {n, U.nice(n)} end
+        return t
+    end
+    -- a small picture of each skin beside its name (54 x 16)
+    local function skin_pic(n, sk)
+        return function(p, x, y)
+            local tall, dark = sk.lay == 'stack', {0, 0, 0}
+            local G, O, R3 = {60, 200, 80}, {240, 160, 50}, C.RED
+            local col = sk.ramp and G or p.bcol
+            local ic = V.mix(p.bcol, {255, 255, 255}, 0.45)
+            if sk.bg ~= 'none' then
+                p.fill(x, y, 54, 16, sk.bgc and dark or p.bcol)
+                if not sk.bgc then p.fill(x, y, 54, 16, p.bg, 1) end
+            end
+            if sk.lay == 'tile' then
+                for i = 0, 2 do p.fill(x + 6 + i * 16, y + 2, 9, 8, ic); p.fill(x + 6 + i * 16, y + 11, 9 - i * 3, 3, col) end
+                return
+            end
+            if sk.back == 'strip' then for i = 0, 4 do p.fill(x + i * 11, y + 1, 11, 14, V.mix(dark, p.bg, i * 0.22)) end end
+            p.fill(x + 3, y + 3, tall and 10 or 8, tall and 10 or 8, ic)
+            local bx, w = x + 16, 35
+            if n == 'words' then p.fill(bx, y + 5, 20, 3, C.TEAL); p.fill(bx + 26, y + 5, 9, 3, C.GOLD); return end
+            if sk.bar == 'full' then
+                p.fill(bx, y + 2, w, 12, dark)
+                if n == 'fade' then for i = 0, 3 do p.fill(bx + i * 7, y + 2, 7, 12, V.mix(dark, col, 0.25 + i * 0.25)) end
+                elseif n == 'pill' then p.fill(bx + 2, y + 2, 20, 12, col); p.fill(bx, y + 5, 25, 6, col)
+                else
+                    p.fill(bx, y + 2, 25, 12, col)
+                    if n == 'glossy' then p.fill(bx, y + 2, 25, 5, V.mix(col, {255, 255, 255}, 0.45))
+                    else for i = 0, 2 do p.fill(bx + 4 + i * 8, y + 2, 4, 12, V.mix(col, {255, 255, 255}, 0.4)) end end
+                end
+                return
+            end
+            p.fill(bx, y + 3, 18, 2.5, C.GREY)
+            local h = tall and 5 or 3
+            local by = y + 13 - h
+            if sk.back == 'frame' then p.fill(bx - 1, by - 1, w + 2, h + 2, C.WHITE) end
+            p.fill(bx, by, w, h, dark)
+            if n == 'blocks' then for i = 0, 3 do p.fill(bx + i * 6, by, 4, h, col) end
+            elseif n == 'twin' then p.fill(bx + 9, by, 17, h, col)
+            elseif n == 'neon' then p.fill(bx, by - 1.5, 24, h + 3, V.mix(p.bg, col, 0.45)); p.fill(bx, by, 24, h, V.mix(col, {255, 255, 255}, 0.5))
+            else p.fill(bx, by, 24, h, col) end
+        end
+    end
+    local function skin_list(first)
+        local t = first and {{'', first}} or {}
+        for _, n in ipairs(B.SKIN_NAMES) do t[#t + 1] = {n, B.SKINS[n].name, B.SKINS[n].tip, skin_pic(n, B.SKINS[n])} end
         return t
     end
     local function way_list(first)
@@ -3555,22 +3770,28 @@ do
     ---- the pages
     local function look_page(p)
         local L, R2, w, y = 12, 324, 304, 70
-        card(p, L, y, w, 158, 'Colours and size')
+        card(p, L, y, w, 183, 'Skin, colours and size')
         local r = y + 26
+        row(p, L, r, 'Skin'); drop(p, L + 132, r, 160, 'skin', skin_list(), st.skin, function(v) st.skin = v; A.changed(true) end, B.SKINS[st.skin].tip, 2)
+        r = r + 25
         row(p, L, r, 'Theme'); drop(p, L + 132, r, 160, 'theme', theme_list(), st.theme, function(v) S.apply_theme(v); A.changed() end, 'The colours of everything here. Boxes of their own can have another (Boxes).', 4)
         row(p, L, r + 25, 'Size'); stepper(p, L + 192, r + 25, 100, 'size', tostring(st.size), stepped(st, 'size', -1, 10, 48), stepped(st, 'size', 1, 10, 48), 'The main panel. Ctrl + mouse wheel over any box does the same for that box.')
         row(p, L, r + 50, 'Width'); stepper(p, L + 192, r + 50, 100, 'width', tostring(st.width), stepped(st, 'width', -10, 120, 500), stepped(st, 'width', 10, 120, 500), 'How wide one timer is')
         row(p, L, r + 75, 'Opacity'); stepper(p, L + 192, r + 75, 100, 'opacity', st.opacity .. '%', stepped(st, 'opacity', -10, 10, 100), stepped(st, 'opacity', 10, 10, 100), 'Everything in the boxes')
         row(p, L, r + 100, 'Background'); stepper(p, L + 192, r + 100, 100, 'bg', st.bg_opacity .. '%', stepped(st, 'bg_opacity', -10, 0, 100), stepped(st, 'bg_opacity', 10, 0, 100), 'Only the colour behind the timers')
 
-        card(p, R2, y, w, 158, 'Bars and time')
-        row(p, R2, r, 'Bars'); choices(p, R2 + 112, r, 180, 'bars_', {{'under', 'Under'}, {'full', 'Full'}, {'none', 'None'}}, st.bars, function(v) st.bars = v; A.changed() end, 'A thin bar under the name, one behind the whole line, or none')
-        row(p, R2, r + 25, 'Bar colours'); choices(p, R2 + 112, r + 25, 180, 'barc_', {{'group', 'Per kind'}, {'theme', 'Theme'}}, st.bar_colors, function(v) st.bar_colors = v; A.changed() end, 'A colour for each kind of timer, or the theme\'s')
+        card(p, R2, y, w, 183, 'Bars and time')
+        r = y + 26
+        row(p, R2, r, 'Bars')
+        if B.SKINS[st.skin].bar then p.lab(R2 + 292, r + 10, 'Set By The Skin', 8.5, C.DIM, 'r') else choices(p, R2 + 112, r, 180, 'bars_', {{'under', 'Under'}, {'full', 'Full'}, {'none', 'None'}}, st.bars, function(v) st.bars = v; A.changed() end, 'A thin bar under the name, one behind the whole line, or none') end
+        row(p, R2, r + 25, 'Bar colours')
+        if B.SKINS[st.skin].ramp then p.lab(R2 + 292, r + 35, 'Set By The Skin', 8.5, C.DIM, 'r')
+        else choices(p, R2 + 112, r + 25, 180, 'barc_', {{'group', 'Per Kind'}, {'theme', 'Theme'}, {'time', 'By Time'}}, st.bar_colors, function(v) st.bar_colors = v; A.changed() end, 'A colour for each kind of timer, the theme\'s, or green, orange and red by the time left') end
         row(p, R2, r + 50, 'Turns orange at'); stepper(p, R2 + 192, r + 50, 100, 'warn', st.warn .. ' s', stepped(st, 'warn', -1, 0, 60), stepped(st, 'warn', 1, 0, 60), 'Seconds left when a timer turns orange (red under 3)')
         switch(p, R2, r + 76, w, 'blink', 'Blink when it runs out', st.blink, flip('blink'))
         switch(p, R2, r + 100, w, 'decimals', 'Tenths of a second under 10', st.decimals, flip('decimals'))
 
-        y = 236; r = y + 26
+        y = 261; r = y + 26
         card(p, L, y, w, 158, 'Icons and titles')
         switch(p, L, r, w, 'icons', 'Icons', st.icons, flip('icons'))
         switch(p, L, r + 25, w, 'headers', 'Titles (Buffs, Recasts...)', st.headers, flip('headers'))
@@ -3618,7 +3839,7 @@ do
                 c.where = v; A.sel = g; A.changed(true)
             end, 'In the main panel, in a box of its own, or not shown')
             if c.where == 'own' then
-                drop(p, 284, y, 140, 'bway_' .. g, way_list('Same as main'), c.grow, function(v) B.set_grow(B.boxes[g], v); A.sel = g; A.changed(true) end, 'Which way this box grows')
+                drop(p, 284, y, 140, 'bway_' .. g, way_list('Same As Main'), c.grow, function(v) B.set_grow(B.boxes[g], v); A.sel = g; A.changed(true) end, 'Which way this box grows')
             else p.lab(292, y + 10, c.where == 'hide' and '-' or 'with the main panel', 8.5, C.DIM) end
             stepper(p, 432, y, 86, 'max_' .. g, tostring(c.max), function() c.max = V.clamp(c.max - 1, 1, 40); A.changed(true) end, function() c.max = V.clamp(c.max + 1, 1, 40); A.changed(true) end, 'How many of these are shown')
             drop(p, 526, y, 94, 'sort_' .. g, {{'time', SORT_NAME.time}, {'name', SORT_NAME.name}, {'order', SORT_NAME.order}}, c.sort, function(v) c.sort = v; A.changed() end)
@@ -3626,21 +3847,22 @@ do
         ---- the one that's picked
         local g = A.sel
         local c = st.groups[g]
-        card(p, 12, 322, 616, 122, c and LONG[g] or 'Main panel')
+        card(p, 12, 322, 616, 147, c and LONG[g] or 'Main panel')
         if c and c.where ~= 'own' then
             local l = c.where == 'hide' and 'Not shown. Pick a place for it under Where.' or 'Shown in the main panel, with its theme, size and direction. Pick "Own box" under Where to give it its own.'
             for i, t in ipairs(V.wrap(l, 9, 560)) do p.lab(24, 346 + (i - 1) * 16, t, 9, p.soft) end
             return
         end
         local b, t = B.boxes[g], c or st
+        row(p, 12, 344, 'Skin'); drop(p, 144, 344, 130, 'bskin', skin_list(c and 'Same As Main'), t.skin, function(v) t.skin = v; A.changed(true) end, c and 'This box only' or nil, 2)
         if c then
-            row(p, 12, 344, 'Theme'); drop(p, 144, 344, 130, 'btheme', theme_list('Same as main'), c.theme, function(v) c.theme = v; A.changed() end, 'This box only', 4)
+            row(p, 12, 369, 'Theme'); drop(p, 144, 369, 130, 'btheme', theme_list('Same As Main'), c.theme, function(v) c.theme = v; A.changed() end, 'This box only', 4)
         else
-            row(p, 12, 344, 'Theme'); drop(p, 144, 344, 130, 'btheme', theme_list(), st.theme, function(v) S.apply_theme(v); A.changed() end, nil, 4)
+            row(p, 12, 369, 'Theme'); drop(p, 144, 369, 130, 'btheme', theme_list(), st.theme, function(v) S.apply_theme(v); A.changed() end, nil, 4)
         end
-        row(p, 12, 369, 'Size'); stepper(p, 174, 369, 100, 'bsize', tostring(t.size), stepped(t, 'size', -1, 10, 48), stepped(t, 'size', 1, 10, 48), 'Ctrl + mouse wheel over the box does it too')
-        grow_rows(p, 12, 394, 274, b, t, c and 'Same as main')
-        sketch(p, 306, 344, 310, 88, B.way(b), B.way(b).diag and 0 or B.lines(b).wrap)
+        row(p, 12, 394, 'Size'); stepper(p, 174, 394, 100, 'bsize', tostring(t.size), stepped(t, 'size', -1, 10, 48), stepped(t, 'size', 1, 10, 48), 'Ctrl + mouse wheel over the box does it too')
+        grow_rows(p, 12, 419, 274, b, t, c and 'Same As Main')
+        sketch(p, 306, 344, 310, 113, B.way(b), B.way(b).diag and 0 or B.lines(b).wrap)
     end
     local function option_page(p)
         local w = 304
@@ -3707,7 +3929,7 @@ do
             {'ready', 'READY', st.ready, 'Shift + right-click a recast: a READY line when it comes back.'},
             {'share', 'Shared', st.share, 'Ctrl + right-click a timer to send it to your other characters.'},
         }
-        card(p, 12, 136, 616, 308)
+        card(p, 12, 136, 616, 333)
         local cur = kinds[1]
         for i, k in ipairs(kinds) do
             local n = 0
@@ -3720,7 +3942,7 @@ do
         for k in pairs(cur[3]) do ks[#ks + 1] = k end
         table.sort(ks)
         if #ks == 0 then p.lab(320, 300, 'Nothing on this list', 10, C.DIM, 'c') end
-        local cw, show = 145, 9                       -- four across, nine lines; the wheel goes through the rest
+        local cw, show = 145, 10                      -- four across, ten lines; the wheel goes through the rest
         W.most = math.max(0, math.ceil(#ks / 4) - show)
         W.top = V.clamp(W.top, 0, W.most)
         for i = W.top * 4 + 1, math.min(#ks, (W.top + show) * 4) do
@@ -3732,7 +3954,7 @@ do
             p.lab(x + cw - 11, y + 10, 'x', 8, p.hover == name and C.RED or C.GREY, 'c')
             p.hit(x, y, cw, 21, name, function() cur[3][k] = nil; WILD = {}; A.changed() end)
         end
-        if W.most > 0 then p.lab(616, 433, ('Mouse wheel for more  (%d of %d)'):format(math.min(#ks, (W.top + show) * 4), #ks), 8, C.GOLD, 'r') end
+        if W.most > 0 then p.lab(616, 458, ('Mouse wheel for more  (%d of %d)'):format(math.min(#ks, (W.top + show) * 4), #ks), 8, C.GOLD, 'r') end
     end
 
     function W.content(p)
@@ -3749,7 +3971,7 @@ do
         end
         local page = ({look = look_page, boxes = box_page, options = option_page, lists = list_page})[W.tab] or look_page
         page(p)
-        local y = 454
+        local y = 479
         p.button(12, y, 110, 24, 'demo', D.demo and 'Demo: on' or 'Demo', function() windower.send_command('tmr demo') end, D.demo, nil, 'Made-up timers and names, to try things out or for pictures')
         p.button(128, y, 110, 24, 'lock', st.locked and 'Locked' or 'Lock boxes', flip('locked'), st.locked, nil, 'Locked: the boxes stay put and clicks go through them')
         p.button(244, y, 246, 24, 'sync', 'Copy to my other characters', function() windower.send_command('tmr sync') end, false, nil, 'Everything here. What each one has learned stays its own.')
@@ -4151,6 +4373,8 @@ local function help()
         '//tmr setup (or just //tmr)   open or close the settings window. Drag to move, Ctrl + wheel to resize, double right-click a timer to hide it.',
         '//tmr theme <name>|next|prev   colour theme (//tmr theme lists all ' .. #theme_names .. ')',
         '//tmr theme <name>|main <buffs|debuffs|party|target|recasts|sleep|others|menu>   a theme for one own box',
+        '//tmr skin <name>|next|prev   the shape of the timers: original, floating, glossy, icons... (//tmr skin lists all ' .. #B.SKIN_NAMES .. ')',
+        '//tmr skin <name>|main <box>   a skin for one own box',
         '//tmr <buffs|debuffs|party|target|recasts|sleep|others|menu> panel|own|hide    where a kind of timer goes',
         '//tmr dur <name> <seconds>     how long something lasts (dur <name> reset to forget it)',
         '//tmr hide <name> | unhide <name>   leave a timer out, or bring it back',
@@ -4264,6 +4488,22 @@ windower.register_event('addon command', function(cmd, ...)
         local name = (a == 'next' and S.step_theme(1)) or (a == 'prev' and S.step_theme(-1)) or a
         if not S.apply_theme(name) then return msg('Themes: ' .. table.concat(theme_names, ', ') .. '   (now: ' .. st.theme .. ')') end
         msg('Theme: ' .. st.theme)
+    elseif cmd == 'skin' or cmd == 'skins' then
+        local g = #args > 1 and TITLE[args[#args]:lower()] and args[#args]:lower() or nil
+        local a = table.concat(args, ' ', 1, g and #args - 1 or #args):lower()
+        local at = 1
+        for i, n in ipairs(B.SKIN_NAMES) do if n == (g and st.groups[g].skin ~= '' and st.groups[g].skin or st.skin) then at = i end end
+        local step = a == 'next' and 1 or a == 'prev' and -1
+        local v = step and B.SKIN_NAMES[(at - 1 + step) % #B.SKIN_NAMES + 1] or g and (a == 'main' or a == 'same') and '' or B.find_skin(a)
+        if not v then
+            local l = {}
+            for _, n in ipairs(B.SKIN_NAMES) do l[#l + 1] = B.SKINS[n].name end
+            return msg('Skins: ' .. table.concat(l, ', ') .. '   (now: ' .. B.SKINS[st.skin].name .. ')')
+        end
+        if g then st.groups[g].skin = v else st.skin = v end
+        rebuild = true
+        msg((g and LONG[g] .. ' box skin: ' or 'Skin: ') .. (v == '' and 'main' or B.SKINS[v].name))
+        if g and st.groups[g].where ~= 'own' then msg('It shows when that kind has a box of its own (//tmr ' .. g .. ' own).') end
     elseif cmd == 'dur' or cmd == 'duration' then
         local secs = tonumber(args[#args])
         local reset = (args[#args] or ''):lower() == 'reset'
@@ -4519,8 +4759,8 @@ windower.register_event('addon command', function(cmd, ...)
         msg('Copied this character\'s setup to your other characters. Ones that are logged out take it on when they next load.')
         return
     elseif cmd == 'reset' then
-        local keep_learned, synced, naked, hist = st.learned, st.synced, st.naked_skill3, st.lhist
-        st = U.copy(defaults); st.learned = keep_learned; st.synced = synced; st.lhist = hist
+        local keep_learned, synced, naked, hist, selfd = st.learned, st.synced, st.naked_skill3, st.lhist, st.selfdur
+        st = U.copy(defaults); st.learned = keep_learned; st.synced = synced; st.lhist = hist; st.selfdur = selfd or {}
         st.naked_skill3 = naked                   -- skills stay learned; a fixed //tmr skill base goes (back to auto)
         S.sanitize(); rebuild = true
         msg('Settings back to default (learned durations kept).')
