@@ -60,7 +60,7 @@
 ]]
 _addon.name = 'MiniMap'
 _addon.author = 'Draylo'
-_addon.version = '5.26.6'
+_addon.version = '5.29.1'
 _addon.commands = {'minimap', 'mmp'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
 -- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
@@ -116,6 +116,7 @@ local DAT = require('mapdat')
 local THEMES = require('themes')
 local TABLE = require('maptable')
 for z, floors in pairs(require('limbus')) do TABLE[z] = floors end   -- Temenos and Apollyon: LimbusScout's maps
+for z, floors in pairs(require('navmaps')) do TABLE[z] = TABLE[z] or floors end   -- the other zones the game has no map for
 local POI = require('poi')
 local MONSTERS = require('monsters')
 local SHAPES = require('shapes')
@@ -136,7 +137,7 @@ local prim, wtext = windower.prim, windower.text
 local DEFAULT = {show = true, x = -1, y = -1, size = 280, big = 0, theme = 'slate', pack = 'auto', shape = 'square',
     mobs = true, npcs = true, players = true, party = true, pets = true, places = true, names = true, line = true, scan = true,
     range = 0, dots = 100,
-    i_mob = 'itself', i_aggro = 'itself', i_nm = 'itself', looks = 2, models = 100, bigmodels = 100, legend = true, moving = true, tidy = true, paths = true, nmspots = true, chips = false, mine = true, abystyle = 'duo', hide = '', wear = true, wear_on = true, pulse = true, loot = true, special = true, gather = true, doors = true, shops = true, trusts = true, seen = true, banner = true, figure = true, i_npc = 'square', i_pet = 'itself', i_avatar = 'itself', i_places = 'itself', i_player = 'pointer', i_party = 'pointer',
+    i_mob = 'itself', i_aggro = 'itself', i_nm = 'itself', looks = 2, models = 100, bigmodels = 100, legend = true, moving = true, tidy = true, paths = true, nmspots = true, chips = false, edges = true, mine = true, abystyle = 'duo', hide = '', wear = true, wear_on = true, pulse = true, loot = true, special = true, gather = true, doors = true, shops = true, trusts = true, seen = true, banner = true, figure = true, i_npc = 'square', i_pet = 'itself', i_avatar = 'itself', i_places = 'itself', i_player = 'pointer', i_party = 'pointer',
     z1 = 11, z2 = 11, z4 = 11, zb = 1, zone_zoom = true, zz = '|', zz_v = 0}      -- zoom step of the small map (kept the same for the game's three map scales, so it stays as set when you zone)
 local set, who = {}, nil
 for k, v in pairs(DEFAULT) do set[k] = v end
@@ -309,7 +310,7 @@ local function measure()                           -- every frame; true if a but
 end
 
 local ui = nil
-local POOL = {cards = 24, loot = 180, range = 1, glow = 40, poi = 220, rshade = 240, route = 240, trail = 18, scan = 40, dots = 160, mons = 150, films = 480, rider = 24, crown = 40, ring = 60, edge = 32, goal = 12, ppl = 40, me = 1, mark = 2, pick = 80}     -- drawn in this order
+local POOL = {cards = 24, loot = 180, range = 1, glow = 40, poi = 220, rshade = 240, route = 240, trail = 18, scan = 40, dots = 160, mons = 150, films = 480, rider = 24, crown = 40, ring = 60, edge = 64, goal = 12, ppl = 40, me = 1, mark = 2, pick = 80}     -- drawn in this order
 local ORDER = {'cards', 'loot', 'range', 'poi', 'glow', 'rshade', 'route', 'trail', 'scan', 'dots', 'mons', 'films', 'rider', 'crown', 'ring', 'edge', 'goal', 'ppl', 'me', 'mark', 'pick'}
 local FILMS, MONS, BLOCKS = {}, {}, {}                         -- moving pictures, and which monster has which still one
 local function away(list) for _, l in pairs(list or {}) do for _, o in pairs(l) do if o.text then wtext.delete(o.n) else prim.delete(o.n) end end end end
@@ -382,7 +383,7 @@ local function rec_at(zone, x, y, z)
     local rs = TABLE[zone]
     if not rs then return nil end
     if #rs == 1 then return rs[1] end
-    if rs[1].where then return V.floor_at(rs, x, y) end
+    if rs[1].where then return V.floor_at(rs, x, y, z) end
     if demo or LOG.off.floors or not windower.ffxi.get_map_data then return nil end
     local id, px, py = step('floors', windower.ffxi.get_map_data, x, y, z)
     if not id then return nil end
@@ -398,21 +399,34 @@ local function rec_at(zone, x, y, z)
 end
 
 -- MiniMap's own floors (limbus.lua): which one's ground this spot is on - the one shown first, if it's on more than one
-function V.floor_at(rs, x, y)
+function V.floor_at(rs, x, y, z)
     if not x or not y then return nil end
-    local function on(r)
+    local HC = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
+    local function on(r)                           -- how well this floor fits the spot (nil: not at all)
         local w = r.where
+        if r.zr and z and z ~= 0 and (z < r.zr[1] or z > r.zr[2]) then return nil end   -- (one floor above another: the height says which)
         local b = r.base or r                       -- (a fitted floor: the spot as the picture had it before fitting)
         local px, py = to_px(r, x, y)
         local ox, oy = (px + b[4]) * 5 / b[3], -(py + b[5]) * 5 / b[3]
         local i, j = floor((ox - w[1]) / w[3]), floor((oy - w[2]) / w[3])
         local row = w[4][j + 1]
-        return i >= 0 and row ~= nil and row:sub(i + 1, i + 1) == '1'
+        if not (i >= 0 and row ~= nil and row:sub(i + 1, i + 1) == '1') then return nil end
+        if not r.hs then return 1.5 end
+        local c = (r.hs[2][j + 1] or ''):sub(i + 1, i + 1)
+        local n = c ~= '' and c ~= '-' and HC:find(c, 1, true)
+        if not n then return 1 end                 -- ('-': this floor only comes near that spot)
+        if not z or z == 0 then return 1.5 end
+        local dz = math.abs(z - (r.hs[1] + (n - 1) * 3))   -- the ground's height there
+        if dz > 8 then return nil end
+        return 3 - dz / 8
     end
-    if V.rec and V.rec.where and on(V.rec) then     -- where you stand decides (the floors are the game's own ground)
-        for _, r in ipairs(rs) do if r == V.rec then return r end end
+    local best, score = nil, 0
+    for _, r in ipairs(rs) do
+        local s = on(r)
+        if s and r == V.rec then s = s + 0.3 end    -- (the one you're on keeps it in a tie, so it doesn't flicker)
+        if s and s > score then best, score = r, s end
     end
-    for _, r in ipairs(rs) do if on(r) then return r end end
+    if best then return best end
     for _, r in ipairs(rs) do if V.limbus_named and r.key == V.limbus_named then return r end end   -- off every floor: the one the game names
     return nil
 end
@@ -460,8 +474,19 @@ function V.load_marks(zone)
         V.mark_names[p.name] = V.mark_names[p.name] or {}
         table.insert(V.mark_names[p.name], p)
     end
+    for _, r in ipairs(rs) do                      -- MiniMap's own floors: where each one's teleport is (Temenos)
+        for _, t in ipairs(r.tp or {}) do
+            local p = {kind = 'port', x = t[1], y = t[2], z = 0, label = 'Entrance', name = 'Entrance', rec = r}      -- (where you come in)
+            V.marks[#V.marks + 1] = p
+            V.mark_names[p.name] = V.mark_names[p.name] or {}
+            table.insert(V.mark_names[p.name], p)
+        end
+        for _, t in ipairs(r.dead or {}) do         -- (navmaps.lua) where a way stops and leads nowhere
+            V.marks[#V.marks + 1] = {kind = 'dead', x = t[1], y = t[2], z = 0, label = 'Dead End', name = 'Dead End', rec = r}
+        end
+    end
 end
-V.MARK = {tp = {'places', 17}, door = {'doors', 12}, lever = {'doors', 15}, lift = {'doors', 14}, port = {'places', 17}, clam = {'places', 18}, qm = {'places', 21}, shop = {'shops', 19}, guild = {'shops', 21}, mail = {'shops', 18}, choc = {'shops', 22}}       -- what turns it off, size
+V.MARK = {dead = {'places', 15}, tp = {'places', 17}, door = {'doors', 12}, lever = {'doors', 15}, lift = {'doors', 14}, port = {'places', 17}, clam = {'places', 18}, qm = {'places', 21}, shop = {'shops', 19}, guild = {'shops', 21}, mail = {'shops', 18}, choc = {'shops', 22}}       -- what turns it off, size
 -- Remapster's maps of these zones have every portal printed on them already
 function V.portals_printed() return (V.zone == 288 or V.zone == 289 or V.zone == 291) and V.S and V.S.name:find('Remapster') and true or false end
 function V.mark_at(name, x, y)                     -- the one this is, if it's on the list
@@ -1537,7 +1562,7 @@ function V.draw_marks(now, k, yalm, pic, hit)
     local q = k * max(0.6, min(1.15, 0.45 + yalm * 0.25))      -- (smaller with the whole zone in view)
     for n, p in ipairs(V.marks) do
         local M = V.MARK[p.kind]
-        if p.rec and p.rec == V.rec and set[M[1]] and not p.twin and not (p.kind == 'port' and V.portals_printed()) then
+        if p.rec and p.rec == V.rec and set[M[1]] and not p.twin and not (p.kind == 'port' and V.portals_printed()) and not (p.kind == 'dead' and V.dead_blocked(p)) then
             local x, y, on = screen(to_px(V.rec, p.x, p.y))
             local s = floor(M[2] * ((p.kind == 'qm' or p.kind == 'port' or p.kind == 'clam') and max(q, k * 0.95) or q) + 0.5)
             if on and x - s * 0.5 >= geo.mx and x + s * 0.5 <= geo.mx + geo.ms and y - s * 0.5 >= geo.my and y + s * 0.5 <= geo.my + geo.ms then
@@ -1655,6 +1680,151 @@ function V.draw_nm_spots(pic, hit, k, now)
                 pic('crown', IMG .. 'm_crown2.png', x, y - size * 0.5, 10 * k, nil, 190)
                 hit(x, y, e.name .. '\nNM: where it usually is', e.i, e.name)
             end
+        end
+    end
+end
+-- Edge markers (small map): a teleport, home point or survival guide, the ??? (Limbus), your party and your target, when off
+-- the map but within 150 yalms: its icon on the map's edge where the line from you to it leaves the map, an arrow pointing to
+-- it and how far. Fainter further away; one per direction (the nearest, with a count). Hover for the name, click for the way there
+V.EDGE_FAR, V.edge_spots = 150, {}
+V.EDGE_ICON = {port = 'm_port', tp = 'm_port', hp = 'g_hp', sg = 'g_sg', qm = 'qm', exit = 'p_exit', bcnm = 'm_bcnm'}
+V.EXIT_NPC = {['Radiant Aureole'] = true}         -- Limbus's way out: shown as a door, not a green square
+-- the way into a battlefield (BCNM): shown as crossed swords, with an edge marker (names as LandSandBoat has them)
+V.BATTLE_NPC = {}
+for n in ('Burning Circle|Shimmering Circle|Memento Circle|Moon Spiral|Spatial Displacement|Unstable Displacement|Transcendental Radiance|Hut Door|Airship Door|Wind Pillar|Fire Protocrystal|Ice Protocrystal|Wind Protocrystal|Earth Protocrystal|Lightning Protocrystal|Water Protocrystal'):gmatch('[^|]+') do V.BATTLE_NPC[n] = true end
+function V.battle_npc(name)
+    if not name or name == '' then return false end
+    local n = name:gsub('_', ' '):gsub(' %d+$', '')
+    return V.BATTLE_NPC[n] or false
+end
+function V.dead_blocked(p)                         -- a dead end that's really a way out (a zone line, a home point...) isn't one
+    if p.blocked == nil then
+        p.blocked = false
+        for _, q in ipairs(places) do
+            if (q.kind == 'exit' or q.kind == 'hp' or q.kind == 'tp' or q.kind == 'sg') and (q.x - p.x) ^ 2 + (q.y - p.y) ^ 2 < 15 ^ 2 then p.blocked = true end
+        end
+        for _, q in ipairs(V.marks) do
+            if q ~= p and q.kind ~= 'dead' and (q.x - p.x) ^ 2 + (q.y - p.y) ^ 2 < 12 ^ 2 then p.blocked = true end
+        end
+    end
+    if not p.blocked then                          -- (or the way into a battlefield, seen there now)
+        for _, a in ipairs(around) do
+            if V.battle_npc(a.name) and a.x and (a.x - p.x) ^ 2 + (a.y - p.y) ^ 2 < 15 ^ 2 then return true end
+        end
+    end
+    return p.blocked
+end
+function V.exit_npc(name) return (V.zone == 37 or V.zone == 38) and V.EXIT_NPC[name] end
+V.PORTAL_NPC = {['Matter Diffusion Module'] = true}  -- Limbus's way up to the next floor
+function V.portal_npc(name, x, y)                   -- (not the one by the entrance, which is already a swirl)
+    if not ((V.zone == 37 or V.zone == 38) and V.PORTAL_NPC[name]) then return false end
+    for _, p in ipairs(V.marks or {}) do
+        if p.kind == 'port' and x and (p.x - x) ^ 2 + (p.y - y) ^ 2 < 144 then return false end
+    end
+    return true
+end
+V.EDGE_COL = {port = {255, 215, 120}, tp = {255, 215, 120}, hp = {150, 220, 255}, sg = {255, 215, 120}, qm = {255, 235, 120}, exit = {255, 130, 110}, bcnm = {240, 110, 80}, target = {255, 90, 80}}
+function V.edge_gather(me, now)                    -- what could have a marker: a few times a second
+    local l, rs = {}, TABLE[V.zone or -1] or {}
+    local multi = #rs > 1
+    local function here(x, y, z) return not multi or rec_at(V.zone, x, y, z) == V.rec end
+    local function near(x, y) return (x - me.x) ^ 2 + (y - me.y) ^ 2 <= V.EDGE_FAR ^ 2 end
+    for _, list in ipairs({places, V.marks}) do
+        for _, p in ipairs(list) do
+            if V.EDGE_ICON[p.kind] and p.kind ~= 'qm' and near(p.x, p.y) and ((not p.rec and not p.ask) or p.rec == V.rec) then
+                l[#l + 1] = {x = p.x, y = p.y, kind = p.kind, name = p.label or p.name or 'Teleport'}
+            end
+        end
+    end
+    local party = windower.ffxi.get_party() or {}
+    for _, key in ipairs({'p1', 'p2', 'p3', 'p4', 'p5', 'a10', 'a11', 'a12', 'a13', 'a14', 'a15', 'a20', 'a21', 'a22', 'a23', 'a24', 'a25'}) do
+        local m = party[key] and party[key].mob
+        if m and m.x and near(m.x, m.y) and here(m.x, m.y, m.z) then l[#l + 1] = {i = m.index, kind = 'party', name = party[key].name} end
+    end
+    local limbus = V.zone == 37 or V.zone == 38      -- the way into a battlefield; in Limbus the ??? and the way out
+    for _, m in pairs(windower.ffxi.get_mob_array() or {}) do
+        if type(m) == 'table' and m.index and m.x and m.name and m.valid_target ~= false and near(m.x, m.y) then
+            local kind = V.battle_npc(m.name) and 'bcnm' or limbus and (m.name == '???' and 'qm' or V.EXIT_NPC[m.name] and 'exit' or V.portal_npc(m.name, m.x, m.y) and 'port')
+            if kind and here(m.x, m.y, m.z) then
+                l[#l + 1] = {i = m.index, kind = kind, name = kind == 'bcnm' and 'Battlefield Entrance (' .. m.name:gsub('_', ' ') .. ')'
+                    or kind == 'exit' and 'Exit (' .. m.name .. ')' or kind == 'port' and 'Portal Up' or '???'}
+            end
+        end
+    end
+    V.edge_list, V.edge_t = l, now
+end
+function V.draw_edges(pic, hit, label, k, now, me)
+    V.edge_spots = {}
+    if big or not set.edges or not me or not geo or not V.rec then return end
+    if not V.edge_list or now - (V.edge_t or 0) > 0.3 or V.edge_zone ~= V.zone then V.edge_zone = V.zone; V.edge_gather(me, now) end
+    local mx, my, inside = screen(to_px(V.rec, me.x, me.y))
+    if not inside then return end
+    local list = {}
+    for _, e in ipairs(V.edge_list) do list[#list + 1] = e end
+    local t = windower.ffxi.get_mob_by_target('t')
+    if t and t.x and t.index ~= me.index and t.hpp and t.hpp > 0 then list[#list + 1] = {i = t.index, kind = 'target', name = t.name} end
+    local cand, size = {}, max(14, floor(17 * k + 0.5))
+    for _, e in ipairs(list) do
+        local x, y = e.x, e.y
+        if e.i then local m = windower.ffxi.get_mob_by_index(e.i); if m and m.x then x, y = m.x, m.y else x = nil end end
+        if x then
+            local d = sqrt((x - me.x) ^ 2 + (y - me.y) ^ 2)
+            local sx, sy = screen(to_px(V.rec, x, y))
+            if d <= V.EDGE_FAR and not on_shape(sx, sy, size * 0.6) and (sx - mx) ^ 2 + (sy - my) ^ 2 > 1 then
+                cand[#cand + 1] = {e = e, d = d, sx = sx, sy = sy, ang = math.atan2(sy - my, sx - mx)}
+            end
+        end
+    end
+    table.sort(cand, function(a, b) return a.d < b.d end)
+    local taken = {}
+    for _, c in ipairs(cand) do                    -- one per direction: the nearest, with how many more that way
+        local way = floor(c.ang / (2 * pi) * 16 + 0.5) % 16
+        if taken[way] then taken[way].more = (taken[way].more or 0) + 1 else taken[way] = c; c.first = true end
+    end
+    for _, c in ipairs(cand) do
+        if c.first then
+            local dx, dy = c.sx - mx, c.sy - my
+            local key = floor(c.ang * 100 + 0.5) .. ':' .. size .. ':' .. floor(mx / 3) .. ':' .. floor(my / 3) .. ':' .. geo.mx .. ':' .. geo.my .. ':' .. shape()
+            V.edge_cut = V.edge_cut or {}
+            local lo = V.edge_cut[key]
+            if not lo then                         -- how far along the line from you it can go and still be on the map, clear of its edge
+                local hi = 1
+                lo = 0
+                for _ = 1, 9 do local m = (lo + hi) / 2; if on_shape(mx + dx * m, my + dy * m, size * 1.3) then lo = m else hi = m end end      -- (room for the arrow beyond it)
+                lo = lo * sqrt(dx * dx + dy * dy)     -- (kept as a distance in pixels, so it holds while the thing moves along that line)
+                V.edge_n = (V.edge_n or 0) + 1
+                if V.edge_n > 400 then V.edge_cut, V.edge_n = {}, 0 end
+                V.edge_cut[key] = lo
+            end
+            local len = sqrt(dx * dx + dy * dy)
+            local ex, ey = floor(mx + dx / len * lo + 0.5), floor(my + dy / len * lo + 0.5)
+            local a = c.d <= 100 and 255 or floor(255 - (c.d - 100) / 50 * 145)
+            local kind = c.e.kind
+            local col = kind == 'party' and (COL.party or {120, 200, 255}) or V.EDGE_COL[kind] or {255, 215, 120}
+            V.who = 'edge' .. kind .. (c.e.i or (c.e.x .. ',' .. c.e.y))
+            pic('edge', IMG .. ('arr_%02d.png'):format(floor(c.ang / (2 * pi) * 36 + 0.5) % 36), ex, ey, floor(size * 2.5 + 0.5), col, a)     -- (the arrow, on its outer side)
+            if V.EDGE_ICON[kind] then pic('edge', IMG .. V.EDGE_ICON[kind] .. '.png', ex, ey, floor(size * (kind == 'hp' and 0.9 or 1) + 0.5), nil, a)
+            else pic('edge', IMG .. 'dot.png', ex, ey, floor(size * 0.7 + 0.5), col, a) end
+            local txt = ('%dy'):format(floor(c.d + 0.5)) .. (c.more and ('  +' .. c.more) or '')
+            local fs = max(7, floor(size * 0.5))         -- the distance on its inner side, towards you, so it stays on the map
+            local ux, uy = dx / len, dy / len
+            local lx, ly = ex - ux * size * 1.2, ey - uy * size * 1.05
+            label(txt, floor(lx - #txt * fs * 0.3 + 0.5), floor(ly - fs * 0.65 + 0.5), {255, 238, 200}, fs, true)
+            hit(ex, ey, ('%s\n%d yalms that way%s\nClick: the way there'):format(c.e.name or '', floor(c.d + 0.5), c.more and (', and ' .. c.more .. ' more') or ''))
+            V.edge_spots[#V.edge_spots + 1] = {x = ex, y = ey, r = size * 0.7, e = c.e}
+        end
+    end
+    V.who = nil
+end
+function V.edge_click(t, x, y)
+    for _, s in ipairs(V.edge_spots) do
+        if (x - s.x) ^ 2 + (y - s.y) ^ 2 <= s.r * s.r then
+            if t == 1 then
+                local e, ex, ey, ez = s.e, s.e.x, s.e.y, nil
+                if e.i then local m = windower.ffxi.get_mob_by_index(e.i); if m then ex, ey, ez = m.x, m.y, m.z end end
+                if ex and V.route_to then pcall(windower.play_sound, windower.addon_path .. 'sounds/click.wav'); V.route_to(ex, ey, ez, e.name) end
+            end
+            return t == 1 or t == 2
         end
     end
 end
@@ -1944,6 +2114,9 @@ local function draw()
                         pic('glow', IMG .. 'glow.png', x, y, s * (1.5 + 0.22 * V.heat), {255, 30, 20}, floor(min(1, (now - a.hot) * 3) * (60 + 115 * V.heat)))
                     end
                     if a.mark and set[V.MARK[a.mark.kind][1]] then       -- has its own picture there already
+                    elseif V.exit_npc(a.name) then pic('dots', IMG .. 'p_exit.png', x, y, 22 * k)         -- the way out (Limbus)
+                    elseif V.portal_npc(a.name, a.x, a.y) then pic('dots', IMG .. 'm_port.png', x, y, 22 * k)   -- the way up (Limbus)
+                    elseif V.battle_npc(a.name) then pic('dots', IMG .. 'm_bcnm.png', x, y, 24 * k)       -- the way into a battlefield
                     elseif a.name == 'Clamming Point' then pic('dots', IMG .. 'm_clam.png', x, y, 18 * k)
                     elseif a.kind == 'qm' then pic('dots', IMG .. 'qm.png', x, y, 16 * k)
                     elseif a.kind == 'chest' and a.look and set.i_places ~= 'badge' and V.thing('m' .. a.i, a.look, x, y, floor(V.want(a, true) * 0.85 + 0.5), 3, now) then       -- (always turned towards you)
@@ -1977,7 +2150,7 @@ local function draw()
                         listed[#listed + 1] = {name = a.name, cat = a.cat, look = a.look, i = a.i, id = a.id, d = d * d}
                         if hi == a.name then pic('ring', IMG .. 'hi.png', x, y, V.want(a, true) * 1.4) end
                     end
-                    hit(x, y, (a.mark and a.mark.label or V.shown(a) or a.name) .. (a.kind == 'npc' and a.look and (SPECIAL(a.name) or {})[2] and '  (' .. SPECIAL(a.name)[2] .. ')' or '') .. '\n' .. (a.kind ~= 'player' and id_text(a.id, a.i) or '') .. ('%.0fy'):format(d)
+                    hit(x, y, (a.mark and a.mark.label or V.exit_npc(a.name) and 'Exit (' .. a.name .. ')' or V.portal_npc(a.name, a.x, a.y) and 'Portal Up (' .. a.name .. ')' or V.battle_npc(a.name) and 'Battlefield Entrance (' .. a.name:gsub('_', ' ') .. ')' or V.shown(a) or a.name) .. (a.kind == 'npc' and a.look and (SPECIAL(a.name) or {})[2] and '  (' .. SPECIAL(a.name)[2] .. ')' or '') .. '\n' .. (a.kind ~= 'player' and id_text(a.id, a.i) or '') .. ('%.0fy'):format(d)
                         .. (a.kind ~= 'npc' and a.hpp and a.hpp < 100 and ('  %d%%'):format(a.hpp) or '')
                         .. (a.cat == 'aggro' and '  aggressive' or a.cat == 'nm' and '  NM' or '') .. (V.group[a.i] and ('\n%d of them here'):format(#V.group[a.i]) or ''), a.kind ~= 'player' and a.kind ~= 'pet' and a.kind ~= 'otherpet' and a.i or nil, a.name)
                 end
@@ -2003,6 +2176,7 @@ local function draw()
         V.who = nil
         V.draw_route(pic, hit, me, k, now)         -- the way to where you double-clicked on the big map
         V.draw_chips(pic, hit, label, k, now)      -- buttons to hide a kind there are lots of
+        V.draw_edges(pic, hit, label, k, now, me)  -- teleports, your party and your target off the small map: at its edge
         if V.draw_extra then V.draw_extra(pic, hit, k, now, big) end          -- (mine.lua: Fast Travel, Safe Travel)
         -- your target: corners around it, and a dotted line from you
         local t = demo and {x = 275, y = -126, name = 'Orcish Fodder'} or windower.ffxi.get_mob_by_target('t')
@@ -2788,6 +2962,8 @@ function open_menu(x, y, list, on)             -- list: which one is dropped dow
     end
     if set.hide ~= '' and set.chips then items[#items + 1] = {'Show Every Kind Again', function() set.hide = ''; save(); t_scan = 0; chat('Every kind is shown again.') end} end
     items[#items + 1] = {set.moving and 'Keep Monsters Still' or 'Let Monsters Move', function() set.moving = not set.moving; save() end}
+    items[#items + 1] = {set.edges and 'Turn Off Edge Markers' or 'Turn On Edge Markers', function() set.edges = not set.edges; save(); V.edge_list = nil
+        pcall(windower.play_sound, windower.addon_path .. 'sounds/' .. (set.edges and 'click.wav' or 'remove.wav')); chat(set.edges and 'Edge markers on: teleports, your party and your target off the small map show at its edge.' or 'Edge markers off.') end}
     items[#items + 1] = {set.chips and 'Turn Off Hide Buttons' or 'Turn On Hide Buttons', function() set.chips = not set.chips; save(); t_scan = 0; V.chips = {}
         pcall(windower.play_sound, windower.addon_path .. 'sounds/' .. (set.chips and 'click.wav' or 'remove.wav')); chat(set.chips and 'Hide buttons on: when there are lots of one kind, a button beside the map hides them.' or 'Hide buttons off: everything is shown.') end}
     local which = big and 'bigmodels' or 'models'
@@ -3103,6 +3279,7 @@ local function handler(t, x, y, delta, blocked)
         end
     end
     if not blocked and V.chip_click(t, x, y) then held = t == 1; return true end
+    if not blocked and V.edge_click(t, x, y) then held = t == 1; return true end
     if not blocked and not big and V.zz_over(x, y) then            -- the zoom-per-zone button
         if t == 1 then V.zz_toggle(); held = true end
         if t == 0 then dirty = true end
@@ -3220,7 +3397,7 @@ windower.register_event('ipc message', function(msg)
 end)
 
 ---------------------------------------------------------------- //mmp
-local TOGGLE = {mobs = 'Monsters', npcs = 'NPCs', players = 'Other players', party = 'Party', pets = 'Pets', legend = 'List of monsters under the big map', moving = 'Moving monsters', tidy = 'Tidy crowds', mine = 'Your other characters on the map, party or not', nmspots = 'Abyssea NMs where they usually are', chips = 'Buttons beside the map to hide a kind there are lots of', paths = 'Clearer paths (Abyssea - Attohwa)', wear = 'You and your party in your lockstyles', pulse = 'Red pulse on monsters attacking you', loot = 'Loot in the list under the big map', special = 'Special NPCs as themselves', banner = 'Zone banner', figure = 'Character in the zone banner', gather = 'Tools on gathering points', doors = 'Doors, levers and elevators', shops = 'Shops, guilds, stables and delivery', trusts = 'Your trusts as themselves', seen = 'NMs where they were last seen', places = 'Places (home points, exits...)', names = 'Party names', line = 'Line to your target', scan = 'Wide scan results'}
+local TOGGLE = {mobs = 'Monsters', npcs = 'NPCs', players = 'Other players', party = 'Party', pets = 'Pets', legend = 'List of monsters under the big map', moving = 'Moving monsters', tidy = 'Tidy crowds', mine = 'Your other characters on the map, party or not', nmspots = 'Abyssea NMs where they usually are', chips = 'Buttons beside the map to hide a kind there are lots of', edges = 'Markers at the edge of the small map for teleports, your party and your target off the map', paths = 'Clearer paths (Abyssea - Attohwa)', wear = 'You and your party in your lockstyles', pulse = 'Red pulse on monsters attacking you', loot = 'Loot in the list under the big map', special = 'Special NPCs as themselves', banner = 'Zone banner', figure = 'Character in the zone banner', gather = 'Tools on gathering points', doors = 'Doors, levers and elevators', shops = 'Shops, guilds, stables and delivery', trusts = 'Your trusts as themselves', seen = 'NMs where they were last seen', places = 'Places (home points, exits...)', names = 'Party names', line = 'Line to your target', scan = 'Wide scan results'}
 V.TOGGLE = TOGGLE
 local api = {set = set, chat = chat, MONSTERS = MONSTERS, TABLE = TABLE, DAT = DAT, PICS = PICS, DEFAULT = DEFAULT, rec_at = rec_at, to_px = to_px, screen = screen, shape = shape, on_shape = on_shape, zone_id = zone_id, float = float, ask_game = ask_game,
     geo = function() return geo end, demo = function() return demo end, who = function() return who end, me = me_mob, big = function() return big end, save = save, set_rec = set_rec}
