@@ -1,6 +1,6 @@
 _addon.name     = 'DressUpPlus'
 _addon.author   = 'Draylo'
-_addon.version  = '0.81.4'
+_addon.version  = '0.83.5'
 _addon.commands = {'dressupplus', 'dup'}
 
 --[[
@@ -747,7 +747,9 @@ function E.dress(id, original, d, name, injected)
     return d
 end
 windower.register_event('incoming chunk', function(id, original, d, injected, blocked)
-    if not st or blocked then return end
+    if not st then return end
+    if id == 0x028 then E.cast_seen(original, injected, blocked) elseif id == 0x029 then E.cast_refused(original) end
+    if blocked then return end
     if id == 0x050 then if not injected then E.equipped(original) end return end
     if (id == 0x028 or id == 0x029) and not injected then E.name_heard(id, original) end
     if id == 0x028 then
@@ -2200,6 +2202,12 @@ function E.fight_note(now)                       -- now: what the server says yo
 end
 windower.register_event('outgoing chunk', function(id, original, modified, injected, blocked)
     if not st then return end
+    if id == 0x01A and #original >= 14 and original:byte(11) == 3 then
+        local no = original:byte(13) + original:byte(14) * 256
+        E.cast_at = os.clock()
+        E.mount_hint()
+        E.cast_note(('asked for spell %d (%s)%s%s'):format(no, E.cast_state(no), injected and ' (an addon)' or '', blocked and ' (stopped by an addon)' or ''))
+    end
     if id == 0x01A and not blocked then
         local what = original:byte(11)
         if what == 0 then                        -- talking to somebody: they're themselves meanwhile, a scene may need motions only their own body has
@@ -2519,6 +2527,7 @@ end
 -- What to know about one, said when it's chosen
 E.NOTES = {
     [1413] = 'A Leafkin with the game\'s own Dream Hat and a candy cane. The game has no model of him: he\'s made on your PC from its own Leafkin (needs the XIPivot addon), and moves and fights like one. He casts like a Poroggo, with the candy cane for a staff.',
+    [1416] = 'Cait Sith in the game\'s own Dream Hat, made for her head: between her ears, with a longer tail and a bobble that swings as she moves. The game has no model of her like that: she\'s made on your PC from its own Cait Sith (needs the XIPivot addon), and moves, fights and casts like her.',
     [1415] = 'Rosulatia dressed for Christmas: glowing lights around her buns, glowing blue crystal earrings, a red bow and two garlands. The game has no model of her like that: she\'s made on your PC from its own Rosulatia (needs the XIPivot addon), and moves, fights and casts like her.',
     [1414] = 'Odin without Sleipnir, floating, as in the cutscene, with the curved sword. The game has no model of him like that: it\'s made on your PC from Odin\'s own files (needs the XIPivot addon).',
     [1829] = 'This is Odin with his long lance. Odin 3 has the curved sword, but no movements for normal attacks.',
@@ -3011,6 +3020,7 @@ function E.fight_cmd(a1, rest)
     end
 end
 assert(loadfile(windower.addon_path .. 'play.lua'))()(E, {st = function() return st end, me = function() return me end, msg = msg, say = say, with_bits = with_bits, four = four, beast_now = beast_now})
+assert(loadfile(windower.addon_path .. 'emotes.lua'))()(E, {st = function() return st end, me = function() return me end, msg = msg, say = say, with_bits = with_bits, four = four, beast_now = beast_now})      -- (0.82) //dup emote: what people do in the cutscenes
 W = assert(loadfile(windower.addon_path .. 'dresswin.lua'))()({E = E, S = S, themes = themes, msg = msg,
     st = function() return st end, me = function() return me end, run = function(l) E.run(l) end, closed = function() ontop.release() end})
 W.newer = ontop.newer                            -- (the window is only made again when another addon's came up since)
@@ -4353,6 +4363,7 @@ windower.register_event('ipc message', function(m)
     local f = {}
     for p in (m .. '|'):gmatch('([^|]*)|') do f[#f + 1] = p end
     if f[2] == 'act' then E.P.told(f)
+    elseif f[2] == 'emote' or f[2] == 'emoteall' then if st.share then E.EM.heard(f) end
     elseif f[2] == 'parts' then if st.share then E.frees(tonumber(f[3])) end
     elseif f[2] == 'actnow' then if st.on and st.share then local to = tonumber(f[3]); E.P.surprise(to and windower.ffxi.get_mob_by_id(to) and to or nil) end
     elseif (f[2] == 'who' or f[2] == 'here') and valid(f[3]) and f[3] ~= me then      -- another window of yours: asks who's there, or answers
@@ -4893,6 +4904,58 @@ function E.legs_note(text)
     if #E.watched > 60 then table.remove(E.watched, 1) end
     E.watch_due = true
 end
+-- (0.83.1) "She doesn't let me cast": every step of your own casts as a monster, in data/moves_<name>.txt: asked for, begun, out, or refused
+function E.cast_note(text)
+    if not st then return end
+    local n = st.on and beast_now(me) or 0       -- (0.83.2: 0, yourself: to compare)
+    local i, id = myself()
+    local m = i and E.mem()
+    local ok, is = pcall(function() return m and m.look(i, id) end)
+    E.legs_note(('%s  [cast] model %d: %s  {%s}'):format(os.date('%H:%M:%S'), n, text, ok and tostring(is):sub(1, 140) or '?'))
+end
+function E.cast_state(no)                         -- what could keep a spell from being cast
+    local p = windower.ffxi.get_player() or {}
+    local ok, rc = pcall(windower.ffxi.get_spell_recasts)
+    return ('%s/%s, %s MP, status %s, recast %s, buffs %s'):format(tostring(p.main_job), tostring(p.sub_job), tostring(p.vitals and p.vitals.mp), tostring(p.status),
+        ok and type(rc) == 'table' and tostring(rc[no]) or '?', table.concat(p.buffs or {}, ' '))
+end
+-- (0.83.3) The mount can't be seen while the monster is shown on foot, and the game says nothing when you cast on it
+function E.mount_hint(now)
+    now = now or os.clock()
+    local p = windower.ffxi.get_player()
+    if not p or not (E.riding[me] or mounted(p.status)) or not on_foot(me) or now - (E.hinted or -99) < 5 then return end
+    E.hinted = now
+    msg('You\'re on a mount, so you can\'t cast. (It\'s hidden while you look like a monster.)')
+end
+function E.cast_refused(d)                       -- 0x029: a line about you from the server
+    if #d < 26 then return end
+    local p = windower.ffxi.get_player()
+    if not p or u32(d, 5) ~= p.id and u32(d, 9) ~= p.id or os.clock() - (E.cast_at or -99) > 6 then return end
+    E.cast_note(('message %d (%d, %d)'):format(u16(d, 25) % 32768, u32(d, 13), u32(d, 17)))
+end
+function E.cast_seen(d, injected, blocked)       -- what the server says about them
+    if #d < 28 or bits(d, 118, 32) == E.P.MARK then return end
+    local kind = bits(d, 82, 4)
+    if kind ~= 8 and kind ~= 4 then return end
+    local p = windower.ffxi.get_player()
+    if not p or bits(d, 40, 32) ~= p.id then return end
+    local by = (injected and ' (sent by an addon)' or '') .. (blocked and ' (stopped by an addon)' or '')
+    if kind == 4 then return E.cast_note('spell ' .. bits(d, 86, 16) .. ' is out' .. by) end
+    local how, l = bits(d, 86, 32), {}
+    for k = 0, 3 do l[k + 1] = string.char(math.floor(how / 256 ^ k) % 256) end
+    E.cast_note('the server says ' .. table.concat(l):gsub('[^%w]', '?') .. by)
+end
+windower.register_event('outgoing text', function(original)
+    local low = original:lower()
+    if st and (low:find('^/ma[gic]*%s') or low:find('^/nin[jutsu]*%s') or low:find('^/so[ng]*%s')) then E.mount_hint() end
+    if low:find('^/ma[gic]*%s') then E.cast_note('typed ' .. original:sub(1, 60)) end
+end)
+windower.register_event('incoming text', function(original)
+    local t = original:lower()
+    if (t:find('cast', 1, true) or t:find('spell', 1, true)) and (t:find('unable', 1, true) or t:find('cannot', 1, true) or t:find('interrupted', 1, true)) then
+        E.cast_note('the game says ' .. original:gsub('[^%w%p ]', ''):sub(1, 80))
+    end
+end)
 function E.my_legs()
     local i, id = myself()
     local m = E.mem()
@@ -5319,7 +5382,7 @@ windower.register_event('login', function(name)
     coroutine.schedule(function() if not st then start(name) end end, 2.2)
 end)
 windower.register_event('logout', function() stop(true) end)
-windower.register_event('unload', function() stop(); W.destroy() end)
+windower.register_event('unload', function() pcall(E.EM.close); stop(); W.destroy() end)
 
 ----------------------------------------------------------------------------- the test (//dup test): does it work in this game, and what doesn't
 -- (the models come from each block of numbers: the first, the third and the fourth. The second is like the first)
@@ -5403,6 +5466,7 @@ local HELP = {
     '//dup blink <self|others|party|follow|all> <target|combat|always> <on|off>     no blinking when gear changes     //dup blink list',
     '//dup option                   the switches on the options page, e.g. //dup option party on     //dup alert   tries the alarm',
     '//dup play                     the next move of the monster you are     play <name> | all | loop | stop | random | list | attack | cast | trusts | party',
+    '//dup emote kneel              what people do in the cutscenes, done by you     //dup emote   lists them     random | stop | all <name>  (all your characters)',
     '//dup target (or <t>)          you look like whoever you have targeted: a monster, an NPC, or a player\'s race and gear      //dup for <name> target   them',
     '//dup reset all                everybody you changed as they really are, you too      //dup reset others   all but you',
     '//dup <t> bomb                 whoever you have targeted looks like a bomb: a player, trust, pet or NPC      //dup <t> normal   back',
@@ -5541,6 +5605,7 @@ end
 local WORDS = {}
 for w in ('on off normal real reset random monster save delete remove list next set race face head body hands legs feet main sub ranged for swap replace lock unlock blink mount dismount scale giant tiny grow shrink probe option options alert reload moves way share test yes no check bad theme themes size center centre sync demo help menu window job'):gmatch('%a+') do WORDS[w] = true end
 WORDS.hover = true
+WORDS.emote, WORDS.emotes = true, true
 WORDS.mini, WORDS.minimize = true, true
 for w in ('fav favs favorite favorites favourite favourites zone town daily pool entrance exit'):gmatch('%a+') do WORDS[w] = true end
 WORDS.refresh, WORDS.re = true, true
@@ -6010,7 +6075,9 @@ function E.run(line)
         E.resize(({giant = 500, tiny = 25, grow = 'up', shrink = 'down'})[cmd])
         msg('Your size: ' .. st.body .. '%.' .. (st.on and '' or ' (It\'s off: //dup on)') .. ({giant = ' Too big? //dup shrink makes you a step smaller.', tiny = ' Too small? //dup grow makes you a step bigger.',
             grow = ' Again for more, //dup shrink to go back.', shrink = ' Again for more, //dup grow to go back.'})[cmd] .. ' Normal: //dup scale 100')
+    elseif cmd == 'play' and (a[2] or ''):lower() == 'dead' and not a[3] then E.EM.command({'emote', 'playdead'}, 2)      -- (not Undead Mold, which has "dead" in it)
     elseif cmd == 'play' then E.P.command(a, 2)
+    elseif cmd == 'emote' or cmd == 'emotes' then E.EM.command(a, 2)
     elseif cmd == 'entrance' or cmd == 'exit' then E.pass_cmd(cmd, a1)
     elseif cmd == 'pool' then E.pool_cmd(a)
     elseif cmd == 'pose' then E.pose_cmd(table.concat(a, ' ', 2))

@@ -9,7 +9,7 @@ A Windower 4 addon for Final Fantasy XI. Look like any monster, NPC or gear in t
 1. Put the `DressUpPlus` folder in `Windower/addons`.
 2. If you use DressUp, unload it: `//lua u dressup`. Both change the same thing. (`//dup retire` renames its folder to `DressUpOLD`, so it isn't loaded by mistake. `//dup retire undo`: back.)
 3. Type `//lua load dressupplus`. To load it every time, add `lua load dressupplus` to `Windower/scripts/init.txt`.
-4. For everything it can do, also get [XIPivot](https://github.com/HealsCodes/XIPivot). Without it all the monsters are there, but not Odin 2 (on foot), the Santa Leafkin, the Christmas Rosulatia and the NPCs that learn to fight: those are models it makes on your PC, and XIPivot is what shows them. Your game folder is never changed.
+4. For everything it can do, also get [XIPivot](https://github.com/HealsCodes/XIPivot). Without it all the monsters are there, but not Odin 2 (on foot), the Santa Leafkin, the Christmas Rosulatia, the Christmas Cait Sith and the NPCs that learn to fight: those are models it makes on your PC, and XIPivot is what shows them. Your game folder is never changed.
 
 ## Try these
 
@@ -19,6 +19,7 @@ A Windower 4 addon for Final Fantasy XI. Look like any monster, NPC or gear in t
 | `//dup tonberry` | You're a Tonberry. `//dup random`: anything |
 | `//dup odin 2` | Odin on foot, with moves and an entrance made from the game's cutscenes (needs XIPivot) |
 | `//dup christmas rosulatia` | Rosulatia with glowing lights, sparkling earrings and a bow. `//dup santa leafkin`: a Leafkin in a Dream Hat, with a candy cane (both need XIPivot) |
+| `//dup christmas cait sith` | Cait Sith in a Dream Hat with a swinging tail (needs XIPivot) |
 | `//dup play` | The next of your monster's own moves, without a fight. `//dup play attack`: its attacks |
 | `//dup <t> alexander` | Whoever you target: a player, trust, pet, NPC or the enemy. `//dup <t> normal`: back |
 | `//dup pet bahamut` | Your pets look like Bahamut: he lands from the sky, and Blood Pacts show his moves |

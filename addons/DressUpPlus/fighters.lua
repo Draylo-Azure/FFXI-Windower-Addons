@@ -3831,7 +3831,9 @@ return function(e)
         root = {2, 1, .62}, feet = {{65, 69}, {15, 18, 29, 32}, 1.5}}
     F.DRESSED = {[1413] = {of = 2530, parts = 'santa_leafkin.bin', ver = 10, swing = true, wears = {file = '/ROM/149/112.DAT', bone = 6, by = {1.114927, 0.265533, -0.150986, -0.150009, -0.064331, 0.762713, 0.866313, 0.059067, 0.298606, -0.827121, 0.750381, -0.054688}}, casts = F.AS_POROGGO},
         -- (0.81: her lights shine. The glow is the one a monster of the game has in its eyes, the sparkle the Jeunoan Tree's: both from your own game)
-        [1415] = {of = 2615, parts = 'rosulatia_christmas.bin', ver = 4, swing = true, glow = {{'/ROM/250/71.DAT', {[0x1f] = 'gl01', [0x20] = 'gl01'}}, {'/ROM/75/31.DAT', {[0x20] = 'hos3', [0x21] = 'hos3'}}}}}      -- (a Tarutaru's Dream Hat)
+        [1415] = {of = 2615, parts = 'rosulatia_christmas.bin', ver = 5, swing = true, name = 1.75, glow = {{'/ROM/250/71.DAT', {[0x1f] = 'gl01', [0x20] = 'gl01'}}, {'/ROM/75/31.DAT', {[0x20] = 'hos3', [0x21] = 'hos3'}}}},      -- (a Tarutaru's Dream Hat)
+        -- (0.83: Cait Sith in the same hat, between her ears. Nothing new is worn besides: her little crown is folded away under it)
+        [1416] = {of = 28, parts = 'cait_sith_christmas.bin', ver = 4, swing = true, release = 2.4, wears = {file = '/ROM/149/112.DAT', bone = 30, by = {0.400537, 0.113421, 0.055733, 0.128583, -0.047138, -0.037771, 0.415634, 0.025117, 0.117254, -0.402628, -0.023291, -0.015842}}}}
     function F.wear_piece(gear, q, hang)                   -- a piece of gear's file -> its texture and its mesh for this bone | nil, why
         local tex, mesh, why = nil, nil, 'the piece it wears isn\'t what it was'
         for _, c in ipairs(gear and parts(gear) or {}) do
@@ -3850,8 +3852,9 @@ return function(e)
         for i = 0, n - 1 do
             local p = s4 + i * 24 + 1
             local x, y, z, nx, ny, nz = f32(d, p), f32(d, p + 4), f32(d, p + 8), f32(d, p + 12), f32(d, p + 16), f32(d, p + 20)
-            for r = 0, 8, 4 do o[#o + 1] = p32(b[r + 1] * x + b[r + 2] * y + b[r + 3] * z + b[r + 4]) end
-            for r = 0, 8, 4 do o[#o + 1] = p32((b[r + 1] * nx + b[r + 2] * ny + b[r + 3] * nz) / size) end
+            local m = hang and hang.move and hang.move[i]      -- (0.83: made longer, bent: how far this corner goes from there, and its normal)
+            for r = 0, 8, 4 do o[#o + 1] = p32(b[r + 1] * x + b[r + 2] * y + b[r + 3] * z + b[r + 4] + (m and m[r / 4 + 1] or 0)) end
+            for r = 0, 8, 4 do o[#o + 1] = p32((b[r + 1] * nx + b[r + 2] * ny + b[r + 3] * nz) / size + (m and m[r / 4 + 4] or 0)) end
         end
         o[#o + 1] = d:sub(s4 + n * 24 + 1)
         local new = table.concat(o)
@@ -3937,7 +3940,7 @@ return function(e)
         if not done or not last_tex then return nil, 'the monster isn\'t what it was (a game update?)' end
         local new = table.concat(out)
         local Q = parts(new)                         -- (read back: every part there was, and the new ones, or it isn't used)
-        if not Q or #Q < #P + (mesh2 and 4 or 2) or #new ~= #mine + tl + ml + #(tex2 or '') + #(mesh2 or '') then return nil, 'the new file didn\'t come out right' end
+        if not Q or #Q < #P + (tl > 0 and 1 or 0) + (ml > 0 and 1 or 0) + (mesh2 and 2 or 0) or #new ~= #mine + tl + ml + #(tex2 or '') + #(mesh2 or '') then return nil, 'the new file didn\'t come out right' end
         return new
     end
     local function conj(q) return {-q[1], -q[2], -q[3], q[4]} end
@@ -4147,6 +4150,17 @@ return function(e)
         if at + 11 + n * 3 > #add then return nil end
         local h = {at = s.of, bones = {}}
         for i = 1, n do local p = at + 9 + i * 3; h[i] = {add:byte(p), add:byte(p + 1), add:byte(p + 2)} end
+        local mv = add:find('DUPMOVE1', at + 12 + n * 3, true)
+        if mv and mv + 11 <= #add then               -- (corner, then 6 numbers)
+            h.move = {}
+            for k = 0, u32(add, mv + 8) - 1 do
+                local p = mv + 12 + k * 25
+                if p + 24 > #add then return nil end
+                local v = {}
+                for j = 1, 6 do v[j] = f32(add, p + 1 + (j - 1) * 4) end
+                h.move[add:byte(p)] = v
+            end
+        end
         local inner = {}
         for i, b in ipairs(s.bones) do
             local q, t = {f32(b, 3), f32(b, 7), f32(b, 11), f32(b, 15)}, {f32(b, 19), f32(b, 23), f32(b, 27)}
@@ -4210,6 +4224,54 @@ return function(e)
         if not Q or #Q ~= #P then return nil, 'the new file didn\'t come out right' end
         return r
     end
+    -- (0.83.1) Cait Sith's release of a spell goes on for 4 seconds before the next thing can be done (others: 1 to 2). The same, by times as quick
+    function F.release(d, by)                        -- the new file | nil, why
+        local P, out, some = parts(d), {}, 0
+        for _, c in ipairs(P or {}) do
+            local part = d:sub(c.from, c.to)
+            if c.kind == 0x2b and c.name:sub(1, 3) == 'ma1' then
+                local fr = part:byte(21) + part:byte(22) * 256
+                local long = (fr - 1) / f32(part, 23)
+                part = F.halve(part)
+                local new = part:byte(21) + part:byte(22) * 256
+                part = part:sub(1, 22) .. p32((new - 1) / (long / by)) .. part:sub(27)
+                some = some + 1
+            elseif c.kind == 7 and c.name == 'shot' then
+                local at, less = 81, 0
+                local function n16(i) return part:byte(i) + part:byte(i + 1) * 256 end
+                local function put(i, v) part = part:sub(1, i - 1) .. string.char(v % 256, math.floor(v / 256)) .. part:sub(i + 2) end
+                while at + 11 <= #part and part:byte(at) ~= 0 and part:byte(at + 1) % 32 > 0 do
+                    local name = part:sub(at + 8, at + 11)
+                    if name == 'ma2?' then break end
+                    if part:byte(at) == 5 or part:byte(at) == 3 then
+                        local w, l = n16(at + 4), n16(at + 6)
+                        less = less + w - math.floor(w / by + 0.5)
+                        put(at + 4, math.floor(w / by + 0.5)); put(at + 6, math.floor(l / by + 0.5))
+                    end
+                    at = at + part:byte(at + 1) % 32 * 4
+                end
+                put(45, n16(45) - less)
+                some = some + 1
+            end
+            out[#out + 1] = part
+        end
+        local new = table.concat(out)
+        local Q = some >= 2 and parts(new)
+        if not Q or #Q ~= #P then return nil, 'its casting isn\'t what it was' end
+        return new
+    end
+    -- (0.83.5) How high the name stands: the third of the points after the bones, straight over the feet. The Rosulatia's is far above her head
+    function F.name_at(d, high)                      -- the new file | nil, why
+        for _, c in ipairs(parts(d) or {}) do
+            if c.kind == 0x29 then
+                local at = c.from + 16 + 8 + (d:byte(c.from + 18) + d:byte(c.from + 19) * 256) * 30 + 2 * 26
+                local x, y, z = f32(d, at + 14), f32(d, at + 18), f32(d, at + 22)
+                if at + 25 > c.to or d:byte(at) ~= 0 or d:byte(at + 1) ~= 0 or x ~= 0 or z ~= 0 or not (y < -0.5 and y > -10) then break end
+                return d:sub(1, at + 17) .. p32(-high) .. d:sub(at + 22)
+            end
+        end
+        return nil, 'its place wasn\'t found'
+    end
     function F.build_dressed(n)                      -- true | nil, why
         local q = F.DRESSED[n]
         local p, po = F.path(n), F.path(q.of)
@@ -4232,6 +4294,14 @@ return function(e)
             local r, no = F.swing(new, add)
             if not r then return nil, no end
             new = r
+        end
+        if q.release then                            -- (if that doesn't come out, as slowly as before)
+            local ok, r, no = pcall(F.release, new, q.release)
+            if ok and r then new = r else e.msg((e.name(n) or 'It') .. ' casts as slowly as the game has it: ' .. tostring(not ok and r or no) .. '.') end
+        end
+        if q.name then
+            local ok, r, no = pcall(F.name_at, new, q.name)
+            if ok and r then new = r else e.msg((e.name(n) or 'It') .. ' keeps its name where the game has it: ' .. tostring(not ok and r or no) .. '.') end
         end
         if q.glow then                               -- (without them, if they don't come out)
             local ok, r, no = pcall(F.shine, new, add, q.glow)

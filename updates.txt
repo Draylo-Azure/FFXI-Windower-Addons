@@ -44,6 +44,7 @@
 1.8.8 | First public version. Bigger buff and debuff icons with the time under each; show any buff or all debuffs big, Ctrl + wheel to resize. Turn off the game's own status timers (Config, Misc. 3, Timer Display: Off) and use TimersPlus with it.
 
 [DressUpPlus]
+0.83.5 | New: Christmas Cait Sith (//dup christmas cait sith, needs XIPivot). The name over the Christmas Rosulatia is lower: become her again, then zone once. A chat line says when a mount you can't see stops you casting. Beta: cutscene emotes (//dup emote), please report wrong ones.
 0.81.4 | The tail and bobble of the Santa Leafkin's hat now really swing in the game (before, they stayed still). Pick him again (//dup santa leafkin) so he is made anew, then zone once.
 0.81.3 | //dup all reset and //dup reset all now really put everyone back: NPCs and enemies kept a changed size, and a wandering one could keep its changed look. If one is still stuck from before, zone once.
 0.81.2 | The bobble and tail of the Santa Leafkin's hat now sway while he stands, too. Pick him again (//dup santa leafkin) so he is made anew, and zone once if he still looks the old way.
