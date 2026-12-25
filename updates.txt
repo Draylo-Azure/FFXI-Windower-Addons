@@ -144,6 +144,7 @@
 1.9.1 | Tells you in chat when a newer version is out and what changed. //wyv updates off turns that off.
 
 [XivParty]
+2.1.0-draylo.14 | //xp sync copies one character's whole party list look to your others. Compact mode shows each member's distance under their job picture. Quick changes in the Settings window and wheel resizing are saved in one go (steadier).
 2.1.0-draylo.13 | Party members' distance shows as a number by default (//xp range off hides it). The Settings window (//xp menu, More tab) can pick numbers, markers or off, and the number size.
 2.1.0-draylo.12 | New: //xp menu opens a Settings window to change bar length and thickness, text sizes, row height, theme and more from lists. //xp compact on stacks HP, MP and TP for a much narrower list. Party buffs show right after a reload; less lag.
 2.1.0-draylo.10 | New: //xp range size 4-16 shows party members' distance as numbers at the size you pick. //xp range size default goes back to the normal size.

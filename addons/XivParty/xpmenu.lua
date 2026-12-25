@@ -43,7 +43,14 @@ local function cap(s) return (s:gsub('^%l', string.upper)) end
 
 ---------------------------------------------------------------- the settings
 local function num(key) local v = tonumber(Settings[key]); if v == nil then return look.DEFAULTS[key] end return v end
-local function saveLook() Settings:save(); M.ctx.reload() end
+-- the file is written and the list made again a moment after the last of several quick changes
+local saveToken = 0
+local function saveLook()
+	saveToken = saveToken + 1
+	local mine = saveToken
+	coroutine.schedule(function() if mine == saveToken and Settings then Settings:save() end end, 0.3)
+	M.ctx.reload()
+end
 local function sizes(list, zeroLabel, suffix)
 	local out = {}
 	for _, v in ipairs(list) do
@@ -79,6 +86,10 @@ function M.rows_of(tab)
 		pick('Compact Mode', {{false, 'Off: Bars Side By Side'}, {true, 'On: Bars Stacked'}},
 			function() return Settings.lookCompact == true end, function(v) Settings.lookCompact = v; saveLook() end,
 			'On: HP, MP and TP stacked under each name, numbers beside them, for a much narrower list. Not for the mirrored layout.')
+		pick('Under The Job Picture', {{'distance', 'Distance'}, {'job', 'Job And Sub Job'}},
+			function() return Settings.lookCompactLeft == 'job' and 'job' or 'distance' end,
+			function(v) Settings.lookCompactLeft = v; saveLook() end,
+			'Compact mode: each member\'s distance under their job picture (when distance numbers are on), or their job letters.')
 		header('The Bars')
 		lookPick('Bar Length', 'lookBarWidth', sizes({50, 60, 70, 80, 90, 100, 110, 120, 130, 150, 175, 200}, nil, '%'),
 			'How long the HP, MP and TP bars are. 100% is the layout\'s own; the party list gets wider or narrower with them.')
@@ -166,6 +177,8 @@ function M.rows_of(tab)
 			for k, v in pairs(look.DEFAULTS) do Settings[k] = v end
 			saveLook()
 		end, 'Every size on the Bars and Text tabs back to the layout\'s own, and compact mode off.')
+		button('Copy To All Characters', function() cmd('sync') end,
+			'Your other characters running XivParty take this one\'s whole look: sizes, layout, position, theme and buffs.')
 		button('Snap Over Game Party List', function() cmd('cover') end,
 			'Solid box on, buffs on the left, and the list placed over the game\'s own party list (lower right).')
 	end
@@ -453,7 +466,10 @@ function M.mouse(t, x, y, delta)
 		return true
 	elseif t == 10 and M.ctrl then
 		Settings.menuSize = math.max(0.7, math.min(2, (tonumber(Settings.menuSize) or 1) + (delta > 0 and 0.05 or -0.05)))
-		M.build(); Settings:save()
+		M.build()
+		saveToken = saveToken + 1
+		local mine = saveToken
+		coroutine.schedule(function() if mine == saveToken and Settings then Settings:save() end end, 0.6)
 		return true
 	end
 	if t == 4 then M.eat[5] = true end

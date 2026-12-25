@@ -319,7 +319,7 @@ Tylas's XivParty, reworked so it can sit right on top of the game's party list a
 
 What you get over the game's menu: HP, MP and TP as bars and numbers, every member's buffs and debuffs, distance, an animated moogle in each job's Artifact hat (trusts show their own animated head and chest), and what each person is doing right now. Spells and items in progress show in white over the MP bar, finished spells, abilities and weapon skills in gold, interruptions in red. The party leader's picture has a pulsing gold border. New buffs the icon pack doesn't cover (the new Limbus ones, for example) use the real icon from your own game files.
 
-- `//xp menu` a Settings window: bar length and thickness, text sizes, row height, theme and more, picked from lists · `//xp compact on` HP, MP and TP stacked for a much narrower list
+- `//xp menu` a Settings window: bar length and thickness, text sizes, row height, theme and more, picked from lists · `//xp compact on` HP, MP and TP stacked for a much narrower list · `//xp sync` the same look on all your characters
 - `//xp cover` put it over the game's party list in one go · `//xp solid on|off` the solid box on its own
 - `//xp theme <name>|next|prev` box colours (also on AddonManager's `//adm theme`) · `//xp buffs left|right` which side the buffs go
 - Buff timers like the game's own, on every character you multibox: `//xp timers on` · `all|only` · `add|remove <name>` · `corner|above`

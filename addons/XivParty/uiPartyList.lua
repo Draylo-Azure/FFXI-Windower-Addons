@@ -594,7 +594,12 @@ function uiPartyList:handleWindowerMouse(type, x, y, delta, blocked)
 			self:scale(sx, sy)
 
 			Settings:setUiScale(sx, sy, self.partyIndex)
-			Settings:save()
+			-- (draylo.14) written to the file once the wheel stops, not on every notch
+			self.scaleSaveToken = (self.scaleSaveToken or 0) + 1
+			local mine = self.scaleSaveToken
+			coroutine.schedule(function()
+				if mine == self.scaleSaveToken and Settings then Settings:save() end
+			end, 0.6)
 
 			return true
 		end
@@ -603,4 +608,4 @@ function uiPartyList:handleWindowerMouse(type, x, y, delta, blocked)
 	return false
 end
 
-return uiPartyList
+return uiPartyList

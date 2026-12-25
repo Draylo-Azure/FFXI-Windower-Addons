@@ -174,6 +174,13 @@ local function applyCompact(layout, li)
 	if n then setPos(n, COMPACT_LEFT, P(n).y) end
 	if li.txtJob then setPos(li.txtJob, -14, 35) end
 	if li.txtSubJob then setPos(li.txtSubJob, 11, 35) end
+	-- (draylo.14) under the job picture: the distance instead of the job letters (the default, while distance
+	-- numbers are on), so the left side reads picture, then how far away they are
+	if Settings.lookCompactLeft ~= 'job' and Settings.rangeNumeric and li.range and li.range.pos then
+		setPos(li.range, -5, 33)
+		if li.txtJob then li.txtJob.enabled = false end
+		if li.txtSubJob then li.txtSubJob.enabled = false end
+	end
 	if a and n then
 		local np = P(n)
 		local ax = np.x + 75

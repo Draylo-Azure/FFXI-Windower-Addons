@@ -135,6 +135,20 @@ function settings:load(create, enable)
 	self:loadFilters()
 end
 
+-- (draylo.14) //xp sync: take another character's whole look (layout, sizes, positions, theme, buffs...) from its
+-- settings file and keep it as this character's own. The file is read as settings (XML), never run as code.
+function settings:copyFrom(charName)
+	if type(charName) ~= 'string' or not charName:match('^%a+$') then return false end
+	local path = const.dataDir .. 'settings_' .. charName:lower() .. const.xmlExtension
+	if not windower.file_exists(windower.addon_path .. path) then return false end
+	local src = config.load(path, defaults)
+	copySettings(src, self, defaults)
+	self.rangeNumDefault = true
+	self:loadFilters()
+	self:save()
+	return true
+end
+
 function settings:save()
 	self:saveFilters()
 

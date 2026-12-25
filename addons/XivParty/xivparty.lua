@@ -28,7 +28,7 @@
 
 _addon.name = 'XivParty'
 _addon.author = 'Tylas'
-_addon.version = '2.1.0-draylo.13' -- XivParty 2.1.0 by Tylas, with Draylo's changes
+_addon.version = '2.1.0-draylo.14' -- XivParty 2.1.0 by Tylas, with Draylo's changes
 _addon.commands = {'xp', 'xivparty'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
 -- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
@@ -308,6 +308,7 @@ end)
 
 local function showHelp()
 	log('Commands: //xivparty or //xp')
+	log('sync - copies this character\'s whole party list look to your other characters (their XivParty must be loaded)')
 	log('menu - opens the Settings window: bar sizes, text sizes, compact mode, theme and more, picked from lists')
 	log('compact on|off - HP, MP and TP stacked under each name instead of side by side, for a narrower list')
 	log('look <setting> <value> | reset - the window\'s sizes typed: barwidth, barheight, barspace, valuesize, namesize, namechars, jobsize, actionsize, rowextra, iconscale, buffsize')
@@ -460,8 +461,18 @@ end
 
 -- (draylo.12) the Settings window (//xp menu): what it needs from here
 local menu = require('xpmenu')
+-- a burst of quick changes (picking one setting after another) makes the list again once, a moment after the last
+-- one, instead of tearing down and making every text and picture again for each change
+local reloadToken = 0
+local function reloadSoon()
+	reloadToken = reloadToken + 1
+	local mine = reloadToken
+	coroutine.schedule(function()
+		if mine == reloadToken and view and Settings then view:reload() end
+	end, 0.25)
+end
 menu.ctx = {
-	reload = function() if view then view:reload() end end,
+	reload = reloadSoon,
 	previewMode = function() return isSetupEnabled and previewMode or 'off' end,
 	preview = function(mode)
 		if mode == 'off' then
@@ -520,6 +531,20 @@ local function lookCommand(args)
 	log('Look: ' .. name .. ' ' .. n)
 end
 
+-- (draylo.14) //xp sync from another game window: 'xpsync|<character name>', nothing else is accepted
+windower.register_event('ipc message', function(msg)
+	if type(msg) ~= 'string' then return end
+	local from = msg:match('^xpsync|(%a+)$')
+	if not from or not Settings then return end
+	local me = windower.ffxi.get_player()
+	if not me or not me.name or me.name:lower() == from:lower() then return end
+	if Settings:copyFrom(from) then
+		reloadSoon()
+		menu.refresh()
+		log('Party list look copied from ' .. from .. '.')
+	end
+end)
+
 windower.register_event('addon command', function(...)
 	if require('updatecheck').command(...) then return end
 	local args = T{...}
@@ -532,6 +557,14 @@ windower.register_event('addon command', function(...)
 		log('Log in to a character first: the settings are kept for each character.')
 	elseif command == 'menu' or command == 'settings' or command == 'config' or command == 'options' then
 		menu.toggle()
+	elseif command == 'sync' or command == 'copy' then
+		-- (draylo.14) this character's look to every other character running XivParty
+		local me = windower.ffxi.get_player()
+		if me and me.name then
+			Settings:save()
+			windower.send_ipc_message('xpsync|' .. me.name)
+			log('Sent this character\'s party list look (sizes, layout, position, theme, buffs) to your other characters running XivParty.')
+		end
 	elseif command == 'compact' then
 		local ret = handleCommandOnOff(Settings.lookCompact == true, args[2], 'Compact mode (HP, MP and TP stacked)')
 		Settings.lookCompact = ret
@@ -774,14 +807,14 @@ windower.register_event('addon command', function(...)
 				Settings.rangeNumeric = true
 				Settings.rangeIndicator = 0
 				Settings.rangeIndicatorFar = 0
-				Settings:save()
+				Settings:save(); if Settings.lookCompact and view then view:reload() end
 				log('Range numeric display mode enabled.')
 			elseif string.lower(args[2]) == 'size' then
 				local arg = args[3] and string.lower(args[3])
 				local size = tonumber(arg)
 				if arg == 'default' or arg == 'reset' then
 					Settings.rangeTextSize = 0
-					Settings:save()
+					Settings:save(); if Settings.lookCompact and view then view:reload() end
 					log('Range text size: the layout\'s own.')
 				elseif size and size >= 4 and size <= 16 then
 					Settings.rangeTextSize = size
@@ -791,7 +824,7 @@ windower.register_event('addon command', function(...)
 						Settings.rangeIndicator = 0
 						Settings.rangeIndicatorFar = 0
 					end
-					Settings:save()
+					Settings:save(); if Settings.lookCompact and view then view:reload() end
 					log('Range text size set to ' .. tostring(size) .. '.' .. (wasOff and ' Distance numbers are on now (//xp range off hides them).' or ''))
 				else
 					local now = Settings.rangeTextSize
@@ -818,7 +851,7 @@ windower.register_event('addon command', function(...)
 							log('Range indicator disabled.')
 						end
 					end
-					Settings:save()
+					Settings:save(); if Settings.lookCompact and view then view:reload() end
 				end
 			end
 		else
