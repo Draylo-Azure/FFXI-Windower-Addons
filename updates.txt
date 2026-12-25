@@ -76,6 +76,7 @@
 1.59.2 | Tells you in chat when a newer version is out and what changed. //isp updates off turns that off.
 
 [Libra]
+1.99.1 | Monsters that come down on you or up from the ground (yovras, phuabos, hpemdes) keep their HP bar and marks just over them, not way up in the sky.
 1.99.0 | Drag the HP bar on your target to move every monster's bar (//libra overhead mobbar reset puts them back); it also sits a little lower, clear of the name. New: //libra beside puts the level left of the target's name and the job and ID right of it.
 1.98.1 | New (off to start): your target's level, job and ID right on the monster, //libra overhead target. Drag it anywhere. Also //libra level, //libra id and //libra jobs everywhere. Monsters' HP bars sit just under their names at any zoom, and buffs come back after a reload.
 1.93.5 | No more white boxes over heads: the + pop, buff icons and action icons wait for their picture to load before showing, and an animation landing on several monsters at once (Dreamflower) waits until its new pictures are loaded.

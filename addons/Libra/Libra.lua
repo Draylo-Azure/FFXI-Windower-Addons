@@ -27,7 +27,7 @@
     The target's level and ID: //libra level, //libra id (off to start; InfoBarPlus can show them too).
 ]]
 _addon.name = 'Libra'
-_addon.version = '1.99.0'
+_addon.version = '1.99.1'
 _addon.author = 'Draylo'
 _addon.commands = {'libra'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
@@ -6201,6 +6201,8 @@ function O.mob_up(fx)
     local fixed = O.fixed_h(fx.name)
     if fixed then return fixed + (st.over.mob_lift or 0) end
     local ks = keys_of(fx.name, fx.index)
+    local nu, hides = O.name_up(fx)
+    if nu and hides then return nu + (st.over.mob_lift or 0) end          -- (what's learned of these can be from the sky)
     local idle = first(st.over.idle_h or {}, ks)            -- by name, else by look
     if idle then return idle + 0.3 + (st.over.mob_lift or 0) end
     local g = O.game_h(fx.index)                            -- the game's own height for it
@@ -6554,8 +6556,18 @@ function O.name_point(model)
         local pt, box = refs + 4 + 26 * 2, refs + 4 + 26 * n
         if u16(d, pt) ~= 0 then return nil end           -- (kept on the root: straight over its feet)
         local r = {name = -num(pt + 2 + 16), idle = -num(box), fight = -num(box + 24)}      -- (down is + in the files)
-        if not (r.name > 0.2 and r.name < 40 and r.idle > 0.2 and r.idle < 60) then return nil end
-        if r.name < r.idle * 0.35 or r.name > r.idle * 3 then return nil end                -- (Bahamut: 3 of 14, not where his name shows)
+        if not (r.idle > 0.2 and r.idle < 60) then return nil end
+        -- some hide until they come for you: a yovra 32 yalms up in the sky (8 once it's down), a phuabo or an hpemde under the ground.
+        -- Its box jumps from one height to the other, and only the lower one is ever its height where you fight it
+        local up = r.fight > 0.2 and r.fight < 60 and r.fight or r.idle
+        local low, high = math.min(r.idle, up), math.max(r.idle, up)
+        r.hides = high > low * 1.6 and up or nil
+        if math.abs(r.name) < 0.01 then                  -- (no point marked: phuabos, hpemdes)
+            if not r.hides and high < low * 1.1 then return nil end
+            r.name = low
+        end
+        if not (r.name > 0.2 and r.name < 40) then return nil end
+        if r.name < low * 0.35 or r.name > r.idle * 3 and r.name > up * 3 then return nil end      -- (Bahamut: 3 of 14, not where his name shows)
         return r
     end)
     if ok and r then O.pts[model] = r end
@@ -6579,7 +6591,14 @@ function O.name_up(mb)                                   -- how high its name is
     if not p then return nil end
     local size = 1
     local idle = st.over.idle_h and st.over.idle_h[key]
-    if idle then size = idle / p.idle
+    local function by(h)                                 -- learned (or seen) hidden or not: whichever makes it nearest its model's own size
+        local a, b = h / p.idle, p.hides and h / p.hides
+        return b and math.abs(math.log(b)) < math.abs(math.log(a)) and b or a
+    end
+    if idle and idle > 0 then size = by(idle)
+    elseif p.hides then
+        local g = O.game_h(mb.index)
+        if g and g > 0 then size = by(g) end
     else
         local g = O.game_h(mb.index)
         local m = windower.ffxi.get_mob_by_index(mb.index)
@@ -6588,7 +6607,7 @@ function O.name_up(mb)                                   -- how high its name is
     end
     if not (size > 0.25 and size < 6) then return nil end
     if math.abs(size - 1) < 0.02 then size = 1 end
-    return p.name * size
+    return p.name * size, p.hides
 end
 O.exact = {}                                             -- entity index -> how high its bar's point is, when that's its name's real place
 -- the bar this far under that point (pixels at 1080): just clear of the name, which the game draws bigger the closer it is
