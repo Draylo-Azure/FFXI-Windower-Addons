@@ -17,6 +17,7 @@
 local M = {}
 local HOST, FILE = 'raw.githubusercontent.com', '/Draylo-Azure/FFXI-Windower-Addons/main/updates.txt'
 local PAGE = 'github.com/Draylo-Azure/FFXI-Windower-Addons'
+local HELP = 'Need help? Message Draylo on Discord: @Draylo'      -- under a new version, and under the addon's help
 local HEAD = '# Draylo addon updates'            -- the file starts with this; anything else isn't used
 local HOUR, SHOWN = 3600, 3                      -- how long a copy is good; the most versions described at once
 
@@ -194,6 +195,7 @@ local function tell(l, quiet)
     for i = 1, math.min(#l, SHOWN) do say('  ' .. l[i].v .. ': ' .. l[i].what) end
     if #l > SHOWN then say('  and ' .. #l - SHOWN .. ' more before that.') end
     say('  Get it: ' .. PAGE .. (quiet and '' or '   (' .. command() .. ' updates off: don\'t tell me)'))
+    say('  ' .. HELP)
 end
 local run = 0
 local function look(again)
@@ -207,7 +209,7 @@ local function look(again)
     if this ~= run then return end
     if not s then if again then say('Couldn\'t read the list of updates. Try again later, or see ' .. PAGE, 123) end return end
     local l = M.list(s, name(), _addon.version)
-    if #l == 0 then if again then say('You have the newest version (' .. tostring(_addon.version) .. ').', 158) end return end
+    if #l == 0 then if again then say('You have the newest version (' .. tostring(_addon.version) .. ').', 158); say('  ' .. HELP) end return end
     if not again then
         if not windower.has_focus() then coroutine.sleep(4) end
         if this ~= run or not mine_to_say(l[1].v) then return end
@@ -218,6 +220,7 @@ local function start(again) coroutine.schedule(function() look(again) end, 0.1) 
 
 -- In the addon's command handler, first thing: if updatecheck.command(cmd, arg) then return end
 function M.command(cmd, arg)
+    if cmd and cmd:lower() == 'help' then coroutine.schedule(function() say(HELP) end, 0.3) end      -- after the addon's own lines
     if not cmd or cmd:lower() ~= 'updates' then return false end
     arg = (arg or ''):lower()
     if arg == 'off' then write(off_file(), 'off'); say('It won\'t tell you about new versions any more. ' .. command() .. ' updates on: again.')

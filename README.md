@@ -8,6 +8,9 @@ Windower 4 addons for Final Fantasy XI, built for **multiboxing**. Each one work
 2. Unzip it into `Windower/addons/`, so you end up with `Windower/addons/<AddonName>/<addonname>.lua`.
 3. In game, type `//lua load <addonname>`, or add `lua load <addonname>` to `Windower/scripts/init.txt` to load it every time.
 
+### Need Help?
+Message me on Discord: **@Draylo**. Bug reports are also welcome in the Issues tab.
+
 ### New versions
 When you log in or load one of these addons, it tells you in chat if a newer version is out, with a short summary of what changed. It only tells you: nothing is downloaded or installed by itself.
 
