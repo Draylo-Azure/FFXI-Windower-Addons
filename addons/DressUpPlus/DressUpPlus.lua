@@ -1,6 +1,6 @@
 _addon.name     = 'DressUpPlus'
 _addon.author   = 'Draylo'
-_addon.version  = '0.81.2'
+_addon.version  = '0.81.3'
 _addon.commands = {'dressupplus', 'dup'}
 
 --[[
@@ -3278,7 +3278,10 @@ function E.folk_chunk(original, d, id, index, flags)
     if not gear then q.real, q.model = original:sub(TRUST_AT, TRUST_AT + 3) .. ('\0'):rep(8), u16(original, TRUST_AT + 2)
     elseif bit.band(flags, 0x10) ~= 0 and #original >= TRUST_AT + 19 then q.real, q.model = original:sub(TRUST_AT, TRUST_AT + 19), nil end
     local l = E.folk_wears(q)
-    if not l then q.shown = nil; return d end
+    if not l then                                -- (0.81.3: it still looks changed. A message about where it walks doesn't put it right: folk_tick does)
+        if q.shown then E.folk_on, E.folk_at = true, 0 end
+        return d
+    end
     local n = E.beast(l)
     if n and (not gear or not named) then
         q.shown = l
@@ -3295,6 +3298,7 @@ function E.folk_tick(now)
     local on, n = E.folk_any(), 0
     if not on and not E.folk_on then return end
     E.folk_on = on
+    local left = false                           -- (0.81.3: somebody who can't be put right just now: later, not never)
     for id, q in pairs(E.folk) do
         if E.trusts[id] then                     -- (yours after all)
             if q.shown then E.trusts[id].shown = E.trusts[id].shown or q.shown end
@@ -3309,9 +3313,11 @@ function E.folk_tick(now)
                     E.npc_show(q, l, q); n = n + 1
                     if n >= 3 then E.folk_on = E.folk_on or true; return end      -- (a few at a time: a whole town at once would be felt)
                 end
+            elseif not on then if w and w.id == id then left = true else q.shown = nil end      -- (gone altogether: the game makes it anew)
             end
         end
     end
+    if left then E.folk_on = true end
     if not on or not E.folk_crowd() then return end      -- (one NPC by name is asked about when it's given its look)
     for _ = 1, 48 do                             -- those who stood here before the addon was loaded: the server is asked about them, one at a time
         E.folk_i = (E.folk_i or 0) % 0x5FF + 1
@@ -4521,7 +4527,7 @@ windower.register_event('zone change', function()
     E.late, E.went, E.heard, E.leaving = {}, {}, {}, {}
     for id in pairs(E.trusts) do E.sized['@' .. id] = nil end
     E.twin, E.posed = {}, {}
-    E.folk, E.folk_asked, E.talking, E.crowd = {}, {}, nil, {}
+    E.folk, E.folk_asked, E.talking, E.crowd, E.unsize = {}, {}, nil, {}, {}
     E.trusts, E.npc, E.kept, E.move, E.doing, E.ended = {}, {}, {}, nil, nil, nil
     local n = E.beast(E.look_of(me))
     if n then E.guard(n); E.back_at, E.zoned = os.clock() + 2, {os.clock()} end
@@ -4789,6 +4795,7 @@ function E.sizing()                              -- the game puts its own size b
     end
 end
 -- Everybody else you made a monster, at the size that fits the camera as well
+E.unsize = {}                                    -- the same: those on their way back to their own size
 E.crowd = {}                                     -- name or '@id' -> {index, id, size}
 function E.crowd_sizing(now)
     if E.no_size then return end
@@ -4823,9 +4830,15 @@ function E.crowd_sizing(now)
             end
         end
         for n, q in pairs(E.crowd) do            -- (no monster any more: their own size again)
-            if not l[n] and not E.mate_size[n] and E.sized[n] then local w = windower.ffxi.get_mob_by_index(q[1]); if w and w.id == q[2] then E.size_one(n, q[1], q[2], 1) end; E.sized[n] = nil end
+            if not l[n] and not E.mate_size[n] and E.sized[n] then E.unsize[n] = q end
         end
         E.crowd = l
+    end
+    for n, q in pairs(E.unsize) do               -- (0.81.3: all the way back, however many frames that takes. Before, it was forgotten after the first)
+        local w = windower.ffxi.get_mob_by_index(q[1])
+        if E.crowd[n] or E.mate_size[n] or not E.sized[n] then E.unsize[n] = nil
+        elseif not w or w.id ~= q[2] then E.sized[n], E.unsize[n] = nil, nil
+        else E.size_one(n, q[1], q[2], 1) end
     end
     for n, q in pairs(E.crowd) do E.size_one(n, q[1], q[2], q[3]) end
 end
