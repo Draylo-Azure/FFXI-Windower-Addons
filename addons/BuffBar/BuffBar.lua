@@ -29,7 +29,7 @@
 ]]
 _addon.name = 'BuffBar'
 _addon.author = 'Draylo'
-_addon.version = '1.12.3'
+_addon.version = '1.12.4'
 _addon.commands = {'bb', 'buffbar'}
 
 local config = require('config')
@@ -1307,7 +1307,7 @@ local function menu_items(kind, id)
     end
     if kind == 'inmenus' then
         items[#items + 1] = {label = '< Back', act = function(x, y) menu_open('main', id, x, y) end}
-        items[#items + 1] = {label = 'While A Game Window Is Open (Items, Equipment, Search, Status...)', title = true}
+        items[#items + 1] = {label = 'In Game Windows (Items, Equipment, Search, Status...)', title = true}
         for _, q in ipairs({{'small', 'Small: At The Game\'s Spot, Unless You\'ve Moved The Bar'}, {'hide', 'Hide: Out Of The Menu\'s Way'}, {'normal', 'Normal: Stays As It Is'}}) do
             items[#items + 1] = {label = q[2], on = (st.in_menus or 'small') == q[1], act = function(x, y) st.in_menus = q[1]; config.save(st); last_sig = nil; draw(); menu_open('inmenus', id, x, y) end}
         end
@@ -1431,7 +1431,7 @@ local function menu_items(kind, id)
     items[#items + 1] = {label = 'Times: ' .. (st.times and 'On' or 'Off'), act = function() st.times = not st.times; config.save(st); draw() end}
     items[#items + 1] = {label = 'All Debuffs: ' .. (debuffs_big() and 'Big' or 'Small'), act = function() set_debuffs(not debuffs_big()) end}
     items[#items + 1] = {label = 'Shrink In Buff Menu: ' .. (st.menu_shrink and 'On' or 'Off'), act = function() st.menu_shrink = not st.menu_shrink; config.save(st); draw() end}
-    items[#items + 1] = {label = 'In Item / Equipment Menus: ' .. cap(st.in_menus or 'small') .. ' >', act = function(x, y) menu_open('inmenus', id, x, y) end, keep = true}
+    items[#items + 1] = {label = 'In Game Windows: ' .. cap(st.in_menus or 'small') .. ' >', act = function(x, y) menu_open('inmenus', id, x, y) end, keep = true}
     items[#items + 1] = {label = 'With The Macro Bar Up: ' .. ({faded = 'See-Through', hide = 'Hide', normal = 'Normal'})[st.in_macro or 'faded'] .. ' >', act = function(x, y) menu_open('inmacro', id, x, y) end, keep = true}
     items[#items + 1] = {label = 'Demo: ' .. (demo and 'On' or 'Off'), act = function() windower.send_command('bb demo') end}
     items[#items + 1] = {label = 'Snap Over Game Icons', act = function() windower.send_command('bb snap') end}
@@ -1726,7 +1726,7 @@ function SET.rows_of(tab)
         on_off('Cover The Game\'s Timers', 'cover_timers', 'Small dark covers over the game\'s own timer numbers. Best: turn the game\'s timers off (Config > Misc. 3 > Timer Display: Off).')
         header('Game Menus And The Macro Bar')
         on_off('Shrink In The Buff Menu', 'menu_shrink', 'In the game\'s buff menu, the bar drops to the game\'s own size and spots, so the game\'s cursor lines up.')
-        pick('In Item / Equipment Menus', {{'small', 'Small'}, {'hide', 'Hide'}, {'normal', 'Stay As It Is'}}, function() return st.in_menus or 'small' end,
+        pick('In Game Windows', {{'small', 'Small'}, {'hide', 'Hide'}, {'normal', 'Stay As It Is'}}, function() return st.in_menus or 'small' end,
             function(v) st.in_menus = v end, 'What the bar does while a game window that opens over the icons is open: items, equipment, search results, status, key items, quests, missions, linkshells, trade, bazaar, shops, delivery, synthesis. Small: the game\'s own size and spot, unless you\'ve moved the bar away from there.')
         pick('With The Macro Bar Up', {{'faded', 'See-Through'}, {'hide', 'Hide'}, {'normal', 'Stay As It Is'}}, function() return st.in_macro or 'faded' end,
             function(v) st.in_macro = v end, 'While you hold Ctrl or Alt the game shows its macro bar. See-through: the bar goes faint so the macros read through it.')

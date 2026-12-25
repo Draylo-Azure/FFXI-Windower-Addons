@@ -27,6 +27,7 @@
 1.17.0 | First public version.
 
 [BuffBar]
+1.12.4 | The setting for those windows is now called In Game Windows (right-click menu and settings window), as it covers search, status, quests and more, not just items and equipment.
 1.12.3 | The bar now goes small (or hides, your pick) in more game windows that open over the icons: search results (/sea all), status, key items, quests, missions, linkshell lists, trade, bazaar, shops, delivery box and synthesis, as it already did in the item and equipment menus.
 1.12.2 | Buff times survive a reload: they're kept for ten minutes as the addon unloads, so a reload no longer leaves the bar without times until the game next sends them. //bb check says when the game last sent them.
 1.12.1 | In item and equipment menus, Small no longer pulls the bar back to the game's own icon spot if you moved it somewhere else: it stays where you put it.
