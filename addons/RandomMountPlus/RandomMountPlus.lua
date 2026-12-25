@@ -1,3 +1,6 @@
+-- RandomMountPlus: Copyright (c) 2026, Draylo. All rights reserved.
+-- BSD 3-Clause License, in the LICENSE file. You may use, change and share this addon, changed or not, as long as
+-- this notice and the license stay with it. Original: github.com/Draylo-Azure/FFXI-Windower-Addons
 --[[
     RandomMountPlus - your mounts in a window, for Windower 4. By Draylo.
     Based on RandomMount by Xurion of Bismarck (random mount from your key items).

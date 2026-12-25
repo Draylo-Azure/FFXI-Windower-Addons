@@ -1,3 +1,6 @@
+-- PeculiarFoes: Copyright (c) 2026, Draylo. All rights reserved.
+-- BSD 3-Clause License, in the LICENSE file. You may use, change and share this addon, changed or not, as long as
+-- this notice and the license stay with it. Original: github.com/Draylo-Azure/FFXI-Windower-Addons
 _addon.name     = 'PeculiarFoes'
 _addon.author   = 'Draylo'
 _addon.version  = '1.0.3.1'

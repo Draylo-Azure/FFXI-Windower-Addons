@@ -3,11 +3,19 @@ BSD 3-Clause License
 Copyright (c) 2026, Draylo
 All rights reserved.
 
-This licence covers LimbusTarget, Hoxne, Segments and Draylo's additions to the other addons
-(WyvHUD changes, Reraise's rrhud.lua with its drawn icons and sound, and the
-TreasurePool UI rework, the XivParty changes). WyvHUD (based on SMN-HUD by
-Nalfey), Reraise (DTR), TreasurePool (Kenshi), Skillchains (Ivaar) and XivParty
-(Tylas) remain under their original licences; see each folder.
+This license covers the addons made by Draylo: Anon, AutoTargetPlus, AvatarHUD, BuffBar, Hoxne,
+Libra, LimbusScout, MiniMap, PeculiarFoes, RandomMountPlus, Segments, TimersPlus and Vanish.
+
+It also covers Draylo's changes and additions to addons made by others, which stay under their
+original authors' licenses: AddonManager (Byrth's plugin_manager), EquipViewerPlus (EquipViewer by
+Tako and Rubenator), InvSpacePlus (InvSpace by Kenshi), Reraise (DTR), SkillchainsPlus (Skillchains
+by Ivaar, with features by Nsane), TreasurePool (Kenshi), WyvHUD (SMN-HUD by Nalfey) and XivParty
+(Tylas).
+
+DressUpPlus is separate: it is under the GNU General Public License, version 3 (see its folder).
+
+Parts by other people inside any addon keep their own notices. Every addon folder has its own
+LICENSE file with the details.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are met:

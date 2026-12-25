@@ -1,3 +1,7 @@
+-- AutoTargetPlus: Copyright (c) 2026, Draylo. All rights reserved.
+-- Fast switching based on Auto Target Assist (ATA): Copyright (c) 2023, Toast. BSD 3-Clause too.
+-- BSD 3-Clause License, in the LICENSE file. You may use, change and share this addon, changed or not, as long as
+-- this notice and the license stay with it. Original: github.com/Draylo-Azure/FFXI-Windower-Addons
 --[[
 AutoTargetPlus 3.7.3 - quick, sensible auto-targeting. Works everywhere.
 It started out as LimbusTarget, so //lt still works.
@@ -101,7 +105,7 @@ Switching on the death message is based on the approach of Auto Target Assist
 ]]
 
 _addon.name     = 'AutoTargetPlus'
-_addon.author   = 'Draylo'
+_addon.author   = 'Draylo (fast switching based on ATA by Toast)'
 _addon.version  = '3.7.3'
 _addon.commands = {'atp', 'autotargetplus', 'lt'}
 
