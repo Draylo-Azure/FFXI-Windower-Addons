@@ -1,6 +1,6 @@
 _addon.name     = 'Segments'
 _addon.author   = 'Draylo'
-_addon.version  = '4.7.1'
+_addon.version  = '4.9.2'
 _addon.commands = {'segments', 'seg'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
 -- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
@@ -67,7 +67,7 @@ require('updatecheck')                          -- says when a newer version is 
   The panel shows: segments this run (live, from the game's messages, with
   a flash and "+N" when you gain some), how many you own now (what you had on
   entry plus this run), how many you had on entry, and your last / best run.
-  Drag it by the title.
+  Drag it from anywhere on the panel.
 
   The moogle picture is read from your own game files the first time (an
   item icon, by default the Moogle Masque). Try others with //seg icon <id>,
@@ -76,7 +76,11 @@ require('updatecheck')                          -- says when a newer version is 
   Commands
     //seg              show the numbers in chat
     //seg reset        start this run's count over
-    //seg show | hide  force the box on/off (e.g. to position it outside Sheol)
+    //seg show | hide  hide the box in Sheol too (it stays hidden, still counting, until //seg show);
+                       outside Sheol, show brings it up to position it. Never in Sheol Gaol.
+    //seg izzat on|off the small Izzat counter on the right of the panel
+    //seg summary      the last run's numbers (this run's, in Sheol) on screen until you click
+                       them, press Esc or type it again, and in the chat
     //seg debug        show the last segment message the game sent
     //seg test [n]     play a pretend +n gain (shows the animation)
     //seg size <n>     text size of the panel (default 11, 5 to 24; or hold Ctrl
@@ -90,6 +94,8 @@ require('updatecheck')                          -- says when a newer version is 
                        up and throws a bomb (images/rabao/*.png, see below)
     //seg bomb         play the Rabao bomb now (to see it / test it); the POW
                        burst shows the run's segments and your total
+    //seg bomb <n>     keep its numbers up for n seconds (8 by default)
+    //seg bomb stay    keep them up until you click them, press Esc or change zone
     //seg agon on|off  the Agon Halo corner under "Last": a little animated
                        picture of the floor's Agon beastmen once one is near,
                        Unbroken / Breached / Shattered, and the picture falls
@@ -99,6 +105,12 @@ require('updatecheck')                          -- says when a newer version is 
                        when the opener is next to one (the character you play)
     //seg chest <name> [on|off]  have another character open them (one that
                        doesn't fight, say), for all your windows
+    //seg info on|off  what your target in Sheol is weak to: slashing, piercing, blunt, its
+                       best element, and a skull if Cruel Joke works (SheolHelper's numbers)
+    //seg info head    above the monster's head (only the one you target)
+    //seg info box     in a small box instead, with every element
+                       (drag either one, Ctrl + wheel resizes it, //seg info reset)
+    //seg info demo    made-up numbers over your target or you, anywhere
     //seg icon <id>    item icon in the header when the moogles are off, e.g.
                        10429 Moogle Masque, 268 N. Moogle Statue,
                        10127 Cipher: Moogle, 10059 Moogle (mount)
@@ -552,7 +564,66 @@ local function agon_step(now)
     end
 end
 
-agon_hide_ref = agon_hide
+agon_hide_ref = function() agon_hide(); SG.iz_hide() end
+
+---------------------------------------------------------------- (4.9) Izzat
+-- What you hold now. The game says it with every gain ("You receive 1 izzat, for a total of 14.") but not when you spend
+-- some. Its own counter on screen (0x075) knows at once, so that is used too - once it has agreed with the chat twice.
+SG.iz_label, SG.iz_num, SG.iz_ok, SG.iz_flash = T(9, false, true), T(9, false, true), 0, 0
+function SG.iz_hide() SG.iz_label:hide(); SG.iz_num:hide(); SG.iz_words = nil end
+function SG.iz_step(now)
+    local g = SG.iz_geo
+    if not g then if SG.iz_words then SG.iz_hide() end return end
+    local str = SG.commas(data.izzat or 0)
+    local hot = now < SG.iz_flash
+    local words = table.concat({str, g.cx, g.y, g.ts, hot and 1 or 0}, ' ')
+    if words ~= SG.iz_words then SG.iz_words, SG.iz_till, SG.iz_at = words, now + 1, 0 end
+    if now >= SG.iz_till or now < SG.iz_at then return end       -- (again for a second: a new text's width is known a moment later)
+    SG.iz_at = now + 0.1
+    local function put(t, txt, plain, y)
+        t:text(txt); t:size(g.ts)
+        local w = t:extents()
+        if not w or w == 0 then w = #plain * g.ts * 0.75 end
+        t:pos(math.floor(g.cx - w / 2), y); t:show()
+    end
+    put(SG.iz_label, '\\cs(190,160,235)Izzat:\\cr', 'Izzat:', g.y)
+    put(SG.iz_num, ('\\cs(%s)%s\\cr'):format(hot and '140,255,170' or '255,214,96', str), str, g.y + g.rh)
+end
+function SG.izzat_line(clean)
+    local g, total = clean:match('^You receive ([%d,]+) izzat, for a total of ([%d,]+)')
+    g, total = g and tonumber((g:gsub(',', ''))), total and tonumber((total:gsub(',', '')))
+    if not (g and total) then return false end
+    local was = data.izzat_chat or 0
+    if total == was then return true end                         -- the same line again
+    data.izzat_run = (data.izzat_run or 0) + (total > was and total - was or g)      -- (lower than before: some was spent)
+    data.izzat, data.izzat_chat = total, total
+    SG.iz_flash = os.clock() + 2
+    coroutine.schedule(function()                                -- does the counter on screen say the same?
+        if data.izzat_chat ~= total or not SG.iz_bar then return end
+        SG.iz_ok = SG.iz_bar == total and SG.iz_ok + 1 or 0
+    end, 1)
+    SG.ctx.save()
+    return true
+end
+function SG.izzat_bar(raw)
+    if #raw < 0x8C then return end
+    local part = raw:sub(0x29, 0x8C)
+    if part == SG.iz_raw then return end                         -- (it comes many times a second, mostly the same)
+    SG.iz_raw = part
+    for i = 0, 4 do
+        local a, b, c, d = part:byte(i * 20 + 1, i * 20 + 4)
+        local name = part:sub(i * 20 + 5, i * 20 + 20):match('^[^%z]*')
+        if name:lower():find('izzat', 1, true) then
+            local n = tonumber(name:match('(%d+)%D*$')) or a + b * 256 + c * 65536 + d * 16777216
+            SG.iz_bar = n
+            if SG.iz_ok >= 2 and n < 100000 and n ~= data.izzat then
+                if n < (data.izzat or 0) then data.izzat_chat = n end                 -- spent
+                data.izzat = n; SG.ctx.save()
+            end
+            return
+        end
+    end
+end
 
 local parade_have = {}      -- [i] = true when the monster has a picture
 local parade_frames = {}    -- [i] = list of animation frames (images/parade/<name>_00.png, _01 ...)
@@ -680,6 +751,16 @@ function SG.extra_fields()
     for _, k in ipairs({'map_x', 'map_y', 'map_size', 'map_zoom', 'pop_x', 'pop_y', 'pop_size', 'floor'}) do
         if tonumber(data[k]) then more[#more + 1] = (', %s = %d'):format(k, math.floor(data[k])) end
     end
+    for _, k in ipairs({'info_x', 'info_y', 'info_size', 'info_hx', 'info_hy', 'info_hsize'}) do         -- (4.8) //seg info
+        if tonumber(data[k]) then more[#more + 1] = (', %s = %d'):format(k, math.floor(data[k])) end
+    end
+    for _, k in ipairs({'izzat', 'izzat_run', 'izzat_chat', 'last_izzat', 'bomb_stay'}) do                -- (4.9)
+        if tonumber(data[k]) then more[#more + 1] = (', %s = %d'):format(k, math.floor(data[k])) end
+    end
+    if data.hidden then more[#more + 1] = ', hidden = true' end
+    if data.izzat_on == false then more[#more + 1] = ', izzat_on = false' end
+    if data.info == false then more[#more + 1] = ', info = false' end
+    if data.info_mode == 'box' then more[#more + 1] = ", info_mode = 'box'" end
     if data.map_spots == false then more[#more + 1] = ', map_spots = false' end
     if data.main then more[#more + 1] = (', main = %q'):format(data.main) end
     if data.run_seg then more[#more + 1] = (', run_seg = %d'):format(data.run_seg) end
@@ -772,10 +853,19 @@ local active, forced = false, false
 -- seconds until something is in range. Any other fight in these zones has other numbers.
 local SHEOL_INSTANCES = {[1019] = 'A', [1020] = 'A', [1021] = 'B', [1022] = 'B', [1023] = 'C', [1024] = 'C'}
 local sheol_letter, sheol_checked = nil, 0
+-- (4.9) Sheol Gaol's bosses: one of them in sight means this is Gaol, whatever the numbers say
+SG.GAOL = {}
+for _, n in ipairs({'Dealan-dhe', 'Sgili', 'U Bnai', 'Gogmagog', 'Aristaeus', 'Raskovniche', 'Marmorkrebs', 'Gigelorum', 'Procne', 'Henwen',
+    'Xevioso', 'Ngai', 'Kalunga', 'Ongo', 'Mboze', 'Arebati', 'Bumba', 'Porter Moogle'}) do SG.GAOL[n] = true end      -- (the Porter Moogle is in its lobby)
+-- ... unless the game just said "Entering Sheol C." (SG.entered_here: 'A', 'B', 'C' or 'gaol'; nil after a reload in there)
+function SG.is_gaol(m) return m.name ~= nil and SG.GAOL[m.name] == true and not (SG.entered_here and SG.entered_here ~= 'gaol') end
 local function find_sheol()
     if sheol_letter or os.clock() - sheol_checked < 3 then return sheol_letter end
     sheol_checked = os.clock()
-    if not in_echoes() then return nil end
+    if SG.gaol or SG.entered_here == 'gaol' or not in_echoes() then return nil end
+    for _, m in pairs(SG.mobs(os.clock())) do            -- (all of them first: any sign of Gaol settles it)
+        if SG.is_gaol(m) then SG.gaol = true; return nil end
+    end
     for _, m in pairs(SG.mobs(os.clock())) do
         if m.id and m.is_npc then
             local letter = SHEOL_INSTANCES[math.floor(m.id / 4096) % 4096]
@@ -785,6 +875,13 @@ local function find_sheol()
     return sheol_letter
 end
 
+-- the panel is up: in Sheol unless //seg hide, elsewhere only after //seg show (and never in Gaol or another Walk of Echoes fight)
+function SG.showing() return (active and not data.hidden) or forced end
+function SG.force()
+    if in_echoes() and not find_sheol() then return false end
+    forced = true
+    return true
+end
 local function in_sheol()
     return in_echoes() and find_sheol() ~= nil
 end
@@ -808,6 +905,7 @@ local function picture_path()
     return windower.file_exists(path) and path or nil
 end
 
+SG.commas = commas
 local gain_shown, gain_until = 0, 0       -- "+N" flash after a gain
 
 local function pad_left(str, n) return (' '):rep(math.max(0, n - #str)) .. str end
@@ -917,6 +1015,11 @@ local function layout()
     else
         agon_geo = nil
     end
+    -- (4.9) Izzat: the same on the right, under "Best"
+    if data.izzat_on ~= false then
+        local left = x + math.ceil(W / 2) + math.floor(5.5 * cw)
+        SG.iz_geo = {cx = math.floor((left + x + W - pad) / 2), y = y + header_h + 2 + math.floor(pad / 2) + 2 * rh, rh = math.floor(rh * 0.95), ts = math.max(5, s - 2)}
+    else SG.iz_geo = nil end
     panel_geo = {x = x, y = y, w = W, h = H, strip = strip, s = s}
     if halo_on() then
         local hs = math.floor(s * 5.2)
@@ -952,7 +1055,7 @@ function animate_step(now)
 end
 
 local function render()
-    if not (active or forced) then box:hide(); return end
+    if not SG.showing() then box:hide(); return end
     local now = os.clock()
     local flash = now < gain_until
     title:text('\\cs(255,214,96)MOG\\cr \\cs(255,240,190)SEGMENTS\\cr')
@@ -966,7 +1069,7 @@ local function render()
     local last_s, best_s = '+' .. commas(data.last_run), '+' .. commas(data.best)
     local lb = ('\\cs(165,165,185)Last \\cr\\cs(255,214,96)%s\\cr\\cs(165,165,185)  Best \\cr\\cs(255,214,96)%s\\cr'):format(last_s, best_s)
     local lb_len = #('Last ' .. last_s .. '  Best ' .. best_s)
-    BODY_CH = math.max(agon_on() and 28 or BODY_MIN, lb_len + 2)   -- the Agon corner needs room on the left
+    BODY_CH = math.max((agon_on() or data.izzat_on ~= false) and 28 or BODY_MIN, lb_len + 2)   -- the Agon corner needs room on the left
     local lines = {centre(lb, lb_len), ''}
     if not big then                          -- without the moogles, this run is listed here
         local rv = run_val .. (flash and ('  +' .. commas(gain_shown)) or '')
@@ -1006,6 +1109,7 @@ local function render()
     if big and anim_start then animate_step(now) end
     AG.shown = nil
     agon_step(now)
+    SG.iz_step(now)
 end
 
 
@@ -1226,12 +1330,16 @@ local rb_gil, rb_gil_all = nil, nil  -- your gil, and all your characters' toget
 -- (only reads the files, never writes another character's)
 -- gil made this run: what you have now minus what you had going in. Your other characters'
 -- runs that ended in the last 15 minutes are added up in brackets (read-only, from their files).
-local function gil_totals()
-    local now_gil = SG.gil() or data.gil or 0
-    data.gil = now_gil
-    if not data.start_gil then return nil, nil end
-    local mine = math.max(0, now_gil - data.start_gil)
-    data.run_gil, data.run_gil_at = mine, os.time()
+local function gil_totals(keep)                  -- keep: the finished run's, not counted again (you may have spent some since)
+    local mine
+    if keep and data.run_gil and data.run_gil_at then mine = data.run_gil
+    else
+        local now_gil = SG.gil() or data.gil or 0
+        data.gil = now_gil
+        if not data.start_gil then return nil, nil end
+        mine = math.max(0, now_gil - data.start_gil)
+        data.run_gil, data.run_gil_at = mine, os.time()
+    end
     local sum, n = mine, 1
     local ok, list = pcall(windower.get_dir, windower.addon_path .. 'data')
     if ok and type(list) == 'table' then
@@ -1241,7 +1349,7 @@ local function gil_totals()
                 local fn = loadfile(windower.addon_path .. 'data/' .. f)
                 local good, t = pcall(fn or function() return nil end)
                 if good and type(t) == 'table' and tonumber(t.run_gil) and tonumber(t.run_gil_at)
-                   and os.time() - t.run_gil_at < 15 * 60 then
+                   and math.abs(data.run_gil_at - t.run_gil_at) < 15 * 60 then
                     sum = sum + t.run_gil; n = n + 1
                 end
             end
@@ -1249,7 +1357,7 @@ local function gil_totals()
     end
     return mine, (n > 1) and sum or nil
 end
-local RB_LEN = 10.0
+local RB_READY = 7.5             -- the numbers are all there by now; then they stay data.bomb_stay seconds (-1: until closed)
 local RB_LABEL = 'MOG SEGMENTS'
 -- POW lettering: one picture per character (images/rabao/g_<char code>.png, white
 -- with a black outline, tinted in game). Pictures scale smoothly, where
@@ -1314,9 +1422,33 @@ local function rabao_play()
     rb_hide_all()
     rb_start = os.clock()
     if not rb_gain then rb_gain, rb_total = data.in_run and data.run or data.last_run, owned_now() end
-    rb_gil, rb_gil_all = gil_totals()
+    rb_gil, rb_gil_all = gil_totals(not data.in_run)
+    local stay = data.bomb_stay or 8
+    SG.rb_only, SG.rb_hold, SG.rb_end = false, stay < 0, stay >= 0 and rb_start + RB_READY + stay or nil
     save_now()                               -- your own gil, for your other characters' POW
     return true
+end
+-- (4.9) //seg summary: just the numbers, until they're closed
+function SG.rb_boom() return 3.7 + (THROW_RELEASE - 1) / #rb.throw * 1.4 + 0.55 end       -- when the bomb goes off
+function SG.rb_up() return rb_start ~= nil and os.clock() - rb_start >= SG.rb_boom() + 0.12 end
+function SG.rb_close() if rb_start then SG.rb_end = math.min(SG.rb_end or math.huge, os.clock() + 0.3) end end
+function SG.rb_at(x, y)
+    if not (SG.rb_up() and SG.rb_box) then return false end
+    local b = SG.rb_box
+    return (x - b.x) ^ 2 + (y - b.y) ^ 2 <= b.r ^ 2
+end
+function SG.summary()
+    if rb_start and SG.rb_only then SG.rb_close(); return end
+    local live = data.in_run
+    local seg, iz = live and data.run or data.run_seg or data.last_run, live and data.izzat_run or data.last_izzat
+    local mine, all = gil_totals(not live)
+    msg(('%s: +%s segments%s%s | total %s'):format(live and 'This run' or 'Last run', commas(seg), iz and iz > 0 and (' | %s izzat earned'):format(commas(iz)) or '',
+        mine and (' | +%s gil%s'):format(commas(mine), all and (' (all: +%s)'):format(commas(all)) or '') or '', commas(owned_now())))
+    if not rabao_load() then return end
+    rb_hide_all()
+    rb_gain, rb_total, rb_gil, rb_gil_all = seg, owned_now(), mine, all
+    rb_start = os.clock() - SG.rb_boom() - 0.12
+    SG.rb_only, SG.rb_hold, SG.rb_end = true, true, nil
 end
 
 local function ease(t) t = math.max(0, math.min(1, t)); return t * t * (3 - 2 * t) end
@@ -1326,7 +1458,7 @@ local function lerp(a, b, u) return a + (b - a) * u end
 local function rabao_step(now)
     local t = now - rb_start
     rb_hide_all()
-    if t >= RB_LEN then rb_start = nil; rb_gain, rb_total = nil, nil; return false end
+    if SG.rb_end and now >= SG.rb_end then rb_start = nil; rb_gain, rb_total = nil, nil; return false end
     local ws = windower.get_windower_settings()
     local sw, sh = ws.ui_x_res or ws.x_res or 1920, ws.ui_y_res or ws.y_res or 1080
     local cx = sw / 2
@@ -1361,7 +1493,7 @@ local function rabao_step(now)
     -- the closer he gets, the more the camera centres on his face
     local anchor = lerp(MOG_CY, FACE_CY, math.max(0, math.min(1, (size - BACK) / (NEAR - BACK))))
     local fx, fy = cx - fpx / 2, cy * sh - anchor * fpx
-    if a > 0 then rb_put(set[k], fx, fy, fpx, fpx, a) end
+    if a > 0 and not SG.rb_only then rb_put(set[k], fx, fy, fpx, fpx, a) end
 
     -- "Kupo!" while he's up close
     if t > A - 0.3 and t < C - 0.2 then
@@ -1388,7 +1520,7 @@ local function rabao_step(now)
 
     -- it goes off right in front of you
     local t_boom = t_rel + FLY
-    if t >= t_boom and t < t_boom + 1.6 then
+    if t >= t_boom and t < t_boom + 1.6 and not SG.rb_only then
         local u = (t - t_boom) / 1.6
         local ek = math.min(#rb.boom, math.floor(u * #rb.boom) + 1)
         local esz = sh * 1.25
@@ -1400,9 +1532,11 @@ local function rabao_step(now)
     if t >= t_boom + 0.12 then
         local u = t - t_boom - 0.12
         local pop = (u < 0.25) and (0.4 + 0.75 * math.sin(math.pi / 2 * u / 0.25)) or (u < 0.4 and 1.15 - (u - 0.25)) or 1
-        local fade = (t > RB_LEN - 0.6) and (RB_LEN - t) / 0.6 or 1
+        local left = SG.rb_end and SG.rb_end - now or 1
+        local fade = left < 0.6 and math.max(0, left / 0.6) or 1
         local pw = sh * 0.78 * pop
         local pcx, pcy = cx, sh * 0.46
+        SG.rb_box = {x = pcx, y = pcy, r = sh * 0.36}
         if rb_pow then rb_put(rb_pow, pcx - pw / 2, pcy - pw / 2, pw, pw, fade) end
         local gain = rb_gain or data.run
         local total = rb_total or owned_now()
@@ -1525,6 +1659,7 @@ local function segments_from(pk)
 end
 
 windower.register_event('incoming chunk', function(id, raw)
+    if id == 0x075 and active then SG.izzat_bar(raw) end
     if id ~= 0x118 then return end
     local ok, pk = pcall(packets.parse, 'incoming', raw)
     if not ok or not pk then return end
@@ -1555,6 +1690,7 @@ end)
 local function start_run()
     if data.in_run then return false end      -- addon reloaded mid-run: keep counting
     data.run, data.in_run, data.run_started, data.start_total = 0, true, os.time(), nil
+    data.izzat, data.izzat_run, data.izzat_chat = 0, 0, 0       -- (4.9) the game starts it over each run, too
     data.start_gil = SG.gil()          -- gil when you went in, for the POW's "gil this run"
     data.gil = data.start_gil or data.gil
     rb_gain, rb_total = nil, nil
@@ -1574,6 +1710,8 @@ finish_run = function(end_total)
         earned = data.run
         msg(('Sheol run: +%s segments (counted from messages - couldn\'t read your total)'):format(commas(earned)))
     end
+    data.last_izzat = data.izzat_run or 0
+    if data.last_izzat > 0 then msg(('Izzat earned this run: %s'):format(commas(data.last_izzat))) end
     rb_gain, rb_total = earned or 0, end_total or owned_now()
     if earned and earned > 0 then
         data.last_run = earned
@@ -1647,7 +1785,7 @@ local function check_zone()
         if fresh then SG.set_floor(1); data.popped = {}
         else SG.set_floor(data.floor or 1) end
         SG.pop.restore(data.popped)
-        msg('Sheol detected - counting segments.')
+        msg('Sheol detected - counting segments.' .. (data.hidden and ' (The box is hidden: //seg show)' or ''))
         if fresh or not data.start_total then read_total('start') end
     elseif not now_in then
         active = false
@@ -1706,13 +1844,15 @@ end
 -- you're in) and the Pilgrim Moogle's report, one line per Sheol ("Sheol A: 12" / "XII").
 function SG.read_mastery(clean)
     local low = clean:lower()
-    local n = low:match('moogle mastery[^%d]-(%d+)')
+    -- (4.9.2) on the way in: "You receive the effects of Moogle Mastery level XIV."
+    local lv = clean:match('Moogle Mastery level (%w+)')
+    local n = lv and (tonumber(lv) or SG.roman(lv)) or not lv and low:match('moogle mastery[^%d]-(%d+)')
     if n then
         n = tonumber(n)
         if n and n >= 0 and n <= 99 then
             data.mm = data.mm or {}
             data.mm.last = n
-            local L = active and find_sheol()
+            local L = active and find_sheol() or SG.entered_here ~= 'gaol' and SG.entered_here
             if L then data.mm[L] = n end
             return true
         end
@@ -1727,13 +1867,21 @@ end
 
 windower.register_event('incoming text', function(original, modified, mode)
     if CHAT_MODES[mode] then return end
+    if original:find('Entering Sheol', 1, true) then              -- (4.9) said just before the zone change
+        local where = original:match('Entering Sheol([%w%p ]*)')
+        SG.entered, SG.entered_at = where:match('^ ([ABC])%f[%W]') or where:lower():find('gaol', 1, true) and 'gaol' or nil, os.clock()
+    end
     if SG.tally() then return end
     if original:find('astery', 1, true) or (SG.mastery_report_until > os.clock() and original:find('Sheol', 1, true)) then
-        local clean_m = original:gsub('[\30\31].', ''):gsub('[%z\1-\31\127-\255]', '')
+        local clean_m = original:gsub('[\30\31\127].', ''):gsub('[%z\1-\31\127-\255]', '')
         if SG.read_mastery(clean_m) then save(); render() end
     end
     if not active then return end
     local lower = original:lower()
+    if lower:find('izzat', 1, true) then
+        SG.izzat_line((original:gsub('[\30\31].', ''):gsub('[%z\1-\31\127-\255]', '')))
+        return
+    end
     if not lower:find('segment', 1, true) then return end
     local clean = original:gsub('[\30\31].', ''):gsub('[%z\1-\31\127-\255]', '')
     last_line = clean
@@ -1770,12 +1918,13 @@ local moved_at, was_flashing = nil, false
 windower.register_event('prerender', function()
     if SG.due and os.clock() >= SG.due then save_now() end
     if rb_start then rabao_step(os.clock()) end
-    if not (active or forced) then return end       -- dormant outside Sheol
+    if not SG.showing() then return end             -- dormant outside Sheol, or hidden
     local now = os.clock()
     if follow_drag() then moved_at = now end
     parade_step(now)
     HALO.step(now)
     agon_step(now)
+    SG.iz_step(now)
     if anim_start then
         if animate_step(now) then render() end
         return
@@ -1795,6 +1944,11 @@ windower.register_event('zone change', function(new_id, old_id)
     if SG.due then save_now() end
     local was_sheol = sheol_letter ~= nil         -- (the zone we just left was Sheol A, B or C)
     sheol_letter, sheol_checked, echo_tries = nil, 0, 0
+    SG.gaol = nil
+    SG.entered_here = SG.entered_at and os.clock() - SG.entered_at < 180 and SG.entered or nil
+    SG.entered = nil
+    SG.iz_raw, SG.iz_bar, SG.iz_ok = nil, nil, 0
+    if forced then forced = false; render() end       -- (4.9) //seg show is for where you typed it
     agon_reset(); agon_px, agon_py = nil, nil
     SG.floor, SG.fx, SG.fy = 1, nil, nil
     SG.chest_tried = {}                               -- (4.7)
@@ -1811,8 +1965,8 @@ windower.register_event('zone change', function(new_id, old_id)
         end, 7)
     end
 end)
-windower.register_event('logout', function() save_now(); active = false; box:hide(); char_name = nil; rb_start = nil; rb_hide_all() end)
-windower.register_event('unload', function() if SG.map then SG.map.save_spots() end save_now() end)
+windower.register_event('logout', function() save_now(); active = false; box:hide(); if SG.info then SG.info.unload() end char_name = nil; rb_start = nil; rb_hide_all() end)
+windower.register_event('unload', function() if SG.map then SG.map.save_spots() end if SG.info then SG.info.unload() end save_now() end)
 
 -- Ctrl + mouse wheel over the panel resizes it (1 size step a notch, same as //seg size); a plain wheel
 -- still zooms the camera. Each game window only sees its own mouse and keyboard.
@@ -1832,6 +1986,7 @@ end
 -- the pop box and the floor map live in their own files (segpop.lua, segmap.lua)
 SG.pop = require('segpop')
 SG.map = require('segmap')
+SG.info = require('seginfo')                          -- (4.8) what the target is weak to
 SG.floor = 1
 SG.ctx = {
     mobs = function(now) return SG.mobs(now) end,
@@ -1843,10 +1998,17 @@ SG.ctx = {
     agon = function() return AG end,
     agon_name = function() return SG.KING_NAME[AG.type or ''] or 'Agon Halo' end,
 }
-SG.pop.init(SG.ctx); SG.map.init(SG.ctx)
+function SG.ctx.windows()                                -- our own open windows
+    local r = {}
+    local m, p = SG.map.rect(), SG.pop.rect()
+    if m then r[#r + 1] = m end
+    if p then r[#r + 1] = p end
+    return r
+end
+SG.pop.init(SG.ctx); SG.map.init(SG.ctx); SG.info.init(SG.ctx)
 -- (4.7) //seg chest: a chest, coffer or strongbox within reach (6 yalms) of the opener is opened by itself, as if clicked.
 -- (4.7.1) Who opens them is shared by all your windows (data/_chest.lua, like //seg main): the character you play, or
--- one you name (//seg chest Typral), even one that only tallies. Only in Sheol A, B or C, never while a game screen or
+-- one you name (//seg chest <name>), even one that only tallies. Only in Sheol A, B or C, never while a game screen or
 -- cutscene is up, one chest at a time, each at most 3 times 8 s apart. Only that one window ever tries.
 SG.chest_tried = {}
 local CHEST_FILE = windower.addon_path .. 'data/_chest.lua'
@@ -1908,9 +2070,20 @@ windower.register_event('prerender', function()
     local now = os.clock()
     SG.map.step(now)
     SG.pop.animate(now)
+    SG.info.step(now)
     if now - SG.fcheck < 0.5 then return end
     SG.fcheck = now
     SG.chest_step(now)                                -- (4.7.1) //seg chest (runs in a window that only tallies, too)
+    if (active or data.in_run and in_echoes() and SG.tally()) and now - (SG.gaol_at or 0) > 2 then       -- (4.9) a Gaol boss in sight: not a Sheol run after all
+        SG.gaol_at = now
+        for _, m in pairs(SG.mobs(now)) do
+            if SG.is_gaol(m) then
+                SG.gaol, sheol_letter, active, data.in_run = true, nil, false, false
+                box:hide(); SG.pop.close(); save()
+                break
+            end
+        end
+    end
     if not active then SG.map.leave(); SG.map.save_spots(); return end
     local me = windower.ffxi.get_mob_by_target('me')
     if not me then return end
@@ -1925,6 +2098,7 @@ windower.register_event('prerender', function()
 end)
 windower.register_event('keyboard', function(dik, down, flags, blocked)
     if dik == 1 and down and not blocked and not SG.pop.auto_esc then        -- Esc: close the map / pop box it's aimed at
+        if SG.rb_hold and SG.rb_up() then SG.rb_hold = false; SG.rb_close(); return true end
         if SG.map.escape() then return true end
         if SG.pop.escape() then return true end
     end
@@ -1932,29 +2106,40 @@ end)
 SG.boxes = function(type, x, y, delta, blocked)
     if type == 1 or type == 2 then SG.pop.click_under(type, x, y, blocked) end
     if blocked then return end
+    if type == 2 and SG.rb_click then SG.rb_click = nil; return true end
+    if type == 1 and SG.rb_at(x, y) then SG.rb_click = true; SG.rb_close(); return true end
     if SG.map.mouse(type, x, y, delta, ctrl_down) then return true end
     if SG.pop.mouse(type, x, y, delta, ctrl_down) then return true end
+    if SG.info.mouse(type, x, y, delta, ctrl_down) then return true end
+    -- (4.9.1) the panel: from anywhere on it, so it can be moved even when its title is under another addon's window
+    local g, d = panel_geo, SG.pd
+    if d and type == 0 then
+        origin.x, origin.y = x - d.x, y - d.y
+        layout()
+        return true
+    elseif d and type == 2 then
+        SG.pd = nil; save(); render()
+        return true
+    elseif type == 1 and g and bg:visible() and x >= g.x and y >= g.y and x <= g.x + g.w and y <= g.y + g.h then
+        SG.pd = {x = x - origin.x, y = y - origin.y}
+        return true
+    end
 end
 windower.register_event('mouse', require('ontop').wrap(function(t, x, y, delta, blocked)
-    if title then title:draggable(x ~= -9999) end       -- (-9999: another addon's window is over the bar, so it can't be grabbed)
+    if title then title:draggable(false) end            -- (4.9.1) the whole panel is grabbed below, not just its title
     local took = false
     for _, fn in ipairs({SG.wheel, SG.boxes}) do
         if fn(t, x, y, delta, blocked or took) then took = true end
     end
     if took then return true end
 end, {   -- ontop.lua: clicks stay with the window in use, not whatever is under it
-    windows = function()                                  -- the map gets its clicks first, then the pop box
-        local r = {}
-        local m, p = SG.map.rect(), SG.pop.rect()
-        if m then r[#r + 1] = m end
-        if p then r[#r + 1] = p end
-        return r
-    end,
+    windows = function() return SG.ctx.windows() end,     -- the map gets its clicks first, then the pop box
     panel = function(x, y)
+        if SG.info.at(x, y) or SG.rb_at(x, y) then return true end
         local g = panel_geo
         return g and bg:visible() and x >= g.x and y >= g.y and x <= g.x + g.w and y <= g.y + g.h
     end,
-    busy = function() return SG.map.busy() or SG.pop.busy() end,
+    busy = function() return SG.pd ~= nil or SG.map.busy() or SG.pop.busy() or SG.info.busy() end,
 }))
 
 windower.register_event('addon command', function(cmd, ...)
@@ -1973,9 +2158,17 @@ windower.register_event('addon command', function(cmd, ...)
     elseif cmd == 'tally' then
         SG.everyone()
     elseif cmd == 'show' then
-        forced = true; render(); msg('Box shown - drag it where you like, //seg hide when done.')
+        local was = data.hidden
+        data.hidden = nil; save()
+        if active then render(); msg(was and 'Box back.' or 'The box is already up.')
+        elseif SG.force() then render(); msg('Box shown - drag it where you like, //seg hide when done.')
+        else msg('The box only shows in Sheol A, B and C, not in this fight.') end
     elseif cmd == 'hide' then
-        forced = false; save(); render()
+        local preview = forced and not active
+        forced = false
+        if not preview then data.hidden = true end
+        save(); render()
+        msg(preview and 'Box put away. It comes up by itself in Sheol.' or 'Box hidden (still counting), in later runs too, until //seg show.')
     elseif cmd == 'size' and tonumber(arg) then
         data.size = math.max(5, math.min(24, math.floor(tonumber(arg)))); save(); render()
         msg('Panel size ' .. data.size .. ' (or hold Ctrl and scroll the wheel over the panel).')
@@ -1984,7 +2177,7 @@ windower.register_event('addon command', function(cmd, ...)
         msg('Moogle picture: item ' .. data.icon .. (res.items[data.icon] and (' (' .. res.items[data.icon].english .. ')') or '') ..
             ' - //seg show to see it outside Sheol.')
     elseif cmd == 'test' then
-        forced = true
+        if not SG.force() then msg('Not in this fight.'); return end
         local gained = tonumber(arg) or 120
         anim_from = data.run
         anim_start = mog_on() and os.clock() or nil
@@ -2014,6 +2207,7 @@ windower.register_event('addon command', function(cmd, ...)
         SG.chest_save(who, on)
         local opener = who or SG.main_name() or char_name or '?'
         msg('Opening chests by themselves: ' .. (on and ('on - ' .. opener .. ' opens them when next to one') or 'off'))
+    elseif cmd == 'info' then SG.info.command(arg)      -- (4.8)
     elseif cmd == 'pop' then
         if arg == 'demo' then SG.pop.demo() else SG.pop.command(arg) end
     elseif cmd == 'map' then
@@ -2070,7 +2264,8 @@ windower.register_event('addon command', function(cmd, ...)
         end
     elseif cmd == 'agon' then
         if arg == 'demo' then
-            forced = true; data.agon = true; render()
+            if not SG.force() then msg('Not in this fight.'); return end
+            data.agon = true; render()
             msg('Agon corner demo: a ' .. agon_demo() .. ' (//seg hide when done).')
         else
             if arg == 'on' then data.agon = true elseif arg == 'off' then data.agon = false else data.agon = (data.agon == false) end
@@ -2083,6 +2278,14 @@ windower.register_event('addon command', function(cmd, ...)
         save()
         msg('Rabao bomb ' .. (data.rabao and 'on' or 'off') ..
             ((data.rabao and not rabao_load()) and ' - missing pictures in images/rabao/' or '') .. '.')
+    elseif cmd == 'summary' then SG.summary()            -- (4.9)
+    elseif cmd == 'izzat' then
+        if arg == 'on' then data.izzat_on = true elseif arg == 'off' then data.izzat_on = false else data.izzat_on = data.izzat_on == false end
+        save(); render(); msg('Izzat counter ' .. (data.izzat_on and 'on' or 'off') .. '.')
+    elseif cmd == 'bomb' and arg and (arg:lower() == 'stay' or tonumber(arg)) then
+        data.bomb_stay = tonumber(arg) and math.max(1, math.min(120, math.floor(tonumber(arg)))) or -1
+        save()
+        msg(data.bomb_stay < 0 and 'The bomb\'s numbers stay up until you click them, press Esc or change zone.' or ('The bomb\'s numbers stay up for %d seconds.'):format(data.bomb_stay))
     elseif cmd == 'bomb' then
         if data.rabao == false then msg('The Rabao bomb is off (//seg rabao on).')
         elseif not rabao_play() then msg('Missing pictures: images/rabao/bomb_00.png and boom_00.png (and the parade moogle).') end
@@ -2096,10 +2299,17 @@ windower.register_event('addon command', function(cmd, ...)
         end
     elseif cmd == 'debug' then
         msg('last segment message: ' .. (last_line or '(none seen yet)'))
+        local bars = {}
+        for i = 0, SG.iz_raw and 4 or -1 do
+            local a, b, c, d = SG.iz_raw:byte(i * 20 + 1, i * 20 + 4)
+            bars[#bars + 1] = ('%s=%d'):format(SG.iz_raw:sub(i * 20 + 5, i * 20 + 20):match('^[^%z]*'):gsub('[^%w%p ]', '?'), a + b * 256 + c * 65536 + d * 16777216)
+        end
+        msg(('izzat: %s held, %s earned; game counter: %s (%s) | %s'):format(commas(data.izzat), commas(data.izzat_run), tostring(SG.iz_bar),
+            SG.iz_ok >= 2 and 'used' or 'not used yet', table.concat(bars, ' | ')))
         msg('in Sheol: ' .. tostring(in_sheol()) .. ' (zone: ' .. zone_name() .. ')')
     else
         msg(('this run +%s | owned %s | last run +%s | best +%s'):format(
             commas(data.run), commas(owned_now()), commas(data.last_run), commas(data.best)))
-        msg('commands: main [off], tally, reset, show, hide, size <n>, mog on|off, parade on|off, halo on|off, agon on|off|demo, agon is <type>, pop [name|demo|reset], map [a|b|c|demo|spots], chest [<name>] on|off, floor <n>, mastery <A|B|C> <n>, rabao on|off, bomb, icon <item id>, debug')
+        msg('commands: main [off], tally, reset, show, hide, size <n>, mog on|off, parade on|off, halo on|off, agon on|off|demo, agon is <type>, pop [name|demo|reset], map [a|b|c|demo|spots], chest [<name>] on|off, info on|off|head|box|demo, floor <n>, mastery <A|B|C> <n>, rabao on|off, bomb [<seconds>|stay], summary, izzat on|off, icon <item id>, debug')
     end
 end)

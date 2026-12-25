@@ -226,6 +226,7 @@ function T.learn()                               -- texts made (with Windower's 
     for _, t in ipairs(windower.text.saved_texts or {}) do pcall(function() if t:visible() then t:visible(true) end end) end
 end
 
+function M.others() return T.seen or {} end      -- other addons' open windows: {at =, x1 =, y1 =, x2 =, y2 =}, ...
 -- is another addon's window, opened or clicked after ours, over this one of ours?
 function M.behind(r)
     for _, c in ipairs(T.seen or {}) do

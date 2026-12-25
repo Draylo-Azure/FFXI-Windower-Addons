@@ -215,20 +215,23 @@ Counts your Moogle Segments in Odyssey (Sheol A, B and C). It stays hidden every
 - **Agon corner:** under "Last", a little animated picture of the floor's Agon beastmen once one is near (the kings on the last floor too), with Unbroken / Breached / Shattered. The picture falls over when they're all defeated.
 - **Pop box (`//seg pop`):** the Notorious Monsters you can pop in this Sheol, the item each takes, how many you have and how many it needs. Click one to move the items to your inventory and trade them at the nearest Ethereal Junction or ??? (no need to target it). It learns how many items each NM takes as you kill it more.
 - **Sheol map (`//seg map`):** each floor's map with where you are, the halo, the Ethereal Junctions, the confluxes and your party. Scroll over it to zoom.
+- **Mob info:** what your target in Sheol takes from slashing, piercing and blunt, its best element, and a skull if Cruel Joke works on it. Above the head of the monster you're targeting, or in a small box with every element (`//seg info box`).
+- **Izzat:** what you're holding, on the panel, and what you earned after the run.
 - **Moogle Mastery:** your mastery for each Sheol, read from the game's messages.
-- **Back in Rabao:** when Odyssey sends you back, a moogle walks up to the camera and throws a Mog Bomb at you. The POW shows the run's segments and your new total.
+- **Back in Rabao:** when Odyssey sends you back, a moogle walks up to the camera and throws a Mog Bomb at you. The POW shows the run's segments and your new total, and stays up as long as you like (`//seg bomb stay`). `//seg summary` brings the last run's numbers back.
 - **Accurate totals:** live gains come from the chat messages, so the animation is instant. A few seconds after a burst of gains it checks your real total, the same way the Currencies menu does, so the count corrects itself if a message was missed. The end-of-run result comes from your total before and after, so the vortex bonus is included.
 
 Commands:
 - `//seg` show the numbers in chat · `//seg reset` restart this run's count
-- `//seg show` / `//seg hide` show it outside Sheol so you can drag it into place (drag the title)
+- `//seg hide` hides the panel in Sheol too, still counting, until `//seg show` · outside Sheol, `//seg show` brings it up so you can drag it into place (from anywhere on it)
+- `//seg info on|off|head|box|demo|reset` · `//seg izzat on|off` · `//seg summary` · `//seg bomb <seconds>|stay`
 - `//seg test` play a pretend gain to see the animation · `//seg size <n>` scale the panel
 - `//seg parade on|off` · `//seg halo on|off` · `//seg rabao on|off` · `//seg bomb` play the Rabao bomb now
 - `//seg mog off` plain panel without the moogles (it then shows a moogle item icon read from your game files)
 - `//seg agon on|off|demo` · `//seg pop [name]` · `//seg map` · `//seg mastery <A|B|C> <n>` set your mastery by hand
 - `//seg main` on the character you play: your other windows only note their segments and gil at the start and end of a run · `//seg main off` · `//seg tally` show everyone's last run
 
-All the moogles and monsters were rendered by Draylo from the game's own models, so the download is about 45 MB. Sheol maps drawn by Deridjian for BG Wiki, used with credit; floor positions from ffxicreator's Minimaps addon. Item icons are read by icon_extractor (Rubenator, BSD). Each character keeps its own file. [Download](downloads/Segments.zip)
+All the moogles and monsters were rendered by Draylo from the game's own models, so the download is about 45 MB. Sheol maps drawn by Deridjian for BG Wiki, used with credit; floor positions from ffxicreator's Minimaps addon. Mob info numbers are SheolHelper's (Marian Arlt / Deridjian, BSD). The helper that finds the monster's head on screen uses code from TargetRing. Item icons are read by icon_extractor (Rubenator, BSD). Each character keeps its own file. [Download](downloads/Segments.zip)
 
 ## SkillchainsPlus — styled skillchain helper with in-game effects
 ![SkillchainsPlus](previews/skillchains.gif)
