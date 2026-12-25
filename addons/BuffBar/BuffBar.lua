@@ -14,6 +14,7 @@
     //bb big <buff name or id>     show that buff big        //bb small <name or id>   back to small
     //bb theme <name>|next|prev   the shared addon themes (also switched by //adm theme)
     //bb times                    the time left under each icon on / off
+    //bb longtimes                the same for buffs with over 6 hours left (Emporox's Gift, Signet...) on / off
     //bb background               a theme box behind the icons on / off (off to start)
     //bb gameicons                the game's own icons hidden (XIPivot pack HideStatus) or shown: say which you use
     //bb size <0.5 - 3>           the size (or Ctrl + wheel)
@@ -27,7 +28,7 @@
 ]]
 _addon.name = 'BuffBar'
 _addon.author = 'Draylo'
-_addon.version = '1.11.3'
+_addon.version = '1.12.0'
 _addon.commands = {'bb', 'buffbar'}
 
 local config = require('config')
@@ -129,6 +130,7 @@ local defaults = {
     arr_divider = false,            -- (1.10.1) Arrange window: "On You Now" and "Others You've Had" headings
     theme = 'classic',
     times = true,
+    long_times = true,              -- (1.12.0) the time under buffs with over 6 hours left, too (Emporox's Gift, up to 72)
     big_ids = DEFAULT_BIG,
     panel = false,                  -- a theme box behind the icons (off: see-through, like the game's)
     backs = true,
@@ -238,7 +240,8 @@ local function take_buffs(data)
             while t < now_t - wrap / 2 do t = t + wrap end
             while t > now_t + wrap / 2 do t = t - wrap end
             local left = t - now_t
-            local end_c = (left > 0 and left <= 6 * 3600) and (now_c + left) or nil
+            -- (1.12.0) up to 30 days (it was 6 hours: Emporox's Gift lasts 72). 0x7FFFFFFF: a buff with no end
+            local end_c = (raw ~= 0 and raw ~= 0x7FFFFFFF and left > 0 and left <= 30 * 86400) and (now_c + left) or nil
             -- an aura (an avatar's Favor, a Geo bubble you stand in...) keeps topping up a short timer: refreshed
             -- twice within half a minute = an aura, shown with no countdown (it lasts while its source does)
             local o = old_of(id)
@@ -311,7 +314,7 @@ end)
 ---------------------------------------------------------------- what to draw
 local demo = nil                     -- the made-up buffs while //bb demo is on
 local DEMO = {{425, 0}, {40, 1721}, {41, 1719}, {33, 171}, {43, 132}, {42, 47}, {116, 90}, {251, 1445}, {39, 300}, {580, 85},
-    {198, 145}, {317, 290}, {198, 144}, {321, 288}, {214, 143}, {523, 88}, {523, 87}, {272, 95}}     -- (1.9.3) songs, rolls, runes, Aftermath
+    {198, 145}, {317, 290}, {198, 144}, {321, 288}, {214, 143}, {523, 88}, {523, 87}, {272, 95}, {618, 45 * 3600 + 1500}}     -- (1.9.3) songs, rolls, runes, Aftermath
 -- //bb demo debuffs: made-up debuffs shown big (Amnesia, Paralysis, Silence, Doom...) next to a few buffs
 local DEMO_BUFFS = DEMO
 local DEMO_DEBUFFS = {{425, 0}, {16, 58}, {15, 27}, {4, 115}, {6, 64}, {13, 172}, {3, 88}, {135, 41}, {40, 1721}, {41, 1719},
@@ -320,10 +323,16 @@ local DEMO_DEBUFFS = {{425, 0}, {16, 58}, {15, 27}, {4, 115}, {6, 64}, {13, 172}
 local DEMO_KIND = nil                -- 'buffs' or 'debuffs' while a demo is on
 local DEMO_BIG = {}                   -- shown big only while that demo is on (your own big list isn't touched)
 
+local LONG = 6 * 3600                -- (1.12.0) over this is a long buff: its time shows only with long_times on
+local function left_of(end_c, now)
+    local left = end_c and math.max(0, end_c - now) or nil
+    if left and left > LONG and st and st.long_times == false then return nil end
+    return left
+end
 local function current()             -- {{id, left}} in the game's order
     if demo then
         local now, out = os.clock(), {}
-        for _, b in ipairs(DEMO) do out[#out + 1] = {id = b[1], left = b[2] > 0 and math.max(0, b[2] - (now - demo)) or nil} end
+        for _, b in ipairs(DEMO) do out[#out + 1] = {id = b[1], left = b[2] > 0 and left_of(demo + b[2], now) or nil} end
         return out
     end
     -- straight from the game's own buff list (packet 0x063), the moment it arrives: the same list, in the same
@@ -347,7 +356,7 @@ local function current()             -- {{id, left}} in the game's order
     if ends_t and now - ends_t < 30 then
         local out = {}
         for _, e in ipairs(ends) do
-            if not cancelled[e.id] then out[#out + 1] = {id = e.id, left = e.end_c and math.max(0, e.end_c - now) or nil} end
+            if not cancelled[e.id] then out[#out + 1] = {id = e.id, left = left_of(e.end_c, now)} end
         end
         return out
     end
@@ -360,7 +369,7 @@ local function current()             -- {{id, left}} in the game's order
             for i, e in ipairs(ends) do                       -- the time of the same buff (in order, for buffs you have twice)
                 if not used[i] and e.id == id then
                     used[i] = true
-                    left = e.end_c and math.max(0, e.end_c - os.clock()) or nil
+                    left = left_of(e.end_c, os.clock())
                     break
                 end
             end
@@ -372,6 +381,7 @@ end
 
 local function fmt(left)
     if not left then return '' end
+    if left >= 100 * 3600 then return math.floor(left / 86400) .. 'd' end
     if left >= 3600 then return math.floor(left / 3600) .. 'h' end
     if left >= 600 then return math.floor(left / 60) .. 'm' end
     if left >= 60 then return ('%d:%02d'):format(math.floor(left / 60), math.floor(left % 60)) end
@@ -1599,6 +1609,7 @@ function SET.rows_of(tab)
             function() return st.icon_source or 'buffbar' end, function(v) set_icon_source(v) end,
             'Where the pictures come from. Your icon pack: any XIPivot pack with status icons. Your own folder: BuffBar\\data\\icons, <buff id>.png; updates never touch it.')
         on_off('Time Under Each Icon', 'times', 'The time left under each buff.')
+        on_off('Times On Long Buffs', 'long_times', 'The time under buffs with more than 6 hours left too, like Emporox\'s Gift or Signet. Needs Time Under Each Icon.')
         on_off('Background Box', 'panel', 'A box in the theme\'s colours behind the icons. Off: see-through, like the game\'s own.')
         on_off('Dark Square Behind Icons', 'backs', 'A dark square behind each icon, so the game\'s own icon never shows through.')
         pick('All Debuffs', {{true, 'Big'}, {false, 'Small'}}, function() return debuffs_big() end, function(v) set_debuffs(v) end,
@@ -2414,7 +2425,7 @@ end, {
 -- who sent it when. Windows that are open take it on at once, the rest the next time they load. The list of
 -- buffs each character has seen stays its own.
 local LIVE = {on = false, t = 0}     -- see //bb live (at the end)
-local SYNC_KEYS = {'groups', 'group_color', 'size', 'small', 'big', 'row', 'theme', 'times', 'panel', 'backs', 'game_hidden', 'icon_source', 'cover_timers',
+local SYNC_KEYS = {'groups', 'group_color', 'size', 'small', 'big', 'row', 'theme', 'times', 'long_times', 'panel', 'backs', 'game_hidden', 'icon_source', 'cover_timers',
     'menu_shrink', 'in_menus', 'favor_style', 'big_ids', 'placed',
     'in_macro', 'order_mode', 'custom_order', 'arr_start', 'arr_divider', 'order_rolls', 'order_songs', 'order_runes', 'order_am', 'order_top', 'pins', 'gb_style', 'gb_effect', 'gb_size', 'gb_fill'}
 local SYNC_PATH = windower.addon_path .. 'data/_sync.lua'
@@ -2855,6 +2866,9 @@ windower.register_event('addon command', function(cmd, ...)
     elseif cmd == 'times' then
         st.times = not st.times; config.save(st); draw()
         msg('Times ' .. (st.times and 'on.' or 'off.'))
+    elseif cmd == 'longtimes' or cmd == 'long' then
+        st.long_times = st.long_times == false; config.save(st); draw()
+        msg('Times on buffs with over 6 hours left ' .. (st.long_times and 'on.' or 'off.') .. (st.long_times and not st.times and ' (All times are off now: //bb times)' or ''))
     elseif cmd == 'size' then
         local n = tonumber(args[1])
         if not n then return msg('Size now ' .. st.size .. ' (0.5 - 3). Or Ctrl + mouse wheel over the bar.') end
@@ -2888,7 +2902,7 @@ windower.register_event('addon command', function(cmd, ...)
         config.save(st); draw()
         msg(('Over the game\'s own icons, at %d %d.'):format(st.pos.x, st.pos.y))
     else
-        msg('v' .. _addon.version .. '  //bb (settings)  big|small <buff>  order  border  macro  theme <name>|next|prev  times  size <n>  demo  snap  pos <x> <y>  reset')
+        msg('v' .. _addon.version .. '  //bb (settings)  big|small <buff>  order  border  macro  theme <name>|next|prev  times  longtimes  size <n>  demo  snap  pos <x> <y>  reset')
         msg('Drag the bar to move it; Ctrl + mouse wheel to resize; right-click a buff for its menu.')
     end
 end)

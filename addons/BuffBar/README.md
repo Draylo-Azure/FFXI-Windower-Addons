@@ -19,6 +19,10 @@ BuffBar shows the time left itself, read from the same data the server sends the
 - **Ctrl + mouse wheel** over the bar resizes everything (or `//bb size 0.5` to `3`). Small icons are 24 pixels and big ones 44 pixels at size 1.
 - `//bb row <n>`: how many small icons go in a row before a new row starts. Big ones stay at the front.
 
+## Long buffs
+
+Buffs with more than 6 hours left (Emporox's Gift, Signet...) show their time as well: `45h`, or days (`5d`) from 100 hours up. To leave those without a time: Settings > Look > **Times On Long Buffs**, or `//bb longtimes`.
+
 ## Settings window
 
 **`//bb`** on its own (or **right-click the bar > Settings...**, or `//bb setup`) opens a window with every setting, in four tabs: **Look**, **Borders**, **Order** and **Game**. Click a setting to pick from a list; point at one to read what it does at the bottom. On the Borders tab a **Preview** box beside the window shows your pick, and each option as you point at it in a list. Windows opened from Settings open beside it and close when you change tab. Drag the window anywhere, Ctrl + mouse wheel resizes it.
