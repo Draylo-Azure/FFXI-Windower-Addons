@@ -14,6 +14,7 @@
     //bb big <buff name or id>     show that buff big        //bb small <name or id>   back to small
     //bb theme <name>|next|prev   the shared addon themes (also switched by //adm theme)
     //bb times                    the time left under each icon on / off
+    //bb check                    what the game says about each buff's time (also in data/check_<name>.txt), for when one is missing
     //bb longtimes                the same for buffs with over 6 hours left (Emporox's Gift, Signet...) on / off
     //bb background               a theme box behind the icons on / off (off to start)
     //bb gameicons                the game's own icons hidden (XIPivot pack HideStatus) or shown: say which you use
@@ -28,7 +29,7 @@
 ]]
 _addon.name = 'BuffBar'
 _addon.author = 'Draylo'
-_addon.version = '1.12.1'
+_addon.version = '1.12.3'
 _addon.commands = {'bb', 'buffbar'}
 
 local config = require('config')
@@ -138,7 +139,7 @@ local defaults = {
     icon_source = 'buffbar',        -- (1.11.0) Icons From: buffbar (KenshiDRK's set) | pack (your XIPivot icon pack) | own (data/icons)
     menu_shrink = true,
     shrink_menus = '',              -- (1.8.4) more game windows to go small in, by name, comma-separated (//bb shrinkhere adds the open one)
-    in_menus = 'small',             -- in the game's item and equipment menus: 'small' (the game's own size and spot; (1.12.1) left alone if you've moved the bar away from there), 'hide', or 'normal'
+    in_menus = 'small',             -- in the game's item and equipment menus (and search, status, quests... (1.12.3)): 'small' (the game's own size and spot; (1.12.1) left alone if you've moved the bar away from there), 'hide', or 'normal'
     synced = 0,
     favor_style = 'xivparty',       -- the avatars' Favor pictures (Icon Styles window)
     groups = 'songs,rolls',         -- buff groups kept together with a border round them ('' = none)
@@ -197,6 +198,7 @@ end
 -- packet 0x063 part 9: your buffs, and when each ends (server time)
 local ends = {}                      -- {id, end_c (os.clock) or nil}, in the game's order
 local ends_t = nil                   -- when that list last came
+local heard = nil                    -- (1.12.2) when the game last sent the times themselves (os.time)
 local cancelled = {}                 -- buff id -> when you asked to cancel it (kept off the bar for a few seconds)
 -- (1.11.2) Buffs that can't be cancelled (songs, rolls, Aftermath, Signet, Food, Colure Active...). The game's own
 -- status file says so for each one: in its entry's header, byte 2 is 1 for "can cancel" and 0 for "can't" (a few
@@ -224,7 +226,8 @@ local REFRESH = {}                   -- buff id -> recent times its timer was to
 local AURA_IDS = {[422] = true, [423] = true, [424] = true, [425] = true, [426] = true, [427] = true, [428] = true,
     [429] = true, [430] = true, [577] = true, [625] = true}
 local function take_buffs(data)
-    if not data or #data < 0xC8 or u16(data, 0x04) ~= 9 then return end
+    if not data or #data < 0xC8 or u16(data, 0x04) ~= 9 then return false end
+    heard = os.time()
     local now_c, now_t = os.clock(), os.time()
     local seen_old = {}
     local function old_of(id)
@@ -254,10 +257,50 @@ local function take_buffs(data)
             local r_ = REFRESH[id]
             while r_ and r_[1] and now_c - r_[1] > 60 do table.remove(r_, 1) end
             local aura = AURA_IDS[id] or (r_ and #r_ >= 2 and left <= 120)
-            list[#list + 1] = {id = id, end_c = (not aura) and end_c or nil, raw = end_c}
+            list[#list + 1] = {id = id, end_c = (not aura) and end_c or nil, raw = end_c, n = raw}
         end
     end
     ends, ends_t = list, os.clock()
+    return true
+end
+-- (1.12.2) The game sends the times only now and then (a buff comes or goes, you zone). After a reload they were gone until the next
+-- time, so they are written down as the addon unloads and read back as it loads, if that's within ten minutes. Numbers only.
+local function times_file(name) return windower.addon_path .. 'data/times_' .. name .. '.txt' end
+local function keep_times(name)
+    if not name or not heard or #ends == 0 then return end
+    local f = io.open(times_file(name), 'w')
+    if not f then return end
+    f:write(os.time(), '\n')
+    for _, e in ipairs(ends) do if e.n then f:write(e.id, ' ', ('%.0f'):format(e.n), '\n') end end
+    f:close()
+end
+local function recall_times(name)
+    local f = io.open(times_file(name), 'r')
+    if not f then return end
+    local at = tonumber(f:read('*l') or '')
+    local ids, ns = {}, {}
+    if at and os.time() - at >= 0 and os.time() - at < 600 then
+        for l in f:lines() do
+            local id, n = l:match('^(%d+) (%d+)%s*$')
+            if id and #ids < 32 then ids[#ids + 1], ns[#ns + 1] = tonumber(id), tonumber(n) end
+        end
+    end
+    f:close()
+    if #ids == 0 then return end
+    local p = windower.ffxi.get_player()                 -- only for the buffs you still have
+    local have = {}
+    for _, b in ipairs(p and p.buffs or {}) do have[b] = (have[b] or 0) + 1 end
+    local function bytes(v, n) local s = '' for _ = 1, n do s = s .. string.char(v % 256); v = math.floor(v / 256) end return s end
+    local a, b = '', ''
+    for i = 1, 32 do
+        local id = ids[i]
+        if id and (have[id] or 0) > 0 then have[id] = have[id] - 1 else id = nil end
+        a, b = a .. bytes(id or 255, 2), b .. bytes(id and ns[i] or 0, 4)
+    end
+    local was = heard
+    take_buffs('\0\0\0\0' .. bytes(9, 2) .. '\0\0' .. a .. b)      -- (read the way the game's own list is)
+    heard = was
+    ends_t = nil                                         -- (which buffs you have still comes from the game)
 end
 local draw
 -- A buff you cancel (or that wears off) goes from the game's list at once, but the timer list above only comes
@@ -1264,7 +1307,7 @@ local function menu_items(kind, id)
     end
     if kind == 'inmenus' then
         items[#items + 1] = {label = '< Back', act = function(x, y) menu_open('main', id, x, y) end}
-        items[#items + 1] = {label = 'While The Item Or Equipment Menu Is Open', title = true}
+        items[#items + 1] = {label = 'While A Game Window Is Open (Items, Equipment, Search, Status...)', title = true}
         for _, q in ipairs({{'small', 'Small: At The Game\'s Spot, Unless You\'ve Moved The Bar'}, {'hide', 'Hide: Out Of The Menu\'s Way'}, {'normal', 'Normal: Stays As It Is'}}) do
             items[#items + 1] = {label = q[2], on = (st.in_menus or 'small') == q[1], act = function(x, y) st.in_menus = q[1]; config.save(st); last_sig = nil; draw(); menu_open('inmenus', id, x, y) end}
         end
@@ -1684,7 +1727,7 @@ function SET.rows_of(tab)
         header('Game Menus And The Macro Bar')
         on_off('Shrink In The Buff Menu', 'menu_shrink', 'In the game\'s buff menu, the bar drops to the game\'s own size and spots, so the game\'s cursor lines up.')
         pick('In Item / Equipment Menus', {{'small', 'Small'}, {'hide', 'Hide'}, {'normal', 'Stay As It Is'}}, function() return st.in_menus or 'small' end,
-            function(v) st.in_menus = v end, 'What the bar does while the game\'s item or equipment menu is open. Small: the game\'s own size and spot, unless you\'ve moved the bar away from there.')
+            function(v) st.in_menus = v end, 'What the bar does while a game window that opens over the icons is open: items, equipment, search results, status, key items, quests, missions, linkshells, trade, bazaar, shops, delivery, synthesis. Small: the game\'s own size and spot, unless you\'ve moved the bar away from there.')
         pick('With The Macro Bar Up', {{'faded', 'See-Through'}, {'hide', 'Hide'}, {'normal', 'Stay As It Is'}}, function() return st.in_macro or 'faded' end,
             function(v) st.in_macro = v end, 'While you hold Ctrl or Alt the game shows its macro bar. See-through: the bar goes faint so the macros read through it.')
         header('Tools')
@@ -2495,7 +2538,7 @@ windower.register_event('load', function()
     local p = windower.ffxi.get_player()
     if p then
         load_for(p.name)
-        take_buffs(windower.packets.last_incoming(0x063))
+        if not take_buffs(windower.packets.last_incoming(0x063)) then recall_times(p.name) end
     end
 end)
 windower.register_event('login', function(name) coroutine.schedule(function() load_for(name) end, 2) end)
@@ -2868,6 +2911,21 @@ windower.register_event('addon command', function(cmd, ...)
     elseif cmd == 'times' then
         st.times = not st.times; config.save(st); draw()
         msg('Times ' .. (st.times and 'on.' or 'off.'))
+    elseif cmd == 'check' then                             -- (1.12.2)
+        local l = {('BuffBar %s, %s. Time Under Each Icon %s, Times On Long Buffs %s. The game last sent the times: %s.'):format(_addon.version, me or '?', st.times and 'on' or 'OFF',
+            st.long_times ~= false and 'on' or 'OFF', heard and os.date('%H:%M:%S', heard) .. (' (%d min ago)'):format((os.time() - heard) / 60) or 'not since BuffBar loaded')}
+        local p, list = windower.ffxi.get_player(), {}
+        for _, e in ipairs(ends) do list[#list + 1] = e end
+        if #list == 0 then for _, b in ipairs(p and p.buffs or {}) do if b ~= 255 then list[#list + 1] = {id = b} end end end
+        for _, e in ipairs(list) do
+            local left = e.end_c and e.end_c - os.clock()
+            local b = res.buffs[e.id]
+            l[#l + 1] = ('%s (%d): %s'):format(b and (b.en or b.english) or '?', e.id, not e.n and 'no time from the game yet'
+                or ('%s, shown as "%s" (sent 0x%08X)'):format(left and ('%d:%02d hours left'):format(left / 3600, left / 60 % 60) or e.raw and 'an aura, no countdown' or 'no end time sent', fmt(left_of(e.end_c, os.clock())), e.n))
+        end
+        local f = io.open(windower.addon_path .. 'data/check_' .. (me or 'x') .. '.txt', 'w')
+        if f then f:write(os.date('%Y-%m-%d %H:%M:%S'), '\n', table.concat(l, '\n'), '\n'); f:close() end
+        for _, s in ipairs(l) do msg(s) end
     elseif cmd == 'longtimes' or cmd == 'long' then
         st.long_times = st.long_times == false; config.save(st); draw()
         msg('Times on buffs with over 6 hours left ' .. (st.long_times and 'on.' or 'off.') .. (st.long_times and not st.times and ' (All times are off now: //bb times)' or ''))
@@ -2904,7 +2962,7 @@ windower.register_event('addon command', function(cmd, ...)
         config.save(st); draw()
         msg(('Over the game\'s own icons, at %d %d.'):format(st.pos.x, st.pos.y))
     else
-        msg('v' .. _addon.version .. '  //bb (settings)  big|small <buff>  order  border  macro  theme <name>|next|prev  times  longtimes  size <n>  demo  snap  pos <x> <y>  reset')
+        msg('v' .. _addon.version .. '  //bb (settings)  big|small <buff>  order  border  macro  theme <name>|next|prev  times  longtimes  check  size <n>  demo  snap  pos <x> <y>  reset')
         msg('Drag the bar to move it; Ctrl + mouse wheel to resize; right-click a buff for its menu.')
     end
 end)
@@ -2921,6 +2979,8 @@ windower.register_event('incoming chunk', function(id)
     if not CUR.other then CUR.other = true; CUR.other_away = nil; last_sig = nil; if draw then draw() end end
 end)
 -- the game's buff menu: open / closed (checked a few times a second), the glow pulses, and Left / Right move it
+local OVER_ICONS = {scresult = true, statcom2 = true, evitem = true, missionm = true, trade = true, bazaar = true,
+    shop = true, post1 = true, delivery = true, cmbmenu = true, cmbhlst = true}
 local cur_next, LEFT_K, RIGHT_K = 0, {[203] = true, [75] = true}, {[205] = true, [77] = true}
 windower.register_event('prerender', function()
     if not MENU_DLL or not st then return end
@@ -2944,6 +3004,9 @@ windower.register_event('prerender', function()
             or low:find('iuse', 1, true) or low:find('sort', 1, true) or low:find('wardrob', 1, true) or low:find('satchel', 1, true) or low:find('sack', 1, true) or low:find('case', 1, true)
             -- (1.8.4) examining someone (their equipment window) and /checkparam: small there too
             or low:find('insp', 1, true) or low:find('exam', 1, true) or low:find('check', 1, true)
+            -- (1.12.3) the other windows that open over the icons' corner, by the names the game gives them:
+            -- search results, status, key items, quests, missions, linkshell lists, trade, bazaar, shops, delivery, synthesis
+            or OVER_ICONS[low] or low:match('^quest%d+$') or low:match('^miss%d+$') or low:match('^link%d+$')
         if not other and low ~= '' and type(st.shrink_menus) == 'string' and st.shrink_menus ~= '' then
             for n in st.shrink_menus:gmatch('[^,]+') do if low == n then other = true end end
         end
@@ -3016,7 +3079,7 @@ windower.register_event('keyboard', function(dik, down)
     if CUR.log then CUR.log_at = os.clock() + 0.2 end
     draw()
 end)
-windower.register_event('unload', function() CUR.kill(); if MV then MV.clear() end end)
+windower.register_event('unload', function() keep_times(me); CUR.kill(); if MV then MV.clear() end end)
 
 -- another window ran //bb sync: take on its setup
 windower.register_event('ipc message', function(m)
