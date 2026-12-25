@@ -3829,7 +3829,7 @@ return function(e)
             ma1 = {sway = 1, held = 1, reach = {1, 1, 1}, hold = {{0, .08, .09, .02, 0}, {8, 0, 0, 0, 0}, {13, 0, 0, 0, 0}, {18, .22, .02, .0, .45}}, free = {{0, 0, 0, 0}, {13, 0, 0, 0}, {19, -.12, 0, -.06}}},
             ma2 = {sway = 1, held = 1, reach = {1, 1, 1}, hold = {{0, .22, .02, .0, .45}}, free = {{0, -.12, 0, -.06}}}},
         root = {2, 1, .62}, feet = {{65, 69}, {15, 18, 29, 32}, 1.5}}
-    F.DRESSED = {[1413] = {of = 2530, parts = 'santa_leafkin.bin', ver = 8, swing = true, wears = {file = '/ROM/149/112.DAT', bone = 6, by = {1.114927, 0.265533, -0.150986, -0.150009, -0.064331, 0.762713, 0.866313, 0.059067, 0.298606, -0.827121, 0.750381, -0.054688}}, casts = F.AS_POROGGO},
+    F.DRESSED = {[1413] = {of = 2530, parts = 'santa_leafkin.bin', ver = 9, swing = true, wears = {file = '/ROM/149/112.DAT', bone = 6, by = {1.114927, 0.265533, -0.150986, -0.150009, -0.064331, 0.762713, 0.866313, 0.059067, 0.298606, -0.827121, 0.750381, -0.054688}}, casts = F.AS_POROGGO},
         -- (0.81: her lights shine. The glow is the one a monster of the game has in its eyes, the sparkle the Jeunoan Tree's: both from your own game)
         [1415] = {of = 2615, parts = 'rosulatia_christmas.bin', ver = 3, swing = true, glow = {{'/ROM/250/71.DAT', {[0x1f] = 'gl01', [0x20] = 'gl01'}}, {'/ROM/75/31.DAT', {[0x20] = 'hos3', [0x21] = 'hos3'}}}}}      -- (a Tarutaru's Dream Hat)
     function F.wear_piece(gear, q, hang)                   -- a piece of gear's file -> its texture and its mesh for this bone | nil, why
