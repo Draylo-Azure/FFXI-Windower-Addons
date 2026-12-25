@@ -29,7 +29,7 @@
 ]]
 _addon.name = 'BuffBar'
 _addon.author = 'Draylo'
-_addon.version = '1.12.7'
+_addon.version = '1.12.8'
 _addon.commands = {'bb', 'buffbar'}
 
 local config = require('config')
@@ -3012,6 +3012,7 @@ windower.register_event('prerender', function()
             -- search results, status, key items, quests, missions, linkshell lists, trade, bazaar, shops, delivery, synthesis
             or OVER_ICONS[low] or low:match('^quest%d+$') or low:match('^miss%d+$') or low:match('^link%d+$')
             or low:match('^guide%d+$') or low:match('^mcr')                    -- (1.12.7) help desk guides, macro editing
+            or low:match('^auc')                                                -- (1.12.8) every Auction House window
         if not other and low ~= '' and type(st.shrink_menus) == 'string' and st.shrink_menus ~= '' then
             for n in st.shrink_menus:gmatch('[^,]+') do if low == n then other = true end end
         end
