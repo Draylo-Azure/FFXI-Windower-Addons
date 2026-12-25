@@ -28,7 +28,7 @@
 ]]
 _addon.name = 'BuffBar'
 _addon.author = 'Draylo'
-_addon.version = '1.12.0'
+_addon.version = '1.12.1'
 _addon.commands = {'bb', 'buffbar'}
 
 local config = require('config')
@@ -138,7 +138,7 @@ local defaults = {
     icon_source = 'buffbar',        -- (1.11.0) Icons From: buffbar (KenshiDRK's set) | pack (your XIPivot icon pack) | own (data/icons)
     menu_shrink = true,
     shrink_menus = '',              -- (1.8.4) more game windows to go small in, by name, comma-separated (//bb shrinkhere adds the open one)
-    in_menus = 'small',             -- in the game's item and equipment menus: 'small' (the game's own size and spot), 'hide', or 'normal'
+    in_menus = 'small',             -- in the game's item and equipment menus: 'small' (the game's own size and spot; (1.12.1) left alone if you've moved the bar away from there), 'hide', or 'normal'
     synced = 0,
     favor_style = 'xivparty',       -- the avatars' Favor pictures (Icon Styles window)
     groups = 'songs,rolls',         -- buff groups kept together with a border round them ('' = none)
@@ -897,7 +897,9 @@ function draw()
     if UI.empty then UI.empty = false; paint_theme() end
     -- in the game's buff menu (with Shrink In Buff Menu on): every icon at the game's own size and spot, in the
     -- game's order, so the game's own cursor box sits around the right one
-    local shrink = (CUR.on and st.menu_shrink or CUR.other and st.in_menus == 'small') and not demo
+    -- (1.12.1) in the item and equipment menus a bar you've moved somewhere else stays where you put it
+    local moved = st.placed and (math.abs(st.pos.x - GAME_ICONS.x) > 40 or math.abs(st.pos.y - GAME_ICONS.y) > 40)
+    local shrink = (CUR.on and st.menu_shrink or CUR.other and st.in_menus == 'small' and not moved) and not demo
     local k = shrink and (GAME_SIZE / st.small) or st.size
     local sm, bg_ = round(st.small * k), round(st.big * k)
     if shrink then bg_ = sm end
@@ -1263,7 +1265,7 @@ local function menu_items(kind, id)
     if kind == 'inmenus' then
         items[#items + 1] = {label = '< Back', act = function(x, y) menu_open('main', id, x, y) end}
         items[#items + 1] = {label = 'While The Item Or Equipment Menu Is Open', title = true}
-        for _, q in ipairs({{'small', 'Small: The Game\'s Own Size And Spot'}, {'hide', 'Hide: Out Of The Menu\'s Way'}, {'normal', 'Normal: Stays As It Is'}}) do
+        for _, q in ipairs({{'small', 'Small: At The Game\'s Spot, Unless You\'ve Moved The Bar'}, {'hide', 'Hide: Out Of The Menu\'s Way'}, {'normal', 'Normal: Stays As It Is'}}) do
             items[#items + 1] = {label = q[2], on = (st.in_menus or 'small') == q[1], act = function(x, y) st.in_menus = q[1]; config.save(st); last_sig = nil; draw(); menu_open('inmenus', id, x, y) end}
         end
         return items
@@ -1682,7 +1684,7 @@ function SET.rows_of(tab)
         header('Game Menus And The Macro Bar')
         on_off('Shrink In The Buff Menu', 'menu_shrink', 'In the game\'s buff menu, the bar drops to the game\'s own size and spots, so the game\'s cursor lines up.')
         pick('In Item / Equipment Menus', {{'small', 'Small'}, {'hide', 'Hide'}, {'normal', 'Stay As It Is'}}, function() return st.in_menus or 'small' end,
-            function(v) st.in_menus = v end, 'What the bar does while the game\'s item or equipment menu is open.')
+            function(v) st.in_menus = v end, 'What the bar does while the game\'s item or equipment menu is open. Small: the game\'s own size and spot, unless you\'ve moved the bar away from there.')
         pick('With The Macro Bar Up', {{'faded', 'See-Through'}, {'hide', 'Hide'}, {'normal', 'Stay As It Is'}}, function() return st.in_macro or 'faded' end,
             function(v) st.in_macro = v end, 'While you hold Ctrl or Alt the game shows its macro bar. See-through: the bar goes faint so the macros read through it.')
         header('Tools')

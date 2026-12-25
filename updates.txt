@@ -27,6 +27,7 @@
 1.17.0 | First public version.
 
 [BuffBar]
+1.12.1 | In item and equipment menus, Small no longer pulls the bar back to the game's own icon spot if you moved it somewhere else: it stays where you put it.
 1.12.0 | Long buffs show their time too: Emporox's Gift, Signet and anything else with over 6 hours left (45h; days from 100 hours up). Turn it off with //bb longtimes, or Settings > Look > Times On Long Buffs.
 1.11.3 | Icons no longer stay faint after zoning: a Ctrl or Alt let go during the loading screen was never seen, so the bar stayed see-through (macro bar mode) until Ctrl or Alt was pressed again. Zoning now lets both go.
 1.11.2 | Buffs that can't be cancelled (songs, rolls, Aftermath, Signet, Food, Colure Active...) say Can't Be Cancelled in the right-click menu, read from the game's own status file. Ones it doesn't cover are learned when the server refuses.
@@ -67,6 +68,7 @@
 1.59.2 | Tells you in chat when a newer version is out and what changed. //isp updates off turns that off.
 
 [Libra]
+1.98.1 | New (off to start): your target's level, job and ID right on the monster, //libra overhead target. Drag it anywhere. Also //libra level, //libra id and //libra jobs everywhere. Monsters' HP bars sit just under their names at any zoom, and buffs come back after a reload.
 1.93.5 | No more white boxes over heads: the + pop, buff icons and action icons wait for their picture to load before showing, and an animation landing on several monsters at once (Dreamflower) waits until its new pictures are loaded.
 1.93.3 | A new target's name no longer jumps a little as it appears: it shows up already in its place.
 1.93.2 | Buff timers on others are now real: your characters share their exact times with each other, and other players' buffs are learned when they wear off (not the base time). New bar styles, and monsters' levels on the bars over heads.

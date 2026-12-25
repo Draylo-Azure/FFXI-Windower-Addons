@@ -12,7 +12,13 @@ Your target, big and clear. Private addon by Draylo, v1.0.0.
   `//libra panel` puts the theme background behind it (off by default, like FocusTarget)
 - Settings per character in `data/<name>.lua`; each game window only works for itself
 - `//libra demo` shows a made-up target for testing and screenshots
-- Level and ID: not part of Libra. My own copy of [Oyukisan's InfoBarPlus](https://github.com/OyukisanFFXI/InfobarPlus) shows them, but that version isn't public
+- Level and ID (off to start): `//libra level`, `//libra id`, or Target in the settings. A small line above the target's name: Lv 78-80 EP, its job, (1A3)
+- The same right on the monster (off to start): `//libra overhead target`, or Target in the settings. Just under its HP bar: Lv 78-80  WAR  (1A3).
+  Its HP bar stays up with it (`//libra overhead target bar` turns that off). Drag the words with the mouse, any time (also while Libra is
+  locked), to put them anywhere: under or beside the bar, above the name, or on the body. They keep that spot on every target as the camera
+  zooms and turns. `//libra overhead target under | name | body | reset` puts them in one of those places
+- Monsters' HP bars sit just under their names at any zoom: the name's real height is read from the game's own model files
+- Every monster's job (off to start): `//libra jobs everywhere`. About 5,000 monsters, from BG Wiki, FFXIclopedia and the InfoBar addon's list; `//libra jobs dynamis` goes back
 
 Commands: theme, panel, size, width, pos, reset, hp, action, fighting, debuffs, timers, mine,
 dur, lock, show, hide, demo, help.
@@ -59,7 +65,7 @@ icon_extractor.lua by Rubenator; debuff tracking from Draylo's TimersPlus.
   `//libra aggro [on|off|up|down|jobs|bg|max <1-15>]`
 - Monsters' jobs in Dynamis - Divergence (and some orb battlefields and Master Trials): after the target's name, in the
   aggro list, and next to the HP bars over their heads. Gold: a notorious monster.
-  `//libra jobs [target|overhead|nearby|dynamis|everywhere]`
+  `//libra jobs [target|overhead|nearby|dynamis|listed|everywhere]`
 - The job list (mobjobs.lua) and the idea of the aggro list are from Bars by Key
 
 ## 1.39.0 - + when it lands, - when it wears
