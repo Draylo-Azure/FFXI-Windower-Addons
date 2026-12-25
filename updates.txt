@@ -27,6 +27,7 @@
 1.17.0 | First public version.
 
 [BuffBar]
+1.12.7 | In Game Windows also covers the help desk (FAQ and guides), macro editing and the friend list.
 1.12.6 | In Game Windows now covers every Mog bag: Storage, Locker, Case, Satchel, Sack and the Wardrobes (and the list you pick them from). Before, Small or Hide did nothing there.
 1.12.5 | Settings hints no longer run out of the window: two were shortened, and any long hint now stops at the window's edge.
 1.12.4 | The setting for those windows is now called In Game Windows (right-click menu and settings window), as it covers search, status, quests and more, not just items and equipment.

@@ -29,7 +29,7 @@
 ]]
 _addon.name = 'BuffBar'
 _addon.author = 'Draylo'
-_addon.version = '1.12.6'
+_addon.version = '1.12.7'
 _addon.commands = {'bb', 'buffbar'}
 
 local config = require('config')
@@ -2983,7 +2983,8 @@ end)
 -- the game's buff menu: open / closed (checked a few times a second), the glow pulses, and Left / Right move it
 local OVER_ICONS = {scresult = true, statcom2 = true, evitem = true, missionm = true, trade = true, bazaar = true,
     shop = true, post1 = true, delivery = true, cmbmenu = true, cmbhlst = true,
-    mogcont = true, bank = true}    -- (1.12.6) the Mog container list, and any bag opened from it (Storage, Locker, Case, Satchel, Sack, Wardrobes)
+    mogcont = true, bank = true,
+    faqmain = true, faqsub = true, flistmai = true, friend = true, msglist = true, olstat = true}    -- (1.12.7) help desk, friend list    -- (1.12.6) the Mog container list, and any bag opened from it (Storage, Locker, Case, Satchel, Sack, Wardrobes)
 local cur_next, LEFT_K, RIGHT_K = 0, {[203] = true, [75] = true}, {[205] = true, [77] = true}
 windower.register_event('prerender', function()
     if not MENU_DLL or not st then return end
@@ -3010,6 +3011,7 @@ windower.register_event('prerender', function()
             -- (1.12.3) the other windows that open over the icons' corner, by the names the game gives them:
             -- search results, status, key items, quests, missions, linkshell lists, trade, bazaar, shops, delivery, synthesis
             or OVER_ICONS[low] or low:match('^quest%d+$') or low:match('^miss%d+$') or low:match('^link%d+$')
+            or low:match('^guide%d+$') or low:match('^mcr')                    -- (1.12.7) help desk guides, macro editing
         if not other and low ~= '' and type(st.shrink_menus) == 'string' and st.shrink_menus ~= '' then
             for n in st.shrink_menus:gmatch('[^,]+') do if low == n then other = true end end
         end

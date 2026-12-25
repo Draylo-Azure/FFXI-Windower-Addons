@@ -73,7 +73,7 @@ By default the small icons go: your everyday buffs, the rolls right after Refres
 
 - **Drag** the bar anywhere at any time.
 - **Cancel This Buff** in a buff's right-click menu.
-- **In the game's buff menu** the bar drops to the game's own size and spots, so the game's cursor lines up. The icon under the cursor gets a gold frame. In other game windows that open over the icons (items, equipment, every Mog bag, search results, status, key items, quests, missions, linkshell lists, trade, bazaar, shops, delivery, synthesis) it goes small, hides or stays as it is (your pick). Small leaves it alone if you've moved it away from the game's icons.
+- **In the game's buff menu** the bar drops to the game's own size and spots, so the game's cursor lines up. The icon under the cursor gets a gold frame. In other game windows that open over the icons (items, equipment, every Mog bag, search results, status, key items, quests, missions, linkshell lists, trade, bazaar, shops, delivery, synthesis, help desk, macro editing, friend list) it goes small, hides or stays as it is (your pick). Small leaves it alone if you've moved it away from the game's icons.
 - It hides in cutscenes, like the game's own interface.
 - **Macro bar:** while you hold Ctrl or Alt (the game's macro bar is up), the bar goes see-through so the macros read through it, or hides, or stays as it is (`//bb macro faded|hide|normal`, or in Settings > Game). It stays whole while the mouse is on it.
 - **Avatar Favor pictures:** pick a style for the Favor icons (Avatar Favor Icons... in the menu).
