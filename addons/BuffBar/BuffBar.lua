@@ -29,7 +29,7 @@
 ]]
 _addon.name = 'BuffBar'
 _addon.author = 'Draylo'
-_addon.version = '1.12.4'
+_addon.version = '1.12.6'
 _addon.commands = {'bb', 'buffbar'}
 
 local config = require('config')
@@ -1652,7 +1652,7 @@ function SET.rows_of(tab)
         header('Icons')
         pick('Icons From', {{'buffbar', 'BuffBar\'s Own (KenshiDRK)'}, {'pack', 'Your Icon Pack (XIPivot)'}, {'own', 'Your Own Folder'}},
             function() return st.icon_source or 'buffbar' end, function(v) set_icon_source(v) end,
-            'Where the pictures come from. Your icon pack: any XIPivot pack with status icons. Your own folder: BuffBar\\data\\icons, <buff id>.png; updates never touch it.')
+            'Where the pictures come from. Icon pack: any XIPivot pack with status icons. Your own: BuffBar\\data\\icons\\<buff id>.png (updates never touch it).')
         on_off('Time Under Each Icon', 'times', 'The time left under each buff.')
         on_off('Times On Long Buffs', 'long_times', 'The time under buffs with more than 6 hours left too, like Emporox\'s Gift or Signet. Needs Time Under Each Icon.')
         on_off('Background Box', 'panel', 'A box in the theme\'s colours behind the icons. Off: see-through, like the game\'s own.')
@@ -1727,7 +1727,7 @@ function SET.rows_of(tab)
         header('Game Menus And The Macro Bar')
         on_off('Shrink In The Buff Menu', 'menu_shrink', 'In the game\'s buff menu, the bar drops to the game\'s own size and spots, so the game\'s cursor lines up.')
         pick('In Game Windows', {{'small', 'Small'}, {'hide', 'Hide'}, {'normal', 'Stay As It Is'}}, function() return st.in_menus or 'small' end,
-            function(v) st.in_menus = v end, 'What the bar does while a game window that opens over the icons is open: items, equipment, search results, status, key items, quests, missions, linkshells, trade, bazaar, shops, delivery, synthesis. Small: the game\'s own size and spot, unless you\'ve moved the bar away from there.')
+            function(v) st.in_menus = v end, 'Search, status, quests, trade, shops, items, equipment... Small: the game\'s own size and spot (if the bar sits there). Hide: gone until it closes.')
         pick('With The Macro Bar Up', {{'faded', 'See-Through'}, {'hide', 'Hide'}, {'normal', 'Stay As It Is'}}, function() return st.in_macro or 'faded' end,
             function(v) st.in_macro = v end, 'While you hold Ctrl or Alt the game shows its macro bar. See-through: the bar goes faint so the macros read through it.')
         header('Tools')
@@ -1938,6 +1938,8 @@ function SET.say(txt)
         local cut = txt:sub(1, max):match('^.*() ') or max
         a, b2 = txt:sub(1, cut - 1), txt:sub(cut + 1)
     end
+    -- (1.12.5) the second line stops at the window's edge too (a long hint ran out of the window)
+    if b2 and #b2 > max then b2 = (b2:sub(1, max - 3):match('^(.*) ') or b2:sub(1, max - 3)) .. '...' end
     SET.help:text(a)
     SET.help2:text(b2 or 'Drag the window anywhere, Ctrl + mouse wheel to resize it.')
 end
@@ -2980,7 +2982,8 @@ windower.register_event('incoming chunk', function(id)
 end)
 -- the game's buff menu: open / closed (checked a few times a second), the glow pulses, and Left / Right move it
 local OVER_ICONS = {scresult = true, statcom2 = true, evitem = true, missionm = true, trade = true, bazaar = true,
-    shop = true, post1 = true, delivery = true, cmbmenu = true, cmbhlst = true}
+    shop = true, post1 = true, delivery = true, cmbmenu = true, cmbhlst = true,
+    mogcont = true, bank = true}    -- (1.12.6) the Mog container list, and any bag opened from it (Storage, Locker, Case, Satchel, Sack, Wardrobes)
 local cur_next, LEFT_K, RIGHT_K = 0, {[203] = true, [75] = true}, {[205] = true, [77] = true}
 windower.register_event('prerender', function()
     if not MENU_DLL or not st then return end
