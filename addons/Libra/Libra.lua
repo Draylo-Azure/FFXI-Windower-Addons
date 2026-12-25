@@ -27,7 +27,7 @@
     The target's level and ID: //libra level, //libra id (off to start; InfoBarPlus can show them too).
 ]]
 _addon.name = 'Libra'
-_addon.version = '1.98.1'
+_addon.version = '1.99.0'
 _addon.author = 'Draylo'
 _addon.commands = {'libra'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
@@ -276,6 +276,7 @@ local defaults = {
         tinfo = false,          -- (1.95) your target's level, job and ID right on it, under its HP bar
         tinfo_bar = true,       -- (1.95.1) ...and its HP bar stays up with it, hurt or not (even with monsters' HP bars off)
         tinfo_on = 'bar',       -- (1.97) where it is: 'bar' just under its HP bar, 'name' above its name, 'body' on its body (dragging it picks)
+        mbar_dx = 0, mbar_dy = 0,      -- (1.99) monsters' HP bars moved from just under their names (dragged): right and down, in pixels at 1080 from 12 yalms
         tinfo_y = 0,            -- ...bar, name: how many pixels higher (negative = lower)
         tinfo_x = 0,            -- ...and to the right (negative = left)
         tinfo_side = 'mid',     -- ...of its middle ('mid'), its left edge ('right') or its right edge ('left'), so a longer one grows away from the monster
@@ -292,6 +293,7 @@ local defaults = {
     job_where = 'dynamis',      -- dynamis: only there | all: anywhere a name in mobjobs.lua turns up | every: (1.94) every monster with a known job (mobinfo_jobs.txt)
     tlevel = false,             -- (1.94) the target's level, on a small line above its name
     tid = false,                -- (1.94) the target's ID (its index, in hex), there too
+    info_place = 'above',       -- (1.99) where those go: 'above' the name on a small line, or 'beside' it (level on its left; job and ID on its right)
     win = {x = -1, y = -1, scale = 1, sm = {cw = 0}},   -- the settings window; sm: how big its background's characters are on this screen
     synced = 0,
     lite = false,               -- (1.92.19) //libra lite: no animations on this character; its HP bars (over heads too) stay, plain (kept through //libra sync)
@@ -4953,7 +4955,9 @@ function G.draw_mob(b, t, now)
     local free = full and st.act_place == 'free'      -- (1.92.59) the line in its own box, anywhere
     local ah = (st.action and not free) and (gap + line_h(is, fa) + U.round(6 * k)) or 0  -- the "what it's doing" line
     -- (1.94) the small line above the name: level, job and ID (its room is kept while you've a monster targeted)
-    local info = full and not friend and D.info_line(t) or nil
+    local beside, left_s, right_s = full and not friend and st.info_place == 'beside', nil, nil      -- (1.99) level | name | job (ID), on one line
+    if beside then left_s, right_s = D.info_line(t, false, true); beside = (left_s or right_s) and true or false end
+    local info = full and not friend and not beside and D.info_line(t) or nil
     local js = U.round(fn * 0.62)
     local ih = info and U.round(js * 1.7) or 0
     local h = fh + bblk + ah + ih
@@ -4992,7 +4996,7 @@ function G.draw_mob(b, t, now)
     local room = math.floor((w - 2 * (#hpp_s + 1) * fn * 0.55) / (fn * 0.56))     -- centred, so it keeps clear of the HP on both sides
     local nm = D.anon(t.name, t.id) or ''
     local job, is_nm = nil, false
-    if st.jobs and not friend and not info then job, is_nm = D.job_of(t.name, D.demo, t.spawn_type ~= 16) end
+    if st.jobs and not friend and not info and not beside then job, is_nm = D.job_of(t.name, D.demo, t.spawn_type ~= 16) end
     if info then
         local io, ok = u.info, true
         io:font(st.font); io:size(js); io:color(225, 225, 230); io:stroke_color(0, 0, 0); io:stroke_width(1)
@@ -5000,8 +5004,28 @@ function G.draw_mob(b, t, now)
         local iw
         iw, ok = width_of(io, js, true)
         io:pos(U.round(cx - iw / 2), iy); io:alpha(ok and 255 or 0); io:stroke_alpha(ok and 255 or 0)
-    else u.info:hide() end
-    if job then nm = D.aggro.cut_name(nm, fn, w - 2 * (math.max(D.aggro.wide(hpp_s, fn * 0.8), D.aggro.wide("20.0'", fn * 0.6)) + fn * 0.4) - D.aggro.wide(job, js) - fn * 0.4)
+    elseif not left_s then u.info:hide() end
+    local lw_, rw_, sok, room0, room1, sgap = 0, 0, true, x, x + w, U.round(fn * 0.45)
+    if beside then                                       -- each as wide as it is; the name keeps the middle unless it would run into them
+        -- the name in full comes first: when they don't all fit, the difficulty's letters go (its colour says it too), then these get smaller
+        local d0 = st.dist and D.aggro.wide("20.0'", U.round(fn * 0.6)) + fn * 0.3 or 0
+        local h0 = st.hpp and D.aggro.wide(hpp_s, U.round(fn * 0.8)) + fn * 0.3 or 0
+        local function bare(s) return s and s:gsub('\\cs%(%d+, ?%d+, ?%d+%)', ''):gsub('\\cr', '') or '' end
+        local need, js0 = w - d0 - h0 - D.aggro.wide(D.shown(nm), fn), js
+        local function takes(size) return (left_s and D.aggro.wide(bare(left_s), size) * 1.05 + sgap or 0) + (right_s and D.aggro.wide(bare(right_s), size) * 1.05 + sgap or 0) end
+        if takes(js) > need and left_s then left_s = left_s:gsub('(Lv [%d%-]+) %u+', '%1') end
+        for _, f in ipairs({0.88, 0.76}) do if takes(js) > need then js = math.max(7, U.round(js0 * f)) end end
+        local function part(o, txt)
+            o:font(st.font); o:size(js); o:color(225, 225, 230); o:stroke_color(0, 0, 0); o:stroke_width(1); o:text(txt); o:show()
+            local pw, ok = width_of(o, js, true)
+            sok = sok and ok
+            return pw
+        end
+        if left_s then lw_ = part(u.info, left_s) + sgap end
+        if right_s then rw_ = part(u.job, right_s) + sgap end
+        room0, room1 = U.round(x + d0 + lw_), U.round(x + w - h0 - rw_)
+        nm = D.aggro.cut_name(nm, fn, room1 - room0)
+    elseif job then nm = D.aggro.cut_name(nm, fn, w - 2 * (math.max(D.aggro.wide(hpp_s, fn * 0.8), D.aggro.wide("20.0'", fn * 0.6)) + fn * 0.4) - D.aggro.wide(job, js) - fn * 0.4)
     elseif #nm > room and room > 4 then nm = nm:sub(1, room - 1) .. '.' end
     o:text(nm); o:show()
     -- (1.92.60) never less than the aggro list's letter-by-letter guess: until the game reports the name's width
@@ -5020,13 +5044,22 @@ function G.draw_mob(b, t, now)
         local jw = math.max(jw0, D.aggro.wide(job, js) * 1.08)    -- (1.92.60) (bold)
         ncx = cx - (jw + fn * 0.4) / 2
         jo:pos(U.round(ncx + nw / 2 + fn * 0.4), ny + fh - U.round(js * 1.6))
-    else u.job:hide() end
+    elseif not right_s then u.job:hide() end
+    if beside then
+        local tw = nok and nw0 or nw
+        ncx = U.clamp(cx, room0 + tw / 2, math.max(room0 + tw / 2, room1 - tw / 2))
+        local mid = ny + U.round((fn - js) * 0.73)       -- (the middle of the capitals, on both)
+        if left_s then u.info:pos(U.round(ncx - tw / 2 - lw_), mid) end
+        if right_s then u.job:pos(U.round(ncx + tw / 2 + sgap), mid) end
+        nw, jok = tw, sok
+    end
     o:pos(U.round(ncx - nw / 2), ny)
     -- (1.93.3) a new target's name (and job): drawn see-through for the frame or two until the game says how wide it is, so
     -- it shows up already in its place instead of jumping a little once measured
     local na = (nok and jok) and 255 or 0
     o:alpha(na); o:stroke_alpha(na)
-    if job then u.job:alpha(na); u.job:stroke_alpha(na) end
+    if job or right_s then u.job:alpha(na); u.job:stroke_alpha(na) end
+    if left_s then u.info:alpha(na); u.info:stroke_alpha(na) end
     -- locked on while the name sits up above a buff/debuff row (away from the » « at the bar): underline it
     if t.locked and by - ny > fh then
         box_at(u.name_line, U.round(ncx - nw / 2), ny + U.round(fn * 1.4), U.round(nw), math.max(2, U.round(2 * k)), col.fill, 255)
@@ -6560,7 +6593,9 @@ end
 O.exact = {}                                             -- entity index -> how high its bar's point is, when that's its name's real place
 -- the bar this far under that point (pixels at 1080): just clear of the name, which the game draws bigger the closer it is
 -- (1.98.1: measured from an Ashen Tiger's at 3 to 19 yalms; a fixed gap touched its letters close by)
-function O.name_gap(depth) return 3.25 + 10.2 * U.clamp(12 / math.max(depth or 12, 1), 0.6, 3) end
+-- (1.99: a little more, clear of a g's tail too)
+function O.name_s(depth) return U.clamp(12 / math.max(depth or 12, 1), 0.6, 3) end
+function O.name_gap(depth) return 5.5 + 11.4 * O.name_s(depth) end
 O.plain = {}                                             -- entity index -> false: made of gear, like a player: no file of its own
 function O.mbar_up(mb)
     local h = O.name_up(mb)
@@ -6584,8 +6619,9 @@ function O.level_text(m, now)
 end
 -- (1.94) the line above the target's name: "Lv 80-89 EP    WAR    (1A3)". nil: nothing to say (or both switched off)
 -- (1.95) over: the short one, right on the monster: "Lv 80-89  WAR  (1A3)", whatever is switched on for the target bar
-function D.info_line(t, over)
-    if not over and not st.tlevel and not st.tid then return nil end
+-- (1.99) parts: the level, and the job with the ID, apart (for beside the name)
+function D.info_line(t, over, parts)
+    if not over and not st.tlevel and not st.tid and not (parts and st.jobs) then return nil end
     local mob = t.spawn_type == 16
     if not mob and not (not over and t.id and t.id >= 0x01000000 and t.index) then return nil end       -- a monster, or an NPC (only its ID)
     local function put(c, s) return ('\\cs(%d,%d,%d)%s\\cr'):format(c[1], c[2], c[3], s) end
@@ -6596,12 +6632,14 @@ function D.info_line(t, over)
         local how, lv = (s or ''):match('^(%S+) ([%d%-]+)$')
         if how then l[#l + 1] = put(c, 'Lv ' .. lv .. (over and '' or ' ' .. how)) else l[#l + 1] = put(c or {150, 150, 155}, s or 'Lv ?') end
     end
+    local lvl = parts and table.remove(l) or nil
     if (over or st.jobs) and mob then
         local j, nm = D.job_of(t.name, D.demo or t.id < 0)
         if not j and over then j, nm = D.known_job(t.name) end
         if j then l[#l + 1] = put(nm and NM_COL or JOB_COL, j) end
     end
     if (over or st.tid) and t.index then l[#l + 1] = put({200, 200, 205}, ('(%03X)'):format(t.index)) end
+    if parts then return lvl, #l > 0 and table.concat(l, '  ') or nil end
     return #l > 0 and table.concat(l, over and '  ' or '    ') or nil
 end
 -- (1.95) your target's level, job and ID right on it, just under its HP bar (off to start: over.tinfo). Its own small text, so
@@ -6615,7 +6653,7 @@ function O.draw_target_info(now)
     O.tinfo_id = t and t.id or nil                       -- (its HP bar then leaves out the level and job it would say twice)
     local ok, sx, sy, depth, vw, vh
     if t then ok, sx, sy, depth, vw, vh = pcall(O.eyes.get, t.index) end
-    if not (ok and sx and vw and vw > 0) then if I then I.o:hide(); I.geo = nil end if not t and O.tdrag then O.tinfo_drop() end return end
+    if not (ok and sx and vw and vw > 0) then if I then I.o:hide(); I.geo = nil end if not t and O.tdrag and not O.tdrag.bar then O.tinfo_drop() end return end
     if not I then I = {o = label(false, true)}; O.tinfo = I end
     if I.id ~= t.id or now - (I.t or -1e9) > 0.25 then I.id, I.t, I.txt = t.id, now, D.info_line(t, true) or '' end
     local xres, yres = screen()
@@ -6639,8 +6677,11 @@ function O.draw_target_info(now)
     local first = real and U.round(O.name_gap(depth) * K) or U.round(2 * k)
     local top_, bot = u and u.dyt or first - 1, u and u.dyb or first + math.max(3, U.round(6 * k)) + 1
     local rh = fs * 1.75
-    local slot, over = U.round(cy) + bot + 1, real and cy - 6 * K - rh or cy + 4 * K - 0.27 * ppy - 9 * K - rh
+    local up, bx = u and u.up, cx + (u and u.dxb or 0)   -- (1.99) the bar was dragged: the info goes with it (over it, when it's over the name)
+    local slot, over = up and U.round(cy + top_ - rh) or U.round(cy) + bot + 1, real and cy - 6 * K - rh or cy + 4 * K - 0.27 * ppy - 9 * K - rh
+    if up then over = slot end
     local dr = O.tdrag
+    if dr and dr.bar then dr = nil end
     if dr and dr.id ~= t.id then O.tinfo_drop(); dr = nil end          -- (another target meanwhile: it stays where it got to)
     if dr and dr.moved and known then                    -- held: it stays on the cursor, however the monster moves
         local l, y = dr.x - dr.gx - cx, dr.y - dr.gy
@@ -6648,13 +6689,14 @@ function O.draw_target_info(now)
         if math.abs(v) < 7 * K then v = 0 end             -- (near the middle: right in the middle)
         local r3 = function(n) return math.floor(n * 1000 + 0.5) / 1000 end
         ov.tinfo_side = 'mid'
-        if y > slot + 14 * K then
+        if y > math.max(slot, cy + bot) + 14 * K then
             ov.tinfo_on = 'body'
             ov.tinfo_by = r3(U.clamp((y + rh / 2 - cy) / ppy, -12, 12))
             local a, b = O.tinfo_body(t.index, U.clamp(v / ppy, -8, 8))
             ov.tinfo_bf, ov.tinfo_bl = r3(a), r3(b)
         else
-            ov.tinfo_on = y + rh / 2 < cy + top_ and 'name' or 'bar'
+            ov.tinfo_on = not up and y + rh / 2 < cy + top_ and 'name' or 'bar'
+            if ov.tinfo_on == 'bar' then l = dr.x - dr.gx - bx; v = l + w / 2; if math.abs(v) < 7 * K then v = 0 end end
             if l > 10 * K then v, ov.tinfo_side = l, 'right' elseif l + w < -10 * K then v, ov.tinfo_side = l + w, 'left' end
             ov.tinfo_x = r3(v / near / K)
             ov.tinfo_y = r3(((ov.tinfo_on == 'name' and over or slot) - y) / K)
@@ -6664,9 +6706,9 @@ function O.draw_target_info(now)
     if on == 'body' then
         x = cx + O.tinfo_across(t.index, ov.tinfo_bf or 0, ov.tinfo_bl or 0) * ppy - w / 2
         y = cy + (ov.tinfo_by or 0) * ppy - rh / 2
-        if math.abs(x + w / 2 - cx) < w / 2 + 36 * k then y = math.max(y, slot) end       -- (far away: never up over its own HP bar)
+        if math.abs(x + w / 2 - cx) < w / 2 + 36 * k and not up then y = math.max(y, slot) end       -- (far away: never up over its own HP bar)
     else
-        x = cx + (ov.tinfo_x or 0) * near * K
+        x = (on == 'name' and cx or bx) + (ov.tinfo_x or 0) * near * K
         if side == 'left' then x = x - w elseif side ~= 'right' then x = x - w / 2 end
         y = (on == 'name' and over or slot) - (ov.tinfo_y or 0) * K
     end
@@ -6674,7 +6716,9 @@ function O.draw_target_info(now)
     o:pos(x, y)
     I.geo, I.seen = known and {x = x - 4, y = y - 2, w = w + 8, h = rh + 4} or nil, now
     -- in the way of the debuff icons under its HP bar: they go under it
-    I.push = on ~= 'name' and y + rh / 2 > cy + bot and y < slot + 20 * K and x < cx + 36 * k and x + w > cx - 36 * k and U.round(y + rh - 2 * K - (cy + bot)) or nil
+    local near_x = on ~= 'name' and x < bx + 36 * k and x + w > bx - 36 * k
+    if up then I.push = near_x and y + rh / 2 < cy + top_ and y > slot - 20 * K and U.round(cy + top_ - y) or nil
+    else I.push = near_x and y + rh / 2 > cy + bot and y < slot + 20 * K and U.round(y + rh - 2 * K - (cy + bot)) or nil end
 end
 -- yalms to the screen's right, as a move on the monster's body (forward, left), and back
 function O.tinfo_body(index, yalms)
@@ -6690,6 +6734,13 @@ function O.tinfo_across(index, f, l)
     local fx, fy, lx, ly = O.body_dirs(index)
     if not rx or not fx then return 0 end
     return (f * fx + l * lx) * rx + (f * fy + l * ly) * ry
+end
+O.MBAR_OVER = -30                                        -- (1.99) just above the name
+function O.mbar_put(v) st.over.mbar_dx, st.over.mbar_dy, st.over.mbar_up = 0, v == 'over' and O.MBAR_OVER or 0, 0; O.last_watch = -1e9 end
+function O.mbar_place()
+    local o = st.over
+    if (o.mbar_dx or 0) == 0 and (o.mbar_dy or 0) == 0 then return 'under' end
+    return (o.mbar_dx or 0) == 0 and o.mbar_dy == O.MBAR_OVER and 'over' or 'moved'
 end
 function O.tinfo_place(on)                               -- one of the three, as it comes
     local ov = st.over
@@ -6712,6 +6763,14 @@ function O.tinfo_at(x, y)
     return g and st.show_over and os.clock() - (I.seen or -1e9) < 0.5          -- (1.96.1: also while Libra's boxes are locked)
         and x >= g.x and x < g.x + g.w and y >= g.y and y < g.y + g.h or false
 end
+-- (1.99) your target's HP bar on the monster: a handle too. Anyone else's: the click is the game's
+function O.mbar_at(x, y)
+    if not st.show_over or not next(O.mbar) then return nil end
+    local t = windower.ffxi.get_mob_by_target('t')
+    local g = t and O.mbar[t.id] and O.mbar[t.id].geo
+    if g and os.clock() - g.t < 0.5 and x >= g.x and x < g.x + g.w and y >= g.y and y < g.y + g.h then return t.id, g end
+end
+function O.over_at(x, y) return O.mbar_at(x, y) ~= nil or O.tinfo_at(x, y) end
 function O.tinfo_drop()
     local d = O.tdrag
     O.tdrag = nil
@@ -6720,6 +6779,8 @@ end
 function O.tinfo_mouse(t, x, y)
     local d = O.tdrag
     if not d then
+        local id, bg = O.mbar_at(x, y)
+        if id then O.tdrag = {bar = true, id = id, x0 = x, y0 = y, x = x, y = y, gx = x - bg.x - 3, gy = y - bg.y - 3, t = os.clock()}; return true end
         local g = O.tinfo.geo
         O.tdrag = {id = O.tinfo.id, x0 = x, y0 = y, x = x, y = y, gx = x - g.x - 4, gy = y - g.y - 2, t = os.clock()}
         return true
@@ -6808,11 +6869,23 @@ function O.draw_mob_bars(now)
                 -- just under that point (the name's height)
                 local x, y = U.round(cx - (w + lead) / 2) + lead, U.round(cy + (O.exact[m.index] and U.round(O.name_gap(depth) * yres / 1080) or U.round(2 * k)))      -- (1.98) just under the name at any zoom
                 if sty == 'divider' and not m.nobar then y = y + U.round(8 * k) end       -- (room for its gold line)
+                -- (1.99) moved: dragged on your target, the same on every monster; it grows and shrinks with the name, so it keeps its place by it
+                local ns, dr = O.name_s(depth) * yres / 1080, O.tdrag
+                if dr and dr.bar and dr.id == m.id and dr.moved then
+                    local dx, dy = (dr.x - dr.gx - x) / ns, (dr.y - dr.gy - y) / ns
+                    if math.abs(dx) < 7 then dx = 0 end          -- (near the middle: right in the middle)
+                    if math.abs(dx) < 1 and math.abs(dy) < 3 then dy = 0 end      -- (and near its usual place: right there)
+                    st.over.mbar_dx, st.over.mbar_dy = U.clamp(U.round(dx * 10) / 10, -400, 400), U.clamp(U.round(dy * 10) / 10, -400, 400)
+                end
+                local mdx = U.round((st.over.mbar_dx or 0) * ns)
+                x, y, cx = x + mdx, y + U.round((st.over.mbar_dy or 0) * ns), cx + mdx
+                u.dxb, u.up = mdx, O.exact[m.index] and y + h <= cy + 3 * yres / 1080 or nil      -- up: over the name, so what goes under it goes over it instead
+                u.geo = not m.nobar and {x = x - 3, y = y - 3, w = w + 6, h = h + 6, t = now} or nil
                 x = x + G.wobble(m.id, now, k)
                 local edge = st.border or {20, 20, 25}
                 u.dyt, u.dyb = not m.nobar and y - 1 - U.round(cy) or nil, not m.nobar and y + h + 1 - U.round(cy) or nil      -- (1.97) where the bar is, for the info under it
                 local push = m.id == O.tinfo_id and O.tinfo and O.tinfo.push or 0
-                if st.over.fx_icons ~= false then O.put_fx_icons(u.ic, O.fx_ids(m.id, true), cx, y + h + push - math.max(3, U.round(6 * k)), k, near, yres) else O.hide_fx_icons(u.ic) end
+                if st.over.fx_icons ~= false then O.put_fx_icons(u.ic, O.fx_ids(m.id, true), cx, u.up and y - push or y + h + push - math.max(3, U.round(6 * k)), k, near, yres, u.up) else O.hide_fx_icons(u.ic) end
                 if m.nobar then
                     for _, ob in pairs(o) do ob:hide() end
                     G.style_off(u)
@@ -6892,6 +6965,7 @@ function O.draw_mob_bars(now)
             end
         end
     end
+    if O.tdrag and O.tdrag.bar then local t = windower.ffxi.get_mob_by_target('t'); if not seen[O.tdrag.id] or not t or t.id ~= O.tdrag.id then O.tinfo_drop() end end      -- (gone, or another target: it stays where it got to)
     for id, u in pairs(O.mbar) do
         if not seen[id] then for _, ob in pairs(u.o) do ob:destroy() end; O.drop_fx_icons(u.ic); G.style_gone(u); O.mbar[id] = nil end
     end
@@ -7232,9 +7306,11 @@ do
         local y = part(p, L1, Y0, WD, 'What It Shows', {
             {'s', st, 'hpp', 'HP %'},
             {'s', st, 'dist', 'Distance'},
-            {'s', st, 'jobs', 'Job', 'After the name (on the small line above it when level or ID is on). Where: the Aggro + Jobs tab'},
-            {'s', st, 'tlevel', 'Level And Difficulty', 'On a small line above the name: Lv 78-80 EP. A range until you /check it or Widescan shows it'},
-            {'s', st, 'tid', 'ID', 'Its number in this area, in hex, on the same small line: (1A3)'},
+            {'s', st, 'jobs', 'Job', 'After the name, or with the level and ID. Where: the Aggro + Jobs tab'},
+            {'s', st, 'tlevel', 'Level And Difficulty', 'Lv 78-80 EP. A range until you /check it or Widescan shows it'},
+            {'s', st, 'tid', 'ID', 'Its number in this area, in hex: (1A3)'},
+            {'d', 'Where They Go', {{'above', 'Above The Name', 'On a small line of their own'}, {'beside', 'Beside The Name', 'Level on the left, job and ID on the right'}},
+                st.info_place or 'above', function(v) st.info_place = v end, 'Where the level, job and ID go on the target bar'},
             {'s', st.over, 'tinfo', 'Level, Job And ID On The Monster', 'Under its HP bar in the world: Lv 78-80  WAR  (1A3). Drag it where you want it. Uses the helper in libs (turns Over Heads on)', nil, function(v)
                 if v and not st.show_over then st.show_over = true; O.start() end
                 O.last_watch = -1e9 end},
@@ -7353,12 +7429,16 @@ do
             {'d', 'Layout', {{'row', 'One Row'}, {'two', 'Rows Of 6'}}, o.fx_wrap or 'row', function(v) o.fx_wrap = v end, 'One long row, or 6 a row with the rest on rows under it'},
             {'b', 'Buffs And Debuffs', 'Choose Icons', function() W.picker, W.pick_tab = true, W.pick_tab or 'buffs' end, 'Pick, with their icons, which buffs and debuffs show over heads'},
         })
-        part(p, L2, y, WD, '+ And - As Things Land Or Wear Off', {
+        y = part(p, L2, y, WD, '+ And - As Things Land Or Wear Off', {
             {'s', o, 'fx', 'Over Party Members'},
             {'s', o, 'fx_self', 'Over You'},
             {'s', o, 'mobs', 'Over Monsters'},
             {'n', 'Height', tostring((o.fx_y or 0) == 0 and 0 or -o.fx_y), function() o.fx_y = V.clamp((o.fx_y or 0) + 4, -80, 80); D.fx_preview() end, function() o.fx_y = V.clamp((o.fx_y or 0) - 4, -80, 80); D.fx_preview() end, '+ is higher. Each click shows one over you'},
             size(o, 'Size Of All Of These', 0.5),
+        })
+        part(p, L2, y, WD, 'Where Monsters\' HP Bars Go', {
+            {'d', 'Their Place', O.mbar_place() == 'moved' and {{'under', 'Under The Name'}, {'over', 'Above The Name'}, {'moved', 'Where You Put It'}} or {{'under', 'Under The Name'}, {'over', 'Above The Name'}},
+                O.mbar_place(), function(v) if v ~= 'moved' then O.mbar_put(v) end end, 'Or drag the HP bar on your target, any time: every monster\'s moves with it'},
         })
     end
     local function effects_page(p)
@@ -7559,7 +7639,7 @@ windower.register_event('mouse', require('ontop').wrap(function(t, x, y, delta, 
         end
         if t == 0 and W.hover then W.hover = nil; W.dirty = true end
     end
-    if O.tdrag or (t == 1 and not blocked and O.tinfo_at(x, y) and not box_at_mouse(x, y)) then return O.tinfo_mouse(t, x, y) end   -- (1.96)
+    if O.tdrag or (t == 1 and not blocked and O.over_at(x, y) and not box_at_mouse(x, y)) then return O.tinfo_mouse(t, x, y) end   -- (1.96)
     if O.drag or (t == 1 and O.place and not blocked and st.show_over and st.over.below) then
         if O.over_drag(t, x, y) then return true end
     end
@@ -7587,7 +7667,7 @@ windower.register_event('mouse', require('ontop').wrap(function(t, x, y, delta, 
     end
     if blocked then return end
     -- Ctrl + wheel over an overhead bar: all of them bigger / smaller
-    if t == 10 and M.ctrl and st.show_over and (O.at(x, y) or O.tinfo_at(x, y) and not box_at_mouse(x, y)) then
+    if t == 10 and M.ctrl and st.show_over and (O.at(x, y) or O.over_at(x, y) and not box_at_mouse(x, y)) then
         st.over.scale = U.clamp(st.over.scale + (delta > 0 and 0.05 or -0.05), 0.5, 2.5)
         S.later()
         return true
@@ -7606,7 +7686,7 @@ windower.register_event('mouse', require('ontop').wrap(function(t, x, y, delta, 
     end
 end, {   -- ontop.lua: clicks stay with the window in use, not whatever is under it
     windows = function() return st and W.open and W.geo and W.revealed and {W.geo} or nil end,
-    panel = function(x, y) return st and (box_at_mouse(x, y) ~= nil or O.tinfo_at(x, y) or (O.place and st.show_over and st.over.below and O.at(x, y) ~= nil)) end,
+    panel = function(x, y) return st and (box_at_mouse(x, y) ~= nil or O.over_at(x, y) or (O.place and st.show_over and st.over.below and O.at(x, y) ~= nil)) end,
     busy = function() return W.drag or M.press or O.drag or O.tdrag end,
     first = function(x, y) return st and W.open and W.geo and W.revealed and y < W.geo.y + W.TITLE * (W.k or 1) and inside(W.geo, x, y) end,   -- its title bar and x: always ours
     raise = function() W.raise() end,
@@ -8140,13 +8220,14 @@ local function help()
     msg('  overhead  - HP bars and + / - over heads on / off; overhead bars | self | names | fx | selffx | mobs  - each part')
     msg('  overhead lift <yalms> | moblift <yalms> | iconheight <pixels> | status')
     msg('  overhead moball | level | percent  - monsters\' bars: over every one close by, their level and difficulty, HP % inside')
+    msg('  overhead mobbar under | over | up | down | left | right | reset  - where monsters\' HP bars go (or drag the one on your target)')
     msg('  overhead target [bar | under | name | body | up | down | left | right | reset]  - your target\'s level, job and ID on the monster; its HP bar staying up; its place (or drag it)')
     msg('  overhead mobheight up | down | <yalms> | reset  (the monster you\'re targeting)')
     msg('  size <0.4-2.5> | width <150-900> [target|sub|self] | pos <x> <y> | reset')
     msg('  hp | action | fighting | debuffs | buffs (party) | mybuffs | timers | mine  - turn each part on / off')
     msg('  chunknames   - what took each HP chunk after its number: -12,345 (SB);  abbr <name> = <short>  - your own')
     msg('  aggro [on|off|up|down|jobs|bg|max <1-15>|check]  - the list of monsters on your party, and on whom')
-    msg('  level | id   - the target\'s level and difficulty / its ID, on a small line above its name')
+    msg('  level | id   - the target\'s level and difficulty / its ID;  beside | above: left and right of its name, or on a small line above it')
     msg('  jobs [target|overhead|nearby|dynamis|listed|everywhere]  - monsters\' jobs: after the target\'s name, by the HP bars over heads, and where')
     msg('  dur <debuff name> <seconds>  - set a debuff\'s duration yourself (0 = forget it)')
     msg('  lock | show | hide | demo | anon (no player names, for videos)')
@@ -8347,10 +8428,15 @@ windower.register_event('addon command', function(cmd, ...)
         elseif sub == 'mobbars' then st.over.mob_bars = not st.over.mob_bars; S.save(); msg('Monsters\' HP bars: ' .. (st.over.mob_bars and 'on' or 'off'))
         elseif sub == 'mobbar' then                -- //libra overhead mobbar up|down|<yalms>|reset
             local v = (args[2] or ''):lower()
-            if v == 'up' then st.over.mbar_up = (st.over.mbar_up or 0) + 0.2
-            elseif v == 'down' then st.over.mbar_up = (st.over.mbar_up or 0) - 0.2
-            elseif v == 'reset' then st.over.mbar_up = 0
-            elseif tonumber(v) then st.over.mbar_up = -tonumber(v) end    -- a number: that many yalms lower
+            local mv = ({up = {0, -2}, down = {0, 2}, left = {-2, 0}, right = {2, 0}})[v]
+            if mv or v == 'reset' or v == 'under' or v == 'over' or v == 'above' then      -- (1.99) small steps, or one of its places; or just drag it
+                if mv then st.over.mbar_dx, st.over.mbar_dy = U.clamp((st.over.mbar_dx or 0) + mv[1], -400, 400), U.clamp((st.over.mbar_dy or 0) + mv[2], -400, 400)
+                else O.mbar_put((v == 'over' or v == 'above') and 'over' or 'under') end
+                S.save(); if W.open then W.dirty = true end
+                return msg('Monsters\' HP bars: ' .. (({under = 'just under the name', over = 'just above the name'})[O.mbar_place()] or ('%d pixels right, %d down from their usual place'):format(st.over.mbar_dx, st.over.mbar_dy)) .. '. Or drag the one on your target.')
+            end
+            if v == '' or not tonumber(v) then return msg('//libra overhead mobbar under|over|up|down|left|right|reset, or drag the HP bar on your target.') end
+            st.over.mbar_up = -tonumber(v)    -- a number: that many yalms lower
             st.over.mbar_up = math.floor((st.over.mbar_up or 0) * 100 + 0.5) / 100
             st.over.mbar_y = nil
             S.save(); O.last_watch = -1e9
@@ -8486,8 +8572,12 @@ windower.register_event('addon command', function(cmd, ...)
     elseif cmd == 'hp' or cmd == 'hpp' then toggle('hpp', 'HP %')
     elseif cmd == 'dist' or cmd == 'distance' then toggle('dist', 'Distance')
     elseif cmd == 'action' or cmd == 'actions' then toggle('action', 'What it is doing')
-    elseif cmd == 'level' or cmd == 'lv' then toggle('tlevel', 'Level and difficulty above the target\'s name')
-    elseif cmd == 'id' or cmd == 'hexid' then toggle('tid', 'ID above the target\'s name')
+    elseif cmd == 'level' or cmd == 'lv' then toggle('tlevel', 'The target\'s level and difficulty')
+    elseif cmd == 'id' or cmd == 'hexid' then toggle('tid', 'The target\'s ID')
+    elseif cmd == 'beside' or cmd == 'above' then         -- (1.99) where they go
+        st.info_place = cmd; S.save(); M.dirty = true
+        msg(cmd == 'beside' and 'Target bar: the level goes left of the name, the job and ID right of it.' or 'Target bar: the level, job and ID go on a small line above the name.')
+        if not (st.tlevel or st.tid or st.jobs) then msg('They\'re all off: //libra level, //libra id, //libra jobs everywhere') end
     elseif cmd == 'fighting' then toggle('fighting', 'Who it is fighting')
     elseif cmd == 'chunkname' or cmd == 'chunknames' or cmd == 'chunk' then toggle('chunk_src', 'What took each HP chunk')
     elseif cmd == 'place' and ((args[1] or ''):lower() == 'icons' or (args[1] or ''):lower() == 'action' or (args[1] or ''):lower() == 'line') then    -- (1.92.57)

@@ -266,10 +266,10 @@ A target display with FocusTarget's clean look and claim colours and the target 
 - **Moments:** Resist, Miss, Evade, Parry, Block, Counter, Stoneskin, Phalanx, an enfeeble landing, No Effect, Cure, Song and the Killing Blow pop up on the bar
 - **Learns real debuff durations,** handy for Blue Magic: it keeps your last 8 real times per spell and per monster kind, learns Stun by cast number, and shows a +seconds counter while a guessed time runs over
 - **Level, job and ID right on your target** (off to start): `//libra overhead target`. It sits under the monster's HP bar, and you can drag it anywhere: above the name, beside the bar or on its body. It keeps that spot on every target as the camera zooms and turns
-- The same on the target bar, each with its own switch: `//libra level`, `//libra id`, `//libra jobs everywhere` (about 5,000 monsters)
+- The same on the target bar, each with its own switch: `//libra level`, `//libra id`, `//libra jobs everywhere` (about 5,000 monsters). On a small line above the name, or level with it: `//libra beside`
 - **Aggro list** with who each monster is on, and **monsters' jobs** in Dynamis - Divergence, or everywhere
 - **Your actions bar** with cast times, a **sub target bar**, your buffs and your party's, and what took each HP chunk: `-12,345 (SB)`
-- **HP bars over heads:** over party members, yourself and monsters, with the same effects. On from the start; `//libra overhead` turns them off, `//libra overhead setup` drags them into place. Monsters' bars sit just under their names at any zoom
+- **HP bars over heads:** over party members, yourself and monsters, with the same effects. On from the start; `//libra overhead` turns them off, `//libra overhead setup` drags them into place. Monsters' bars sit just under their names at any zoom; drag the one on your target to move them all
 
 ![Level, job and ID on the monster](previews/libra_on_monster.png)
 
