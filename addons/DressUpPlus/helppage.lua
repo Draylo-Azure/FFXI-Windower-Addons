@@ -5,7 +5,7 @@ return {
     {'<name>', 'A monster, NPC or saved look. Spelling needn\'t be exact', 'type', ''},
     {'random', 'Any monster that can fight'},
     {'random all', 'Any monster, at any size'},
-    {'normal', 'Yourself again, at your own size'},
+    {'reset', 'Yourself again, at your own size, and the enemies you changed'},
     {'monster', 'What your monster can do: its attacks and moves'},
     {'on | off', 'Everyone as they really are, for a moment, and back', function(E, st) return st.on and 'off' or 'on' end},
     {'save <name>', 'Keep this look. One called blu goes on when you change to BLU', 'type', 'save '},
@@ -37,7 +37,7 @@ return {
     {'all random <sort>', 'Only from these: all random beastmen 150. Also party random', 'type', 'all random '},
     {'party <name>', 'All of them as this one. With you: all <name>', 'type', 'party '},
     {'party normal', 'Your party as they really are'},
-    {'all normal', 'The same, and you as well'},
+    {'all reset', 'Everyone you changed: you, players, enemies, NPCs, trusts, pets'},
 }},
 {'Random', {
     {'random', 'You, as any monster that can fight'},

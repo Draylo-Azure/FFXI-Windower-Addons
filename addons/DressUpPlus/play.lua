@@ -43,8 +43,29 @@ return function(E, c)
         local x, y = t.x - m.x, t.y - m.y
         if x * x + y * y > 0.01 then windower.ffxi.turn(-math.atan2(y, x)) end
     end
+    -- (0.81) The attacks of some monsters (the Leafkin's, Rosulatia's) aren't played by the game on oneself: without a target nothing was seen.
+    -- So with nothing targeted a costume of theirs does them at whoever stands nearest: a monster, an NPC, a trust. Only on your screen
+    local function nearest(w)
+        local from, best, far = windower.ffxi.get_mob_by_id(w.id), nil, 30 * 30
+        if not from or not from.x then return nil end
+        for _, m in pairs(windower.ffxi.get_mob_array() or {}) do
+            if m.id and m.id ~= w.id and m.valid_target and m.hpp ~= 0 and (m.spawn_type == 16 or m.spawn_type == 2 or m.spawn_type == 14) and (m.name or '') ~= '' and m.x then
+                local d = (m.x - from.x) ^ 2 + (m.y - from.y) ^ 2
+                if d < far then best, far = m, d end
+            end
+        end
+        return best
+    end
+    local function needs_one(n) local D = E.F and E.F.DRESSED or {}; for k, q in pairs(D) do if n == k or n == q.of then return true end end return false end
     local function act(w, kind, arg, k, anim, to)
-        if not to then local t = aimed(); to = t and t.id or nil end
+        if not to then local t = aimed(); to = t and t.id ~= w.id and t.id or nil end
+        if not to and kind == 11 and w.name and needs_one(w.me and c.beast_now(me()) or E.trusts[w.id] and E.trust_look(E.trusts[w.id])) and not E.move_kind(anim) then
+            local t = nearest(w)
+            if not t then return msg('This move needs somebody to hit: target someone, or stand near a monster or an NPC.') end
+            P.act(w.id, kind, arg, k, anim, t.id)
+            if st().share then c.say('act', w.id, kind, ('%d'):format(arg), k, anim, t.id) end
+            return
+        end
         if to == w.id then to = nil end
         if to and w.me then face(to) end
         P.act(w.id, kind, arg, k, anim, to)

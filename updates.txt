@@ -43,6 +43,7 @@
 1.8.8 | First public version. Bigger buff and debuff icons with the time under each; show any buff or all debuffs big, Ctrl + wheel to resize. Turn off the game's own status timers (Config, Misc. 3, Timer Display: Off) and use TimersPlus with it.
 
 [DressUpPlus]
+0.81.1 | New: Christmas Rosulatia (//dup christmas rosulatia, needs XIPivot), with glowing lights, sparkling earrings and a bow that swings. The Santa Leafkin has a swinging hat tail. //dup reset also puts back enemies you changed, and //dup all reset puts back everyone.
 0.79.0 | First public version, a beta: be any monster, NPC or gear on your own screen, and turn trusts, pets, players, NPCs and enemies into them. Many models are still being worked on, so please report any that look wrong.
 
 [EquipViewerPlus]

@@ -29,7 +29,7 @@ return function(e)
     function F.path(n) local m = e.dll(); return m and m.path and m.path(tostring(n)) or '' end
     -- models only ever seen in one scene (the eight Dawn Maidens of the end of Chains of Promathia): their files hold the bodies
     -- taught NPCs have in a fight
-    F.SPARE = {1407, 1408, 1409, 1410, 1411, 1412}      -- (1413 is the Santa Leafkin's, F.DRESSED)
+    F.SPARE = {1407, 1408, 1409, 1410, 1411, 1412}      -- (1413 is the Santa Leafkin's and 1415 the Christmas Rosulatia's, F.DRESSED)
     F.twin = {}
 
     ---------------------------------------------------------------- what a file holds, from its list of parts only
@@ -3829,8 +3829,10 @@ return function(e)
             ma1 = {sway = 1, held = 1, reach = {1, 1, 1}, hold = {{0, .08, .09, .02, 0}, {8, 0, 0, 0, 0}, {13, 0, 0, 0, 0}, {18, .22, .02, .0, .45}}, free = {{0, 0, 0, 0}, {13, 0, 0, 0}, {19, -.12, 0, -.06}}},
             ma2 = {sway = 1, held = 1, reach = {1, 1, 1}, hold = {{0, .22, .02, .0, .45}}, free = {{0, -.12, 0, -.06}}}},
         root = {2, 1, .62}, feet = {{65, 69}, {15, 18, 29, 32}, 1.5}}
-    F.DRESSED = {[1413] = {of = 2530, parts = 'santa_leafkin.bin', ver = 7, wears = {file = '/ROM/149/112.DAT', bone = 6, by = {1.114927, 0.265533, -0.150986, -0.150009, -0.064331, 0.762713, 0.866313, 0.059067, 0.298606, -0.827121, 0.750381, -0.054688}}, casts = F.AS_POROGGO}}      -- (a Tarutaru's Dream Hat)
-    function F.wear_piece(gear, q)                   -- a piece of gear's file -> its texture and its mesh for this bone | nil, why
+    F.DRESSED = {[1413] = {of = 2530, parts = 'santa_leafkin.bin', ver = 8, swing = true, wears = {file = '/ROM/149/112.DAT', bone = 6, by = {1.114927, 0.265533, -0.150986, -0.150009, -0.064331, 0.762713, 0.866313, 0.059067, 0.298606, -0.827121, 0.750381, -0.054688}}, casts = F.AS_POROGGO},
+        -- (0.81: her lights shine. The glow is the one a monster of the game has in its eyes, the sparkle the Jeunoan Tree's: both from your own game)
+        [1415] = {of = 2615, parts = 'rosulatia_christmas.bin', ver = 3, swing = true, glow = {{'/ROM/250/71.DAT', {[0x1f] = 'gl01', [0x20] = 'gl01'}}, {'/ROM/75/31.DAT', {[0x20] = 'hos3', [0x21] = 'hos3'}}}}}      -- (a Tarutaru's Dream Hat)
+    function F.wear_piece(gear, q, hang)                   -- a piece of gear's file -> its texture and its mesh for this bone | nil, why
         local tex, mesh, why = nil, nil, 'the piece it wears isn\'t what it was'
         for _, c in ipairs(gear and parts(gear) or {}) do
             if c.kind == 0x20 then tex = (tex or '') .. gear:sub(c.from, c.to) elseif c.kind == 0x2a then if mesh then return nil, why end mesh = gear:sub(c.from, c.to) end
@@ -3854,6 +3856,44 @@ return function(e)
         o[#o + 1] = d:sub(s4 + n * 24 + 1)
         local new = table.concat(o)
         if #new ~= #d then return nil, why end
+        if hang then                                 -- (0.81: part of it swings: each corner between two bones. The numbers of the bones: hang.at)
+            if #hang ~= n then return nil, why end
+            local s3, c3, s5, c5 = u32(d, 25) * 2, u16(29), u32(d, 31) * 2, u16(35)
+            if c3 ~= n * 2 or s5 ~= s4 or c5 ~= n * 12 or s3 ~= s2 + 4 or s4 ~= s3 + n * 4 then return nil, why end
+            local first = 0
+            while first < n and hang[first + 1][3] >= 255 do first = first + 1 end
+            if first < 1 then return nil, why end
+            local ones, refs, rest = {}, {}, {}
+            local function word(x) return string.char(x % 256, math.floor(x / 256) % 256) end
+            local at = {[0] = q.bone, hang.at, hang.at + 1}
+            for i = 0, n - 1 do
+                local h, p = hang[i + 1], s4 + i * 24 + 1
+                if not at[h[1]] or not at[h[2]] then return nil, why end
+                local v = {}
+                for k = 1, 6 do v[k] = f32(new, p + 4 * (k - 1)) end
+                local function on(b) if b == 0 then return v end local z = hang.bones[b](v); return z end
+                if i < first then
+                    local z = on(h[1])
+                    refs[#refs + 1] = word(at[h[1]]) .. '\0\0'
+                    for k = 1, 6 do ones[#ones + 1] = p32(z[k]) end
+                else
+                    local w = h[3] / 255
+                    local x, y, u = on(h[1]), on(h[2]), 1 - w
+                    refs[#refs + 1] = word(at[h[1]]) .. word(at[h[2]])
+                    for k = 1, 3 do rest[#rest + 1] = p32(x[k] * w); rest[#rest + 1] = p32(y[k] * u) end
+                    rest[#rest + 1] = p32(w); rest[#rest + 1] = p32(u)
+                    for k = 4, 6 do rest[#rest + 1] = p32(x[k] * w); rest[#rest + 1] = p32(y[k] * u) end
+                end
+            end
+            local data = table.concat(ones) .. table.concat(rest)
+            -- (bones by their own numbers, not by a list of the mesh's: no flag 0x80)
+            local new5 = s4 + #data
+            local function p4(x) return word(x % 65536) .. word(math.floor(x / 65536)) end
+            new = new:sub(1, 2) .. '\0\0' .. new:sub(5, 34) .. word(#data / 2) .. p4(new5 / 2) .. new:sub(41, 46) .. p4(new5 / 2) .. new:sub(51, s2) .. word(first) .. word(n - first) .. table.concat(refs) .. data
+            new = new .. ('\0'):rep((16 - #new % 16) % 16)
+            local long = (16 + #new) * 8 + 0x2a
+            return tex, 'worn' .. p4(long) .. mesh:sub(9, 16) .. new
+        end
         return tex, 'worn' .. mesh:sub(5, 16) .. new
     end
     function F.dress_db() if F.db then for n, q in pairs(F.DRESSED) do F.db[n] = F.db[q.of] end end end      -- (it can what the monster can)
@@ -4029,6 +4069,144 @@ return function(e)
         end
         return table.concat(out)
     end
+    -- (0.81) What shines on a costume. The parts have a second half for it: which of the skeleton's free places go to which bones, and the
+    -- lights that hang on them. The pictures of the lights are taken from the game's files (files: {path, {kind = name}}).
+    -- -> the new file | nil, why (it's worn without them then)
+    function F.shine(new, add, files)
+        local at = add:find('DUPGLOW1', 1, true)
+        if not at then return nil, 'no lights in its costume' end
+        local places, n = {}, u32(add, at + 8)
+        if n > 64 or at + 15 + 2 * n > #add then return nil, 'its lights couldn\'t be read' end
+        for i = 1, n do places[i] = {add:byte(at + 10 + 2 * i), add:byte(at + 11 + 2 * i)} end
+        local long = u32(add, at + 12 + 2 * n)
+        local lights = add:sub(at + 16 + 2 * n, at + 15 + 2 * n + long)
+        if #lights ~= long or not parts(lights) then return nil, 'its lights couldn\'t be read' end
+        local some = {}
+        for _, q in ipairs(files) do
+            local d = read(source(q[1]))
+            local P, left = d and parts(d), {}
+            if not P then return nil, 'the game\'s glow wasn\'t found' end
+            for k, name in pairs(q[2]) do left[k] = name end
+            for _, c in ipairs(P) do if left[c.kind] == c.name then some[#some + 1] = d:sub(c.from, c.to); left[c.kind] = nil end end
+            if next(left) then return nil, 'the game\'s glow wasn\'t found' end
+        end
+        local group = 'xfx \1\1' .. ('\0'):rep(26) .. lights .. table.concat(some) .. 'end\0\128' .. ('\0'):rep(11)
+        local P, out, put, boned = parts(new), {}, false, false
+        if not P then return nil, 'the monster\'s file couldn\'t be read' end
+        for i, c in ipairs(P) do
+            local part = new:sub(c.from, c.to)
+            if c.kind == 0x29 and not boned then
+                local bones = part:byte(19) + part:byte(20) * 256
+                local from = 17 + 4 + 30 * bones + 4      -- (its 128 places: a bone, a turn, where)
+                if #part < from + 128 * 26 - 1 then return nil, 'its skeleton isn\'t what it was' end
+                for _, q in ipairs(places) do
+                    local x = from + 26 * q[1]
+                    if q[1] > 127 or q[2] >= bones or part:sub(x, x + 25) ~= ('\0'):rep(26) then return nil, 'a place for its lights isn\'t free' end
+                    part = part:sub(1, x - 1) .. string.char(q[2], 0) .. part:sub(x + 2)
+                end
+                boned = true
+            end
+            if not put and (c.kind == 0x45 or i == #P) then out[#out + 1] = group; put = true end
+            out[#out + 1] = part
+        end
+        if not boned or not put then return nil, 'its skeleton wasn\'t found' end
+        local r = table.concat(out)
+        local Q = parts(r)
+        if not Q or #r ~= #new + #group or #Q <= #P + 2 then return nil, 'the lights didn\'t come out right' end
+        return r
+    end
+    -- (0.81) What swings on a costume (a bow, the tail of a hat): bones of its own at the end of the skeleton, and how they move in each of
+    -- the body's motions, worked out beforehand. A motion that isn't as long as it was then goes without
+    local function moves_of(add)                     -- -> {of = how many bones the body has, bones = {30 bytes each}, clips = {name = {frames, numbers}}}
+        local at = add:find('DUPSWNG1', 1, true)
+        if not at then return nil end
+        local long = u32(add, at + 8)
+        local d = add:sub(at + 12, at + 11 + long)
+        if #d ~= long or long < 4 then return nil end
+        local r, n = {of = d:byte(2), bones = {}, clips = {}}, d:byte(1)
+        local p = 3
+        for i = 1, n do r.bones[i] = d:sub(p, p + 29); if #r.bones[i] ~= 30 then return nil end p = p + 30 end
+        local many = d:byte(p) + d:byte(p + 1) * 256; p = p + 2
+        for _ = 1, many do
+            if p + 5 > #d then return nil end
+            local name, fr = d:sub(p, p + 2), d:byte(p + 4) + d:byte(p + 5) * 256
+            local size = fr * n * 16
+            r.clips[name] = {fr, d:sub(p + 6, p + 5 + size)}
+            if #r.clips[name][2] ~= size then return nil end
+            p = p + 6 + size
+        end
+        return r
+    end
+    function F.hangs(add)                            -- which corners of a worn piece hang on those bones, and where they are, seen from there
+        local s, at = moves_of(add), add:find('DUPHANG1', 1, true)
+        if not s or not at then return nil end
+        local n = u32(add, at + 8)
+        if at + 11 + n * 3 > #add then return nil end
+        local h = {at = s.of, bones = {}}
+        for i = 1, n do local p = at + 9 + i * 3; h[i] = {add:byte(p), add:byte(p + 1), add:byte(p + 2)} end
+        local inner = {}
+        for i, b in ipairs(s.bones) do
+            local q, t = {f32(b, 3), f32(b, 7), f32(b, 11), f32(b, 15)}, {f32(b, 19), f32(b, 23), f32(b, 27)}
+            local up = b:byte(1) - s.of              -- (one that hangs on another of them, or on the body: then 'seen from the head')
+            h.bones[i] = function(v)
+                if up >= 0 then v = h.bones[up + 1](v) end
+                local x, y, z = qrot(-q[1], -q[2], -q[3], q[4], v[1] - t[1], v[2] - t[2], v[3] - t[3])
+                local a, c, e = qrot(-q[1], -q[2], -q[3], q[4], v[4], v[5], v[6])
+                return {x, y, z, a, c, e}
+            end
+        end
+        return h
+    end
+    function F.swing(new, add)                       -- -> the new file | nil, why
+        local s = moves_of(add)
+        if not s then return nil, 'its costume couldn\'t be read' end
+        local n = #s.bones
+        local P, out, boned, done, some = parts(new), {}, false, {}, 0
+        if not P then return nil, 'the monster\'s file couldn\'t be read' end
+        local function close(head, body)             -- a part again, as long as it is now
+            body = body .. ('\0'):rep((16 - #body % 16) % 16)
+            local w = u32(head, 5) % 128 + (#body + 16) * 8
+            local top = math.floor(u32(head, 5) / 67108864) * 67108864
+            return head:sub(1, 4) .. le32(w + top) .. head:sub(9, 16) .. body
+        end
+        for _, c in ipairs(P) do
+            local part = new:sub(c.from, c.to)
+            if c.kind == 0x29 and not boned then
+                local bones = part:byte(19) + part:byte(20) * 256
+                if bones ~= s.of or bones + n > 120 then return nil, 'its skeleton isn\'t what it was (a game update?)' end
+                local cut = 20 + 30 * bones
+                part = close(part:sub(1, 16), part:sub(17, 18) .. string.char(bones + n, 0) .. part:sub(21, cut) .. table.concat(s.bones) .. part:sub(cut + 1))
+                boned = true
+            elseif c.kind == 0x2b and c.name:sub(4, 4) == '0' and s.clips[c.name:sub(1, 3)] and not done[c.name] then
+                local q, b = s.clips[c.name:sub(1, 3)], part:sub(17)
+                local many, fr = b:byte(3) + b:byte(4) * 256, b:byte(5) + b:byte(6) * 256
+                if fr == q[1] and #b >= 10 + many * 84 and many + n <= 120 then
+                    local plus, o = 21 * n, {b:sub(1, 2), string.char(many + n, 0), b:sub(5, 10)}
+                    for i = 0, many - 1 do
+                        local e = b:sub(11 + i * 84, 94 + i * 84)
+                        local function moved(at_, k) local r = {}; for j = 0, k - 1 do local x = u32(e, at_ + j * 4); r[#r + 1] = le32(x > 0 and x < 2147483648 and x + plus or x) end return table.concat(r) end
+                        o[#o + 1] = e:sub(1, 4) .. moved(5, 4) .. e:sub(21, 36) .. moved(37, 3) .. e:sub(49, 60) .. moved(61, 3) .. e:sub(73, 84)
+                    end
+                    local data = b:sub(11 + many * 84)
+                    data = data .. ('\0'):rep((4 - #data % 4) % 4)
+                    local from = (many + n) * 21 + #data / 4
+                    local one, none = p32(1), p32(0)
+                    for i = 0, n - 1 do
+                        local x = from + i * fr * 4
+                        o[#o + 1] = le32(s.of + i) .. le32(x) .. le32(x + fr) .. le32(x + 2 * fr) .. le32(x + 3 * fr) .. none:rep(3) .. one .. le32(0):rep(3) .. none:rep(3) .. le32(0):rep(3) .. one:rep(3)
+                    end
+                    o[#o + 1] = data; o[#o + 1] = q[2]
+                    part = close(part:sub(1, 16), table.concat(o)); done[c.name] = true; some = some + 1
+                end
+            end
+            out[#out + 1] = part
+        end
+        if not boned or some == 0 then return nil, 'its skeleton isn\'t what it was (a game update?)' end
+        local r = table.concat(out)
+        local Q = parts(r)
+        if not Q or #Q ~= #P then return nil, 'the new file didn\'t come out right' end
+        return r
+    end
     function F.build_dressed(n)                      -- true | nil, why
         local q = F.DRESSED[n]
         local p, po = F.path(n), F.path(q.of)
@@ -4038,7 +4216,7 @@ return function(e)
         if not add then return nil, 'costumes/' .. q.parts .. ' is missing' end
         local tex2, mesh2
         if q.wears then
-            tex2, mesh2 = F.wear_piece(read(source(q.wears.file)), q.wears)
+            tex2, mesh2 = F.wear_piece(read(source(q.wears.file)), q.wears, q.swing and F.hangs(add) or nil)
             if not tex2 then return nil, mesh2 end
         end
         local new, why = F.dress(mine, add, tex2, mesh2)
@@ -4046,6 +4224,15 @@ return function(e)
         if q.casts then                              -- (if that doesn't come out, it casts as it always did)
             local ok, r, no = pcall(F.cast_like, new, q.casts)
             if ok and r then new = r else e.msg((e.name(n) or 'It') .. ' casts in its own way: ' .. tostring(not ok and r or no) .. '.') end
+        end
+        if q.swing then
+            local r, no = F.swing(new, add)
+            if not r then return nil, no end
+            new = r
+        end
+        if q.glow then                               -- (without them, if they don't come out)
+            local ok, r, no = pcall(F.shine, new, add, q.glow)
+            if ok and r then new = r else e.msg((e.name(n) or 'It') .. ' is made without its lights: ' .. tostring(not ok and r or no) .. '.') end
         end
         if read(F.root() .. p) ~= new then           -- (another of your game windows may have made it already: then it's left alone)
             local dir = F.root()

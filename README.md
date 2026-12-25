@@ -442,16 +442,17 @@ Turn yourself, your trusts, your pets, other players, NPCs or the enemy in front
 **Beta:** there are over 2,000 models, and many are still being worked on. Please report any that look wrong, with the monster's name and what you saw.
 
 ![Sizes](previews/dressupplus_sizes.gif) ![Trusts as monsters](previews/dressupplus_trusts.gif)
-![Odin on foot](previews/dressupplus_odin2.gif)
+![Odin on foot](previews/dressupplus_odin2.gif) ![Christmas Rosulatia](previews/dressupplus_rosulatia.gif)
 
 - **By name:** `//dup tonberry`, `//dup random`, or `//dup` for the window with a picture you can turn
 - **Anyone:** `//dup <t> alexander` for whoever you target, `//dup trusts random`, `//dup pet bahamut`, `//dup all random`
 - **Their own moves:** weapon skills, abilities, Blood Pacts and blue magic show as something that body really does. `//dup play` shows them without a fight
+- **Made for this addon:** Odin on foot (`//dup odin 2`), a Santa Leafkin (`//dup santa leafkin`) and a Christmas Rosulatia with glowing lights (`//dup christmas rosulatia`)
 - **Any size:** `//dup scale 200`, `giant`, `tiny`; the camera follows if you have XICamera
 - **Gear too:** any piece, set, race or face, saved looks (also by job), and no blinking when you swap
 - `//dup normal` is yourself again, `//dup help` shows every command, ready to click. The full list is in [COMMANDS.md](addons/DressUpPlus/COMMANDS.md)
 
-[XIPivot](https://github.com/HealsCodes/XIPivot) is optional, but needed for Odin on foot, the Santa Leafkin and NPCs that learn to fight. The monsters, motions and sounds come from your own copy of the game, and no game file is changed. How you look is never sent to the server. Small helpers in `libs` (source in `src/`) change the running game's memory for sizes, pet names and casting; the [README](addons/DressUpPlus/README.md) says exactly what they do.
+[XIPivot](https://github.com/HealsCodes/XIPivot) is optional, but needed for Odin on foot, the Santa Leafkin, the Christmas Rosulatia and NPCs that learn to fight. The monsters, motions and sounds come from your own copy of the game, and no game file is changed. How you look is never sent to the server. Small helpers in `libs` (source in `src/`) change the running game's memory for sizes, pet names and casting; the [README](addons/DressUpPlus/README.md) says exactly what they do.
 
 *A rework of DressUp by Cairthenn (BSD 3-Clause), with numbers and names from LandSandBoat (GPL-3.0) and a memory helper from Hokuten's XICamera (BSD 3-Clause). DressUpPlus is under the GPL-3.0. By Draylo.* [Download](downloads/DressUpPlus.zip)
 

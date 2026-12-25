@@ -1,6 +1,6 @@
 _addon.name     = 'DressUpPlus'
 _addon.author   = 'Draylo'
-_addon.version  = '0.79.0'
+_addon.version  = '0.81.1'
 _addon.commands = {'dressupplus', 'dup'}
 
 --[[
@@ -1107,6 +1107,13 @@ function E.fitting(n)
         for _, a in ipairs(l) do if a ~= E.arrive_by[n] then t[#t + 1] = a end end
         if #t == 0 then t = false end
         E.can_do[n] = t
+    end
+    if t == nil and E.F.DRESSED and E.F.DRESSED[n] then      -- (0.80: one in a costume, the same bones: it does what the monster does)
+        local l = E.fitting(E.F.DRESSED[n].of)
+        if not l then return nil end
+        t = {unpack(l)}; t.still = l.still
+        if E.indexed then E.can_do[n] = t end
+        return t
     end
     if t == nil then
         local zoo, m = E.monsters(), E.dll()
@@ -2512,6 +2519,7 @@ end
 -- What to know about one, said when it's chosen
 E.NOTES = {
     [1413] = 'A Leafkin with the game\'s own Dream Hat and a candy cane. The game has no model of him: he\'s made on your PC from its own Leafkin (needs the XIPivot addon), and moves and fights like one. He casts like a Poroggo, with the candy cane for a staff.',
+    [1415] = 'Rosulatia dressed for Christmas: glowing lights around her buns, glowing blue crystal earrings, a red bow and two garlands. The game has no model of her like that: she\'s made on your PC from its own Rosulatia (needs the XIPivot addon), and moves, fights and casts like her.',
     [1414] = 'Odin without Sleipnir, floating, as in the cutscene, with the curved sword. The game has no model of him like that: it\'s made on your PC from Odin\'s own files (needs the XIPivot addon).',
     [1829] = 'This is Odin with his long lance. Odin 3 has the curved sword, but no movements for normal attacks.',
     [1830] = 'Odin 3 is the same body with the curved sword instead of the long lance. It has no movements for normal attacks and doesn\'t rear when it leaves; its special moves are the same. Odin has all of them.',
@@ -5546,7 +5554,8 @@ local function dress_cmd(who, a, i, plain)              -- what can be done to a
     end
     if cmd == 'normal' or cmd == 'real' or cmd == 'reset' then
         E.wear(who, nil); if who == me and st.body ~= 100 then E.resize(100) end
-         msg(who == me and 'You are yourself again.' or whose .. ': normal again.')
+        local foes = who == me and E.foes_back() or {}      -- (0.80.1) and the enemies you changed with //dup <t>
+         msg(who == me and 'You are yourself again.' .. (#foes > 0 and ' So is what you fight: ' .. table.concat(foes, ', ') .. '.' or '') or whose .. ': normal again.')
     elseif cmd == 'lock' then E.lock(who, rest ~= 'off')
     elseif cmd == 'unlock' then E.lock(who, false)
     elseif who:sub(1, 1) == '*' and cmd == 'random' and (rest == 'each' or rest == 'gear each') then
@@ -5741,7 +5750,25 @@ function E.someone(a)                            -- who, how many words that was
 end
 -- (0.70.81) //dup reset all: everybody you changed as they really are: players, groups, NPCs, trusts, pets and you.
 -- keep_me: //dup reset others, all but you
-function E.reset_all(keep_me)
+function E.foes_back()                           -- (0.80.1) the enemies you gave a look or size (//dup <t> alexander) as they really are; NPCs, players and trusts keep theirs
+    local foe, l = {}, {}
+    for _, q in pairs(E.folk) do if q.foe and q.name then foe['#' .. q.name] = true end end
+    for _, m in pairs(windower.ffxi.get_mob_array() or {}) do if m.spawn_type == 16 and m.name then foe['#' .. m.name] = true end end
+    for k in pairs(st.opt.foes or {}) do foe[k] = true end      -- (one from another zone)
+    for k in pairs(foe) do
+        if st.looks[k] or st.sizes and st.sizes[k] then
+            E.wear(k, nil)
+            if st.sizes then st.sizes[k] = nil end
+            l[#l + 1] = k:sub(2)
+        end
+    end
+    st.opt.foes = nil
+    if #l > 0 then E.folk_at, E.crowd_at = 0, 0; S.later() end
+    table.sort(l)
+    return l
+end
+function E.reset_all(keep_me, told)              -- told: your other characters were told as well
+    st.opt.foes = nil
     local keys, n, t = {}, 0, 0
     for k in pairs(st.looks) do keys[k] = true end
     for k in pairs(st.each) do keys[k] = true end
@@ -5760,7 +5787,7 @@ function E.reset_all(keep_me)
     E.trust_at, E.folk_at = 0, 0
     E.tell(); S.later(); W.dirty = true
     if n + t == 0 then return msg('Nobody was changed.' .. (keep_me and '' or ' You are yourself.')) end
-    msg((keep_me and 'Everyone else' or 'Everyone, you too,') .. ' looks as they really do again.' .. (st.share and ' (Your other characters still show the looks they chose in their own windows: //dup share off)' or ''))
+    msg((keep_me and 'Everyone else' or 'Everyone, you too,') .. ' looks as they really do again.' .. (st.share and not told and ' (Your other characters still show the looks they chose in their own windows: //dup share off)' or ''))
 end
 -- (0.70.82) a size for a player or an NPC, on your screen: scale <10-1000> | up | down | reset, giant, tiny, grow, shrink
 E.SIZE_WORDS = {scale = 1, size = 1, giant = 1, tiny = 1, grow = 1, shrink = 1, bigger = 1, smaller = 1}
@@ -5787,6 +5814,7 @@ function E.dress_someone(who, a, m)              -- a: what they look like, its 
     if who == me then return E.run(table.concat(a, ' ')) end
     if who:sub(1, 1) == '@' then return E.trust_cmd(a, 1, who) end
     local first = (a[1] or ''):lower()
+    if m and m.spawn_type == 16 and first ~= 'normal' and first ~= 'real' and first ~= 'reset' then st.opt.foes = st.opt.foes or {}; st.opt.foes[who] = true end
     if E.SIZE_WORDS[first] and not a[3] then return E.size_cmd(who, a) end
     if (first == 'normal' or first == 'real' or first == 'reset') and st.sizes then st.sizes[who] = nil; E.crowd_at = 0 end
     if not dress_cmd(who, a, 1) then
@@ -5812,6 +5840,11 @@ function E.troop(a)
     if cmd == 'random' and (rest == 'each' or rest == 'gear' and (a[4] or ''):lower() == 'each') or cmd == 'when' then return false end      -- (what groups had already)
     if cmd == '' then return msg('//dup ' .. kind .. ' random | random <size> | random all (sizes too) | random gear | normal | <monster>     ' .. (kind == 'party' and 'Everybody in your party but you. With you: //dup all ...' or 'You and everybody in your party. Without you: //dup party ...')) or true end
     local back = cmd == 'normal' or cmd == 'reset' or cmd == 'real'
+    if back and kind == 'all' then               -- (0.80.1) the same as //dup reset all: what you fight and NPCs too, not just your party
+        for n in pairs(E.mates) do if valid(n) and n ~= me then say('be', n, me, '-', 100) end end
+        E.reset_all(false, true)
+        return true
+    end
     local dice = cmd == 'random'
     local q                                      -- (0.75) what they are picked from and how big: see E.random_words
     if dice then
