@@ -1,6 +1,6 @@
 _addon.name     = 'DressUpPlus'
 _addon.author   = 'Draylo'
-_addon.version  = '0.81.3'
+_addon.version  = '0.81.4'
 _addon.commands = {'dressupplus', 'dup'}
 
 --[[

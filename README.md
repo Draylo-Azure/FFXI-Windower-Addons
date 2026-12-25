@@ -445,7 +445,7 @@ Turn yourself, your trusts, your pets, other players, NPCs or the enemy in front
 **Beta:** there are over 2,000 models, and many are still being worked on. Please report any that look wrong, with the monster's name and what you saw.
 
 ![Sizes](previews/dressupplus_sizes.gif) ![Trusts as monsters](previews/dressupplus_trusts.gif)
-![Odin on foot](previews/dressupplus_odin2.gif) ![Christmas Rosulatia](previews/dressupplus_rosulatia.gif)
+![Odin on foot](previews/dressupplus_odin2.gif) ![Christmas Rosulatia](previews/dressupplus_rosulatia.gif) ![Santa Leafkin in game](previews/dressupplus_santa.gif)
 
 - **By name:** `//dup tonberry`, `//dup random`, or `//dup` for the window with a picture you can turn
 - **Anyone:** `//dup <t> alexander` for whoever you target, `//dup trusts random`, `//dup pet bahamut`, `//dup all random`

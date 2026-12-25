@@ -3829,9 +3829,9 @@ return function(e)
             ma1 = {sway = 1, held = 1, reach = {1, 1, 1}, hold = {{0, .08, .09, .02, 0}, {8, 0, 0, 0, 0}, {13, 0, 0, 0, 0}, {18, .22, .02, .0, .45}}, free = {{0, 0, 0, 0}, {13, 0, 0, 0}, {19, -.12, 0, -.06}}},
             ma2 = {sway = 1, held = 1, reach = {1, 1, 1}, hold = {{0, .22, .02, .0, .45}}, free = {{0, -.12, 0, -.06}}}},
         root = {2, 1, .62}, feet = {{65, 69}, {15, 18, 29, 32}, 1.5}}
-    F.DRESSED = {[1413] = {of = 2530, parts = 'santa_leafkin.bin', ver = 9, swing = true, wears = {file = '/ROM/149/112.DAT', bone = 6, by = {1.114927, 0.265533, -0.150986, -0.150009, -0.064331, 0.762713, 0.866313, 0.059067, 0.298606, -0.827121, 0.750381, -0.054688}}, casts = F.AS_POROGGO},
+    F.DRESSED = {[1413] = {of = 2530, parts = 'santa_leafkin.bin', ver = 10, swing = true, wears = {file = '/ROM/149/112.DAT', bone = 6, by = {1.114927, 0.265533, -0.150986, -0.150009, -0.064331, 0.762713, 0.866313, 0.059067, 0.298606, -0.827121, 0.750381, -0.054688}}, casts = F.AS_POROGGO},
         -- (0.81: her lights shine. The glow is the one a monster of the game has in its eyes, the sparkle the Jeunoan Tree's: both from your own game)
-        [1415] = {of = 2615, parts = 'rosulatia_christmas.bin', ver = 3, swing = true, glow = {{'/ROM/250/71.DAT', {[0x1f] = 'gl01', [0x20] = 'gl01'}}, {'/ROM/75/31.DAT', {[0x20] = 'hos3', [0x21] = 'hos3'}}}}}      -- (a Tarutaru's Dream Hat)
+        [1415] = {of = 2615, parts = 'rosulatia_christmas.bin', ver = 4, swing = true, glow = {{'/ROM/250/71.DAT', {[0x1f] = 'gl01', [0x20] = 'gl01'}}, {'/ROM/75/31.DAT', {[0x20] = 'hos3', [0x21] = 'hos3'}}}}}      -- (a Tarutaru's Dream Hat)
     function F.wear_piece(gear, q, hang)                   -- a piece of gear's file -> its texture and its mesh for this bone | nil, why
         local tex, mesh, why = nil, nil, 'the piece it wears isn\'t what it was'
         for _, c in ipairs(gear and parts(gear) or {}) do
@@ -3886,10 +3886,13 @@ return function(e)
                 end
             end
             local data = table.concat(ones) .. table.concat(rest)
-            -- (bones by their own numbers, not by a list of the mesh's: no flag 0x80)
-            local new5 = s4 + #data
+            -- (bones by their own numbers: no flag 0x80. The list of the mesh's bones has to name them all even so, or the game leaves
+            -- those that aren't in it where they were when it was put on: 0.81.4)
+            local list = word(q.bone) .. word(hang.at) .. word(hang.at + 1)
             local function p4(x) return word(x % 65536) .. word(math.floor(x / 65536)) end
-            new = new:sub(1, 2) .. '\0\0' .. new:sub(5, 34) .. word(#data / 2) .. p4(new5 / 2) .. new:sub(41, 46) .. p4(new5 / 2) .. new:sub(51, s2) .. word(first) .. word(n - first) .. table.concat(refs) .. data
+            local t2 = s1 + #list; local t3 = t2 + 4; local t4 = t3 + n * 4; local t5 = t4 + #data
+            new = new:sub(1, 2) .. '\0\0' .. new:sub(5, 16) .. word(#list / 2) .. p4(t2 / 2) .. word(2) .. p4(t3 / 2) .. word(n * 2) .. p4(t4 / 2) .. word(#data / 2) .. p4(t5 / 2) .. new:sub(41, 46) .. p4(t5 / 2)
+                .. new:sub(51, s1) .. list .. word(first) .. word(n - first) .. table.concat(refs) .. data
             new = new .. ('\0'):rep((16 - #new % 16) % 16)
             local long = (16 + #new) * 8 + 0x2a
             return tex, 'worn' .. p4(long) .. mesh:sub(9, 16) .. new
