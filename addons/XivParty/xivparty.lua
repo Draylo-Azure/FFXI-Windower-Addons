@@ -28,7 +28,7 @@
 
 _addon.name = 'XivParty'
 _addon.author = 'Tylas'
-_addon.version = '2.1.0-draylo.12' -- XivParty 2.1.0 by Tylas, with Draylo's changes
+_addon.version = '2.1.0-draylo.13' -- XivParty 2.1.0 by Tylas, with Draylo's changes
 _addon.commands = {'xp', 'xivparty'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
 -- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
@@ -122,6 +122,13 @@ local function init()
 	if not isInitialized then
 		Settings = settings.new(model)
 		Settings:load()
+		-- (draylo.13) distance numbers are on by default now: switched on once for characters that had them off
+		-- (unless they chose the near / far markers); //xp range off still hides them for good
+		if not Settings.rangeNumDefault then
+			if (tonumber(Settings.rangeIndicator) or 0) == 0 then Settings.rangeNumeric = true end
+			Settings.rangeNumDefault = true
+			Settings:save()
+		end
 		view = uiView.new(model) -- depends on settings, always create view after loading settings
 		isInitialized = true
 	end

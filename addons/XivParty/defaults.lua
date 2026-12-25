@@ -78,7 +78,8 @@ local defaults = {
 	menuY = 160,
 	menuSize = 1,
 
-	rangeNumeric = false, -- enables numeric display of party member distances
+	rangeNumeric = true, -- shows party member distances as numbers (draylo.13: on by default; //xp range off hides them)
+	rangeNumDefault = false, -- (draylo.13) set once distance numbers have been switched on by default for this character
 	rangeTextSize = 0, -- size of those numbers, 4 to 16. 0 = the layout's own size (//xp range size <n>|default)
 	rangeIndicator = 0, -- if party members are closer than this distance, they will be marked. 0 = off
 	rangeIndicatorFar = 0, -- a second distance for range indication, further away, displaying a hollow icon. 0 = off

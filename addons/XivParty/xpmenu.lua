@@ -143,6 +143,19 @@ function M.rows_of(tab)
 		pick('Preview Party', {{'off', 'Off: Your Real Party'}, {'setup', 'A Full Party'}, {'showcase', 'Showcase Party'}},
 			function() return M.ctx.previewMode() end, function(v) M.ctx.preview(v) end,
 			'A made-up party to try the settings on and take screenshots. While it shows, drag the list and mouse wheel to scale it.')
+		header('Distance')
+		pick('Party Distance', {{'num', 'Numbers'}, {'markers', 'Markers (Near 10, Far 20)'}, {'off', 'Off'}},
+			function()
+				if Settings.rangeNumeric then return 'num' end
+				if (tonumber(Settings.rangeIndicator) or 0) > 0 then return 'markers' end
+				return 'off'
+			end,
+			function(v) cmd(v == 'num' and 'range num' or v == 'markers' and 'range 10 20' or 'range off') end,
+			'Each member\'s distance from you as a number, or a marker for members in range of your AoE spells (filled: near, hollow: far).')
+		pick('Distance Number Size', sizes({0, 6, 8, 10, 12, 14, 16}, OWN),
+			function() return tonumber(Settings.rangeTextSize) or 0 end,
+			function(v) cmd(v == 0 and 'range size default' or ('range size ' .. v)) end,
+			'Size of the distance numbers. Picking a size turns the numbers on.')
 		header('Hiding')
 		onOff('Hide While Solo', function() return Settings.hideSolo == true end, 'hidesolo on', 'hidesolo off', 'Hide the party list while you are on your own.')
 		onOff('Hide In Cutscenes', function() return Settings.hideCutscene == true end, 'hidecutscene on', 'hidecutscene off', 'Hide the party list during cutscenes.')
