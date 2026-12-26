@@ -19,7 +19,7 @@ When you log in or load one of these addons, it tells you in chat if a newer ver
 - `//<command> updates off` turns it off for that addon, `//<command> updates offall` for all of them. `on` and `onall` turn it back on.
 
 ### Old versions
-AddonManager, InvSpacePlus, EquipViewerPlus, SkillchainsPlus, AutoTargetPlus and DressUpPlus each replace an older addon (plugin_manager, InvSpace, EquipViewer, Skillchains, LimbusTarget, DressUp). If the old one is still in your addons folder, the new one says so once in chat and asks. `//<command> retire` (for example `//isp retire`) unloads the old addon and renames its folder to `<name>OLD`, so it can't be loaded by mistake next to the new one. Nothing is deleted or changed unless you type it.
+AddonManager, InvSpacePlus, EquipViewerPlus, SkillchainsPlus, AutoTargetPlus, DressUpPlus, RandomMountPlus and PhantomGemPlus each replace an older addon (plugin_manager, InvSpace, EquipViewer, Skillchains, LimbusTarget, DressUp, RandomMount, PhantomGem). If the old one is still in your addons folder, the new one says so once in chat and asks. `//<command> retire` (for example `//isp retire`) unloads the old addon and renames its folder to `<name>OLD`, so it can't be loaded by mistake next to the new one. Nothing is deleted or changed unless you type it.
 
 - `//<command> retire undo` renames it back, `//<command> retire no` stops the question.
 - If the old addon is ticked in the Windower launcher, untick it there too, or the launcher downloads it again.
@@ -432,6 +432,34 @@ An update of RandomMount by Xurion of Bismarck. `//rm` opens a window with every
 
 *Based on RandomMount by Xurion of Bismarck; song names from setbgm. By Draylo.* [Download](downloads/RandomMountPlus.zip)
 
+## PhantomGemPlus — phantom gems for everyone at once, by text or in a window
+![PhantomGemPlus](previews/phantomgemplus.gif)
+
+Buys the key items for the high-tier mission battlefields with merit points, on one character or on all of yours at the same time. All 27, up to Ode of Life Bestowing. A rewrite of PhantomGem by Wiener and DTR.
+
+**Just text, no window:** everything works by typing. `//pg auto off` and the window never opens by itself.
+
+- `//pg shadow lord` for this character, `//pg all shadow lord dawn odin` for everyone, `//pg <character> <gem>` for one or several of them
+- `//pg monthly` says what this month's Records of Eminence battlefield is. `//pg all monthly` buys its gem, `//pg all monthly set` puts the objective on everyone's list
+- `//pg all free <gem>` takes the campaign's free gem of the day
+- The old short names (`aahm`, `dm`, `cod` ...), bosses, battlefields and numbers 0-26 all work: `//pg list`
+
+**The window** (`//pg`, or walk up to the NPC; it closes when you walk away):
+
+- Click gems, press Buy. Everyone, Just Me, or right-click Just Me to choose which characters get them
+- **Merits or Free Box:** pay with merits, or take the free gem from the Phantom Gems Box during a campaign (take one by hand once first, so it learns the box's menu)
+- **Monthly**, at the top: click it to set this month's objective and pick its gem. It's read from your own game files, so it changes with the game
+- Everyone's merits and the gems they hold. Nobody buys one they have already, can't afford or haven't unlocked
+- **Everything you see or hear is a switch:** backgrounds, moving models (off to start), sounds, opening at the NPC, walking up, size and 31 themes
+
+![Still pictures, as it starts out](previews/phantomgemplus_still.png)
+![This month's objective](previews/phantomgemplus_monthly.png)
+![Options](previews/phantomgemplus_options.png)
+
+If the old PhantomGem is still there, `//pg retire` renames its folder to PhantomGemOLD. More in the [addon README](addons/PhantomGemPlus/README.md).
+
+*Rewritten from PhantomGem by Wiener and DTR (BSD 3-Clause). By Draylo.* [Download](downloads/PhantomGemPlus.zip)
+
 ## Vanish — hide players, NPCs, pets and monsters on your own screen
 `//van` opens a small window to hide other players, town NPCs, other people's trusts and pets, dead or idle monsters, Geomancer circles and other people's spell effects: always, only while you fight, or only near entrances and confluxes.
 
@@ -486,8 +514,8 @@ Turn yourself, your trusts, your pets, other players, NPCs or the enemy in front
 
 ## Notes
 
-- **Terms of service:** like all Windower addons, these are against Square Enix's terms of service in principle. AutoTargetPlus changes your target and can engage and disengage on its own (the same requests the game sends; in Smooth mode it also shows its own pick in place of the game's auto-target pick), Hoxne equips and uses the Ampulla on its own, PeculiarFoes sets and removes Records of Eminence objectives (the same request the RoE menu sends), AvatarHUD uses blood pacts, Avatar's Favor and summons when you click them, and InvSpacePlus drops, moves and sorts items when you ask it to (the same requests the item menus send; its inventory Sort presses that character's own menu keys). BuffBar cancels a buff when you click Cancel This Buff (the same request as the game's own menu). InvSpacePlus' small helper (`libs/_ISPMenu5.dll`, source in `src/`), BuffBar's (`libs/_BuffMenu2.dll`) and TimersPlus' (`libs/_TimersMenu3.dll`) only read the game's memory, never write to it. AvatarHUD's helper (`libs/_AvatarLook4.dll`, source in `src/`) only reads the game's model files. DressUpPlus changes only what your own screen shows, but its helpers (source in `src/`, and `_WindowerMemory.dll` from XICamera) do write to the running game's memory, and it now and then asks the server to say again what somebody looks like. Libra only displays things and sends nothing to the server; its helper (`libs/_LibraEyes6.dll`, source in `src/`) only works out where things are drawn on screen, and Libra reads (never changes) the game's own model files to find where a monster's name goes. Use them at your own risk.
+- **Terms of service:** like all Windower addons, these are against Square Enix's terms of service in principle. AutoTargetPlus changes your target and can engage and disengage on its own (the same requests the game sends; in Smooth mode it also shows its own pick in place of the game's auto-target pick), Hoxne equips and uses the Ampulla on its own, PeculiarFoes sets and removes Records of Eminence objectives (the same request the RoE menu sends), PhantomGemPlus buys gems by answering the NPC's menu, walks your characters up to the NPC (a switch turns that off) and sets the monthly objective when you ask, AvatarHUD uses blood pacts, Avatar's Favor and summons when you click them, and InvSpacePlus drops, moves and sorts items when you ask it to (the same requests the item menus send; its inventory Sort presses that character's own menu keys). BuffBar cancels a buff when you click Cancel This Buff (the same request as the game's own menu). InvSpacePlus' small helper (`libs/_ISPMenu5.dll`, source in `src/`), BuffBar's (`libs/_BuffMenu2.dll`) and TimersPlus' (`libs/_TimersMenu3.dll`) only read the game's memory, never write to it. AvatarHUD's helper (`libs/_AvatarLook4.dll`, source in `src/`) only reads the game's model files. DressUpPlus changes only what your own screen shows, but its helpers (source in `src/`, and `_WindowerMemory.dll` from XICamera) do write to the running game's memory, and it now and then asks the server to say again what somebody looks like. Libra only displays things and sends nothing to the server; its helper (`libs/_LibraEyes6.dll`, source in `src/`) only works out where things are drawn on screen, and Libra reads (never changes) the game's own model files to find where a monster's name goes. Use them at your own risk.
 - **Built with AI help:** written with Claude and tested on my own multibox setup. Bug reports are welcome in the Issues tab.
-- **Licence:** DressUpPlus is under the GPL-3.0 (its folder has the full text). AutoTargetPlus (based on Toast's ATA, also BSD 3-Clause) and Draylo's additions are BSD 3-Clause (see [`LICENSE`](LICENSE)). AddonManager (Byrth's plugin_manager), WyvHUD (Nalfey), Reraise (DTR), TreasurePool and InvSpacePlus (Kenshi), SkillchainsPlus (Ivaar's Skillchains), XivParty (Tylas) and AvatarHUD's SMN-HUD parts (Nalfey) keep their original authors' licences, which are in their files. Every addon folder and zip has its license inside. **Sharing a changed version?** You're welcome to, as long as you keep the copyright notices and the license with it, and please link back here. Got an idea or a fix? Send it to me and I'll credit you.
-- **Credits:** thanks to Byrth (plugin_manager), Nalfey, DTR, Kenshi, Ivaar and Nsane (Skillchains), Tylas (XivParty), KenshiDRK (the buff icons in BuffBar and XivParty, XiView), Heals (XIPivot), Key / Keylesta (Bars, the idea for party actions and Libra's target and aggro parts), Xurion (FocusTarget, Libra's look), Rubenator (icon_extractor), LandSandBoat and BG-Wiki (PeculiarFoes' footprint positions, objective names and routes; InvSpacePlus' sell prices), Remapster (LimbusScout's floor maps, via BG Wiki), Soverance Studios (Vanalytics, which AvatarHUD's model reader learned from), MogSafe and Broguypal (TargetLines and SceneHook, LimbusScout's in-game line to the ???) and the Windower team.
+- **Licence:** DressUpPlus is under the GPL-3.0 (its folder has the full text). AutoTargetPlus (based on Toast's ATA, also BSD 3-Clause) and Draylo's additions are BSD 3-Clause (see [`LICENSE`](LICENSE)). AddonManager (Byrth's plugin_manager), WyvHUD (Nalfey), Reraise (DTR), TreasurePool and InvSpacePlus (Kenshi), SkillchainsPlus (Ivaar's Skillchains), XivParty (Tylas), PhantomGemPlus (Wiener and DTR's PhantomGem) and AvatarHUD's SMN-HUD parts (Nalfey) keep their original authors' licences, which are in their files. Every addon folder and zip has its license inside. **Sharing a changed version?** You're welcome to, as long as you keep the copyright notices and the license with it, and please link back here. Got an idea or a fix? Send it to me and I'll credit you.
+- **Credits:** thanks to Byrth (plugin_manager), Nalfey, DTR, Wiener (PhantomGem), Kenshi, Ivaar and Nsane (Skillchains), Tylas (XivParty), KenshiDRK (the buff icons in BuffBar and XivParty, XiView), Heals (XIPivot), Key / Keylesta (Bars, the idea for party actions and Libra's target and aggro parts), Xurion (FocusTarget, Libra's look), Rubenator (icon_extractor), LandSandBoat and BG-Wiki (PeculiarFoes' footprint positions, objective names and routes; InvSpacePlus' sell prices), Remapster (LimbusScout's floor maps, via BG Wiki), Soverance Studios (Vanalytics, which AvatarHUD's model reader learned from), MogSafe and Broguypal (TargetLines and SceneHook, LimbusScout's in-game line to the ???) and the Windower team.
 - **Item icons:** Reraise and TreasurePool pull icons from your own game files the first time they're needed. SkillchainsPlus is the exception: it includes weapon skill icons and effect frames rendered from the game files.

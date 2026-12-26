@@ -8,8 +8,9 @@ Libra, LimbusScout, MiniMap, PeculiarFoes, RandomMountPlus, Segments, TimersPlus
 
 It also covers Draylo's changes and additions to addons made by others, which stay under their
 original authors' licenses: AddonManager (Byrth's plugin_manager), EquipViewerPlus (EquipViewer by
-Tako and Rubenator), InvSpacePlus (InvSpace by Kenshi), Reraise (DTR), SkillchainsPlus (Skillchains
-by Ivaar, with features by Nsane), TreasurePool (Kenshi), WyvHUD (SMN-HUD by Nalfey) and XivParty
+Tako and Rubenator), InvSpacePlus (InvSpace by Kenshi), Reraise (DTR), PhantomGemPlus (PhantomGem
+by Wiener and DTR), SkillchainsPlus (Skillchains by Ivaar, with features by Nsane),
+TreasurePool (Kenshi), WyvHUD (SMN-HUD by Nalfey) and XivParty
 (Tylas).
 
 DressUpPlus is separate: it is under the GNU General Public License, version 3 (see its folder).
