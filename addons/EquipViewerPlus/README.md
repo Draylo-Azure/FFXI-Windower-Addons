@@ -1,7 +1,7 @@
 # EquipViewerPlus
 
 **Author:** Draylo — a rework of EquipViewer 3.3.1 by Tako and Rubenator<br>
-**Version:** 1.3.0<br>
+**Version:** 1.4.0<br>
 **Command:** `//evp`
 
 Shows your current equipment as a grid of icons, with ammo count and encumbrance marks, like EquipViewer.
@@ -13,6 +13,8 @@ It is a separate addon, so Windower's updater never overwrites it. If you use th
 * **Ctrl + mouse wheel to resize**, with the cursor over the panel.
 * **Border, slot squares, padding and spacing**, all with their own colours.
 * **Themes:** 31 to choose from, in three groups: the original look (`classic`), the plain ones (`slate`, `vanadiel`, `azure`, `gold`, `crimson`, `glass`) and the FFXI themes (`sandoria`, `bastok`, `windurst`, `jeuno`, `ahturhgan`, `adoulin`, `ffwindow`, `promathia`, `abyssea`, `dynamis`, `moghouse`, `crystal`, `fire`, `ice`, `wind`, `earth`, `lightning`, `water`, `light`, `dark`, `moogle`, `chocobo`, `mythril`, `tonberry`). `//evp theme next` and `//evp theme prev` step through them.
+* **A theme per job:** `//evp job azure` gives the job you are on its own theme, `//evp job WAR fire` sets another job's. It switches by itself when you change main job; jobs without one keep your normal look.
+* **Border off stays off:** after `//evp border off`, no theme brings the border back until `//evp border on`.
 * **Layouts:** `grid` (4x4), `wide` (8x2), `row` (16x1), `column` (1x16).
 * **Tooltips:** hover a slot to see the item's name, its augments and its description.
 * **Gear change marks:** a slot marks a change of item in the style you pick, and can ignore quick swaps.
@@ -32,6 +34,8 @@ It is a separate addon, so Windower's updater never overwrites it. If you use th
 
 ```
 //evp theme <name> | theme next | theme prev     (//evp theme lists all 31)
+//evp job <theme>                //evp job <WAR|MNK|...> <theme>
+//evp job [WAR|MNK|...] off      //evp job list                   //evp job clear
 //evp layout <grid|wide|row|column>
 //evp border [on|off]            //evp border <r> <g> <b> [a]       //evp border width <1-8>
 //evp cells [on|off]             //evp cells <r> <g> <b> [a]        (the square behind each slot)

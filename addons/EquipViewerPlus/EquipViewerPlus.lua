@@ -31,6 +31,7 @@
       * drag the panel with the left mouse button, any time (//evp lock stops it)
       * Ctrl + mouse wheel over the panel resizes it
       * border, slot squares, padding and spacing, colour themes
+      * a theme for each job if you like, and //evp border off stays off whatever the theme
       * layouts: 4x4 grid, 8x2, one row, one column
       * hover a slot for the item's name, augments and description
       * a slot marks a gear change in a style you pick (glow, fade, dot, tint, full), and can ignore quick swaps
@@ -38,7 +39,7 @@
       * //evp demo fills the panel with a made-up set for testing and screenshots
 ]]
 _addon.name = 'EquipViewerPlus'
-_addon.version = '1.3.18'
+_addon.version = '1.4.0'
 _addon.author = 'Draylo (EquipViewer by Tako, Rubenator)'
 _addon.commands = { 'equipviewerplus', 'evp' }
 require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
@@ -122,6 +123,8 @@ local themes = {
 }
 local theme_names = {'classic', 'slate', 'vanadiel', 'azure', 'gold', 'crimson', 'glass', 'sandoria', 'bastok', 'windurst', 'jeuno', 'ahturhgan', 'adoulin', 'ffwindow', 'promathia', 'abyssea', 'dynamis', 'moghouse', 'crystal', 'fire', 'ice', 'wind', 'earth', 'lightning', 'water', 'light', 'dark', 'moogle', 'chocobo', 'mythril', 'tonberry'}
 
+local JOBS = {'WAR', 'MNK', 'WHM', 'BLM', 'RDM', 'THF', 'PLD', 'DRK', 'BST', 'BRD', 'RNG', 'SAM', 'NIN', 'DRG', 'SMN', 'BLU', 'COR', 'PUP', 'DNC', 'SCH', 'GEO', 'RUN'}
+
 local defaults = {
     x = 500, y = 500,
     size = 32,                  -- pixels per slot; padding, spacing and border scale with it
@@ -131,6 +134,8 @@ local defaults = {
     bg = {red = 16, green = 18, blue = 24, alpha = 190},
     border = {on = true, width = 2, red = 150, green = 160, blue = 180, alpha = 255},
     cells = {on = true, red = 255, green = 255, blue = 255, alpha = 18},
+    border_off = false,         -- //evp border off: no border, whatever the theme
+    job_themes = {},            -- job = theme name ('' = none: the normal look)
     icon_alpha = 255,
     tooltip = true,
     colormode = false,          -- tooltip colours and grouping on/off (off = the plain text tooltip)
@@ -147,6 +152,8 @@ local defaults = {
     left_justify = false,
     synced = 0,                 -- time of the last //evp sync this character took on
 }
+
+for _, j in ipairs(JOBS) do defaults.job_themes[j] = '' end
 
 local st = nil              -- this character's settings
 local me = nil              -- this character's name
@@ -191,15 +198,34 @@ local function save()
     os.rename(tmp, file)
 end
 
+-- reads a settings file as data only: a plain table, with nothing it could call
+local function read_table(path)
+    local f = io.open(path, 'r')
+    if not f then return nil end
+    local s = f:read('*a'); f:close()
+    if not s:match('^%s*return%s*{') then return nil, true end
+    local fn = loadstring(s)
+    if not fn then return nil, true end
+    setfenv(fn, {})
+    local ok, t = pcall(fn)
+    if ok and type(t) == 'table' then return t end
+    return nil, true                            -- there, but not readable
+end
+
+local function check_settings()                 -- names that no longer mean anything go back to normal
+    if not LAYOUT_COLS[st.layout] then st.layout = 'grid' end
+    if not FX_TIME[st.flash_style] then st.flash_style = 'glow' end
+    for j, n in pairs(st.job_themes) do if n ~= '' and not themes[n] then st.job_themes[j] = '' end end
+end
+
 local function load_settings()
     st = copy(defaults)
-    local fn = loadfile(DATA .. me .. '.lua')
-    if fn then
-        local ok, t = pcall(fn)
-        if ok and type(t) == 'table' then
-            overlay(st, t)
-            if t.flash == false then st.flash_style = 'off' end     -- from 1.0.0
-        end
+    local t, broken = read_table(DATA .. me .. '.lua')
+    if t then
+        overlay(st, t)
+        if t.flash == false then st.flash_style = 'off' end     -- from 1.0.0
+    elseif broken then
+        -- keep the defaults
     else                                        -- first time: start where this character's EquipViewer was
         local f = io.open(PATH .. '../equipviewer/data/settings.xml', 'r')
         if f then
@@ -214,33 +240,25 @@ local function load_settings()
             end
         end
     end
-    if not LAYOUT_COLS[st.layout] then st.layout = 'grid' end
-    if not FX_TIME[st.flash_style] then st.flash_style = 'glow' end
+    check_settings()
 end
 
 -- //evp sync: one character's look copied to the others. Each character still keeps its own file;
 -- data/_sync.lua only says whose file to copy and when, and is written by the character that typed the command.
 local SYNC_PATH = DATA .. '_sync.lua'
-local function read_table(path)
-    local fn = loadfile(path)
-    if not fn then return nil end
-    local ok, t = pcall(fn)
-    return ok and type(t) == 'table' and t or nil
-end
 local function adopt(from, stamp)       -- take on another character's settings; true if anything was copied
     if not st or not me or from == me or (st.synced or 0) >= stamp then return false end
     local t = read_table(DATA .. from .. '.lua')
     if not t then return false end
     st = overlay(copy(defaults), t)
-    if not LAYOUT_COLS[st.layout] then st.layout = 'grid' end
-    if not FX_TIME[st.flash_style] then st.flash_style = 'glow' end
+    check_settings()
     st.synced = stamp
     save()
     return true
 end
 local function adopt_pending()          -- a sync that happened while this character was not loaded
     local s = read_table(SYNC_PATH)
-    if s and type(s.from) == 'string' and type(s.t) == 'number' then return adopt(s.from, s.t) end
+    if s and type(s.from) == 'string' and s.from:match('^%a+$') and type(s.t) == 'number' then return adopt(s.from, s.t) end
     return false
 end
 
@@ -250,22 +268,37 @@ local function step_theme(cur, dir)              -- 'next' / 'prev' through the 
     return theme_names[(at - 1 + dir) % #theme_names + 1]
 end
 
-local function apply_theme(name)
+local function apply_theme(o, name)              -- o: the settings, or a job's look
     local t = themes[name]
     if not t then return false end
-    st.theme = name
-    st.bg.red, st.bg.green, st.bg.blue, st.bg.alpha = t.bg[1], t.bg[2], t.bg[3], t.bg[4]
-    st.border.on = t.border and true or false
+    o.theme = name
+    o.bg.red, o.bg.green, o.bg.blue, o.bg.alpha = t.bg[1], t.bg[2], t.bg[3], t.bg[4]
+    o.border.on = t.border and not st.border_off or false
     if t.border then
-        st.border.red, st.border.green, st.border.blue, st.border.alpha, st.border.width =
+        o.border.red, o.border.green, o.border.blue, o.border.alpha, o.border.width =
             t.border[1], t.border[2], t.border[3], t.border[4], t.border[5]
     end
-    st.cells.on = t.cells and true or false
+    o.cells.on = t.cells and true or false
     if t.cells then
-        st.cells.red, st.cells.green, st.cells.blue, st.cells.alpha = t.cells[1], t.cells[2], t.cells[3], t.cells[4]
+        o.cells.red, o.cells.green, o.cells.blue, o.cells.alpha = t.cells[1], t.cells[2], t.cells[3], t.cells[4]
     end
-    st.pad, st.gap = t.pad, t.gap
+    o.pad, o.gap = t.pad, t.gap
     return true
+end
+
+-- What the panel is drawn with: the settings, or the current job's own theme on top of them.
+-- The normal look is never overwritten, so a job without a theme of its own goes back to it.
+local job = nil             -- 'BLU', ...
+local look = nil
+local function job_theme()  -- the current job's own theme, or nil
+    local n = st and job and st.job_themes[job]
+    return n and n ~= '' and n or nil
+end
+local function set_look()
+    local n = job_theme()
+    if not n then look = st; return end
+    look = {bg = copy(st.bg), border = copy(st.border), cells = copy(st.cells)}
+    apply_theme(look, n)
 end
 
 ----------------------------------------------------------------------------- ui objects
@@ -354,12 +387,13 @@ end
 -- positions, sizes, colours and visibility of everything, from the settings
 local function redraw()
     if not ui then return end
+    set_look()
     local vis = shown()
     local size = st.size
     local k = size / 32
-    local bw = st.border.on and math.max(1, math.floor(st.border.width * k + 0.5)) or 0
-    local pad = math.floor(st.pad * k + 0.5)
-    local gap = math.floor(st.gap * k + 0.5)
+    local bw = look.border.on and math.max(1, math.floor(look.border.width * k + 0.5)) or 0
+    local pad = math.floor(look.pad * k + 0.5)
+    local gap = math.floor(look.gap * k + 0.5)
     local cols = LAYOUT_COLS[st.layout]
     local rows = 16 / cols
     local w = bw * 2 + pad * 2 + cols * size + (cols - 1) * gap
@@ -376,17 +410,17 @@ local function redraw()
         if on then o:show() else o:hide() end
     end
 
-    ui.bg:color(st.bg.red, st.bg.green, st.bg.blue); ui.bg:alpha(st.bg.alpha)
+    ui.bg:color(look.bg.red, look.bg.green, look.bg.blue); ui.bg:alpha(look.bg.alpha)
     place(ui.bg, x + bw, y + bw, w - bw * 2, h - bw * 2, vis)
 
-    local b = st.border
+    local b = look.border
     for i = 1, 4 do ui.border[i]:color(b.red, b.green, b.blue); ui.border[i]:alpha(b.alpha) end
     place(ui.border[1], x, y, w, bw, vis and b.on)
     place(ui.border[2], x, y + h - bw, w, bw, vis and b.on)
     place(ui.border[3], x, y + bw, bw, h - bw * 2, vis and b.on)
     place(ui.border[4], x + w - bw, y + bw, bw, h - bw * 2, vis and b.on)
 
-    local c = st.cells
+    local c = look.cells
     for id, d in pairs(slots) do
         local sx = x + bw + pad + (d.display_pos % cols) * (size + gap)
         local sy = y + bw + pad + math.floor(d.display_pos / cols) * (size + gap)
@@ -789,8 +823,8 @@ windower.register_event('prerender', function()
                 elseif style == 'fade' then
                     ui.icon[id]:alpha(math.floor(st.icon_alpha * (0.35 + 0.65 * p)))
                 elseif style == 'tint' then                 -- the square behind the icon, in the border colour
-                    local base = st.cells.on and st.cells.alpha or 0
-                    ui.cell[id]:color(st.border.red, st.border.green, st.border.blue)
+                    local base = look.cells.on and look.cells.alpha or 0
+                    ui.cell[id]:color(look.border.red, look.border.green, look.border.blue)
                     ui.cell[id]:alpha(math.floor(150 * (1 - p) + base * p)); ui.cell[id]:show()
                 end
             end
@@ -822,6 +856,8 @@ local function start(name)
     end
     load_settings()
     adopt_pending()
+    job = p and p.main_job or nil
+    set_look()
     zoning, cutscene, demo = false, (p and p.status == 4 and st.hide_on_cutscene) or false, false
 
     local last = windower.packets.last_incoming(0x01B)      -- encumbrance as of the last job info
@@ -839,7 +875,7 @@ local function stop()
     press, drag = nil, nil
     save()
     destroy()
-    st, me = nil, nil
+    st, me, job, look = nil, nil, nil, nil
 end
 
 windower.register_event('load', function()
@@ -876,6 +912,8 @@ windower.register_event('incoming chunk', function(id, original)
     elseif id == 0x01B then                         -- job info: encumbrance flags
         local packet = packets.parse('incoming', original)
         enc_bits = packet['Encumbrance Flags'] or 0
+        local j = packet['Main Job'] and res.jobs[packet['Main Job']]
+        if j then job = j.ens end
         redraw()
     elseif id == 0x00A then                         -- finished zoning
         zoning = false
@@ -885,8 +923,15 @@ windower.register_event('incoming chunk', function(id, original)
     end
 end)
 
+windower.register_event('job change', function(id)
+    local j = res.jobs[id]
+    if not st or not j or j.ens == job then return end
+    job = j.ens
+    redraw()
+end)
+
 windower.register_event('ipc message', function(m)
-    local from, stamp = m:match('^evp sync (%S+) (%d+)$')
+    local from, stamp = m:match('^evp sync (%a+) (%d+)$')
     if from and st and ui and adopt(from, tonumber(stamp)) then build(); redraw() end
 end)
 
@@ -917,11 +962,25 @@ local function colour_args(t, a)
 end
 local function onoff(v) return v and 'on' or 'off' end
 
+local function job_look()    -- colours and spacing belong to the theme while a job has its own: say so, true if so
+    local n = job_theme()
+    if n then msg(('%s has its own theme (%s), so that would not show. //evp job off gives %s the normal look back.'):format(job, n, job)) end
+    return n ~= nil
+end
+local function find_job(v)
+    v = (v or ''):upper()
+    return st.job_themes[v] and v or nil
+end
+local function theme_list(now)
+    msg('Themes: ' .. table.concat(theme_names, ', ') .. '   (now: ' .. now .. ')')
+end
+
 local function help()
     msg('Drag the panel to move it. Ctrl + mouse wheel over it to resize.')
     msg('//evp theme <name> | theme next | theme prev   (//evp theme lists all ' .. #theme_names .. ')')
+    msg('//evp job <theme>: a theme for the job you are on | job <WAR|MNK|...> <theme> | job [WAR|...] off | job list | job clear')
     msg('//evp layout <grid|wide|row|column>')
-    msg('//evp border [on|off] | border <r> <g> <b> [a] | border width <1-8>')
+    msg('//evp border [on|off] (off stays off with every theme) | border <r> <g> <b> [a] | border width <1-8>')
     msg('//evp bg <r> <g> <b> [a] | bg <a>      cells [on|off] | cells <r> <g> <b> [a]')
     msg('//evp pad <0-16> | gap <0-16> | size <16-96> | scale <0.5-3> | alpha <0-255> | pos <x> <y>')
     msg('//evp flash <' .. table.concat(FX_NAMES, '|') .. '> | flash delay <0-5> | flash slots <all|weapons> | flash combat <on|off> | flash test')
@@ -952,6 +1011,7 @@ windower.register_event('addon command', function(cmd, ...)
         if not n then msg('Icon opacity: ' .. st.icon_alpha .. '/255'); return end
         st.icon_alpha = n
     elseif cmd == 'bg' or cmd == 'background' then
+        if a[1] and job_look() then return end
         if #a == 1 and alpha_arg(a[1]) then st.bg.alpha = alpha_arg(a[1])
         elseif not colour_args(st.bg, a) then
             msg(('Background: %d %d %d, opacity %d'):format(st.bg.red, st.bg.green, st.bg.blue, st.bg.alpha)); return
@@ -959,15 +1019,26 @@ windower.register_event('addon command', function(cmd, ...)
         st.theme = 'custom'
     elseif cmd == 'border' then
         local v = (a[1] or ''):lower()
-        if v == 'on' or v == 'off' then st.border.on = v == 'on'
-        elseif v == 'width' and tonumber(a[2]) then
-            st.border.width = math.max(1, math.min(8, math.floor(tonumber(a[2])))); st.border.on = true
-        elseif colour_args(st.border, a) then st.border.on = true
-        elseif v == '' then st.border.on = not st.border.on
-        else msg('//evp border [on|off] | border <r> <g> <b> [a] | border width <1-8>'); return end
-        st.theme = 'custom'
-        msg('Border ' .. onoff(st.border.on))
+        if v == '' then v = look.border.on and 'off' or 'on' end
+        if v == 'on' or v == 'off' then         -- not part of the theme: off stays off when the theme changes
+            st.border_off = v == 'off'
+            st.border.on = v == 'on' and not (job_theme() and themes[st.theme] and not themes[st.theme].border)
+            set_look()
+            msg(v == 'off' and 'Border off, and it stays off with every theme. //evp border on brings it back.'
+                or look.border.on and 'Border on' or ('Border on, but the ' .. look.theme .. ' theme has none.'))
+        else
+            if job_look() then return end
+            if v == 'width' and tonumber(a[2]) then
+                st.border.width = math.max(1, math.min(8, math.floor(tonumber(a[2]))))
+            elseif not colour_args(st.border, a) then
+                msg('//evp border [on|off] | border <r> <g> <b> [a] | border width <1-8>'); return
+            end
+            st.border.on, st.border_off = true, false
+            st.theme = 'custom'
+            msg('Border on')
+        end
     elseif cmd == 'cells' or cmd == 'slots' then
+        if job_look() then return end
         local v = (a[1] or ''):lower()
         if v == 'on' or v == 'off' then st.cells.on = v == 'on'
         elseif colour_args(st.cells, a) then st.cells.on = true
@@ -976,7 +1047,8 @@ windower.register_event('addon command', function(cmd, ...)
         msg('Slot squares ' .. onoff(st.cells.on))
     elseif cmd == 'pad' or cmd == 'gap' then
         local n = tonumber(a[1])
-        if not n then msg(('Padding %d, spacing %d'):format(st.pad, st.gap)); return end
+        if not n then msg(('Padding %d, spacing %d'):format(look.pad, look.gap)); return end
+        if job_look() then return end
         st[cmd] = math.max(0, math.min(16, math.floor(n)))
     elseif cmd == 'layout' then
         local v = (a[1] or ''):lower()
@@ -984,13 +1056,45 @@ windower.register_event('addon command', function(cmd, ...)
         st.layout = v
     elseif cmd == 'theme' then
         local v = (a[1] or ''):lower()
-        if v == 'next' or v == 'prev' then v = step_theme(st.theme, v == 'next' and 1 or -1) end
-        if not apply_theme(v) then
-            msg('Themes: ' .. table.concat(theme_names, ', ') .. '   (now: ' .. st.theme .. ')'); return
+        if v == 'next' or v == 'prev' then v = step_theme(look.theme, v == 'next' and 1 or -1) end
+        if not themes[v] then theme_list(look.theme); return end
+        if job_theme() then                     -- this job has its own: that is the one on screen, so change that
+            st.job_themes[job] = v
+            msg(('Theme for %s: %s   (//evp job off: back to the normal look)'):format(job, v))
+        else
+            apply_theme(st, v)
+            msg('Theme: ' .. v)
         end
-        msg('Theme: ' .. v)
+    elseif cmd == 'job' or cmd == 'jobs' or cmd == 'jobtheme' then
+        local v = (a[1] or ''):lower()
+        if v == '' or v == 'list' then
+            local out = {}
+            for _, j in ipairs(JOBS) do
+                if st.job_themes[j] ~= '' then out[#out + 1] = j .. ' ' .. st.job_themes[j] end
+            end
+            msg('Job themes: ' .. (#out > 0 and table.concat(out, ', ') or 'none yet') .. '.   Other jobs: ' .. st.theme)
+            msg('//evp job <theme> for the job you are on, //evp job <WAR|MNK|...> <theme>, //evp job [WAR|...] off, //evp job clear')
+            return
+        elseif v == 'clear' then
+            for _, j in ipairs(JOBS) do st.job_themes[j] = '' end
+            msg('Job themes cleared: every job has the normal look.')
+        else
+            local j = find_job(v)
+            if j then v = (a[2] or ''):lower() else j = find_job(job) end
+            if not j then msg('Your job is not known yet. Name it: //evp job BLU azure'); return end
+            if v == 'next' or v == 'prev' then
+                v = step_theme(st.job_themes[j] ~= '' and st.job_themes[j] or st.theme, v == 'next' and 1 or -1)
+            end
+            if v == 'off' or v == 'none' then
+                st.job_themes[j] = ''
+                msg(j .. ' has the normal look again.')
+            elseif themes[v] then
+                st.job_themes[j] = v
+                msg(('Theme for %s: %s'):format(j, v))
+            else theme_list(j .. ' ' .. (st.job_themes[j] ~= '' and st.job_themes[j] or 'normal look')); return end
+        end
     elseif cmd == 'colormode' or cmd == 'colour' or cmd == 'color' then
-        if a[2] == 'on' or a[2] == 'off' then st.colormode = a[2] == 'on'
+        if a[1] == 'on' or a[1] == 'off' then st.colormode = a[1] == 'on'
         else st.colormode = not st.colormode end
         hover = nil
         msg('Tooltip colours ' .. onoff(st.colormode))
