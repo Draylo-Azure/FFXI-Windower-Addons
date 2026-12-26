@@ -39,9 +39,58 @@
       * //evp demo fills the panel with a made-up set for testing and screenshots
 ]]
 _addon.name = 'EquipViewerPlus'
-_addon.version = '1.4.0'
+_addon.version = '1.4.1'
 _addon.author = 'Draylo (EquipViewer by Tako, Rubenator)'
 _addon.commands = { 'equipviewerplus', 'evp' }
+-- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
+-- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
+-- busiest moment needed last time, and every text made later lets one spare go first: windows opening later fit in
+-- the room already there instead of growing it. (The number is kept per character in data/textpeak_<name>.txt.)
+do
+    local T_ = require('texts')
+    local real_new, real_destroy = T_.new, T_.destroy
+    local live, peak, saved, spare, me_ = 0, 0, 0, {}, nil
+    local DIR = windower.addon_path .. 'data/'
+    local function path() return me_ and (DIR .. 'textpeak_' .. me_ .. '.txt') end
+    local function fill()
+        local p = windower.ffxi.get_player()
+        if not p or me_ == p.name then return end
+        me_ = p.name
+        local h = io.open(path(), 'r')
+        local n = h and tonumber(h:read('*l')) or 250
+        if h then h:close() end
+        saved = n
+        n = math.min(400, math.max(0, n - live))
+        for i = #spare + 1, n do
+            local o = real_new('', {pos = {x = -6000, y = -6000}, text = {size = 1, alpha = 0}, bg = {visible = false, alpha = 0}, flags = {draggable = false}})
+            o:hide(); spare[i] = o
+        end
+    end
+    local function keep()
+        if not me_ or peak <= saved then return end
+        if not windower.dir_exists(DIR) then windower.create_dir(DIR) end
+        local h = io.open(path(), 'w')
+        if h then h:write(tostring(peak)); h:close(); saved = peak end
+    end
+    T_.new = function(...)
+        local o = table.remove(spare)
+        if o then real_destroy(o) end
+        live = live + 1
+        if live > peak then peak = live end
+        return real_new(...)
+    end
+    T_.destroy = function(t) live = live - 1; return real_destroy(t) end
+    fill()
+    local last = os.clock()
+    windower.register_event('login', function() coroutine.schedule(fill, 1) end)
+    windower.register_event('logout', function() keep(); me_, peak = nil, live end)
+    windower.register_event('unload', keep)
+    windower.register_event('prerender', function()
+        local now = os.clock()
+        if now - last > 30 then last = now; keep() end
+    end)
+end
+
 require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
 require('retire').setup({'equipviewer'})          -- offers to rename the old addon this replaces (//<command> retire)
 
@@ -743,6 +792,12 @@ end
 local press, drag = nil, nil
 local dirty = false
 local last_draw = 0
+-- ontop.lua briefly hands the mouse to another addon when its note covers our panel. Those notes are read
+-- five times a second, so a note that comes and goes would close and reopen the tooltip five times a second
+-- (the blink). The tooltip now only closes if the mouse stays given away for a moment.
+local LET_GO = 0.4
+local lost_t = nil
+local lost_to = nil         -- the last addon we gave the mouse to, for //evp why
 local ctrl_down = false
 
 local function on_panel(x, y)
@@ -759,6 +814,13 @@ windower.register_event('mouse', require('ontop').wrap(function(t, x, y, delta, 
     end
     if blocked then return end
     if t == 0 then                                  -- move
+        if x == -9999 then                          -- ontop: another addon's window has the mouse here
+            if hover and not lost_t then lost_t = os.clock() end
+            local n = require('ontop').note()
+            if n then lost_to = n end
+            return
+        end
+        lost_t = nil
         mouse_x, mouse_y = x, y
         if press then
             if not drag and (math.abs(x - press.x) > 3 or math.abs(y - press.y) > 3) then
@@ -833,6 +895,8 @@ windower.register_event('prerender', function()
         fx_busy = any
         if ended then redraw() end                      -- back to normal
     end
+
+    if lost_t and now - lost_t >= LET_GO then lost_t = nil; set_hover(nil) end
 
     if hover and ui.tip:visible() then              -- keep the tooltip by the cursor and on the screen
         local w, h = ui.tip:extents()
@@ -985,7 +1049,7 @@ local function help()
     msg('//evp pad <0-16> | gap <0-16> | size <16-96> | scale <0.5-3> | alpha <0-255> | pos <x> <y>')
     msg('//evp flash <' .. table.concat(FX_NAMES, '|') .. '> | flash delay <0-5> | flash slots <all|weapons> | flash combat <on|off> | flash test')
     msg('//evp tooltip | colormode | lock |ammocount | encumbrance | justify | hideonzone | hideoncutscene')
-    msg('//evp show | hide | demo | reset | sync (copy this panel to your other characters)')
+    msg('//evp show | hide | demo | reset | why | sync (copy this panel to your other characters)')
 end
 
 windower.register_event('addon command', function(cmd, ...)
@@ -1098,6 +1162,11 @@ windower.register_event('addon command', function(cmd, ...)
         else st.colormode = not st.colormode end
         hover = nil
         msg('Tooltip colours ' .. onoff(st.colormode))
+    elseif cmd == 'why' then                    -- which addon's window took the mouse from the panel last
+        local n = lost_to
+        if n then msg(('The tooltip last gave way to %s (its window at %d,%d to %d,%d).'):format(n.name, n.x1, n.y1, n.x2, n.y2))
+        else msg('No other addon has taken the mouse from the panel since loading.') end
+        return
     elseif cmd == 'tooltip' or cmd == 'tip' then
         st.tooltip = not st.tooltip; hover = nil
         msg('Tooltips ' .. onoff(st.tooltip))

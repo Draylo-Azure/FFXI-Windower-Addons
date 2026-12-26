@@ -1,7 +1,7 @@
 # EquipViewerPlus
 
 **Author:** Draylo — a rework of EquipViewer 3.3.1 by Tako and Rubenator<br>
-**Version:** 1.4.0<br>
+**Version:** 1.4.1<br>
 **Command:** `//evp`
 
 Shows your current equipment as a grid of icons, with ammo count and encumbrance marks, like EquipViewer.
@@ -46,7 +46,7 @@ It is a separate addon, so Windower's updater never overwrites it. If you use th
 //evp flash <off|glow|fade|dot|tint|full>       //evp flash delay <0-5>
 //evp flash slots <all|weapons>                 //evp flash combat <on|off>          //evp flash test
 //evp tooltip | colormode | lock | ammocount | encumbrance | justify | hideonzone | hideoncutscene
-//evp show | hide | demo | reset | sync | help
+//evp show | hide | demo | reset | why | sync | help
 //evp retire | retire undo | retire no    (rename the old EquipViewer folder to equipviewerOLD, or back)
 ```
 

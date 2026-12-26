@@ -186,6 +186,7 @@ A draggable panel of your equipped gear, reworked from EquipViewer. Drag it anyw
 
 - Layouts: 4x4 grid, 8x2, one row or one column
 - A mark when a slot's gear changes, in the style you choose, with a delay so quick swaps are ignored
+- A theme for each job (`//evp job azure`), switched by itself when you change main job; `//evp border off` stays off with every theme
 - `//evp sync` copies this character's look and position to your other characters
 - Settings are saved per character, so several windows never write to the same file
 - `//evp demo` shows a made-up set for testing and screenshots

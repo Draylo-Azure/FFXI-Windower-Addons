@@ -59,6 +59,7 @@
 0.79.0 | First public version, a beta: be any monster, NPC or gear on your own screen, and turn trusts, pets, players, NPCs and enemies into them. Many models are still being worked on, so please report any that look wrong.
 
 [EquipViewerPlus]
+1.4.1 | Fewer screen flashes when windows open after loading. The tooltip no longer blinks when another addon's window is near the panel; //evp why says which one it last gave way to.
 1.4.0 | New: a theme for each job (//evp job azure for the job you are on, //evp job WAR fire for another; //evp job list). //evp border off now stays off when you change theme. Fixed: //evp colormode on and off now do what they say.
 1.3.18 | If the old EquipViewer is still in your addons folder, it asks once: //evp retire unloads it and renames its folder to equipviewerOLD so it cannot be loaded by mistake. //evp retire undo puts it back.
 1.3.17 | Tells you in chat when a newer version is out and what changed. //evp updates off turns that off.
