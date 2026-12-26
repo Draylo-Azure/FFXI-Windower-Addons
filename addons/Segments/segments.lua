@@ -3,7 +3,7 @@
 -- this notice and the license stay with it. Original: github.com/Draylo-Azure/FFXI-Windower-Addons
 _addon.name     = 'Segments'
 _addon.author   = 'Draylo'
-_addon.version  = '4.9.2'
+_addon.version  = '5.0.0'
 _addon.commands = {'segments', 'seg'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
 -- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
@@ -146,6 +146,10 @@ require('updatecheck')                          -- says when a newer version is 
   windows then show nothing and watch nothing: they only note their segments and gil when
   a run starts and when it ends, and the one you play prints everyone's total afterwards.
     //seg main         this is the character you play (the others only tally)
+    //seg phone        the Moglophone window (the old Moglophone addon, now part of Segments): gets the Moglophone
+                       from the ??? in Rabao for each character, as soon as its 20 hour wait is over. Off until
+                       //seg phone on; then it works on every character with Segments loaded, the ones that
+                       only tally included. //seg phone help for the rest
     //seg main off     every window shows everything again
     //seg tally        print everyone's last run again
 
@@ -1990,6 +1994,7 @@ end
 SG.pop = require('segpop')
 SG.map = require('segmap')
 SG.info = require('seginfo')                          -- (4.8) what the target is weak to
+SG.phone = require('segphone')                        -- (5.0) the Moglophone, from the Rabao ??? (was its own addon)
 SG.floor = 1
 SG.ctx = {
     mobs = function(now) return SG.mobs(now) end,
@@ -2003,6 +2008,8 @@ SG.ctx = {
 }
 function SG.ctx.windows()                                -- our own open windows
     local r = {}
+    local ph = SG.phone.rect()
+    if ph then r[#r + 1] = ph end
     local m, p = SG.map.rect(), SG.pop.rect()
     if m then r[#r + 1] = m end
     if p then r[#r + 1] = p end
@@ -2108,6 +2115,7 @@ windower.register_event('keyboard', function(dik, down, flags, blocked)
 end)
 SG.boxes = function(type, x, y, delta, blocked)
     if type == 1 or type == 2 then SG.pop.click_under(type, x, y, blocked) end
+    if SG.phone.mouse(type, x, y, delta, blocked) then return true end      -- (5.0) the Moglophone window (it minds 'blocked' itself)
     if blocked then return end
     if type == 2 and SG.rb_click then SG.rb_click = nil; return true end
     if type == 1 and SG.rb_at(x, y) then SG.rb_click = true; SG.rb_close(); return true end
@@ -2142,7 +2150,8 @@ end, {   -- ontop.lua: clicks stay with the window in use, not whatever is under
         local g = panel_geo
         return g and bg:visible() and x >= g.x and y >= g.y and x <= g.x + g.w and y <= g.y + g.h
     end,
-    busy = function() return SG.pd ~= nil or SG.map.busy() or SG.pop.busy() or SG.info.busy() end,
+    busy = function() return SG.pd ~= nil or SG.map.busy() or SG.pop.busy() or SG.info.busy() or SG.phone.busy() end,
+    raise = function() SG.phone.raise() end,
 }))
 
 windower.register_event('addon command', function(cmd, ...)
@@ -2158,6 +2167,8 @@ windower.register_event('addon command', function(cmd, ...)
         SG.set_main(to, true)
         msg(to and (to .. ' is the one you play: your other windows only tally their segments and gil. (//seg main off: all show everything.)')
             or 'Every window shows everything again.')
+    elseif cmd == 'phone' or cmd == 'mphone' or cmd == 'moglophone' then
+        SG.phone.command(arg or '')
     elseif cmd == 'tally' then
         SG.everyone()
     elseif cmd == 'show' then
@@ -2313,6 +2324,6 @@ windower.register_event('addon command', function(cmd, ...)
     else
         msg(('this run +%s | owned %s | last run +%s | best +%s'):format(
             commas(data.run), commas(owned_now()), commas(data.last_run), commas(data.best)))
-        msg('commands: main [off], tally, reset, show, hide, size <n>, mog on|off, parade on|off, halo on|off, agon on|off|demo, agon is <type>, pop [name|demo|reset], map [a|b|c|demo|spots], chest [<name>] on|off, info on|off|head|box|demo, floor <n>, mastery <A|B|C> <n>, rabao on|off, bomb [<seconds>|stay], summary, izzat on|off, icon <item id>, debug')
+        msg('commands: main [off], tally, phone [help], reset, show, hide, size <n>, mog on|off, parade on|off, halo on|off, agon on|off|demo, agon is <type>, pop [name|demo|reset], map [a|b|c|demo|spots], chest [<name>] on|off, info on|off|head|box|demo, floor <n>, mastery <A|B|C> <n>, rabao on|off, bomb [<seconds>|stay], summary, izzat on|off, icon <item id>, debug')
     end
 end)

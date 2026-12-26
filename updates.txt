@@ -117,6 +117,7 @@
 1.1.1 | Tells you in chat when a newer version is out and what changed. //rr updates off turns that off.
 
 [Segments]
+5.0.0 | New: //seg phone gets the Odyssey Moglophone from the ??? in Rabao when its 20 hour wait is over (off until //seg phone on). It walks up to the ??? if you're close, your characters take turns, and //seg phone opens a window with who has one and when.
 4.9.2 | New: mob info over your target (//seg info), Izzat counter, //seg summary, //seg bomb stay. //seg hide now works inside Sheol, nothing shows in Gaol, the panel drags from anywhere, and Moogle Mastery reads right on the way in.
 4.7.1 | //seg chest on opens Sheol chests, coffers and strongboxes by themselves when you're next to one; //seg chest <name> has another of your characters do it (one that doesn't fight). //seg map a, b or c shows a Sheol's floors from anywhere.
 4.6 | The //seg pop box also trades to a ??? (not only a numbered Ethereal Junction): whichever is nearest within 6 yalms, no need to target it.
