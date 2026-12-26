@@ -135,6 +135,8 @@
 2026.12.20 | First version under the new name (it was Skillchains). Only your party and alliance's weapon skills and spells count, and monsters claimed by others show nothing; //sc partyonly switches that off. //sc retire renames the old Skillchains folder. Settings and profiles are copied over.
 
 [TimersPlus]
+1.9.0 | Hides while a game window is open (items, equipment, search, trade, Mog bags, macros, the Auction House...): Options > Window, on by default. Border on/off that stays off when you change theme. A box can have its own whitelist or hidden list (Lists page: pick the box).
+1.8.4 | The spell, ability and weapon skill under the menu cursor pause after a game update until you check them (//tmr menuhover ok). Enhancing and enfeebling durations worked out with merits, job points and gear.
 1.8.2 | No more red "not loaded" line at every reload: the word Timers in a comment of your init script no longer counts as loading the plugin. Only a real load timers line or a plugin entry in Windower or AddonManager settings does.
 1.8.1 | Regen V, songs and other buffs you cast on others now use how long your own cast really lasts (not the base 1:00 / 2:00). Stratagems show charges used and left, counting down to the next one. New skins for how timers look.
 1.7.4 | No red "not loaded" line on load: it only unloads the Timers plugin if something loads it (Windower settings, init script or AddonManager). //tmr plugin on still unloads it at once.

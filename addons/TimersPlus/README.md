@@ -114,6 +114,10 @@ Some buffs show their strength when they landed (no countdown, the game doesn't 
   left, every effect, and how the value was worked out (skill, gear counted...). The second line is cut short with ".."
   when it doesn't fit, and the hover box has the rest. Switch: "Details on hover" in the settings, or `//tmr hover on|off`.
   Mouse moves are only looked at while it's on, and the box only redraws when you point at a different timer.
+* **A list for one box** (1.9.0): on the Lists page, pick a box (Buffs On You, Recasts...) instead of All Boxes, then
+  **Own: All But Hidden** or **Own: Only Whitelist**. That box then goes by its own list and the other boxes keep the
+  main ones; **Same As All Boxes** puts it back. A double right-click on a timer adds it to (or hides it from) the list of
+  the box it's in. Example: only the missing buffs you pick in "Buffs on you", everything else untouched.
 * **Hiding takes a double right-click** (one right-click can happen by mistake); the same goes for adding or taking
   a timer off your whitelist. Shift and Ctrl + right-click stay single clicks.
 * **Every value says what it is:** "+220 DEF", "-29% MDT", "30% haste", "-61 dmg/hit", "11 MP/tick", "+150 resist"...
@@ -166,6 +170,8 @@ are shown together on one *Cruor Boosts* line with the amounts, worked out from 
 ```
 //tmr setup  (or //tmr)       open or close the settings window
 //tmr theme <name>|next|prev  colour theme (31, the same set as the other addons)
+//tmr border on|off           the border round the boxes (off stays off when you change theme)
+//tmr windows on|off          hide while a game window is open: items, search, trade, macros, the AH... (on)
 //tmr buffs|party|target|recasts panel|own|hide
 //tmr dur <name> <seconds>    | dur <name> reset | dur
 //tmr hide <name> | unhide <name> | unhide (all)

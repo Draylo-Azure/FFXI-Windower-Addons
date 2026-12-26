@@ -25,7 +25,7 @@
       * //tmr demo shows made-up timers and names, for testing and screenshots
 ]]
 _addon.name = 'TimersPlus'
-_addon.version = '1.8.2'
+_addon.version = '1.9.0'
 _addon.author = 'Draylo'
 _addon.commands = {'timersplus', 'tmr'}
 
@@ -43,6 +43,10 @@ do
         if ok and type(m) == 'table' then HOVER = m; break end
     end
 end
+-- (1.8.3) the spell, ability and weapon skill under the cursor are read from fixed places in the game, which a game update can
+-- move: paused when the game's version changes, until //tmr menuhover ok (gamebuild.lua)
+local BUILD = {mod = require('gamebuild'), old = false}
+function BUILD.path(name) return windower.addon_path .. 'data/gamebuild_' .. name .. '.txt' end
 
 local PATH = windower.addon_path
 local DATA = PATH .. 'data/'
@@ -182,6 +186,8 @@ local defaults = {
     visible = true,
     hide_on_zone = true,
     hide_on_cutscene = true,
+    hide_in_windows = true,         -- (1.9.0) hidden while a game window is open over the screen: items, equipment, search, trade, the AH...
+    border_off = false,             -- (1.9.0) no border round the boxes, whatever the theme (a theme no longer brings it back)
     retire_plugin = true,           -- unload the Timers plugin, which draws the same things
     icon_set = 'auto',              -- auto | xipivot | xivparty | game
     learn_ver = 2,
@@ -250,6 +256,8 @@ end
 
 local S = {}
 local B = {boxes = {}}            -- the boxes on screen (further down)
+-- (1.9.0) a box can have its own Whitelist / Hidden list instead of the main ones: false = it uses the main lists
+for _, g in ipairs(GROUPS) do defaults.groups[g].own_list = false end
 function S.save()
     if not st or not me then return end
     local file, tmp = DATA .. me .. '.lua', DATA .. me .. '.tmp'
@@ -274,6 +282,12 @@ function S.sanitize()
         if c.where ~= 'panel' and c.where ~= 'own' and c.where ~= 'hide' then c.where = 'panel' end
         if c.sort ~= 'time' and c.sort ~= 'name' and c.sort ~= 'order' then c.sort = 'time' end
         c.max = U.clamp(math.floor(c.max), 1, 40)
+        if type(c.own_list) == 'table' then
+            local o = c.own_list
+            if o.mode ~= 'white' then o.mode = 'black' end
+            if type(o.only) ~= 'table' then o.only = {} end
+            if type(o.hidden) ~= 'table' then o.hidden = {} end
+        else c.own_list = false end
         if not st.colors[g] then st.colors[g] = U.copy(defaults.colors[g]) end
         c.size = U.clamp(math.floor(c.size), 10, 48)
         if type(c.theme) ~= 'string' or (c.theme ~= '' and not themes[c.theme]) then c.theme = '' end
@@ -414,10 +428,23 @@ function on_list(tbl, k)
     end
     return false
 end
-local function hidden(name)
+-- (1.9.0) the lists a box goes by: its own if it has them, otherwise the main ones. 4th value: they're its own
+local function list_of(g)
+    local o = g and st.groups[g] and st.groups[g].own_list
+    if type(o) == 'table' then return o.mode, o.only, o.hidden, true end
+    return st.list_mode, st.only, st.hidden, false
+end
+-- whitelist with the settings window open: everything shows, greyed if it's not listed
+local function picking(g)
+    local mode, _, _, own = list_of(g)
+    if own then return mode == 'white' and TMR_WINDOW_OPEN == true end
+    return TMR_PICKING
+end
+local function hidden(name, g)
     local k = (name or ''):lower()
-    if st.list_mode == 'white' then return not (TMR_PICKING or on_list(st.only, k)) end
-    if on_list(st.hidden, k) then return true end
+    local mode, only, hid = list_of(g)
+    if mode == 'white' then return not (picking(g) or on_list(only, k)) end
+    if on_list(hid, k) then return true end
     if st.clutter then
         for _, c in ipairs(CLUTTER) do if k:sub(1, #c) == c then return true end end
     end
@@ -1102,7 +1129,10 @@ function D.add_party(sp, tids, status, self_hit)
     local base = sp.duration
     local seen = st.selfdur[sp.en:lower()]
     local est = base and base > 0 and D.dur_bonus(sp, base) or nil
-    local d = dur_of(sp.en, seen or est or base)
+    -- (1.8.3) enhancing magic is always worked out: what your own cast lasted on you can't be used for others, as Composure
+    -- (x3) and what you receive with (Embolden, Rune Fencer gifts) count for you alone
+    local enh = sp.skill == 34
+    local d = dur_of(sp.en, not enh and seen or est or base)
     local e = {base = sp.en, status = status or sp.status, start = now, end_c = d and (now + d) or nil, total = d,
         targets = {}, n = #tids}
     for _, t in ipairs(tids) do e.targets[t] = true end
@@ -1112,7 +1142,9 @@ function D.add_party(sp, tids, status, self_hit)
         if self_hit or D.has_buff(e.status) then e.self_status = e.status end
         -- it's on you too: your buff's own end time (from the game, with your gear's bonus: Diffusion,
         -- song and roll gear...) is used instead of the base time
-        e.mirror = self_hit ~= nil
+        -- (not when it lasts longer on you than on them: see above)
+        local own = enh and (D.has_buff(419) or D.has_buff(534) or D.job_is('RUN'))
+        e.mirror = self_hit ~= nil and not own
     else
         e.name = sp.en .. ' > ' .. mob_name(tids[1])
     end
@@ -1144,15 +1176,16 @@ function SS.mnd()
     return m
 end
 local ok_ext, extdata = pcall(require, 'extdata')
-local function gear_text(item)
-    local out = {}
+local function gear_text(item)                             -- its text, augments too; and the augments alone (1.8.3)
+    local out, aug = {}, {}
     local dsc = res.item_descriptions and res.item_descriptions[item.id]
     if dsc then out[#out + 1] = dsc.en or dsc.english or '' end
     if ok_ext and extdata and item.extdata then
         local ok, x = pcall(extdata.decode, item)
-        if ok and x and x.augments then for _, a in ipairs(x.augments) do out[#out + 1] = tostring(a) end end
+        if ok and x and x.augments then for _, a in ipairs(x.augments) do out[#out + 1] = tostring(a); aug[#aug + 1] = tostring(a) end end
     end
-    return (table.concat(out, '\n'):lower():gsub('"', ''):gsub('%s*%+%s*', '+'))
+    local function tidy(t) return (table.concat(t, '\n'):lower():gsub('"', ''):gsub('%s*%+%s*', '+')) end
+    return tidy(out), tidy(aug)
 end
 -- what you're wearing adds: Enhancing Magic skill and "Stoneskin"+, and which pieces
 -- Stoneskin pieces whose description gives no number (Enhances "Stoneskin" effect); amounts from bg-wiki
@@ -1285,7 +1318,8 @@ local function worn_text()                                 -- everything you're 
             local item = windower.ffxi.get_items(bag, idx)
             if item and item.id and item.id > 0 then
                 local r = res.items[item.id]
-                out[#out + 1] = {name = r and (r.en or r.english) or ('item ' .. item.id), text = gear_text(item)}
+                local text, aug = gear_text(item)
+                out[#out + 1] = {name = r and (r.en or r.english) or ('item ' .. item.id), text = text, aug = aug, id = item.id}
             end
         end
     end
@@ -1555,6 +1589,8 @@ local FIXED_SPELLS = {
     ['Reactor Cool'] = fixed('+12% DEF', '+12% defense'), ['Nat. Meditation'] = fixed('+20% ATT', '+20% attack'),
     ['Pyric Bulwark'] = fixed('1 hit', 'physical immunity for a single attack'),
     ['Triumphant Roar'] = fixed('+15% ATT', '+15% attack'), ['Warm-Up'] = fixed('+10 ACC/EVA', '+10 accuracy and evasion'),
+    -- White Magic (bg-wiki)
+    ['Auspice'] = fixed('+10 Subtle Blow', 'Subtle Blow +10 (more with the WHM\'s feet gear), plus an accuracy bonus after a miss while the WHM is in Afflatus Misery'),
     ['Amplification'] = fixed('+10 MAB/MDB', '+10 Magic Attack and Magic Defense Bonus'),
     ['Memento Mori'] = fixed('+20 MAB', '+20 Magic Attack Bonus'), ['Feather Barrier'] = fixed('+25 EVA', '+25 evasion'),
     ['Orcish Counterstance'] = fixed('~+10% counter', 'about +10% counter rate and +50% counter damage'),
@@ -1663,24 +1699,78 @@ local function song_value(name, mine)
 end
 
 -- How long your own debuffs on monsters last, from what you wear and use as they land (bg-wiki):
---  * enfeebling magic: "Enfeebling magic duration +N%" gear, Saboteur x2, RDM's Enfeebling Magic Duration job points (+1 s per tier)
+--  * enfeebling and enhancing magic (1.8.3): (base, x2 with Saboteur, + seconds from RDM merits, their relic augment and job points,
+--    Regen's from gear, WHM / SCH job points and Light Arts) x "duration +N%" on gear x the same as an augment x the Empyrean
+--    set's Composure bonus x Perpetuance. The numbers for Perpetuance, Light Arts and the set pieces are from tTimers (Thorny, MIT)
 --  * songs (Lullaby, Elegy, Requiem, Threnody, Nocturne...): each +1 "All songs" or of its type +10%, "Song duration +N%" gear,
 --    Troubadour x2, Lullaby Duration job points (+1 s per tier), Marcato's job points (+1 s per tier, with Marcato)
 --  * dark magic (Bio, Absorbs...): "Dark magic duration +N%" gear
 -- The monster's own resistance can still shorten it: that's what the learning catches
 local SONG_KIND_OF = {['Lullaby'] = 'lullaby', ['Elegy'] = 'elegy', ['Requiem'] = 'requiem', ['Threnody'] = 'threnody',
     ['Nocturne'] = 'nocturne', ['Finale'] = 'finale', ['Virelai'] = 'virelai', ['Mambo'] = 'mambo'}
+local RDM_SET = {}                              -- Lethargy and Estoqueur's, every version
+for _, id in ipairs({11068, 11088, 11108, 11128, 11148, 23089, 23156, 23223, 23290, 23357, 23424, 23491, 23558, 23625, 23692, 26748, 26749,
+    26906, 26907, 27060, 27061, 27245, 27246, 27419, 27420}) do RDM_SET[id] = true end
+local SET_BONUS = {[2] = 1.1, [3] = 1.2, [4] = 1.35, [5] = 1.5}
+local PERPETUANCE = {[11223] = 0.25, [11123] = 0.50, [27090] = 0.50, [27091] = 0.55, [23238] = 0.60, [23573] = 0.65}
+function D.job_is(j) return main_job() == j end
+D.has_buff = D.has_buff or has_buff
+-- enfeebling / enhancing: "+N%" on the gear and on its augments, apart; and "<kind> magic duration" with no number, the relic augment
+local function dur_gear(kind, short)
+    local gear, aug, relic, set, perp = 0, 0, false, 0, 0
+    for _, g in ipairs(worn_text()) do
+        local function sum(t)
+            local n = 0
+            for _, pat in ipairs({kind .. ' magic effect duration%+(%d+)', kind .. ' magic duration%+(%d+)', short .. '%. mag%. eff%. dur%.%+(%d+)'}) do
+                for v in t:gmatch(pat) do n = n + tonumber(v) end
+            end
+            return n
+        end
+        local all, a = sum(g.text), sum(g.aug or '')
+        gear, aug = gear + all - a, aug + a
+        if a == 0 and (g.aug or ''):find(kind .. ' magic duration', 1, true) then relic = true end
+        if RDM_SET[g.id] then set = set + 1 end
+        perp = perp + (PERPETUANCE[g.id] or 0)
+    end
+    return gear, aug, relic, set, perp
+end
+function D.magic_dur(sp, base, kind)
+    local enh = kind == 'enhancing'
+    local job, p = main_job()
+    local gear, aug, relic, set, perp = dur_gear(kind, enh and 'enh' or 'enf')
+    local d, tag, why = base, nil, {}
+    local function add(n, what) if n > 0 then d = d + n; why[#why + 1] = ('%s +%ds'):format(what, n) end end
+    if not enh and has_buff(454) then d, tag = d * 2, 'Saboteur'; why[#why + 1] = 'Saboteur x2' end
+    if job == 'RDM' then
+        add(merit(kind .. '_magic_duration') * (relic and 9 or 6), relic and 'merits and relic augment' or 'merits')
+        if jp_maxed('RDM') then add((not enh and has_buff(494)) and 40 or 20, 'job points') end      -- 494: Stymie
+    end
+    if enh and sp.en:find('^Regen') then
+        add((gear_sum({'regen effect duration%+(%d+)', 'regen duration%+(%d+)'}, 'regen')), 'regen gear')
+        if job == 'WHM' and jp_maxed('WHM') then add(60, 'job points') end
+        if has_buff(358) or has_buff(401) then             -- Light Arts, Addendum: White
+            local lv = p and (job == 'SCH' and p.main_job_level or p.sub_job == 'SCH' and p.sub_job_level) or 0
+            if lv > 40 then add(math.floor((lv - 1) / 4) * 2 * (has_buff(377) and 2 or 1), 'Light Arts') end
+            if job == 'SCH' and jp_maxed('SCH') then add(60, 'job points') end
+        end
+    end
+    if gear > 0 then d = d * (1 + gear / 100); why[#why + 1] = ('gear +%d%%'):format(gear) end
+    if aug > 0 then d = d * (1 + aug / 100); why[#why + 1] = ('augments +%d%%'):format(aug) end
+    -- the set's bonus: with Composure up, on others and on monsters (nothing already at 30 minutes or more)
+    if has_buff(419) and SET_BONUS[set] and d < 1800 then d = d * SET_BONUS[set]; why[#why + 1] = ('Composure set x%s'):format(SET_BONUS[set]) end
+    if enh and has_buff(469) then d, tag = d * (2 + perp), 'Perpetuance'; why[#why + 1] = ('Perpetuance x%s'):format(2 + perp) end
+    if #why == 0 then return nil end
+    d = math.floor(d + 1e-6)
+    return d, tag, ('%s: base %ds, %s -> %ds'):format(sp.en, base, table.concat(why, ', '), d)
+end
 function D.dur_bonus(sp, base)
     local skill = res.skills[sp.skill or 0]
     local sk = skill and (skill.en or skill.english) or ''
     local pct, mult, add, tag, why = 0, 1, 0, nil, {}
     local job = main_job()
-    if sk == 'Enfeebling Magic' then
-        local g = gear_sum({'enfeebling magic duration%+(%d+)%%', 'enfeebling magic effect duration%+(%d+)%%', 'enf%. mag%. eff%. dur%.%+(%d+)'}, 'duration')
-        if g > 0 then pct = pct + g; why[#why + 1] = ('gear +%d%%'):format(g) end
-        if has_buff(454) then mult, tag = 2, 'Saboteur'; why[#why + 1] = 'Saboteur x2' end
-        if job == 'RDM' and jp_maxed('RDM') then add = add + 20; why[#why + 1] = 'job points +20s' end
-    elseif sp.type == 'BardSong' then
+    if sk == 'Enfeebling Magic' then return D.magic_dur(sp, base, 'enfeebling') end
+    if sk == 'Enhancing Magic' then return D.magic_dur(sp, base, 'enhancing') end
+    if sp.type == 'BardSong' then
         local kind
         for word, k in pairs(SONG_KIND_OF) do if sp.en:find(word, 1, true) then kind = k end end
         local plus = gear_sum({'all songs%+(%d+)', (kind or 'nosuch') .. '%+(%d+)'}, 'song')
@@ -1692,14 +1782,6 @@ function D.dur_bonus(sp, base)
             if kind == 'lullaby' then add = add + 20; why[#why + 1] = 'job points +20s' end
             if has_buff(231) or (D.marcato_t and os.clock() - D.marcato_t < 60) then add = add + 20; why[#why + 1] = 'Marcato job points +20s' end
         end
-    elseif sk == 'Enhancing Magic' then              -- (1.8.1) on someone else (Composure's x3 is for you alone)
-        local g = gear_sum({'enhancing magic effect duration%+(%d+)%%', 'enhancing magic duration%+(%d+)%%', 'enh%. mag%. eff%. dur%.%+(%d+)'}, 'duration')
-        if g > 0 then pct = pct + g; why[#why + 1] = ('gear +%d%%'):format(g) end
-        if sp.en:find('^Regen') then
-            local rs = gear_sum({'regen effect duration%+(%d+)', 'regen duration%+(%d+)'}, 'regen')
-            if rs > 0 then add = add + rs; why[#why + 1] = ('regen +%ds'):format(rs) end
-        end
-        if has_buff(469) then mult, tag = 2.5, 'Perpetuance'; why[#why + 1] = 'Perpetuance x2.5' end
     elseif sk == 'Dark Magic' then
         local g = gear_sum({'dark magic duration%+(%d+)%%'}, 'duration')
         if g > 0 then pct = pct + g; why[#why + 1] = ('gear +%d%%'):format(g) end
@@ -2560,6 +2642,7 @@ function D.dim(e)
     return true
 end
 function D.list(g, now)
+    local hidden = function(name) return hidden(name, g) end      -- (1.9.0) this box's lists
     local out = {}
     if D.demo then
         out = D.demo_list(g, now)
@@ -2778,7 +2861,7 @@ function D.list(g, now)
             D.hover_live = false
             D.hover_kind = fresh and (D.menu_keykind == 'magic' and 'magic' or D.menu_keykind == 'ws' and 'ws') or nil
         end
-        if open and (D.demo or D.menu_armed) and HOVER and st.menu_hover ~= false then
+        if open and (D.demo or D.menu_armed) and HOVER and not BUILD.old and st.menu_hover ~= false then
             local id = HOVER.spell()
             local wid = HOVER.ws and HOVER.ws()
             if id ~= D.hover_start then D.hover_live = true; D.hover_kind = 'magic'; D.hover_start = id end
@@ -2861,9 +2944,10 @@ function D.list(g, now)
         if id and id >= 195 and id <= 222 and id ~= 217 then e.kind = 'song'                     -- Paeon .. Scherzo
         elseif (id and ((id >= 310 and id <= 339) or id == 600 or id == 601)) or (e.base or ''):find(' Roll$') then e.kind = 'roll' end
     end
-    if TMR_PICKING then
+    if picking(g) then
+        local _, only = list_of(g)
         for _, e in ipairs(out) do
-            if not on_list(st.only, (e.base or e.name or ''):lower()) and not e.missing then e.dim = true; e.unlisted = true end
+            if not on_list(only, (e.base or e.name or ''):lower()) and not e.missing then e.dim = true; e.unlisted = true end
         end
     end
     local how = st.groups[g].sort
@@ -3029,8 +3113,21 @@ function B.ramp(e, frac, recast, old)
     return c[recast and 4 - i or i]
 end
 
+-- (1.9.0) the game's windows that open over the screen, by the names the game gives them (the same ones BuffBar steps aside for).
+-- Not the magic / ability menus, the buff menu or the chat line: those are used in a fight.
+local OVER = {scresult = true, statcom2 = true, evitem = true, missionm = true, trade = true, bazaar = true, shop = true,
+    post1 = true, delivery = true, cmbmenu = true, cmbhlst = true, mogcont = true, bank = true,
+    faqmain = true, faqsub = true, flistmai = true, friend = true, msglist = true, olstat = true}
+function game_window(name)
+    local low = type(name) == 'string' and name:lower() or ''
+    if low == '' then return false end
+    return (low:find('equip', 1, true) and not low:find('blu', 1, true)) or low:find('invent', 1, true) or low:find('item', 1, true)
+        or low:find('iuse', 1, true) or low:find('sort', 1, true) or low:find('insp', 1, true) or low:find('exam', 1, true)
+        or low:find('check', 1, true) or OVER[low] or low:match('^quest%d+$') or low:match('^miss%d+$') or low:match('^link%d+$')
+        or low:match('^guide%d+$') or low:match('^mcr') or low:match('^auc') or false
+end
 function B.shown()
-    return st and st.visible and not (D.zoning and st.hide_on_zone) and not (D.cutscene and st.hide_on_cutscene)
+    return st and st.visible and not (D.zoning and st.hide_on_zone) and not (D.cutscene and st.hide_on_cutscene) and not (D.game_window and st.hide_in_windows)
 end
 function B.groups(b)
     local out = {}
@@ -3271,7 +3368,7 @@ function B.draw(b, now, lists)
     local sk = B.skin(b)
     local way, lim = B.way(b), B.lines(b)
     local tile, card = sk.lay == 'tile', sk.bg == 'card' and not way.diag
-    local border = sk.bg ~= 'none' and not sk.bgc and th.border or false
+    local border = sk.bg ~= 'none' and not sk.bgc and not st.border_off and th.border or false
     local bw = border and math.max(1, U.round(border[5] * k * (card and 0.5 or 1))) or 0
     local pad = U.round(4 * k)
     if sk.bg == 'card' then pad = U.round(3 * k) end
@@ -3594,12 +3691,13 @@ function W.open_up()
     W.use()
     W.drop, W.top = nil, 0
     TMR_PICKING = st.list_mode == 'white'
+    TMR_WINDOW_OPEN = true
     W.show()
     require('ontop').focus()
 end
 do local park = W.close
     function W.close()
-        TMR_PICKING, W.drop = false, nil
+        TMR_PICKING, TMR_WINDOW_OPEN, W.drop = false, false, nil
         if W.open and D.demo then D.demo = false; M.dirty = true end      -- the demo ends with the window
         park()
     end
@@ -3770,7 +3868,7 @@ do
     ---- the pages
     local function look_page(p)
         local L, R2, w, y = 12, 324, 304, 70
-        card(p, L, y, w, 183, 'Skin, colours and size')
+        card(p, L, y, w, 208, 'Skin, colours and size')
         local r = y + 26
         row(p, L, r, 'Skin'); drop(p, L + 132, r, 160, 'skin', skin_list(), st.skin, function(v) st.skin = v; A.changed(true) end, B.SKINS[st.skin].tip, 2)
         r = r + 25
@@ -3779,8 +3877,9 @@ do
         row(p, L, r + 50, 'Width'); stepper(p, L + 192, r + 50, 100, 'width', tostring(st.width), stepped(st, 'width', -10, 120, 500), stepped(st, 'width', 10, 120, 500), 'How wide one timer is')
         row(p, L, r + 75, 'Opacity'); stepper(p, L + 192, r + 75, 100, 'opacity', st.opacity .. '%', stepped(st, 'opacity', -10, 10, 100), stepped(st, 'opacity', 10, 10, 100), 'Everything in the boxes')
         row(p, L, r + 100, 'Background'); stepper(p, L + 192, r + 100, 100, 'bg', st.bg_opacity .. '%', stepped(st, 'bg_opacity', -10, 0, 100), stepped(st, 'bg_opacity', 10, 0, 100), 'Only the colour behind the timers')
+        switch(p, L, r + 125, w, 'border', 'Border', not st.border_off, function() st.border_off = not st.border_off; A.changed() end, 'Round every box. Off stays off when you pick another theme')
 
-        card(p, R2, y, w, 183, 'Bars and time')
+        card(p, R2, y, w, 208, 'Bars and time')
         r = y + 26
         row(p, R2, r, 'Bars')
         if B.SKINS[st.skin].bar then p.lab(R2 + 292, r + 10, 'Set By The Skin', 8.5, C.DIM, 'r') else choices(p, R2 + 112, r, 180, 'bars_', {{'under', 'Under'}, {'full', 'Full'}, {'none', 'None'}}, st.bars, function(v) st.bars = v; A.changed() end, 'A thin bar under the name, one behind the whole line, or none') end
@@ -3791,7 +3890,7 @@ do
         switch(p, R2, r + 76, w, 'blink', 'Blink when it runs out', st.blink, flip('blink'))
         switch(p, R2, r + 100, w, 'decimals', 'Tenths of a second under 10', st.decimals, flip('decimals'))
 
-        y = 261; r = y + 26
+        y = 286; r = y + 26
         card(p, L, y, w, 158, 'Icons and titles')
         switch(p, L, r, w, 'icons', 'Icons', st.icons, flip('icons'))
         switch(p, L, r + 25, w, 'headers', 'Titles (Buffs, Recasts...)', st.headers, flip('headers'))
@@ -3909,22 +4008,42 @@ do
         part(324, 300, 'Window', {
             {'hide_on_zone', 'Hide while zoning'},
             {'hide_on_cutscene', 'Hide in cutscenes'},
+            {'hide_in_windows', 'Hide in game windows', 'Items, equipment, search, trade, macros, the Auction House...'},
             {'click_open', 'A click on a box opens this window'},
         })
-        p.button(324, 412, w, 22, 'forget', ni == 0 and 'No immunities remembered' or ('Forget the immunities of %d kind%s of monster'):format(ni, ni == 1 and '' or 's'),
+        p.button(324, 434, w, 22, 'forget', ni == 0 and 'No immunities remembered' or ('Forget the immunities of %d kind%s of monster'):format(ni, ni == 1 and '' or 's'),
             ni > 0 and function() st.immune = {}; A.changed() end or nil)
     end
     local function list_page(p)
-        local white = st.list_mode == 'white'
+        -- (1.9.0) the lists can be for all boxes, or one box can have its own (the others keep using the main ones)
+        local box = A.list_box or ''
+        if box ~= '' and not st.groups[box] then box = ''; A.list_box = '' end
+        local mode, only, hid, own = list_of(box ~= '' and box or nil)
+        local white = mode == 'white'
         card(p, 12, 70, 616, 58, 'Which timers show')
-        p.button(24, 98, 190, 22, 'lm_black', 'Everything except hidden', function() st.list_mode = 'black'; TMR_PICKING = false; W.top = 0; A.changed() end, not white)
-        p.button(220, 98, 190, 22, 'lm_white', 'Only my whitelist', function() st.list_mode = 'white'; TMR_PICKING = true; W.top = 0; A.changed() end, white)
-        p.button(426, 98, 190, 22, 'import', 'Import from the Timers plugin', function() import_timers(); A.changed() end, false, nil, 'Brings over its whitelist or blacklist')
+        local boxes = {{'', 'All Boxes'}}
+        for _, g in ipairs(GROUPS) do boxes[#boxes + 1] = {g, tc(LONG[g]) .. (st.groups[g].own_list and '  (Own)' or '')} end
+        drop(p, 24, 99, 150, 'lbox', boxes, box, function(v) A.list_box = v; W.top = 0 end, 'All boxes, or one box with its own list (the others keep the main ones)')
+        if box == '' then
+            p.button(180, 98, 140, 22, 'lm_black', 'All But Hidden', function() st.list_mode = 'black'; TMR_PICKING = false; W.top = 0; A.changed() end, not white, nil, 'Everything shows except your hidden timers')
+            p.button(326, 98, 140, 22, 'lm_white', 'Only My Whitelist', function() st.list_mode = 'white'; TMR_PICKING = true; W.top = 0; A.changed() end, white, nil, 'Only the timers on your whitelist show')
+            p.button(472, 98, 144, 22, 'import', 'Import From Timers', function() import_timers(); A.changed() end, false, nil, 'Brings over the Timers plugin\'s whitelist or blacklist')
+        else
+            local function make(m) return function()
+                local c = st.groups[box]
+                if type(c.own_list) ~= 'table' then c.own_list = {mode = m, only = {}, hidden = {}} else c.own_list.mode = m end
+                W.top = 0; WILD = {}; A.changed()
+            end end
+            p.button(180, 98, 140, 22, 'lm_same', 'Same As All Boxes', function() st.groups[box].own_list = false; W.top = 0; A.changed() end, not own, nil, 'This box uses the main lists')
+            p.button(326, 98, 140, 22, 'lm_oblack', 'Own: All But Hidden', make('black'), own and not white, nil, 'Its own hidden list: everything else shows in this box')
+            p.button(472, 98, 144, 22, 'lm_owhite', 'Own: Only Whitelist', make('white'), own and white, nil, 'Its own whitelist: only those show in this box')
+        end
         local pl = windower.ffxi.get_player()
         local job = pl and pl.main_job or '?'
         st.want[job] = st.want[job] or {}
         local kinds = {
-            {'names', white and 'Whitelist' or 'Hidden', white and st.only or st.hidden, white and 'Double right-click a greyed timer to add it.' or 'Double right-click a timer to hide it.'},
+            {'names', white and 'Whitelist' or 'Hidden', white and only or hid, (box ~= '' and not own and 'This box uses the main lists (shown here). ' or own and 'Only for ' .. tc(LONG[box]) .. '. ' or '')
+                .. (white and 'Double right-click a greyed timer to add it.' or 'Double right-click a timer to hide it.')},
             {'want', 'Missing (' .. job .. ')', st.want[job], 'Shift + right-click a buff: it\'s shown as missing on this job when it\'s not on.'},
             {'ready', 'READY', st.ready, 'Shift + right-click a recast: a READY line when it comes back.'},
             {'share', 'Shared', st.share, 'Ctrl + right-click a timer to send it to your other characters.'},
@@ -4113,17 +4232,19 @@ windower.register_event('mouse', require('ontop').wrap(function(t, x, y, delta, 
             if not (last and last.key == key and now_c - last.t < 0.45) then return true end
             M.rclick = nil
         end
-        if row and row.e and row.e.base and st.list_mode == 'white' then
+        local mode, only, hid, own = list_of(row and row.g)                   -- (1.9.0) a box with its own lists: those
+        local where = own and (' (' .. LONG[row.g]:gsub("(%a)([%w']*)", function(x, y) return x:upper() .. y end) .. ' only)') or ''
+        if row and row.e and row.e.base and mode == 'white' then
             local k = row.e.base:lower()
-            st.only[k] = not st.only[k] or nil
+            only[k] = not only[k] or nil
             S.save(); M.dirty = true
-            msg(st.only[k] and ('Added "' .. row.e.base .. '" to your whitelist.')
-                or ('Took "' .. row.e.base .. '" off your whitelist.'))
+            msg(only[k] and ('Added "' .. row.e.base .. '" to your whitelist' .. where .. '.')
+                or ('Took "' .. row.e.base .. '" off your whitelist' .. where .. '.'))
             if W.open then W.use(); W.dirty = true end
         elseif row and row.e and row.e.base then
-            st.hidden[row.e.base:lower()] = true
+            hid[row.e.base:lower()] = true
             S.save(); M.dirty = true
-            msg('Hid "' .. row.e.base .. '". //tmr setup to bring it back (Hidden list), or //tmr unhide ' .. row.e.base)
+            msg('Hid "' .. row.e.base .. '"' .. where .. '. //tmr setup to bring it back (Lists, Hidden' .. (own and ', that box' or '') .. ')' .. (own and '' or (', or //tmr unhide ' .. row.e.base)))
             if W.open then W.use(); W.dirty = true end
         end
         return true
@@ -4174,7 +4295,16 @@ windower.register_event('prerender', function()
     if now - last.buffs >= 1 then last.buffs = now; if not D.demo then D.check_buffs(); SS.check(); SH.check() end; D.expire(now) end
     -- the game's menu opened or closed, or its cursor moved: draw now, not at the next quarter second
     if HOVER and HOVER.name then
-        local key = tostring(HOVER.name()) .. ':' .. tostring(HOVER.spell()) .. ':' .. tostring(HOVER.ws and HOVER.ws())
+        -- (1.9.0) a game window open over the screen (items, search, trade, the AH...): the boxes step aside (Hide In Game Windows)
+        local ok, wname = pcall(HOVER.name)
+        local over = ok and game_window(wname)
+        if over then D.window_gone = nil; if not D.game_window then D.game_window = true; M.dirty = true end
+        elseif D.game_window then
+            D.window_gone = D.window_gone or now                       -- (moving the cursor can switch windows for a moment)
+            if now - D.window_gone > 0.5 then D.game_window, D.window_gone = false, nil; M.dirty = true end
+        end
+        local key = tostring(HOVER.name())
+        if not BUILD.old then key = key .. ':' .. tostring(HOVER.spell()) .. ':' .. tostring(HOVER.ws and HOVER.ws()) end
         if key ~= last.menu_key then last.menu_key = key; M.dirty = true end
     end
     local every = B.fast and 0.1 or 0.25
@@ -4244,6 +4374,11 @@ local function start(name)
         if f:sub(-4) == '.tmp' and f:find('.' .. me .. '.', 1, true) then os.remove(ICON_DIR .. f) end
     end
     S.load()
+    BUILD.old = HOVER ~= nil and BUILD.mod.check(HOVER.read, BUILD.path(me)) == false
+    if BUILD.old and st.menu_hover ~= false then
+        msg('The game was updated, so the line for the spell or ability under the menu cursor is paused: it could read the wrong thing.')
+        msg('To try it again: //tmr menuhover ok')
+    end
     D.atma_load()
     S.adopt_pending()
     R.pick()
@@ -4385,6 +4520,8 @@ local function help()
         '//tmr setup (or just //tmr)   open or close the settings window. Drag to move, Ctrl + wheel to resize, double right-click a timer to hide it.',
         '//tmr theme <name>|next|prev   colour theme (//tmr theme lists all ' .. #theme_names .. ')',
         '//tmr theme <name>|main <buffs|debuffs|party|target|recasts|sleep|others|menu>   a theme for one own box',
+        '//tmr border on|off   the border round the boxes (off stays off when you change theme)',
+        '//tmr windows on|off   hide while a game window is open (items, search, trade, macros, the AH...)',
         '//tmr skin <name>|next|prev   the shape of the timers: original, floating, glossy, icons... (//tmr skin lists all ' .. #B.SKIN_NAMES .. ')',
         '//tmr skin <name>|main <box>   a skin for one own box',
         '//tmr <buffs|debuffs|party|target|recasts|sleep|others|menu> panel|own|hide    where a kind of timer goes',
@@ -4500,6 +4637,14 @@ windower.register_event('addon command', function(cmd, ...)
         local name = (a == 'next' and S.step_theme(1)) or (a == 'prev' and S.step_theme(-1)) or a
         if not S.apply_theme(name) then return msg('Themes: ' .. table.concat(theme_names, ', ') .. '   (now: ' .. st.theme .. ')') end
         msg('Theme: ' .. st.theme)
+    elseif cmd == 'border' or cmd == 'borders' then                      -- (1.9.0) stays as set when the theme changes
+        local a = (args[1] or ''):lower()
+        if a == 'on' then st.border_off = false elseif a == 'off' then st.border_off = true else st.border_off = not st.border_off end
+        msg('Border: ' .. (st.border_off and 'off (stays off when you change theme)' or 'on') .. '.   //tmr border on|off')
+    elseif cmd == 'windows' or cmd == 'gamewindows' then                 -- (1.9.0) hidden while a game window is open
+        local a = (args[1] or ''):lower()
+        if a == 'on' then st.hide_in_windows = true elseif a == 'off' then st.hide_in_windows = false else st.hide_in_windows = not st.hide_in_windows end
+        msg('Hide in game windows (items, equipment, search, trade, macros, the Auction House...): ' .. (st.hide_in_windows and 'on' or 'off') .. '.   //tmr windows on|off')
     elseif cmd == 'skin' or cmd == 'skins' then
         local g = #args > 1 and TITLE[args[#args]:lower()] and args[#args]:lower() or nil
         local a = table.concat(args, ' ', 1, g and #args - 1 or #args):lower()
@@ -4695,10 +4840,12 @@ windower.register_event('addon command', function(cmd, ...)
             for _, pc in ipairs(v.pieces or {}) do msg('    ' .. pc) end
         end
         for _, v in pairs(SH.extra()) do msg(v) end
-    elseif cmd == 'hover' then
-        if args[1] == 'on' then st.menu_hover = true elseif args[1] == 'off' then st.menu_hover = false else st.menu_hover = not st.menu_hover end
+    elseif cmd == 'menuhover' then                         -- (1.8.3: //tmr hover is the details box, so this one was never reached)
+        if args[1] == 'ok' then
+            if HOVER and BUILD.mod.accept(HOVER.read, BUILD.path(me)) then BUILD.old = false; st.menu_hover = true end
+        elseif args[1] == 'on' then st.menu_hover = true elseif args[1] == 'off' then st.menu_hover = false else st.menu_hover = not st.menu_hover end
         A.changed()
-        msg('Spell under the magic menu cursor: ' .. (st.menu_hover and 'shown' or 'off') .. (HOVER and '' or ' (the helper libs/_TimersMenu.dll did not load)'))
+        msg('Spell under the magic menu cursor: ' .. (st.menu_hover and (BUILD.old and 'paused since the game update (//tmr menuhover ok to try it)' or 'shown') or 'off') .. (HOVER and '' or ' (the helper libs/_TimersMenu.dll did not load)'))
     elseif (cmd == 'skill' or cmd == 'skills') and args[1] == 'watch' then
         SK.watch = not SK.watch
         msg('Skill packets ' .. (SK.watch and 'shown as they come (//tmr skill watch again to stop).' or 'no longer shown.'))
