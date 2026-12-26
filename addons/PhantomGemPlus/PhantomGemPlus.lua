@@ -1,6 +1,6 @@
 _addon.name     = 'PhantomGemPlus'
 _addon.author   = 'Draylo, from PhantomGem by Wiener and DTR'
-_addon.version  = '2.3.0'
+_addon.version  = '2.3.1'
 _addon.commands = {'phantomgemplus', 'pg'}
 
 --[[
