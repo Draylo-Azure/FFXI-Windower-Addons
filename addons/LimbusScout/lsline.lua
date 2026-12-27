@@ -113,6 +113,9 @@ function M.stop()
     pcall(native.replace_state, encode({}))
     if bound_id then pcall(native.bind_state, 'off') end
     bound_id = nil
+    -- (1.28.6) let go of the game's drawing before the module is unloaded, and wait for a line being drawn, as TargetLines does
+    pcall(native.stop)
+    started = false
 end
 
 return M

@@ -103,10 +103,11 @@ A compact bar for Temenos and Apollyon: how many more times you may collect data
 
 - `//ls map`: a map of the floor you're on (Remapster's maps from BG Wiki) that follows you between floors, with the teleports pulsing gold, you and your party by name and the ??? once it's been seen, scroll to zoom and hold the right button to move around. Every Temenos and Apollyon floor comes lined up
 - `//ls tline`: an in-game line from you to a ??? within 50 yalms (drawn with the TargetLines renderer by MogSafe, bundled)
-- `//ls reports`: this week's ??? reports for your server from the FFXIAH threads, under the bar; `//ls post` writes your own find as a post for the thread
+- Where the ??? is, in a box under the bar: noted when one of your characters sees it, read from the FFXIAH threads (`//ls reports`), or typed in (`//ls spot west 4`). When none is known, click it to report one on [Vana Portal](https://vana-portal.com/limbus); `//ls post` writes your find as a post for the FFXIAH thread
 - `//ls disengage`: stop attacking on every character the moment the last one gets this floor's card (off by default)
 
-- When a ??? loads near you, a card shows the distance and direction and pulses gold, faster as you get closer. It lists who still needs this week's Temenos / Apollyon Code; once everyone has it you just get a chat line instead
+- When a ??? loads near you, a card shows the distance and direction and pulses gold, faster as you get closer. It lists who still needs this week's Temenos / Apollyon Code; it stays until everyone has had the ???, since it still gives 3,000 Units without a new Code
+- Units at the cap pulse red, a clock counts down to the weekly reset, and a green +1 floats up when a character gets a matter
 - Auto-targets the ??? when you're close and not fighting; `//ls go` runs you to it
 - Animated Aern, Ultima, Spheroid and Omega in the corners, rendered from the game's models; 31 themes; drag anytime, Ctrl + mouse wheel to resize
 - Load it on every character: each window reports its own cards, Code and data bar to the others. `//ls main` shows it on one character only. Settings are saved per character

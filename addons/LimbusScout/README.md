@@ -42,19 +42,25 @@ Card counts: Temenos North, West and East F1-4, Central F1-3; Apollyon NW 1-5, S
 - **[<] [>]** look at another floor. If the game names a floor the map doesn't know yet, pick it once with [<] [>] and it's remembered.
 - Drag it anywhere, Ctrl + scroll to resize, Esc closes it once you've clicked on it (click anywhere else and Esc goes back to the game). `//ls map demo` shows it with made-up party members.
 
-## ??? reports from FFXIAH (`//ls reports`, `//ls post`)
+## Where the ??? is (`//ls spot`, `//ls reports`, `//ls post`, `//ls portal`)
 
-![Reports](../../previews/limbusscout_reports.png)
+A small box under the bar says where this zone's ??? is and how long ago it was reported ("??? Spot: West F4 (5h Ago)"). It comes from:
 
-When you enter Temenos or Apollyon, LimbusScout reads the last two pages of the community ??? threads on FFXIAH ([Temenos](https://www.ffxiah.com/forum/topic/58531/temenos-locations), [Apollyon](https://www.ffxiah.com/forum/topic/58489/apollyon-locations)) and shows the newest report for your server under the bar, with its date (and "[3 reports]" when several players agree). `//ls reports` lists the last week's reports in chat; `//ls reports off` / `on` hides or shows the strip.
+- **You:** when any of your characters sees a ??? you can target, it's noted by itself.
+- **FFXIAH:** LimbusScout reads the newest page of the community ??? threads ([Temenos](https://www.ffxiah.com/forum/topic/58531/temenos-locations), [Apollyon](https://www.ffxiah.com/forum/topic/58489/apollyon-locations)) and shows the newest report for your server. `//ls reports` reads it now and lists the newest ones; `//ls reports open` opens the thread.
+- **Typing it in:** `//ls spot west 4 by the chest`.
 
-`//ls post` writes the ??? you just saw as a post for the thread (server, floor, where it is from the exit teleport, coordinates, your time and time zone), copies it to your clipboard and opens the thread in your browser, for you to paste and post under your own account.
+It stays until every character you have in the zone has had the ???, with this week's Code or without (it still gives each one 3,000 Units), or for 3 days, about how long a ??? lasts. `//ls spot clear` clears it, `//ls spot off` / `on` turns the box, and the reading, off or on.
 
-It's a plain read of a public page over HTTPS: nothing is sent to Square Enix, no character or server name is sent, posts only ever show as plain text (nothing is run, Windower text codes are stripped), it reads at most every 20 minutes from the one window showing the bar, and it never posts or touches your FFXIAH account. Windower waits for the page, so you may see a short pause a few seconds after zoning in.
+**No ??? known, or you just found it?** The box turns into a link: click it to open your server's ??? page on [Vana Portal](https://vana-portal.com/limbus) (by Meliora), where players report them. `//ls portal` opens it too. LimbusScout only opens the page: it doesn't read it or send it anything.
+
+`//ls post` writes the ??? you just saw as a post for the FFXIAH thread (server, floor, where it is from the exit teleport, coordinates, your time and time zone), copies it to your clipboard and opens the thread in your browser, for you to paste and post under your own account.
+
+Reading the thread is a plain read of a public page over HTTPS: nothing is sent to Square Enix, no character or server name is sent, posts only ever show as plain text (nothing is run, Windower text codes are stripped), it reads at most every 20 minutes, from one window only and never while you're fighting, and it never posts or touches your FFXIAH account. Windower waits for the page, so you may see a short pause a few seconds after you arrive.
 
 ## In-game line to the ??? (`//ls tline`)
 
-When a ??? is within 50 yalms, a purple line runs from your character to it in the game world, so you can follow it straight there. It goes away once the ??? is opened or you move off, and doesn't show once everyone has this week's Code or the finder is off (`//ls off`); the dotted line on the map follows the same rule. `//ls tline` turns it on or off. It's drawn with the renderer from TargetLines by MogSafe, bundled with LimbusScout, so you don't need TargetLines loaded (see Credits).
+When a ??? is within 50 yalms, a purple line runs from your character to it in the game world, so you can follow it straight there. It goes away once you've had the ??? or you move off, and doesn't show while the finder is off (`//ls off`); the dotted line on the map follows the same rule. `//ls tline` turns it on or off. It's drawn with the renderer from TargetLines by MogSafe, bundled with LimbusScout, so you don't need TargetLines loaded (see Credits).
 
 ## Auto-disengage (`//ls disengage`)
 
@@ -66,17 +72,21 @@ Each character has one bonus chest per zone (one tower in Temenos, one sector in
 
 ## Units and caps
 
-Your Units show on the bar, and both zones' Units and matter in the full grid. `//ls cap <temenos> <apollyon>` sets your caps from Currencies 2 (shown as "39,750 / 63,000"); each chest you open adds 3,000 by itself.
+Your Units show on the bar, and both zones' Units and matter in the full grid. `//ls cap <temenos> <apollyon>` sets your caps from Currencies 2 (shown as "39,750 / 63,000"); each chest you open adds 3,000 by itself, and the game's own messages keep them right.
+
+- **At the cap:** Units pulse red with CAP beside them, and beside any of your characters who are full; amber when another 3,000 won't fit.
+- **The weekly reset:** a small clock counts down to it (Monday 00:00 JST).
+- **A new matter:** when a character gets one, a green +1 floats up from their number.
 
 ## The ??? card
 
 When a ??? loads near you, a card shows the distance and direction. Its border and glow pulse gold, faster the closer you get.
 
-- The bottom line lists who still needs this week's Temenos / Apollyon Code. A character is marked when the Code lands in their bags, and stays marked after using it on the chest, until the weekly reset (conquest tally, Sunday 00:00 JST).
-- Once everyone has it, the card doesn't show at all: you just get one chat line saying the ??? is nearby and everyone already has this week's Code.
+- The bottom line lists who still needs this week's Temenos / Apollyon Code. A character is marked when the Code lands in their bags, and stays marked after using it on the chest, until the weekly reset (conquest tally, Monday 00:00 JST).
+- A ??? still gives each character 3,000 Units when they already have the Code, so the card stays until every character you have there has had it, and lists who's left.
 - Within 20 yalms and not fighting, it puts your cursor on the ??? once (not for a character who already has this week's Code).
 - `//ls go` runs you to it in a straight line and stops when you arrive or get stuck.
-- **Auto-touch** (off by default, `//ls touch` turns it on): when a character who still needs this week's Code stands close to the ???, it touches it for them, walking the last few yalms first (`//ls touch walk <yalms>`, default 10; 0 only touches when already in reach). Only when that character is free: not fighting, not in a menu or event, and standing still. Your windows take turns, never two at once, with 3 tries per ???. W A S D, the arrows or the number pad stop it.
+- **Auto-touch** (off by default, `//ls touch` turns it on): when a character stands close to the ???, it touches it for them, for the Code or its 3,000 Units, walking the last few yalms first (`//ls touch walk <yalms>`, default 10; 0 only touches when already in reach). Only when that character is free: not fighting, not in a menu or event, and standing still. Your windows take turns, never two at once, with 3 tries per ???. W A S D, the arrows or the number pad stop it.
 
 It only sees a ??? once the game has loaded it near you. It doesn't scan the zone or ask the server for anything.
 
@@ -96,7 +106,9 @@ It only sees a ??? once the game has loaded it near you. It doesn't scan the zon
 | `//ls map` / `map demo` / `map center` / `map reset [all]` | the floor map / with made-up party members / picture back on you / forget this floor's line-up (or all of them) |
 | `//ls disengage` | auto-disengage on/off (stop attacking once everyone has this floor's card) |
 | `//ls tline` | in-game line to a ??? within 50 yalms, on/off |
-| `//ls reports` / `reports off` / `on` | this week's FFXIAH ??? reports for your server / hide or show the strip |
+| `//ls spot` / `spot west 4 by the chest` / `spot clear` / `off` / `on` | where the ??? is / note one yourself / clear it / hide or show the box |
+| `//ls reports` / `reports open` | the newest FFXIAH ??? reports for your server / open the thread |
+| `//ls portal` | open your server's ??? page on Vana Portal, to report one |
 | `//ls post` | write the ??? you saw as a post for the FFXIAH thread (copied, thread opened) |
 | `//ls bonus` / `bonus <part> 3\|5` / `bonus reset` | where each character's 5k chest can be / note a chest by hand / start over |
 | `//ls cap <t> <a>` | your Temenos / Apollyon Units caps |
