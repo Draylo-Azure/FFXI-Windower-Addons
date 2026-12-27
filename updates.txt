@@ -187,6 +187,7 @@
 1.6.0 | First public version: hide players, NPCs, other people's trusts and pets, dead or idle monsters, Geomancer circles and others' effects; //van <name>, //van <t>, //van only for lottery NMs, entrances, focus and peek.
 
 [Anon]
+1.6.19 | Turning Anon off (or reloading it) now puts back every name it changed in the game, also a shown name the game had cut short (like "Johnsmit"): before, one could stay over a head and in battle lines until you zoned.
 1.6.18 | Fixed a rare game crash: the helper that shows names in the linkshell members list and /search results could close the game when memory it was reading was freed at that moment. The new helper (libs/_AnonList6.dll) never reads the game's memory directly.
 1.6.17 | Window titles and taskbar names go back to the real name when it's turned off, also if a window was busy or Anon was reloaded in between. If an older name is still stuck in a title from before, restart that game window once.
 1.6.16 | Renaming someone by the name you see (//anon <shown name> <new name>) now always renames that person; before, it could be saved for nobody and not be undone. Names saved wrongly for your own characters are put right when it loads.

@@ -301,7 +301,8 @@ int mend() {
         std::string const here(reinterpret_cast<char const*>(name), static_cast<std::size_t>(n));
         if (!n || g_names.count(here)) continue;
         if (Owner const* const o = owner(here, word(e + kEntityId))) fix(e + kEntityName, n, *o);
-    }
+        else { Owner o2; if (by_id(word(e + kEntityId), here, o2)) fix(e + kEntityName, n, o2); }   // (8) any leftover, cut short or old:
+    }                                                                                             // the id is theirs, the name isn't
     g_sweep_at = 0;
     for (int i = 0; i < 4096; ++i) { sweep(); if (!g_sweep_at) break; }
     for (std::uintptr_t const at : g_places) {
@@ -515,7 +516,7 @@ static int open_names(lua_State* L) {
 }
 
 // (a helper stays loaded until the game closes, so each new one needs a name of its own)
-extern "C" __declspec(dllexport) int SCENEHOOK_ALIGN_STACK __cdecl luaopen__AnonNames7(lua_State* L) { return open_names(L); }
+extern "C" __declspec(dllexport) int SCENEHOOK_ALIGN_STACK __cdecl luaopen__AnonNames8(lua_State* L) { return open_names(L); }
 
 BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) InitializeCriticalSection(&g_lock);

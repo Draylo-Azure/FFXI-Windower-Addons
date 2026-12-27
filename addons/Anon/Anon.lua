@@ -3,7 +3,7 @@
 -- this notice and the license stay with it. Original: github.com/Draylo-Azure/FFXI-Windower-Addons
 _addon.name     = 'Anon'
 _addon.author   = 'Draylo'
-_addon.version  = '1.6.18'
+_addon.version  = '1.6.19'
 _addon.commands = {'anon'}
 
 --[[
@@ -12,7 +12,7 @@ _addon.commands = {'anon'}
   Only what's drawn changes; nothing is sent, and the game and the addons keep working with the real names:
     * chat log          - every line is changed as it's printed
     * other addons      - libs/anon_names.lua (loaded by libs/texts.lua and functions.lua) changes names as they're drawn
-    * the game's own    - libs/_AnonNames7.dll keeps the names over heads, in the target bar and in the party list changed;
+    * the game's own    - libs/_AnonNames8.dll keeps the names over heads, in the target bar and in the party list changed;
                           addons that ask the game for a name are still given the real one
     * window title      - libs/_AnonTitle2.dll puts the shown name in place of yours in this game window's title and taskbar
     * linkshells        - made-up names ("AzureTigers") in your bags, /check and linkshell messages, the message of the day hidden
@@ -823,14 +823,14 @@ function E.load_dll()
     E.tried = true
     local ok, m = pcall(function()
         package.cpath = package.cpath .. ';' .. windower.addon_path .. 'libs/?.dll'
-        for _, v in ipairs({'_AnonNames7', '_AnonNames6', '_AnonNames5', '_AnonNames4'}) do
+        for _, v in ipairs({'_AnonNames8', '_AnonNames7', '_AnonNames6', '_AnonNames5', '_AnonNames4'}) do
             local okv, mv = pcall(require, v)
             if okv and type(mv) == 'table' then return mv end
         end
         return require('_AnonNames3')
     end)
     if not ok or type(m) ~= 'table' then
-        E.why = 'libs/_AnonNames7.dll could not be loaded'
+        E.why = 'libs/_AnonNames8.dll could not be loaded'
         return nil
     end
     E.helper = m
