@@ -30,13 +30,23 @@ SETUP
        Windower\addons\XIPivot\data\DATs\HideStatus\ROM\119\57.DAT
 3. In game, type:
        //pivot a HideStatus
-4. Zone (or restart the game). The game reads this file when it loads it, not straight away.
+4. In the game: Menu > Config > Misc > Icon Type: 2. This pack only hides the Type 2 icons,
+   so on Type 1 the normal ones still show.
+5. Zone (or restart the game). The game reads this file when it loads it, not straight away.
 
 If you already use another icon mod (XiView, FFXI Icons HD...), HideStatus must come
 FIRST, or the other mod's icons win. Open Windower\addons\XIPivot\data\settings.xml and put
 HideStatus at the start of the overlays line, for example:
        <overlays>HideStatus,XI-View,FFXI-HD</overlays>
 then restart the game.
+
+
+STILL SEE THE GAME'S ICONS?
+
+1. Check Icon Type is 2 (Menu > Config > Misc). This is the usual reason: XIPivot can be
+   working fine, and on Type 1 the game never opens the file this pack replaces.
+2. Zone once. If they're still there, close the game completely and start it again.
+3. If you use another icon mod, check HideStatus comes first (see above).
 
 
 GOOD TO KNOW

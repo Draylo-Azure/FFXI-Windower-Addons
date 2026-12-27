@@ -18,6 +18,7 @@
     //bb longtimes                the same for buffs with over 6 hours left (Emporox's Gift, Signet...) on / off
     //bb background               a theme box behind the icons on / off (off to start)
     //bb gameicons                the game's own icons hidden (XIPivot pack HideStatus) or shown: say which you use
+                                 (still there with the pack on? Set Icon Type to 2 in the game, Config > Misc, and zone)
     //bb size <0.5 - 3>           the size (or Ctrl + wheel)
     //bb demo                     made-up buffs, to place it and take pictures
     //bb snap                     straight over the game's own icons (where it starts, too)
@@ -29,7 +30,7 @@
 ]]
 _addon.name = 'BuffBar'
 _addon.author = 'Draylo'
-_addon.version = '1.12.8'
+_addon.version = '1.12.9'
 _addon.commands = {'bb', 'buffbar'}
 
 local config = require('config')
@@ -488,6 +489,8 @@ local function hidestatus_state()
     end
     return 'notlisted'
 end
+-- (1.12.9) the pack only has the game's Type 2 icons: on Type 1 everything is set up right and the normal ones still show
+local ICON_TYPE = 'Still see the game\'s small icons? Set Icon Type to 2 in the game (Menu > Config > Misc), then zone once. If they\'re still there, close the game and start it again.'
 local HIDE_HELP = {
     noxipivot = 'The game\'s own small icons still show: hiding them needs the XIPivot addon (github.com/HealsCodes/XIPivot). See BuffBar\'s XIPivot folder, README.txt.',
     nofolder  = 'The game\'s own small icons still show: copy BuffBar\'s XIPivot\\HideStatus folder into XIPivot\\data\\DATs, then //pivot a HideStatus and zone. (README.txt there.)',
@@ -821,7 +824,8 @@ set_game_hidden = function(v)
     msg(st.game_hidden and 'Game icons hidden: needs the HideStatus pack in XIPivot (it comes in BuffBar\'s XIPivot folder). Resize and move freely.'
         or 'Game icons shown: //pivot r HideStatus, zone (or restart), then //bb snap.')
     local hs = st.game_hidden and hidestatus_state()
-    if hs and hs ~= 'ok' then msg(HIDE_HELP[hs]) end
+    if hs and hs ~= 'ok' then msg(HIDE_HELP[hs])
+    elseif hs then msg(ICON_TYPE) end                    -- (1.12.9)
 end
 -- (1.9.4) the macro bar: the game shows it while Ctrl or Alt is held, often right where the bar sits
 local MAC = {ctrl = false, alt = false}
@@ -1722,7 +1726,7 @@ function SET.rows_of(tab)
         header('The Game\'s Own Icons')
         pick('Game\'s Own Icons', {{true, 'Hidden (XIPivot Pack)'}, {false, 'Shown'}}, function() return st.game_hidden and true or false end,
             function(v) set_game_hidden(v) end,
-            'Hidden: you use BuffBar\'s HideStatus pack in XIPivot, so BuffBar can be any size, anywhere. Shown: BuffBar sits over the game\'s icons.')
+            'Hidden: BuffBar\'s HideStatus pack in XIPivot. Still see the game\'s icons? Set Icon Type to 2 (Config > Misc) and zone. Shown: BuffBar covers them.')
         on_off('Cover The Game\'s Timers', 'cover_timers', 'Small dark covers over the game\'s own timer numbers. Best: turn the game\'s timers off (Config > Misc. 3 > Timer Display: Off).')
         header('Game Menus And The Macro Bar')
         on_off('Shrink In The Buff Menu', 'menu_shrink', 'In the game\'s buff menu, the bar drops to the game\'s own size and spots, so the game\'s cursor lines up.')

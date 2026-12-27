@@ -93,9 +93,12 @@ The game's status icons all come from one file, `ROM\119\57.DAT`. BuffBar comes 
 1. Install XIPivot if you don't have it.
 2. Copy BuffBar's `XIPivot\HideStatus` folder into `Windower\addons\XIPivot\data\DATs\`.
 3. In game: `//pivot a HideStatus`, then zone or restart.
-4. If you use another icon mod (XiView, FFXI Icons HD...), put `HideStatus` **first** in the overlays line of `XIPivot\data\settings.xml`.
+4. In the game: **Menu > Config > Misc > Icon Type: 2**. The pack only hides the Type 2 icons, so on Type 1 the normal ones still show.
+5. If you use another icon mod (XiView, FFXI Icons HD...), put `HideStatus` **first** in the overlays line of `XIPivot\data\settings.xml`.
 
 BuffBar checks this when it loads and tells you in chat if a step is missing. Full details, and how to undo it, are in `XIPivot\HideStatus\README.txt`.
+
+**Still see the game's icons?** If XIPivot is loaded and `HideStatus` is in its list, it's almost always the Icon Type (step 4). Set it to 2 and zone once. If they're still there, close the game completely and start it again.
 
 **Without it:** type `//bb gameicons` and leave BuffBar at its starting spot and size (`//bb snap`). It then sits right over the game's icons and covers them.
 
