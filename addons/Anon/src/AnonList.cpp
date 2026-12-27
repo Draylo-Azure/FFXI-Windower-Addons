@@ -1,8 +1,12 @@
-// _AnonList5.dll - the linkshell members list and /search results with shown names, for the Anon addon.
+// _AnonList6.dll - the linkshell members list and /search results with shown names, for the Anon addon.
 // The game keeps an open list as a table: one entry every 0x4C bytes, four bytes that are the same in every entry, then the
 // name (16 bytes, zero after it), then the character's id. A worker thread looks for that table (where it was last first,
 // so a list that opens again is found at once) and writes the shown name over the real one; the real ones are kept and
 // put back by restore(). Only names Anon gives it are changed. Part of Anon (Draylo), BSD 3-Clause.
+// (6, Dec 27 2026) The game's memory is never read or written directly any more: the game frees and reuses memory on its own
+// threads, and a block let go between "is it there?" and the read closed the game (crash in _AnonList5.dll at look_all).
+// Every read and write now goes through ReadProcessMemory / WriteProcessMemory on this process, which fail instead of
+// crashing, and the searches look through a copy, 64 KB at a time.
 //   start()  focus("1"|"0")  set(real, shown)  clear()  found() -> the real names in the open list, one a line  restore() -> how many
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -60,14 +64,26 @@ bool good_name(char const* s) {                      // A-Z, then 2-14 a-z, then
     for (std::size_t i = static_cast<std::size_t>(n); i < kName; ++i) if (s[i]) return false;
     return true;
 }
-std::uint32_t u32(std::uintptr_t a) { std::uint32_t v; std::memcpy(&v, reinterpret_cast<void*>(a), 4); return v; }
+// safe copies: false (and nothing changed) where the memory isn't there (any more)
+bool rd(std::uintptr_t a, void* out, std::size_t n) {
+    SIZE_T got = 0;
+    return a && ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(a), out, n, &got) && got == n;
+}
+bool wr(std::uintptr_t a, void const* in, std::size_t n) {
+    SIZE_T got = 0;
+    return a && WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<LPVOID>(a), in, n, &got) && got == n;
+}
+std::uint32_t u32(std::uintptr_t a) { std::uint32_t v = 0; if (!rd(a, &v, 4)) return 0; return v; }
+std::uint32_t u32b(unsigned char const* b) { std::uint32_t v; std::memcpy(&v, b, 4); return v; }
 // is there a table whose first name is at 'at'? -> how many entries (0: none). Reads nothing at or past 'end'.
 int entries(std::uintptr_t at, std::uintptr_t end, std::uint32_t* seen_mark) {
     int n = 0;
     std::uint32_t mark = 0;
     for (std::uintptr_t p = at; p + kName + 8 <= end && n < 200; p += kStride) {
-        if (!good_name(reinterpret_cast<char const*>(p))) break;
-        std::uint32_t const m = u32(p - 4), id = u32(p + 20);
+        unsigned char e[4 + kName + 8];              // the mark, the name and the id, copied
+        if (!rd(p - 4, e, sizeof(e))) break;
+        if (!good_name(reinterpret_cast<char const*>(e + 4))) break;
+        std::uint32_t const m = u32b(e), id = u32b(e + 4 + 20);
         if (id == 0 || id >= 0x1000000) break;
         if (n == 0) mark = m; else if (m != mark) break;
         ++n;
@@ -92,9 +108,12 @@ int table_at(std::uintptr_t at) {                    // a table whose first entr
     (void)mark;
     return n;
 }
-bool still(Put const& p) { return page_ok(p.at, kName, true) && std::memcmp(reinterpret_cast<void*>(p.at), p.shown, kName) == 0; }
+bool still(Put const& p) {
+    char now[kName];
+    return page_ok(p.at, kName, true) && rd(p.at, now, kName) && std::memcmp(now, p.shown, kName) == 0;
+}
 void put_back() {
-    for (Put const& p : g_put) if (still(p)) std::memcpy(reinterpret_cast<void*>(p.at), p.real, kName);
+    for (Put const& p : g_put) if (still(p)) wr(p.at, p.real, kName);
     g_put.clear();
 }
 // the table at 'at' with n entries: note its names, and change those Anon has a shown name for
@@ -104,29 +123,57 @@ void change(std::uintptr_t at, int n, std::vector<std::string>& seen) {
         if (!page_ok(p, kName, true)) break;
         Put const* mine = nullptr;
         for (Put const& q : g_put) if (q.at == p && still(q)) mine = &q;
-        std::string const real = mine ? std::string(mine->real) : std::string(reinterpret_cast<char const*>(p));
+        char here[kName + 1] {};
+        if (!mine && !rd(p, here, kName)) break;
+        std::string const real = mine ? std::string(mine->real, strnlen(mine->real, kName)) : std::string(here);
         seen.push_back(real);
         auto const it = g_names.find(real);
         if (mine) {
             if (it == g_names.end() || it->second != mine->shown) {        // not to be shown any more, or as another name now
-                std::memcpy(reinterpret_cast<void*>(p), mine->real, kName);
+                wr(p, mine->real, kName);
                 for (std::size_t k = 0; k < g_put.size(); ++k) if (g_put[k].at == p) { g_put.erase(g_put.begin() + static_cast<long>(k)); break; }
             } else continue;
         }
         if (it == g_names.end() || it->second.empty() || it->second.size() >= kName) continue;
         Put q {}; q.at = p;
-        std::memcpy(q.real, reinterpret_cast<void*>(p), kName);
+        if (!rd(p, q.real, kName)) break;
         std::memcpy(q.shown, it->second.data(), it->second.size());
-        std::memcpy(reinterpret_cast<void*>(p), q.shown, kName);
+        if (!wr(p, q.shown, kName)) break;
         g_put.push_back(q);
         InterlockedExchange(&g_writes, g_writes + 1);
     }
 }
-bool quick(std::uintptr_t p) {                     // a cheap first look: two small letters after the capital, an id 20 bytes on
-    char const* s = reinterpret_cast<char const*>(p);
+bool quick(char const* s) {                       // a cheap first look (in a copy): two small letters after the capital, an id 20 bytes on
     if (s[1] < 'a' || s[1] > 'z' || s[2] < 'a' || s[2] > 'z') return false;
-    std::uint32_t const id = u32(p + 20);
+    std::uint32_t const id = u32b(reinterpret_cast<unsigned char const*>(s + 20));
     return id && id < 0x1000000 && !s[15];
+}
+// every place from lo up to hi (4 apart) that starts like a name, looked at in a copy 64 KB at a time: f(q) -> where to go on
+// (q + 4 as a rule), or 0 to stop. A piece that can't be copied (let go meanwhile) is passed over; the next search sees it again
+template <class F> void scan_copy(std::uintptr_t lo, std::uintptr_t hi, F f) {
+    constexpr std::size_t kChunk = 0x10000, kTail = kName + 24;
+    std::vector<unsigned char> buf(kChunk + kTail);
+    std::uintptr_t cs = 0, ce = 0;                   // the copy holds cs .. ce
+    for (std::uintptr_t q = lo; q + kTail < hi;) {
+        if (q < cs || q + kTail > ce) {
+            std::size_t const n = hi - q < kChunk + kTail ? static_cast<std::size_t>(hi - q) : kChunk + kTail;
+            std::size_t m = n;
+            if (!rd(q, buf.data(), m)) {             // part of it is gone: as far as this page goes (and a little into the next)
+                std::size_t const to_page = static_cast<std::size_t>(0x1000 - (q & 0xFFF));
+                m = n < to_page + kTail ? n : to_page + kTail;
+                if (!rd(q, buf.data(), m)) {
+                    m = n < to_page ? n : to_page;
+                    if (m <= kTail || !rd(q, buf.data(), m)) { cs = ce = 0; q = (q + to_page) | (q & 3); continue; }   // past this page
+                }
+            }
+            cs = q; ce = q + m;
+        }
+        char const* s = reinterpret_cast<char const*>(buf.data() + (q - cs));
+        if (s[0] < 'A' || s[0] > 'Z' || !quick(s)) { q += 4; continue; }
+        std::uintptr_t const next = f(q);
+        if (!next) return;
+        q = next > q ? next : q + 4;
+    }
 }
 std::uintptr_t look_near(std::uintptr_t around) {    // 256 KB either side of where it was last
     MEMORY_BASIC_INFORMATION mbi;
@@ -136,14 +183,14 @@ std::uintptr_t look_near(std::uintptr_t around) {    // 256 KB either side of wh
     std::uintptr_t const lo = around > base + 0x40004 ? (around - 0x40000) & ~std::uintptr_t(3) : base + 4;
     std::uintptr_t const hi = end - around > 0x40000 ? around + 0x40000 : end;
     std::uintptr_t best = 0;                         // the closest one that isn't a list we know already
-    for (std::uintptr_t p = lo; p + kName + 24 < hi; p += 4) {
-        char const c = *reinterpret_cast<char const*>(p);
-        if (c < 'A' || c > 'Z' || !quick(p) || !entries(p, end, nullptr) || !table_at(p)) continue;
+    scan_copy(lo, hi, [&](std::uintptr_t p) -> std::uintptr_t {
+        if (!entries(p, end, nullptr) || !table_at(p)) return p + 4;
         bool known = false;
         for (std::uintptr_t t : g_tables) known = known || t == p;
         std::uintptr_t const d = p > around ? p - around : around - p;
         if (!known && (!best || d < (best > around ? best - around : around - best))) best = p;
-    }
+        return p + 4;
+    });
     return best;
 }
 std::vector<std::uintptr_t> look_all() {           // every table there is now (at most 16)
@@ -156,12 +203,12 @@ std::vector<std::uintptr_t> look_all() {           // every table there is now (
         DWORD const p = mbi.Protect & 0xFF;
         if (mbi.State == MEM_COMMIT && !(mbi.Protect & PAGE_GUARD) && (p == PAGE_READWRITE || p == PAGE_EXECUTE_READWRITE || p == PAGE_WRITECOPY) && mbi.RegionSize < 0x10000000) {
             InterlockedExchange(&g_regions, g_regions + 1);
-            for (std::uintptr_t q = base + 4; q + kName + 24 < end && got.size() < 16; q += 4) {
-                char const c = *reinterpret_cast<char const*>(q);
-                if (c < 'A' || c > 'Z' || !quick(q)) continue;
+            scan_copy(base + 4, end, [&](std::uintptr_t q) -> std::uintptr_t {
+                if (got.size() >= 16 || !g_on) return 0;
                 int const n = entries(q, end, nullptr);
-                if (n >= 1 && (q - base < kStride + 4 || !entries(q - kStride, end, nullptr))) { got.push_back(q); q += static_cast<std::uintptr_t>(n) * kStride - 4; }
-            }
+                if (n >= 1 && (q - base < kStride + 4 || !entries(q - kStride, end, nullptr))) { got.push_back(q); return q + static_cast<std::uintptr_t>(n) * kStride; }
+                return q + 4;
+            });
             Sleep(0);
         }
         a = end;
@@ -173,16 +220,15 @@ int scan_range(std::uintptr_t lo, std::uintptr_t hi, std::uintptr_t base, std::u
     int added = 0;
     lo = (lo < base + 4 ? base + 4 : lo) & ~std::uintptr_t(3);
     if (hi > end) hi = end;
-    for (std::uintptr_t q = lo; q + kName + 24 < hi && g_tables.size() < 16; q += 4) {
-        char const c = *reinterpret_cast<char const*>(q);
-        if (c < 'A' || c > 'Z' || !quick(q)) continue;
+    scan_copy(lo, hi, [&](std::uintptr_t q) -> std::uintptr_t {
+        if (g_tables.size() >= 16) return 0;
         int const n = entries(q, end, nullptr);
-        if (!n || (q >= base + kStride + 4 && entries(q - kStride, end, nullptr))) continue;
+        if (!n || (q >= base + kStride + 4 && entries(q - kStride, end, nullptr))) return q + 4;
         bool have = false;
         for (std::uintptr_t t : g_tables) have = have || t == q;
         if (!have) { g_tables.push_back(q); InterlockedExchange(&g_found, g_found + 1); ++added; }
-        q += static_cast<std::uintptr_t>(n) * kStride - 4;
-    }
+        return q + static_cast<std::uintptr_t>(n) * kStride;
+    });
     return added;
 }
 // the part of an area that's looked through: 8 MB round the last list at most
@@ -331,7 +377,7 @@ int ALIGN __cdecl lua_status(lua_State* L) {     // for //anon check
     for (std::uintptr_t t : g_tables) {
         int const n = table_at(t);
         char first[kName + 1] {};
-        if (n) std::memcpy(first, reinterpret_cast<void*>(t), kName);
+        if (n && !rd(t, first, kName)) first[0] = 0;
         std::snprintf(b, sizeof(b), "; 0x%08lX: %d, mark %08lX, %s", static_cast<unsigned long>(t), n, n ? static_cast<unsigned long>(u32(t - 4)) : 0ul, first);
         out += b;
     }
@@ -353,7 +399,7 @@ int ALIGN __cdecl lua_restore(lua_State* L) {
     L_.pushstring(L, std::to_string(n).c_str()); return 1;
 }
 }
-extern "C" __declspec(dllexport) int ALIGN __cdecl luaopen__AnonList5(lua_State* L) {
+extern "C" __declspec(dllexport) int ALIGN __cdecl luaopen__AnonList6(lua_State* L) {
     static bool ready = false;
     if (!ready) { InitializeCriticalSection(&g_lock); ready = true; }
     for (char const* host : {"LuaCore.dll", "lua51.dll", "lua5.1.dll"}) {

@@ -3,7 +3,7 @@
 -- this notice and the license stay with it. Original: github.com/Draylo-Azure/FFXI-Windower-Addons
 _addon.name     = 'Anon'
 _addon.author   = 'Draylo'
-_addon.version  = '1.6.17'
+_addon.version  = '1.6.18'
 _addon.commands = {'anon'}
 
 --[[
@@ -17,7 +17,7 @@ _addon.commands = {'anon'}
     * window title      - libs/_AnonTitle2.dll puts the shown name in place of yours in this game window's title and taskbar
     * linkshells        - made-up names ("AzureTigers") in your bags, /check and linkshell messages, the message of the day hidden
                           (idea and words from Lili's WitnessProtection)
-    * members list      - libs/_AnonList5.dll: the linkshell members list, while it's open
+    * members list      - libs/_AnonList6.dll: the linkshell members list, while it's open
     * your gear         - //anon look: what the server says you're wearing is changed on the way in, as DressUp does
   //anon help lists the commands. Settings: data/<character>.lua, one file each.
   The idea of renaming everyone, and which messages carry names, come from Lili's WitnessProtection.
@@ -730,7 +730,12 @@ function E.list_lib()
     if E.al == nil then
         local ok, m = pcall(function()
             if not package.cpath:find('Anon[/\\]libs') then package.cpath = package.cpath .. ';' .. windower.addon_path .. 'libs/?.dll' end
-            return require('_AnonList5')
+            -- (1.6.18) _AnonList6 never touches the game's memory directly (_AnonList5 could close the game when memory it was
+            -- reading was let go at that moment); newest first, since the game keeps a loaded one locked
+            for _, n in ipairs({'_AnonList6', '_AnonList5'}) do
+                local ok2, lib = pcall(require, n)
+                if ok2 and type(lib) == 'table' then return lib end
+            end
         end)
         E.al = ok and type(m) == 'table' and m.start and m or false
     end
@@ -1696,7 +1701,7 @@ function run(line)
         msg('Other addons: ' .. (patched() and 'ready (those loaded before Anon was installed need a reload).' or 'addons/libs needs //anon fix.'))
         msg('Names the game draws (' .. st.game .. '): ' .. (E.helper and E.helper.status() or E.why or 'starts with //anon') .. '.')
         local al = E.list_lib()
-        msg('Members list (' .. st.members .. '): ' .. (not al and 'libs/_AnonList5.dll could not be loaded' or al.status and al.status() or 'loaded') .. '.')
+        msg('Members list (' .. st.members .. '): ' .. (not al and 'libs/_AnonList6.dll could not be loaded' or al.status and al.status() or 'loaded') .. '.')
     elseif cmd == 'fix' then
         if patched() then return msg('Nothing to fix: addons/libs is ready.') end
         local path = windower.windower_path .. 'addons/libs/'
