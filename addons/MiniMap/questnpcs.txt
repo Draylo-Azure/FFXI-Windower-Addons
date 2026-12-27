@@ -1,0 +1,887 @@
+# Where those NPCs stand: zone | name | x | y | height. From the LandSandBoat project (github.com/LandSandBoat/server).
+1|Riche|5.9|13.6|-2.8
+2|Anguenet|214.7|-527.6|-2
+2|Guilloud|-123.8|-469.1|-5.7
+4|Warmachine|-345.2|-976.6|-3.2
+5|Buffalostalker Dodzbraz|-380.2|-180.8|-23.9
+7|Cradle of Rebirth|320.2|-15.9|-23.3
+11|Brakobrik|164.6|-91.3|12
+11|Koblakiq|-64.9|-117.5|22.8
+11|Rakorok|157.3|-40.8|14
+11|Tarnotik|160.9|-55.7|12
+26|Anteurephiaux|82.6|-3.3|-25
+26|Chemioue|82|67.6|-34
+26|Chemioue|-3.8|26.6|-22.8
+26|Despachiaire|111.2|-85.5|-40
+26|Elysia|-50.5|-41.7|-22.2
+26|Enaremand|96|51.6|-41
+26|Enaremand|96.5|54.8|-41
+26|Epinolle|-102.2|58.8|-27.2
+26|Equette|2.5|-17.3|-22.3
+26|Fouagine|25.3|-20.9|-35.9
+26|Frescheque|18|11.8|-36
+26|Frescheque|19.6|12.5|-36
+26|Justinius|78.7|70.5|-34
+26|Justinius|0|6.9|-22
+26|Leporaitceau|76|13.2|-25
+26|Mengrenaux|72.8|63.9|-34.2
+26|Mengrenaux|-3.1|30.4|-23.5
+26|Nivorajean|15.9|13.3|-22
+26|Noam|-70.2|6.8|-11.3
+26|Odeya|84.9|-71.1|-34.2
+26|Ondieulix|6.8|65.4|-25
+26|Ondieulix|5|23.6|-22.7
+26|Parelbriaux|115.3|43.2|-41.2
+26|Parelbriaux|6.5|24.3|-22.7
+26|Pradiulot|-20.7|8.2|-22
+26|Pradiulot|-53.2|-43.7|-22.1
+26|Quelveuiat|2.8|-25.9|-22.8
+26|Raminey|82.4|49.7|-36
+26|Tressia|87.5|70.5|-34
+26|Tressia|4.6|25.9|-22.8
+26|Zadant|-10.5|-15.7|-22
+27|Wooden Ladder|101.9|-101.9|-1.5
+27|Wooden Ladder|101.9|-18|-1.5
+29|Unstable Displacement|-56.4|-420.4|-4.4
+29|Unstable Displacement|-18|776.3|47.6
+30|Stone Monument|-733.1|-300.7|-45.9
+32|Sueleen|616|772.9|132.8
+36|TR Entrance|540|-597.7|-1.2
+48|Biyaada|-65.8|69.3|-6
+48|Gaweesh|-64.5|37.9|-7
+48|Mihli Aliapoh|-22.6|78.9|-6
+48|Suldiran|41.7|-42.5|-6
+48|Talhaal|-35.9|107.2|-6
+50|Abquhbah|35.5|-58.2|-6.6
+50|Ahaadah|-70.2|105.2|-6
+50|Ahkk Jharcham|0.1|-76.3|0
+50|Balakaf|25.5|126.5|-6
+50|Cacaroon|-72|-82.3|0
+50|Dabhuh|97.9|-91.5|0
+50|Dkhaaya|-73.2|-5.8|0
+50|Ekhu Pesshyadha|-13|103.4|2
+50|Eunheem|-56.4|-3.2|0
+50|Fari-Wari|80.5|-137.7|-6
+50|Fochacha|2.9|-10.8|0
+50|Ghatsad|34.3|57.5|-7.8
+50|Hadahda|-112|-66.1|-6
+50|Hagakoff|82.6|-74|0
+50|Imperial Whitegate|154.3|0|-4.2
+50|Iruki-Waraki|101.3|-29|-6
+50|Kubhe Ijyuhla|23.3|21.5|0
+50|Lathuya|-95.1|31.6|-6
+50|Mafwahb|151.2|-3.2|-2.2
+50|Mathlouq|-92.9|129.3|-6
+50|Matifa|-10.6|-8.8|0
+50|Maudaal|-147.2|-3.1|1.8
+50|Mhasbaf|54.7|11.4|-6
+50|Milazahn|-56.5|2.2|0
+50|Mishhar|-12.2|29.4|-6
+50|Nadee Periyaha|-10.8|-1.2|0
+50|Nadeey|80|55.1|-0.3
+50|Nafiwaa|-74.4|126.6|-6
+50|Naja Salaheem|22.7|-45.6|-7.8
+50|Qutiba|92.3|-130|-6.5
+50|Qutiba|78.5|-130.2|-6
+50|Ratihb|75.2|-137.2|-6
+50|Ratihb|75.4|-136.6|-6
+50|Rodin-Comidin|17.2|51.2|-6
+50|Rubahah|-96.7|-14.7|0
+50|Saliyahf|-59.9|64.9|0
+50|Tehf Kimasnahya|-89.9|6.2|0
+50|Tohka Telposkha|22.1|22.8|0
+50|Ulamaal|93.5|-128.5|-6.5
+50|Waoud|65.6|-78.2|-6
+50|Wazyih|-94|-93.5|-6
+50|Zabahf|-90.1|10.1|0
+51|Giwahb Watchtower|-339.7|654.5|-37.2
+51|Harvesting Point|-587.3|-202|-18
+51|Harvesting Point|1.3|-327.1|-16.4
+51|Leypoint|-200|80.1|-8.5
+51|Mythralline Wellspring|-92.5|-339|-15.1
+51|Mythralline Wellspring|-218.8|-388.3|-15.1
+51|Warhorse Hoofprint|-621|-69.2|-10.5
+51|Warhorse Hoofprint|-469|177.7|-18.4
+52|Daswil|-208.7|-779.7|-11.9
+52|Mythralline Wellspring|180.8|373.6|-15.2
+52|Warhorse Hoofprint|460.2|256.2|-14.9
+53|Fhe Maksojha|19.1|71.3|-6
+53|Jijiroon|15.9|-32.7|0
+53|Kakkaroon|13.2|-25.3|0
+53|Kyokyoroon|18|10.5|-6
+53|Leleroon|-14.7|25.1|0
+53|Pyopyoroon|22.1|24.7|0
+53|Ququroon|-2.4|66.8|0
+53|Sajhra|14.8|-61|0
+53|Tataroon|-25.2|-39|0
+53|Totoroon|-13.5|-24.8|0
+53|Tsetseroon|-13|69|-6
+54|Cutter|-464.5|-394.5|-2
+54|Meyaada|22.4|573.4|-7.9
+61|Sprightly Footsteps|822|176.3|-18
+61|Warhorse Hoofprint|1|0|0
+61|Waudeen|673.9|367.6|-24
+61|Withered Petals|857.2|248.6|-14.5
+65|Toads Footprint1|-42.8|-100.6|6
+65|Toads Footprint2|216.1|-102.5|-23.8
+65|Viscous Liquid|259.8|-141.1|3.9
+65|Viscous Liquid|259.8|-301.1|12.9
+68|Excavation Site|390.5|349.6|1
+68|Excavation Site|314.9|355.4|1.9
+68|Mushroom Patch|122.8|5.8|36.8
+68|Mushroom Patch|-358.8|-424.7|14.9
+79|Jazaraats Headstone|-389.7|-570|6.7
+79|Nahshib|-274.3|-64.3|-8.3
+79|Nareema|518.4|-467.3|-23.7
+79|Warhorse Hoofprint|413.2|-114|-20.8
+79|Warhorse Hoofprint|401.3|-282.2|-8.4
+80|Aissaville|-3.5|44.2|-2
+80|Andagge|-55.8|-29.3|-8.6
+80|Aurfet|-78.4|-22.1|-7.8
+80|Corseihaut|-121.7|93.4|-6
+80|Coucheutand|-12.6|1.9|2.1
+80|Daigraffeaux|-7.7|-89.2|2
+80|Elnonde|85.6|-0.1|2
+80|Eumielle|14.9|1.5|2.1
+80|Farouel|93.5|51.7|4
+80|Hauberliond|-58.4|-7.9|2
+80|Illeuse|-44.2|-36.4|2
+80|Lion Springs|96.7|107.3|-1
+80|Loillie|78.3|-22.4|-7.8
+80|Louxiard|-93.5|49.4|-4
+80|Machionage|-255.3|109.5|-3.6
+80|Mailleronce|151.6|114.4|-2
+80|Mainchelite|-15.3|-30.4|1.4
+80|Raustigne|4|44.5|-2
+80|Remiotte|109.2|-48.9|0
+80|Rholont|-168.5|55.5|-2
+80|Rongelouts N Distaud|0|-22|2
+80|Sabiliont|9.4|-87.5|2
+80|Tree Hollow|-167|55.7|-4.3
+80|Vichauxdat|12.9|3.8|2.1
+80|Well|-153.2|57.4|-4.8
+80|Wyatt|124|84.2|0
+82|Elegant Footprints|46.4|318.2|0.1
+82|Felled Trees|-263.8|151.4|5.7
+82|Glowing Pebbles|97.5|442.6|6.4
+82|Humus-rich Earth|-510.5|289.3|7.6
+82|Mossy Stump|-289.6|86.4|-0.1
+82|Overgrown Mushrooms|-362.9|-332|4.9
+83|Beastman Ensign|241|243|-32
+83|Leadavox|207.1|315.5|-32
+83|Leafy Patch|-427.1|581.8|-31
+83|Toppled Cresset 1|138.9|107.5|-31.9
+83|Toppled Cresset 2|-392.9|-45.7|-32.4
+83|Underbrush|-331.7|-696.7|-39.6
+84|Fresh Snowmelt|-71.7|450.1|-2.6
+84|Romualdo|54.3|141.1|-13.8
+84|Thorben|175.3|-419.2|8
+84|Underpass Hatch|314.1|-181.5|-1.2
+87|Adelbrecht|-325.8|-77|-12.6
+87|Biggorf|-210.1|-140.9|2
+87|Blatherix|-309.8|-42.8|-12
+87|Engelhart|-80.1|-125.3|-4.4
+87|Gentle Tiger|-203.9|2.2|-10
+87|Pagdako|-202.1|-93.9|-6
+87|Paul|-192.9|53.1|-4
+87|Radford|-205.3|26.9|-8
+87|Scarred Shark|-234|67.6|-2
+87|Wilhelmina|-158.1|-120.1|-4
+88|Barricade|-515|583.3|38
+88|Gebhardt|206.3|669.1|-20.8
+88|Monument|299.9|497.3|-62.8
+88|Roderich|-400|-90.4|40
+88|Solitary Ant|375|151.6|0.9
+88|Stonehoused Adit|-434.7|280|36.7
+89|Childerich|-312.8|-515|16.2
+89|Fey Blossoms|-141.3|564.4|-6.8
+89|Veridical Conflux|-142.3|585.2|-6.7
+90|Indescript Markings|-457.4|-364.6|24.5
+90|Indescript Markings|488.6|511.7|25
+90|Shimmering Pondweed|-198.4|407.7|25
+91|Rakula-Motakula|-316.8|-118.7|-12.4
+94|Dhea Prandoleh|3.2|15.5|-1
+94|Miah Riyuh|5.3|37.5|-1
+94|Ranpi-Monpi|-115.5|43.4|-2
+94|Velda-Galda|138.6|61.7|-2.1
+96|Rotih Moalghett|-64.8|3.6|-75.6
+98|Indescript Markings|321.8|113.3|23.9
+100|Aaveleon|-433.3|342.3|-45.9
+100|Esca|-624.2|278.4|-51.5
+100|Phairet|-58.5|-503|-2
+100|Vilatroire|-260.4|423.4|-71
+101|Andelain|664.2|-539.4|-11.8
+101|Cheval River|220.8|427.4|-58.2
+102|Augevinne|-363.4|267.7|39.7
+102|Cermet Headstone|-172.7|-508.3|37.9
+102|Chocobo Tracks|-556.7|523.8|0
+102|Deaufrain|-307|341.6|27.7
+102|Equesobillot|-286.5|287.8|9.3
+102|Ergon Locus|420.4|28.7|24.4
+102|Galaihaurat|-481.2|220.5|-7
+102|Laurisse|-291.8|141.2|28.3
+102|Narvecaint|-261.9|127.6|23.1
+102|Vicorpasse|-345|265|37.2
+102|Yaucevouchat|-315.8|184.5|40
+104|Alexius|99.9|386|5.4
+104|Humus-rich Earth|-510.5|289.3|7.6
+104|Metallic Hodgepodge|-285.5|-163.7|-7.8
+104|Signpost|-73.4|100.6|2.2
+104|Signpost|-260.2|-23.2|0
+105|Weathered Gravestone|149.7|-395.1|-5.1
+106|Hunting Bear|-232.4|426.5|41.5
+106|Monument|300|498.2|-62.8
+106|Waterfall Base|-217.6|464.7|98.6
+108|Ergon Locus|220|309.2|24.5
+108|Signpost3|-183.6|599.2|64.7
+109|Suspicious Hume|-491.8|-618.6|25
+111|Goblin Grenadier|-26.3|-76.6|-59.5
+111|Lonely Evergreen|-161.8|177.9|-80.1
+111|Mirror Pond 1|-96.2|-392.7|1.5
+111|Torino-Samarino|106.1|142.2|-20.2
+112|Perennial Snow|339.1|-379.4|0.2
+113|Cermet Headstone|-109.6|454|-8.8
+114|Lokpix|-55.5|224.2|3.9
+115|Ipupu|251.7|35.5|-5.5
+116|Pore-Ohre|262.3|-459.6|-17.2
+117|Ergon Locus|90.8|339.8|40.4
+118|Five of Spades|-478.1|47.4|-32.1
+118|Song Runes|-246.1|-279.4|16
+120|Tiger Bones|665.2|-380.1|-8.7
+121|Cermet Headstone|232.3|280|-1.1
+122|QuHau Spring|0.2|67.8|-27.4
+123|Cermet Headstone|493.9|303.5|19.7
+123|Logging Point|-219.1|-141|1.3
+123|Logging Point|-302|6.9|8.1
+124|Logging Point|-341.3|16.4|4.7
+124|Logging Point|-6.3|-118.9|-3.1
+125|Cermet Headstone|-112.3|-220.5|10
+125|Dreamrose|-262.4|49.2|-10.2
+126|Nightflowers|-264.8|28.8|-3.7
+126|Trodden Snow|-19.8|104.4|-17.3
+127|Cermet Headstone|-74.6|-89.7|-5.3
+132|Curilla|-467.3|770.2|-3.3
+132|Halver|599.8|-516.7|40
+136|Charred Firewood|83.3|175.2|-58.5
+136|Colossal Footprint|82.1|139.2|-19
+136|Compressed Snow|46.4|-370.2|-0.8
+136|Hoarfang|-263.6|-329.3|-39.6
+136|Regal Pawprints 1|53.8|-299.1|0.3
+136|Regal Pawprints 2|-15.1|-217.3|-40.2
+136|Regal Pawprints 8|-145.3|-174.2|-61.9
+136|Rocky Perch|-106.3|-365|0.3
+137|Animal Spoor|544|-290.3|-0.5
+137|Backfilled Pit|-172|-85|-2.8
+137|Compact Footprint|242.1|-147.4|-15.4
+137|Forbidding Portal|320|158.7|-10.8
+137|Rally Point Blue|135.8|-23.8|-17.2
+137|Rally Point Green|54|-203.1|-23.4
+137|Rally Point Red|-106.1|-52.8|-25.5
+137|Sunken Footprint|188.4|163.8|-27.6
+137|Wheel Rut|345.2|-309.2|-0.7
+138|Peculiar Glint|179.4|100|-24.1
+139|Hot Springs|445.3|-18.6|-37.8
+140|Clandestine Marking|55.5|36.1|-2
+142|Scrape Mark|-7.8|-62.2|0.1
+143|Old Toolbox|113.6|79.6|-32.8
+145|Ghoo Pakya|-139|144.3|0
+145|Giddeus Spring|226.9|-299.3|0.2
+145|Giddeus Spring|-253.1|-259.5|0.2
+145|Laa Mozi|-21.6|145.3|0.3
+145|Quu Bokye|-161.5|181.5|17.1
+145|Uu Zhoumo|-179.9|157.8|17
+147|GeFhu Yagudoeye|-91.4|-127.8|-3.3
+147|The Mute|-165.2|-74|-2.7
+147|The Mute|-99.9|103.7|22.9
+148|Magicite|9.2|-84.2|22.6
+149|!|294.1|-28.2|0
+149|!|335.4|-136.2|-0.2
+149|Disused Well|-221.6|-295.4|2.8
+149|Hide Flap 1|265.6|-249.5|4.1
+149|Hide Flap 2|-127.6|20.4|4.2
+149|Jar|-95.6|-50.8|2.5
+149|Quemaricond|-17.7|-18.2|-0.6
+149|Sedal-Godjal|187.4|-117.3|-3.4
+149|Storage Hole|-21.3|-197.1|3.9
+149|Zantaviat|211.9|-9.2|-0.5
+150|Altar|109.1|-145.5|-3.3
+150|Magicite|-160.9|7.8|-8.4
+151|Daa Bola the Seer|-158|193.5|-17.2
+151|Kaa Toru the Just|-100.2|145.4|-61.1
+151|Tebhi|-136|-21|24
+152|Hooknox|-265.2|-102.5|12.7
+152|Magicite|-346.8|46.2|21.8
+152|Stone Lid|-316.4|10.2|24.8
+153|Mandragora Warden|82|139.6|8.6
+153|Mandragora Warden|99.1|122.5|8.5
+155|Rakke|-113.7|-149.9|0.6
+155|Rikke|-90.1|86.3|0.6
+155|Rokke|-30|-153.9|0.6
+159|Chef Nonberry|-135.2|-92.2|0
+159|Stone Picture Frame QoT|80|-39.6|-2
+161|Flame of Fate|-154.9|16.9|-24
+161|Shadowy Pillar|374.1|-15|-12.1
+162|Craggy Pillar|-208|-87.5|-52.5
+162|Craggy Pillar|-448|-11.5|-68
+162|Ominous Pillar|-7|-23.6|-1.5
+164|Diordinne|-107.8|193.7|0
+164|Fondactiont|-95.2|195.6|0
+164|Randecque|61.3|137.4|-6.1
+164|Rarcasmeault|146.2|93|-6
+164|Wooden Crates|-0.7|-99.5|3.3
+166|Perchond|-182.8|-164.9|5
+166|Perchond|-181.4|-164.9|5
+166|Waters of Oblivion|-287.7|211.9|-45
+167|Novalmauge|30.4|19.8|-24
+168|Shimmering Circle|-220.1|23|-1.9
+168|Shimmering Circle|-0|-306.5|97.1
+169|Tome of Magic|145.9|-16.3|13
+169|Tome of Magic|139.5|-23.2|13
+170|MS Entrance|-303.3|-260.1|9.5
+171|Naiko-Paneiko|294|-28.6|-33.4
+171|Tucker|216.8|-20.2|-32.4
+172|Drake Fang|-77|59.1|0
+172|Makarim|-60.9|-333.3|8.5
+172|Rasmus|-11.7|70.8|0
+172|Zelman|17.1|-53|7.7
+175|Erik|258.6|99.9|-33.2
+175|Erlene|376.9|17.9|-40
+175|Gravestone|254.4|20|-33
+175|Red Axe|304.6|14|-27.5
+175|Sarcophagus|346.9|-126|-32.4
+175|Sarcophagus map quest|336.6|-56.7|-33.5
+176|Shady Sconce|-179.6|274.1|24.1
+176|Waterfall Basin|104.9|-114.2|0.5
+190|Tombstone Lower|-73.6|20.1|7.6
+190|Tombstone Upper|1|-103.6|-1.4
+193|Rojaireaut|-91.8|587.9|0.5
+193|Ruillont|-69.8|610.8|1.4
+193|Stalagmite|-49.4|5.2|-1.1
+194|Queen of Swords|-451.5|620|0
+195|Brazier|99.9|-60.1|-35
+195|Brazier|260.2|99.9|-35
+195|Hume Bones|300.1|20|-0.2
+195|Sarcophagus|-411.9|503|6.5
+195|Sarcophagus|-412|497.2|6.5
+196|Degga|40.2|-257.8|-68.1
+198|Ahko Mhalijikhari|-344.6|-166.2|-11.2
+198|Rockwell|-19.5|180.1|-14.1
+200|Mashira|143|139.1|-6
+203|Cermet Headstone|567.9|608|-1.2
+204|Underground Pool|10|250|0
+204|Underground Pool|-170.1|249.9|0
+208|Goblin Geologist|-737|-550|-10.1
+212|Outcropping|-134.7|-185.2|-11.4
+230|Amaura|-84.4|91.1|-6.9
+230|Ambrotien|93.4|-57.3|1
+230|Amutiyaal|116.5|84.7|0
+230|Andecia|169.6|45|-0.9
+230|Atelloune|123.4|84.7|0
+230|Balasiel|-138.3|65.8|-10.8
+230|Balasiel|35|-18.8|2
+230|Baunise|-55.7|-29.3|-8.6
+230|Cahaurme|55.7|-29.4|-8.6
+230|Chanpau|-154.2|56.3|-2
+230|Deraquien|-98.7|32.1|-2
+230|Endracion|-112.8|-37.2|1
+230|Exoroche|70.6|59.3|0
+230|Faulpie|-178.9|9.9|-1
+230|Femitte|-17.2|12.2|2.1
+230|Glenne|-124.9|14.7|-2
+230|Hae Jakhya|-73.2|-24.2|-7.4
+230|Hanaa Punaa|-179.7|27.6|-8.8
+230|Hantileon|-2.7|-105.3|-0.1
+230|Helbort|67|65.6|0
+230|Hinaree|-301.5|97.7|-9.2
+230|Legata|81.6|114.9|1
+230|Maugie|105.1|-16.7|2
+230|Norejaie|83.9|110.5|1
+230|Paouala|157.1|18.9|-6.8
+230|Parvipon|-171.6|12.2|-1
+230|Phillone|-208.8|67.2|-2.9
+230|Raimbroy|-140.9|34.7|-3
+230|Raminel|-116.1|93.5|-7
+230|Raminel|-74.2|-8.4|0.7
+230|Rosel|69.9|41.1|0
+230|Rouva|-16.2|11.8|2.1
+230|Sharzalion|95.4|113.6|0
+230|Sobane|-189|99.2|-2.9
+230|Taumila|-139.8|-9.7|-6
+230|Valderotaux|97.6|113.7|0
+230|Well|-277.5|118.8|-4.6
+230|Well|-130.8|93.9|-7
+231|Abeaule|-138.4|55.2|-2.2
+231|Abioleget|128.8|118.5|0
+231|Ailbeche|5.3|26.9|0.5
+231|Arnau|149.9|141.9|-0.6
+231|Aurege|-156.3|253.7|12
+231|Baraka|38.6|-5.6|-2
+231|Belgidiveau|-98.2|69.3|-0.2
+231|Bertenont|-165.4|226.4|0
+231|Charlaimagnat|126.2|109.3|6.5
+231|Chasalvige|96.4|134|-0.5
+231|Cheupirudaux|-138.2|250.9|12
+231|Dauperiat|-19.9|-26.7|-0.2
+231|Eperdur|128.3|95.7|-6.5
+231|Grilau|-242|57.9|8
+231|Guilberdrier|-159.1|253.8|12
+231|Guilerme|-4.5|99|0
+231|Helaku|51.6|-15.5|-2
+231|Heruze-Moruze|-56.3|36.5|-2.6
+231|Kasaroro|-72.3|34.4|-2.6
+231|Maloquedil|35.1|60.4|-0.2
+231|Mevreauche|-193.6|148.7|11
+231|Miageau|114.1|109.2|0
+231|Miaux|-169.1|158.7|4
+231|Morjean|98.6|114.1|0
+231|Narcheral|128.8|128.3|-11
+231|Nouveil|125|105.7|0
+231|Pagisalis|138.6|131.7|6.5
+231|Secodiand|-161.1|137.1|0
+231|Shakir|49|-16.7|-2
+231|Taurette|-161.8|90|0
+231|Vamorcote|-137.1|161.9|12
+232|Altiret|21.3|-65.8|-4
+232|Antreneau|-71.5|-41.1|-5.5
+232|Apstaule|-7|-157.5|-13.3
+232|Brifalien|-19.3|-74.2|-4
+232|Ceraulian|-0.9|-120.9|-8
+232|Fontoumant|-10.6|-122.2|-8
+232|Gallijaux|-14.7|-43.8|-2
+232|Gulemont|-67.9|-39.1|-5.5
+232|Joulet|-17.2|-43.8|-2
+232|Miene|0.8|-81.4|-4
+232|Nogelle|-70.5|-32.8|-5.5
+232|Regine|68.3|-73.7|-8.1
+232|Rugiette|71.4|-73.7|-8.1
+232|Sheridan|-19.1|-129.7|-8
+232|Thierride|-67.4|-28.8|-5.5
+232|Ufanne|-16|-47.7|-2
+233|Aramaviont|-25.5|-3.5|0
+233|Arsha|-2.4|14.2|-1.5
+233|Chalvatot|-106|72.2|0.4
+233|Chupaile|2.4|14.2|-1.5
+233|Curilla|29.2|-0.9|0
+233|Curilla|2.7|-1|0
+233|Halver|2.4|2|0
+233|Milchupain|-27.3|-1.3|0
+233|Nachou|-40|34.3|-3
+233|Perfaumand|-40|69.8|-3
+233|Rahal|-31|-8.4|0
+234|Abd-al-Raziq|126.8|-0.2|2
+234|Babenn|73.5|34.7|-0
+234|Black Mud|59.7|-1.1|7
+234|Davyad|83|33.4|-0.1
+234|Deadly Spider|-57.6|-55.9|-8
+234|Deidogg|-13.9|25.7|7
+234|Detzo|5.4|9.9|7
+234|Drangord|-162.5|-5.8|-3.5
+234|Elki|-17.1|52.7|-0.1
+234|Gerbaum|-119.9|-74.7|-3.5
+234|Goraow|38.4|14.1|0
+234|Gumbah|53.5|-37.1|-0.1
+234|Medicine Eagle|-38.9|40.9|0
+234|Parraggoh|-14.5|55.1|7
+234|Pavvke|16.6|-14.8|7
+234|Phara|75.1|-81.4|0
+234|Rashid|-8.4|-123.6|-1
+234|Roh Latteh|-11.8|-9.2|7
+234|Tall Mountain|71.8|-11.2|7
+234|Tami|62.6|-68.2|0
+234|Virnage|1.6|50|-0
+234|Wahid|26.3|-66.4|0
+234|Wobke|29|-111.6|0.9
+235|Aquillina|-98.9|-79|-4.8
+235|Arawn|-121.5|-123.9|-4
+235|Ardea|-198|-69|-6
+235|Biggorf|-211.4|-142|2
+235|Brygid|-90.2|-108.5|-4.3
+235|Cleades|-361.9|-169.1|-10
+235|Degenhard|-174|-136.3|2
+235|Enu|-253.7|-92.3|-12
+235|Foss|-282.7|-36.7|-12
+235|Gwill|-317.8|-177.4|-15.9
+235|Harmodios|-79.9|-135.1|-4.8
+235|Horatius|-158.4|-117.1|-4.8
+235|Malene|-173.8|63.6|-4.8
+235|Michea|-297.6|-157.1|-15.9
+235|Nbu Latteh|-114.8|-113.3|-4
+235|Offa|-281.6|-140.6|-16
+235|Parnika|-105.4|-140.6|-4
+235|Pavel|-349.8|-181.3|-10
+235|Reinberta|-190.6|-59.4|-6.8
+235|Salimah|-31.7|-73.3|-6.8
+235|Shamarhaan|-285.4|-84.7|-12
+235|Shamarhaan|-120.4|-11.2|0
+235|Zacc|-255.7|-91.4|-12
+235|Zon-Fobun|-241|64|-2
+236|Agapito|-72.1|9.3|-2.1
+236|Alib-Mufalib|116.1|-31.8|8.4
+236|Argus|132.2|-2.2|8.5
+236|Bartolomeo|-85|-18.7|1.9
+236|Benita|49.7|36.2|-4.8
+236|Carmelo|-146.5|10.9|-7.5
+236|Clarion Star|81.5|-24.2|7.5
+236|Corann|90.9|32.6|-8.8
+236|Dehlner|-4|50.1|4.9
+236|Ehrhard|-70.7|44.9|4.9
+236|Ensetsu|32|68.8|-6.8
+236|Evi|-4.7|1.7|-2.1
+236|Ferrol|33.7|-39.4|7.5
+236|Gudav|-3.3|50.6|1.4
+236|Hilda|-159.6|16.3|-10.5
+236|Jabbar|-99.7|26|-2.3
+236|Juroro|33|-40.8|7.5
+236|Kaede|48.4|69.2|-6.9
+236|Kagetora|-94.6|30.5|-2.3
+236|Kurando|-23.9|0.9|4.9
+236|Latifah|51.2|-55.4|7.5
+236|Mine Konte|-168.5|-10.4|-6
+236|Oggbi|-160.6|3.1|-7.5
+236|Otto|-145.9|13.7|-7.5
+236|Panana|-170|-10|-6
+236|Patient Wheel|-108|52.6|4.9
+236|Paujean|-93.7|34.4|4.6
+236|Powhatan|-152.1|19|-7.5
+236|Qiji|4.3|-18.9|4.9
+236|Raifa|-166.4|7.2|-7.5
+236|Ravorara|-151.1|-7.2|-6
+236|Romilda|5.4|-18.7|4.9
+236|Ronan|84.7|20.3|-8.8
+236|Silver Owl|-99.2|23.3|4.6
+236|Steel Bones|-185.8|-57.6|2
+236|Talib|-101.1|28.8|4.6
+236|Tete|15.2|43|-2.1
+236|Yazan|-20.1|24.5|-3.3
+237|Alois|97.7|14.6|-20.2
+237|Ayame|134|33.3|-19
+237|Baldric|-50.9|-31.1|2.8
+237|Chantain|21.7|-30.9|-16
+237|Cid|-12.6|2.4|-11
+237|Elayne|-36.4|-1.5|8
+237|Ferghus|-23.1|-27.2|-10
+237|Folzen|-92.1|8.5|2
+237|Franziska|114.7|-9.8|-20.2
+237|Grohm|-18.1|-27.6|-10
+237|Helmut|-70.3|-5.1|2
+237|High Bear|25.2|4.6|-14
+237|Hungry Wolf|-25.9|-30.2|-10
+237|Iron Eater|92.9|1.8|-19.5
+237|Izabele|-46|-4.7|-10
+237|Karst|107|0.2|-20.2
+237|Lucius|60|-42.3|-16.4
+237|Lutia|24.1|-33.1|-16
+237|Malduc|66.2|4.4|-14
+237|Mighty Fist|-45.2|-32.2|2.8
+237|Naji|66.9|-4.6|-14
+237|Patt-Pott|24|42.6|-16.9
+237|Pius|99.9|-12.5|-20.2
+237|Raibaht|-26.3|-3.6|-10
+237|Riault|27|-41.9|-16.4
+237|Romualdo|135|-37.4|-18.5
+237|Savae E Paleade|23.7|-43.4|-16.4
+237|Unlucky Rat|-59.7|30.2|2
+238|Akkeke|133|164.9|-5.7
+238|Angelica|-64.6|-8.9|-9.2
+238|Aramu-Paramu|-66.9|26|-3.8
+238|Baren-Moren|-66.6|-145.7|-2.9
+238|Chamama|-70.2|-4.4|-3.8
+238|Chomoro-Kyotoro|133|167.6|-5.7
+238|Chyuk-Kochak|-252.2|-307|-5.3
+238|Cochal-Monchal|-50.9|110.8|-6.2
+238|Five of Hearts|126.4|45.5|-2
+238|Foi-Mui|128.9|162.5|-5.7
+238|Fuepepe|163.6|161.1|-1.2
+238|Furakku-Norakku|-18|102|-5.2
+238|Gantineux|-85.1|3.3|-9.2
+238|Hariga-Origa|-62.5|105.2|-5.5
+238|Honoi-Gomoi|-194.1|-122.9|-10.4
+238|Jatan-Paratan|-60|19.8|-4.1
+238|Kenapa-Keppa|24.3|-200.4|-5.4
+238|Kerutoto|13|-157.4|-4.7
+238|Kirarara|131|172.3|-6.2
+238|Koko Lihzeh|132.9|162.5|-5.7
+238|Kyume-Romeh|-54.5|23.2|-4.5
+238|Leepe-Hoppe|11.4|-197.5|-9.7
+238|Library book3|-16.2|112.3|-6.2
+238|Lumomo|-55.8|18.9|-4.5
+238|Mashuu-Ajuu|131.1|167.5|-5.7
+238|Moari-Kaaori|-253|-226.9|-5.3
+238|Mokyokyo|-56|230.4|-5.4
+238|Moreno-Toeno|168.5|156.9|-1.2
+238|Naiko-Paneiko|-246.9|-308.1|-5.3
+238|Ohbiru-Dohbiru|22.7|-195|-5.4
+238|Orn|-71.7|31.7|-9.3
+238|Paku-Nakku|129|165|-5.7
+238|Pechiru-Mashiru|163.6|157.6|-1.2
+238|Ranpi-Monpi|-123.3|63.2|-3
+238|Rukuku|131|162.6|-5.7
+238|Serukoko|-54.9|114.9|-6.5
+238|Sohdede|-60.6|111.6|-6.5
+238|Tauwawa|169.8|170.1|-0.2
+238|Tosuka-Porika|-28.7|104.4|-5.2
+238|Yuli Yaam|-62.2|21.7|-3.5
+238|Yung Yaam|-65.6|27|-3.8
+239|Five of Diamonds|-221|-122.7|1
+239|Hiwon-Biwon|115.6|99|-2.4
+239|Koru-Moru|-121.7|122.4|-5.5
+239|Luuh Koplehn|-93.9|130.1|-5.1
+239|Polikal-Ramikal|15.4|195.3|-17.7
+239|Shantotto|122.6|113.6|-3
+239|Yoran-Oran|-110|203.3|-13
+239|Zokima-Rokima|0|127|-16.7
+240|Ada|-79.8|168.7|-5.7
+240|Chipmy-Popmy|-183|73.9|-2.8
+240|Five of Clubs|97.5|151.5|-4
+240|Gold Skull|-77|159.2|-5.5
+240|Gomada-Vulmada|-24.1|190|-6
+240|Hakkuru-Rinkuru|-133.7|147.4|-4
+240|Hakkuru-Rinkuru|-111.1|102.1|-4.2
+240|Janshura-Rashura|-230.6|184.1|-8.4
+240|Josef|-83.8|169|-5.7
+240|Kohlo-Lakolo|-29|189.6|-8
+240|Kuroido-Moido|-130.9|144|-4
+240|Kuroido-Moido|-112.7|102.1|-4.2
+240|Maabu-Sonbu|-105.9|107.9|-3.2
+240|Melek|-78.2|156.1|-5.5
+240|Odilia|78.8|118.7|-5
+240|Papo-Hopo|-28.4|191.5|-7
+240|Paytah|77.5|117.8|-5
+240|Pichichi|-25.8|193.1|-6
+240|Pyo Nzon|-24.2|192.2|-6
+240|Shanruru|-1.3|186.7|-6
+240|Tokaka|-189.7|66.3|-2
+240|Yafa Yaa|-25.7|188.6|-6
+240|Yujuju|201.5|139|-4.8
+241|An Polaali|51.4|-128.8|-2.2
+241|An Shanaa|51.3|-130.5|-2.2
+241|Apururu|-12.1|15.9|-2.8
+241|Boizo-Naizo|-9.6|-26.1|-2.8
+241|Bopa Greso|59.8|216.8|-5.2
+241|Catalia|-46.2|-32.7|0.5
+241|Cha Lebagta|58.4|216.7|-5.2
+241|Erpolant|-63.2|-33.4|0.3
+241|Forine|-52.7|-26.3|0.5
+241|Hae Jakkya|57.4|-140.8|-2.5
+241|Ibwam|-25.7|-60.7|2.7
+241|Kapeh Myohrye|114.8|94.6|-3.7
+241|Kororo|-11.9|5.5|-2.8
+241|Mourices|-50.6|-27.6|0.5
+241|Muhk Johldy|119.8|94.6|-3.7
+241|Nanaa Mihgo|27|-34.9|2
+241|Nanaa Mihgo|65|239.6|-4.8
+241|Perih Vashai|117.5|90.5|-3.7
+241|Ponono|-38.2|-121|-1.2
+241|Rakoh Buuma|110.5|-24.1|-5.4
+241|Roberta|22|-157.1|-4.2
+241|Sola Jaab|109.4|-25.9|-5
+241|Spare One|-8.2|10|-2.8
+241|Tih Pikeh|109.5|-22|-5
+241|Varun|7.8|-10.1|-2.5
+242|Kupipi|2|32.4|0
+242|Rhy Epocan|2.3|14|-47
+242|Zubaba|15.6|18.2|-26.2
+243|Akta|7|-67.2|0
+243|Goggehn|3|-79.6|9
+243|Harith|-4.3|134|2
+243|Maat|10.9|119.5|3.1
+243|Nelcabrit|-35.6|-49.7|9
+243|Neraf-Najiruf|-36.3|59|2
+243|Pakh Jatalfih|36.5|-36.8|9
+243|Pherimociel|-31.6|68|2
+243|Radeivepart|4.4|-38.7|9
+243|Taillegeas|31|58|2
+244|Ajithaam|-81.2|161.5|0
+244|Baudin|-76.4|80|-1.2
+244|Bheem|-90|169.9|0
+244|Brutus|-57|97.5|8.2
+244|Chocobo|-49.1|88.6|8.2
+244|Chocobo|-61.3|92.9|8.2
+244|Collet|-43.7|107|0
+244|Ilumida|-75|57.3|-1.2
+244|Laila|-54|101|0
+244|Luto Mewrilah|-55.4|44.9|-0.3
+244|Mailloquetat|-33.3|5.7|-1.5
+244|Monberaux|-42.4|-1.9|-0.5
+244|Nevela|-60.1|81.1|0
+244|Olgald|-53.1|103.4|0
+244|Osker|-61.4|94.2|8.2
+244|Paya-Sabya|11.8|71|2
+244|Rhea Myuliah|-56.2|101.8|0
+244|Rouliette|-21.2|12.6|-1.5
+244|Shalott|-50.5|87.2|8.2
+244|Souren|-53.2|4.4|-0.5
+244|Turlough|-58.7|103.6|0
+245|Aldo|21|-61.5|3.9
+245|Bki Tbujhja|-23.4|-57.8|-0.1
+245|Chululu|-10.5|-44|-6.7
+245|Darcia|-38.6|-14.5|-1
+245|Derrick|-33.9|-6.1|-1
+245|Faursel|38|-45.2|4.1
+245|Garnev|28.9|-34.8|4.4
+245|Ghebi Damomohe|15.5|-7.6|-0.1
+245|Guttrix|-36|-139.7|5.5
+245|Harnek|45.6|-19.6|-0.1
+245|Kuah Dakonsa|-42.7|-65.9|0
+245|Kurou-Morou|-2.7|-30.1|-6.7
+245|Mataligeat|-23.8|-59.7|-0.1
+245|Mertaire|-17.2|-60.1|-0.1
+245|Muckvix|-26.8|-137.1|4.6
+245|Odasel|-58.4|-111.7|-6
+245|Omer|-86.5|-119.8|0
+245|Ruslan|-19.3|-56.6|-0.1
+245|Sattal-Mansal|41.2|-54|3.9
+245|Sniggnix|-45.8|-135|5.5
+245|Waypoint|-34.9|-31|0
+245|Yatniel|-66.8|-126.6|-6
+246|Illauvolahaut|-11|56.2|8
+246|Imasuke|-165.8|96.4|11
+246|Joachim|-52.8|-10|0
+246|Karl|-60.9|-8.9|0
+246|Omiro-Zamiro|1.5|-55.7|8
+246|Purequane|-75|56.2|8
+246|Red Ghost|-96.5|-3.3|0
+246|Sanosuke|-62.8|0.8|8
+246|Zedduva|-63.1|-56.5|8
+246|Zona Shodhun|-175.1|-4.2|-5
+247|Alfesar|21.8|40.9|8.9
+247|Dancing Wolf|7.6|81.2|8
+247|Datta|-24.8|70.7|8.3
+247|Leodarion|-49.5|41.3|8
+247|Maryoh Comyujah|-0.8|75.2|8
+247|Rudolfo|119.6|50.9|8
+247|Zoriboh|-44.5|81.4|8
+248|Abelard|-52.1|-13.1|-11.3
+248|Devean|39.9|40|-14.6
+248|Elfriede|61.9|13.5|-15.3
+248|Gabwaleid|-17.7|11.2|-7.3
+248|Isacio|-58.1|-46.4|-0.9
+248|Jimaida|-17.3|-18.8|-2.6
+248|Mathilde|12.6|-7.6|-7.3
+248|Melyon|25.6|4.3|-6.6
+248|Naillina|-66.8|-0.8|-11.3
+248|Oswald|47.1|8|-15.3
+248|Pacomart|-14.4|-30.6|-0.9
+248|Ramona|12.5|2.9|-7.3
+248|Thunder Hawk|-60.4|4.8|-10.6
+248|Valgeir|57.5|20.2|-15.3
+248|Vobo|37.9|81.2|-14.6
+248|Yaya|-18.8|-14.9|-2.6
+248|Zaldon|-11.8|-6.7|-7.3
+249|Bihoro-Guhoro|-28.5|40.9|-8
+249|Blandine|-30|65.8|-16
+249|Blandine|23.1|39.6|-7.8
+249|Celestina|-37.6|75.7|-16.1
+249|Celestina|20.4|43.7|-7.8
+249|Ekokoko|-77.9|28|-24.6
+249|Felisa|45.4|39.4|-8
+249|Fyi Chalmwoh|-39.3|70.1|-16
+249|Hagain|11.5|81.1|-16
+249|Jikka-Abukka|-13.5|58.6|-15.9
+249|Keshab-Menjab|-15.7|54|-8
+249|Kotan-Purutan|40.3|44.2|-8
+249|Numi Adaligo|-80.3|34.8|-24.1
+249|Phoochuchu|-6.3|70|-4
+249|Rycharde|17.5|88.8|-16
+249|Take|20.6|69.8|-8
+249|Tonasav|-18.1|28.4|-8
+249|Vera|-53|17.2|-3.9
+249|Zexu|31.5|23.5|-9
+250|Dodmos|102.6|-97.7|-14
+250|Etteh Sulaej|94|-110.8|-14.5
+250|Jakoh Wahcondalo|101.7|-115.8|-15
+250|Magriffon|60.6|-33.9|-12
+250|Magriffon|30.8|104.4|0.2
+250|Mhebi Juhbily|40.1|-161.2|-11
+250|Pula Rhatti|-18.2|-38.5|-4
+250|Romaa Mihgo|29|-176.5|-12
+250|Ronta-Onta|100.4|-97.7|-14
+250|Vah Keshura|28|-105.8|-8.5
+250|Vanono|-23.1|-23.1|-4
+251|Shimmering Circle|0.1|149.3|-20.7
+251|Shimmering Circle|0|250.7|0.1
+252|Aeka|6.3|-4.7|-0.3
+252|Andrause|22.7|18.5|-5.1
+252|Gilgamesh|122.5|-12.1|-8
+252|Gimb|-5|-44|-1
+252|Heiji|0.1|23.1|-4.9
+252|Heillal|30.8|2.3|-5.8
+252|Heizo|-2.6|22.8|-4.8
+252|Jaucribaix|90.3|-5.9|-7.1
+252|Keal|-10.7|-7.6|0.5
+252|Laisrean|-3.5|21.7|0
+252|Ranemaud|16.4|25.7|0.1
+252|Ryoma|-26.3|-8.3|0.5
+252|Shivivi|70.1|-7.3|-6.3
+252|Sohyon|47.3|13.9|-6.3
+252|Tales Beginning|-25.8|-41|1.1
+252|Washu|51|15.5|-6.3
+255|Prishe|536.4|-591.3|-500
+255|TR Entrance|540|-599|-500
+256|Berghent|95.7|-28.7|-0.1
+256|Brenton|-86|18.1|3.3
+256|Clemmar|-12.8|12.8|-0.1
+256|Dangueubert|5|-136.7|-0.1
+256|Dewalt|-23.1|28.2|-0.6
+256|Fontis Xanira|17.4|-21.2|1
+256|Kipligg|-32.7|22.6|-0.2
+256|Kongramm|61.1|139.4|32
+256|Levil|-87.2|12.7|3.3
+256|Masad|-28.2|-92|-0.7
+256|Nylene|11.9|-82.7|-0.1
+256|Port Storage|85.6|180.6|30.5
+256|Rising Solstice|-154.5|-29.4|4
+256|Shipilolo|84.6|-60.6|-0.1
+256|Sunrise Beacon|115.2|177.9|32
+256|Sylvie|78.1|135.7|32
+256|Vaulois|20|86|0
+256|Virsaint|32.1|-5.3|0
+256|Westerly Breeze|62.5|123|32
+256|Zaoso|-94.6|-11.3|3.9
+257|Cunegonde|-56|-129.8|-0.1
+257|Erminold|50.9|-90.9|-40
+257|Felmsy|-53.1|88.5|-0.1
+257|Fostaig|-84.8|14.1|-0.1
+257|Irate Destrier|-73|-35|-0.1
+257|Lamaron|-52.4|96.7|-0.7
+257|Ndah Tolohjin|-86.8|-36.9|0
+257|Nhili Uvolep|24.1|34.5|-22
+257|Ploh Trishbahk|100.6|-63.8|-40.1
+257|Pudith|-109.5|56.9|-0.1
+257|Rigobertine|68|10.7|-40.1
+257|Vastran|-118.9|-8.8|-0.1
+257|Wegellion|-94.5|-51.2|-0.7
+258|Chalvava|-318|-318|-1
+258|Royal Sepulcher|319|-300|-7.5
+258|Sainene|308.4|-68.8|-5.8
+258|Saldinor|-338.9|-308.3|-1
+258|Stout Weir|-427.5|-148.2|-1
+258|Yeggha Dolashi|260|60|-5.8
+260|Harvesting Point|162.8|-283.7|0
+260|Harvesting Point|41.1|-121.9|0
+261|Elmric|355.7|184.3|0.5
+261|Signs of a Struggle|197|78.9|0
+262|Castoff Point 4|220|146|0.8
+262|Castoff Point 5|380|-145|0.8
+262|Choubollet|380.8|290.8|-2.1
+263|Pellucid Afflusion|-175.1|387.7|1.7
+263|Wavering Flux|44.9|370|-0.3
+265|Apolliane|447.1|-320.4|-15.8
+266|Scalable Area 2|271.5|92.1|-59.9
+266|Toppled Tree|356.3|150|-59.7
+266|Velkk Cache|278.1|-80.7|-0.5
+267|Alpine Trail|-13.5|488.9|-1
+267|Crawling Cave|-349.3|-379.8|40.3
+267|Hollowed Pathway|-215.4|-446.4|39
+267|Traiffeaux|437.5|-290.5|63
+270|Wavering Flux|300|-67|28.6
+273|Darkened Crevice|185.8|240.7|27.3
+274|Effigy of Sealing 1|-496|336|-178
+274|Effigy of Sealing 2|-424|-376|-178
+274|Lerene|-46.9|-28.6|-179.3
+277|Ominous Postern|118|20|37.5
+281|Aged Stump|-27.2|33.5|-2
+281|Heroic Footprints|-19.4|17.5|-0.4
+284|Andreine|-91.9|-91.5|-2.1
+284|History|-116.3|-90.1|-3.6
+284|Yefafa|-115.6|-95|-2.1

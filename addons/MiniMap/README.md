@@ -47,6 +47,12 @@ On a mount, you're drawn as the mount, running (on a chocobo, the chocobo badge 
 **Abyssea NMs:** in every Abyssea zone, each NM shows faintly where it usually is (from the spawn list), under a small silver crown;
 point at one for its name. When the real one is in sight (or one of your windows has seen it), it takes over. `//mmp nmspots` turns them on or off.
 
+**Quests and missions (5.33).** The game's own !! marks the NPCs with something for you: green for a quest you can start, blue for a part in one you're on, red for a part in your mission. Point at one for its name, what to bring and the reward. It fills in the first time you change areas. `//mmp quests` and `//mmp missions` turn them on or off (also in the right-click menu), `//mmp quests start` shows only the ones you can start, `//mmp quests size 150` makes them bigger. Quest and mission data from LandSandBoat; not every quest is in it.
+
+**Key items (5.30).** A line under the map in two towns (right-click the map > Turn Off Key Item Line):
+- **Mhaura:** your Ambuscade primers, Vol. 1 and Vol. 2. One you have is an open book with its pages turning, one you don't is closed and dim. Only want one? Right-click a book, or `//mmp primers 1|2|both`.
+- **Rabao:** when you can get your next Moglophone. It learns the time when you get one, or when you ask at the ???.
+
 **Too many of one kind (5.26.5, off unless you turn it on: right-click > Turn On Hide Buttons):** where there are lots of one thing about (chests in Abyssea, a crowd of the same monster), a small button for it
 shows in a column on the map's left side, with how many. Click it to hide that kind (the button stays, crossed out; click again to bring them back).
 Your target and monsters you're fighting always show. Right-click, Show Every Kind Again, brings them all back.

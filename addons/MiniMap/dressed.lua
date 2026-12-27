@@ -5,11 +5,84 @@ local D = {dll = nil, EVERY = 0.04, SIZE = 96}
 local DIR = windower.addon_path .. 'data/mobs/'
 local can, info, sets, done = {}, {}, {}, {}
 
+-- Bodies DressUpPlus makes that the game has no model of (Odin without his horse): in its list these are their own teacher, "1414|1414|file".
+-- The number is another model's in the game's files. So a little game folder is made with nothing in it but that body, and the drawing is
+-- told to look there for it. One folder per character: several game windows never write the same file
+local MADE, made_at = {}, nil
+local PIVOT = windower.addon_path:gsub('[/\\]+$', ''):gsub('[^/\\]+$', '') .. 'XIPivot/data/DATs/DressUpPlus'
+local function index_of(n) return n < 1500 and 1300 + n or n < 3000 and 50295 + n or n < 3500 and 96907 + n or 98239 + n end
+local function make(n, rel)
+    local f = io.open(PIVOT .. rel, 'rb')
+    local body = f and f:read('*a')
+    if f then f:close() end
+    if not body or #body < 1000 then return nil end
+    -- (a second weapon is one the game keeps out of sight until it's needed: Odin's lance. Left out of the picture)
+    if body:find('wep3', 1, true) and body:find('wep4', 1, true) then
+        local parts, at = {}, 1
+        while at + 15 <= #body do
+            local b1, b2, b3, b4 = body:byte(at + 4, at + 7)
+            local long = math.floor((b1 + b2 * 256 + b3 * 65536 + b4 * 16777216) / 128) % 524288 * 16
+            if long < 16 or at + long - 1 > #body then parts = nil; break end
+            if not (b1 % 128 == 0x2a and body:sub(at, at + 3) == 'wep4') then parts[#parts + 1] = body:sub(at, at + long - 1) end
+            at = at + long
+        end
+        if parts then body = table.concat(parts) end
+    end
+    local sum = #body
+    for i = 1, #body, 61 do sum = (sum * 31 + body:byte(i)) % 2147483647 end
+    local p = windower.ffxi.get_player()
+    local root = windower.addon_path .. 'data'
+    for _, part in ipairs({'', '/made', '/' .. (p and p.name or 'x'), '/' .. n, '/ROM', '/0'}) do
+        root = root .. part
+        if not windower.dir_exists(root .. '/') then windower.create_dir(root .. '/') end
+    end
+    local file = root .. '/1.DAT'
+    root = root:gsub('/ROM/0$', '')
+    local at = index_of(n)
+    for path, what in pairs({[file] = body, [root .. '/VTABLE.DAT'] = ('\0'):rep(at) .. '\1', [root .. '/FTABLE.DAT'] = ('\0'):rep(at * 2) .. '\1\0'}) do      -- (the body is ROM/0/1.DAT)
+        local o = io.open(path, 'wb')
+        if not o then return nil end
+        o:write(what); o:close()
+    end
+    return {root = root, mark = ('%x'):format(sum)}
+end
+local function made(n)
+    local now = os.clock()
+    if not made_at or now > made_at + 5 then         -- (its list is short; asked again now and then: a body may be made while this runs)
+        made_at = now
+        local f, on = io.open(PIVOT .. '/built90.txt', 'r'), {}
+        if f then
+            for l in f:lines() do local a, b, rel = l:match('^(%d+)|(%d+)|(/[%w/]+%.DAT)|'); if a and a == b then on[tonumber(a)] = rel end end
+            f:close()
+        end
+        for k in pairs(MADE) do if not on[k] then MADE[k] = nil end end
+        for k, rel in pairs(on) do
+            if MADE[k] == nil then
+                MADE[k] = make(k, rel) or false
+                can[k], info[k] = nil, nil
+                for key in pairs(sets) do if key:find('^x' .. k .. '%a') then sets[key] = nil end end
+            end
+        end
+    end
+    return MADE[n] or nil
+end
+local function ask(n, what, ...)                     -- something of the drawing about that number, from the folder it's in
+    local q = n and made(n)
+    if not q then return D.dll[what](...) end
+    local ok, why = pcall(D.dll.open, q.root)
+    local a
+    if ok and not why then ok, a = pcall(D.dll[what], ...) else ok = false end
+    D.dll.forget()
+    D.dll.open(D.root)
+    if not ok then MADE[n] = false; return D.dll[what](...) end
+    return a
+end
+
 function D.open()
     if D.dll == nil then
         package.cpath = package.cpath .. ';' .. windower.addon_path .. 'libs/?.dll'
         local notes, root = {}, ((windower.ffxi_path or ''):gsub('[/\\]+$', ''))
-        D.dll = false
+        D.dll, D.root = false, root
         for _, v in ipairs({8, 7, 6, 5, 4, 3, 2, 1}) do  -- the newest that loads and opens the game's files (8: sat high up on the ones you sit on; 7: ridden the way each mount is (astride, standing, sitting), facing forward; 6: the rider sat astride; 5: a mount and its rider drawn together; 4: every mount as itself; 3: sitting on one)
             local name = v == 1 and '_MiniLook' or '_MiniLook' .. v
             local ok, m = pcall(require, name)
@@ -33,12 +106,14 @@ local OWN = {carbuncle = 16, fenrir = 17, ifrit = 18, titan = 19, leviathan = 20
 local function drawable(n)
     if can[n] == nil then
         local m = D.open()
-        can[n] = m and (m.what(tostring(n)) or ''):sub(1, 1) == 'm' or false
+        can[n] = m and (ask(n, 'what', tostring(n)) or ''):sub(1, 1) == 'm' or false
     end
     return can[n]
 end
 function D.look(models)                            -- the look for what the game is showing, or nil
     local n = type(models) == 'table' and tonumber(models[1])
+    if n and (n < 1 or n > 4465) then n = nil end
+    if n and D.dll then made(n) end                -- (a body made since is noticed here)
     if not n or n < 1 or n > 4465 or (tonumber(models[2]) or 0) > 0 or not drawable(n) then return nil end
     return 'x' .. n, n
 end
@@ -68,7 +143,7 @@ function D.secs(look, kind)
     end
     info[n] = info[n] or {}
     if info[n][what] == nil then
-        info[n][what] = LOOP[what] and D.open() and (tonumber(D.dll.loop(tostring(n), tostring(LOOP[what]))) or 0) / 100 or 0
+        info[n][what] = LOOP[what] and D.open() and (tonumber(ask(n, 'loop', tostring(n), tostring(LOOP[what]))) or 0) / 100 or 0
     end
     return info[n][what]
 end
@@ -80,7 +155,7 @@ function D.grow(look)                              -- the giants a little bigger
     local n = D.number(look)
     info[n] = info[n] or {}
     if not info[n].grow then
-        local tall = D.open() and tonumber((D.dll.measure(tostring(n)) or ''):match('^(%d+)')) or 0
+        local tall = D.open() and tonumber((ask(n, 'measure', tostring(n)) or ''):match('^(%d+)')) or 0
         info[n].grow = tall > 900 and 1.35 or tall > 450 and 1.2 or 1
     end
     return info[n].grow
@@ -128,7 +203,8 @@ end
 local function one(look, kind, j, count)
     local what, dir = kind:sub(1, 1), tonumber(kind:sub(2)) or 2
     if kind == 'f' then what, dir = 'i', 2 end
-    local path = ('%s%s_%s_%s%d_%d.png'):format(DIR, prefix(look, what), look, what, dir, j)
+    local q = tostring(look):find('^x') and made(D.number(look))
+    local path = ('%s%s_%s%s_%s%d_%d.png'):format(DIR, prefix(look, what), look, q and 'm' .. q.mark or '', what, dir, j)
     if done[path] then return path end
     local have = io.open(path, 'rb')
     if have then
@@ -149,7 +225,7 @@ local function one(look, kind, j, count)
     else
         local s = D.secs(look, kind)
         --              a person's race, face, gear: none   turn  size               no background  the monster    from a little above, move, when
-        why = D.dll.draw(mine, ('1 0 0 0 0 0 0 0 0 0 0 0 0 %d %d %d 0 0 %d 35 %d %d%s'):format(turn, D.SIZE, D.SIZE,
+        why = ask(D.number(look), 'draw', mine, ('1 0 0 0 0 0 0 0 0 0 0 0 0 %d %d %d 0 0 %d 35 %d %d%s'):format(turn, D.SIZE, D.SIZE,
             D.number(look) + 1, s > 0.1 and 1000000 + LOOP[what] or 0, math.floor(j / count * s * 1000), rider_numbers(look)))
     end
     if why then D.why = why; os.remove(mine); return nil, why end

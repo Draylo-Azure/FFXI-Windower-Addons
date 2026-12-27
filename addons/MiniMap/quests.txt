@@ -1,0 +1,439 @@
+# Quests: who starts each one, who else has a part in it, and what has to come first. For the marks over NPCs (questmarks.lua).
+# Facts taken from the quest scripts of LandSandBoat (github.com/LandSandBoat/server), December 2026. Not every quest is in it.
+# log | number | name | who starts it (zone:name) | who else | quests before it (log:number) | level | fame | items to bring | reward
+# items: number*how many; + together, ! given to you in the quest, / one or the other, ; one after another, g gil. Reward: i item*how many, k key item, g gil, x experience, b bayld, t title
+8|160|A Journey Begins||246:Joachim||0|0||
+8|3|An Eye for Revenge||132:Curilla||0|0||k1430
+8|168|An Officer and a Pirate||246:Joachim||0|0||
+8|171|Champions of Abyssea||246:Joachim||0|0||
+8|162|Dawn of Death||246:Joachim||0|0||
+8|181|Death and Rebirth||246:Joachim||0|0||
+8|182|Emissaries of God||246:Joachim||0|0||
+8|169|Heart of Madness||246:Joachim||0|0||
+8|179|Heroes of Abyssea|246:Joachim|246:Joachim||0|0||
+8|9|Lost Memories||132:Halver||0|5||k1563
+8|185|Meanwhile, Back on Abyssea||246:Joachim;255:Prishe||0|0||k1443
+8|175|Scars of Abyssea|246:Joachim|246:Joachim||0|0||
+8|170|Tenuous Existence||246:Joachim||0|0||
+8|166|The Forbidden Frontier|246:Joachim|246:Joachim||0|0||
+8|161|The Truth Beckons||246:Joachim||0|0||
+8|184|The Wyrm God||255:Prishe;255:TR Entrance||0|0||
+9|78|A Certain Substitute Patrolman|256:Rising Solstice|256:Clemmar;256:Dangueubert;256:Kongramm;256:Nylene;256:Rising Solstice;256:Shipilolo;256:Virsaint;256:Zaoso||0|0||x1000;b500
+9|93|A Good Pair of Crocs|257:Felmsy|257:Felmsy||0|0|3928*1/3929*1|x500;b200
+9|96|A Shot in the Dark|257:Pudith|257:Pudith||0|0|3935*1|x500;b200
+9|56|A Stone's Throw Away|265:Apolliane|265:Apolliane||0|0|3921*1|b500
+9|54|Breaking the Ice|267:Traiffeaux|267:Traiffeaux||0|0||b500
+9|118|Dances with Luopans|256:Sylvie|102:Ergon Locus;108:Ergon Locus;117:Ergon Locus;256:Sylvie||30|0|703*1|i21460*1;i6074*1
+9|46|Flavors of Our Lives|256:Berghent|256:Berghent;256:Dewalt;256:Masad;258:Chalvava;260:Harvesting Point||0|0||x500;b300;tPotation Pathfinder
+9|57|Hide and Go Peak|266:Toppled Tree|266:Scalable Area 2;266:Toppled Tree;266:Velkk Cache||0|0||b500
+9|76|Hunger Strikes|256:Westerly Breeze|||0|0||x1000;b500
+9|55|I'm on a Boat|262:Choubollet|262:Castoff Point 4;262:Castoff Point 5;262:Choubollet||0|0||b500
+9|79|It Sets My Heart Aflutter|258:Saldinor|258:Saldinor||0|0|3930*2|x500;b200
+9|126|Lerene's Lament|274:Lerene|274:Lerene||0|0|8751*2|b500
+9|91|The Longest Way Round...|257:Vastran|257:Cunegonde;257:Fostaig;257:Irate Destrier;257:Lamaron;257:Ndah Tolohjin;257:Nhili Uvolep;257:Ploh Trishbahk;257:Vastran||0|0||x1000;b500
+9|84|The Starving|256:Westerly Breeze|||0|0||x1000;b500
+9|82|Transporting|256:Vaulois|256:Kongramm;256:Vaulois||0|2||x1000;b300
+6|12|A Taste of Honey|50:Qutiba;50:Ulamaal|50:Qutiba||0|0|5562*3!|i5572*1
+6|5|An Empty Vessel|50:Waoud|50:Waoud||30|0||tBearer of the Mark of Zahak
+6|1|Arts and Crafts|50:Hadahda|50:Balakaf;50:Ekhu Pesshyadha;50:Hadahda;50:Mathlouq;50:Matifa;50:Mhasbaf;50:Qutiba;50:Zabahf||0|0|5577*1!|i2184*1
+6|21|Beginnings|50:Waoud|50:Waoud;52:Daswil;54:Meyaada;61:Waudeen;79:Nahshib;79:Nareema|6:5|40|0||i17717*1;tBranded by the Five Serpents
+6|22|Omens|50:Waoud|50:Lathuya;50:Waoud|6:21|50|0||i15684*1;tImmortal Lion
+6|23|Transformations|50:Imperial Whitegate;50:Waoud|50:Waoud|6:22|50|0||i15265*1;tParagon of Blue Mage Excellence
+6|40|The Beast Within|50:Waoud|50:Imperial Whitegate;50:Waoud|6:23|66|0||i4181*1;tMaster of Ambition
+6|24|Equipped for All Occasions||50:Ratihb||40|0||i18702*1
+6|25|Navigating the Unfriendly Seas||51:Leypoint;53:Leleroon||50|0|2341*1|i15601*1
+6|26|Against All Odds||50:Ratihb;54:Cutter||50|0||i15266*1;tParagon of Corsair Excellence
+6|15|Cook-a-roon?|53:Ququroon|53:Ququroon||0|0|5455*1+5453*1+5136*1+5456*1+5454*1|i5595*1
+6|61|Delivering the Goods|50:Fochacha|50:Fochacha;50:Qutiba;50:Ulamaal||0|0||i2184*3
+6|75|Divine Interference|50:Imperial Whitegate|50:Naja Salaheem|6:74|0|0|2860*3|i2187*1;tHeir of the Blessed Radiance
+6|48|Embers of His Past|50:Fari-Wari|50:Fari-Wari;61:Sprightly Footsteps;61:Withered Petals||0|0|2729*1|i2187*1;tFlameserpent Facilitator
+6|14|Fear of the Dark II|48:Suldiran|48:Suldiran||0|0|2163*2|g200;tDark Resistant
+6|46|Fist of the People|48:Talhaal|50:Fari-Wari;51:Leypoint||0|0|2461*1|tStoneserpent Shocktrooper
+6|4|Get the Picture|50:Balakaf|50:Balakaf||0|0|557*1|i2185*1;tScenic Snapshotter
+6|9|Give Peace a Chance|50:Mishhar|50:Mishhar||0|0||i2185*1
+6|3|Got It All|50:Tehf Kimasnahya|50:Ekhu Pesshyadha;50:Tehf Kimasnahya;50:Zabahf||0|0||i18257*1
+6|0|Keeping Notes|50:Ahkk Jharcham|50:Ahkk Jharcham||0|0|917*1+929*1|
+6|65|Led Astray|50:Mhasbaf|50:Cacaroon;50:Mhasbaf;50:Rubahah;50:Tohka Telposkha;53:Tataroon||0|0||i2185*1
+6|6|Luck of the Draw|50:Ratihb|50:Mafwahb||30|0||i5493*1;k1754;tSeagull Phratrie Crew Member
+6|30|Moment of Truth|50:Mishhar|50:Mishhar||0|0||
+6|7|No Strings Attached|235:Shamarhaan;50:Iruki-Waraki|235:Shamarhaan;50:Ghatsad;50:Iruki-Waraki||30|0||i17859*1;k1755;tProud Automaton Owner
+6|64|Not Meant to Be|53:Fhe Maksojha|53:Fhe Maksojha||0|0||i2187*3
+6|44|Ode to the Serpents|50:Fari-Wari|50:Fari-Wari|6:43|0|0||i2187*1
+6|2|Olduum|50:Dkhaaya|50:Dkhaaya;68:Excavation Site||0|0|605*1|i2217*1
+6|29|Puppetmaster Blues|50:Iruki-Waraki|235:Shamarhaan;50:Iruki-Waraki;53:Sajhra|6:28|50|0||i15267*1;tParagon of Puppetmaster Excellence
+6|96|Promotion: Chief Sergeant|50:Abquhbah|50:Abquhbah;50:Hagakoff;68:Mushroom Patch||0|0||i2186*1;k827;tChief Sergeant
+6|93|Promotion: Corporal|50:Naja Salaheem|50:Naja Salaheem;51:Warhorse Hoofprint;52:Warhorse Hoofprint;61:Warhorse Hoofprint;79:Warhorse Hoofprint||0|0||k795;tCorporal
+6|98|Promotion: First Lieutenant||50:Abquhbah||0|0|2187*5|k900;tFirst Lieutenant
+6|92|Promotion: Lance Corporal|50:Abquhbah|50:Abquhbah;50:Nafiwaa;51:Mythralline Wellspring;52:Mythralline Wellspring||0|0||k794;tLance Corporal
+6|90|Promotion: Private First Class|50:Naja Salaheem|50:Naja Salaheem||0|0|2163*1|k783;tPrivate First Class
+6|97|Promotion: Second Lieutenant|50:Abquhbah|50:Abquhbah||0|0||k894;tSecond Lieutenant
+6|94|Promotion: Sergeant|50:Naja Salaheem|50:Naja Salaheem;53:Totoroon||0|0|5577*1|k825;tSergeant
+6|95|Promotion: Sergeant Major|50:Naja Salaheem|50:Naja Salaheem||0|0||k826;tSergeant Major
+6|91|Promotion: Superior Private|50:Naja Salaheem|50:Naja Salaheem||0|0||k784;tSuperior Private
+6|66|Rat Race|53:Kakkaroon|50:Cacaroon;50:Nadee Periyaha;53:Kakkaroon;53:Kyokyoroon;53:Ququroon||0|0|2184*1;5595*1!;5455*1+5453*1+5136*1+5456*1+5454*1|i2187*2;i2186*2;i2185*3
+6|43|Saga of the Skyserpent|50:Fari-Wari|48:Biyaada;50:Fari-Wari||0|0||i2187*1;tSkyserpent Aggrandizer
+6|47|Soothing Waters|50:Fari-Wari|48:Mihli Aliapoh;50:Eunheem;50:Fari-Wari;50:Nadeey|6:44|0|0|2463*1|i2187*1;tSpringserpent Sentry
+6|63|Striking a Balance|50:Saliyahf;50:Wazyih|50:Saliyahf;50:Wazyih||0|0||i2184*3
+6|13|Such Sweet Sorrow|50:Dabhuh|50:Dabhuh||0|0|2146*1|i15518*1
+6|16|The Die Is Cast|50:Ratihb|50:Ekhu Pesshyadha;50:Ratihb;53:Jijiroon||0|0||i15770*1
+6|60|The Prankster|50:Ahaadah|50:Ahaadah||0|0||k1859
+6|67|The Prince and the Hopper|50:Maudaal|50:Maudaal;65:Toads Footprint1;65:Toads Footprint2||0|0||i16270*1
+6|31|Three Men and a Closet|50:Kubhe Ijyuhla|50:Kubhe Ijyuhla;50:Ratihb;50:Tehf Kimasnahya||0|0||i2184*1
+6|17|Two Horn the Savage|50:Milazahn|50:Cacaroon;50:Milazahn;65:Viscous Liquid||0|0|g1000|i2186*1
+6|62|Vanishing Act|50:Qutiba;50:Ulamaal|50:Fochacha;50:Qutiba;50:Ulamaal;51:Harvesting Point|6:61|0|0|1020*1|i2185*1
+6|74|Waking the Colossus|50:Imperial Whitegate|233:Halver;237:Iron Eater;242:Kupipi;50:Imperial Whitegate;50:Naja Salaheem||0|0|2860*3|i2187*1;tHeir of the Blessed Radiance
+6|19|What Friends Are For|53:Tsetseroon|53:Tsetseroon||0|0|641*1+4443*1|i2184*1
+6|45|When the Bow Breaks|48:Gaweesh|51:Giwahb Watchtower||0|0|2462*1|tGaleserpent Guardian
+1|14|A Flash in the Pan|235:Aquillina|||0|0|768*4|g100
+1|9|A Foreman's Best Friend|236:Gudav|236:Dehlner;236:Gudav||0|0|13096*1|
+1|77|A Question of Faith|237:Ayame|11:Rakorok;234:Virnage|1:75|0|4||g3000
+1|62|A Test of True Love|236:Carmelo|161:Treasure Chest' ;162:Treasure Chest' ;176:Treasure Chest' ;213:Treasure Chest' ;236:Carmelo|1:43|0|6||g10000
+1|49|Altana's Sorrow|234:Virnage|231:Eperdur;234:Virnage||10|4||i4731*1;tPilgrim to Dem
+1|60|Ayame and Kaede|236:Kaede|236:Ensetsu;236:Kagetora;252:Ryoma||30|0||k1750;tShadow Walker
+1|83|Bait and Switch|237:Ferghus;237:Folzen;237:Helmut|||0|0||
+1|33|Beadeaux Smog|237:High Bear|237:High Bear||0|4||i17284*1;tBeadeaux Surveyor
+1|1|Beauty and the Galka|234:Parraggoh;236:Talib|234:Parraggoh;236:Talib||0|0|642*1|i16465*1
+1|46|Bite the Dust|236:Yazan|||0|2|1015*1|g350;tSand Blaster
+1|28|Blade of Darkness|234:Gumbah|||30|0||k1745;tDark Sider
+1|47|Blade of Death|234:Gumbah||1:28|0|3|16607*1!|i16637*1;tBlack Death
+1|10|Breaking Stones|235:Horatius|235:Horatius||0|2|553*1|g400
+1|44|Brygid the Stylist|235:Brygid|235:Brygid||0|0||i12720*1;tBrygid Approved
+1|74|Brygid the Stylist Returns||235:Brygid||0|0||tBastoks Second Best Dressed
+1|41|Buckets of Gold|235:Foss|||0|0|90*5|g300;tBucket Fisher
+1|82|Chips|245:Ghebi Damomohe|237:Cid||0|0|1692*1+1693*1+1694*1|i5268*1
+1|26|Cid's Secret|237:Cid|236:Hilda;237:Cid||0|4|4530*1|i13570*1
+1|57|Dark Legacy|237:Raibaht|145:Quu Bokye;237:Mighty Fist;237:Raibaht;238:Cochal-Monchal||40|0|4445*1|i16798*1
+1|58|Dark Puppet|237:Cid||1:57|50|0|654*1;16681*1;16940*1|i14096*1
+1|31|Drachenfall|234:Black Mud|106:Waterfall Base;234:Black Mud||0|2|492*1!;493*1!|g2000;tDrachenfall Ascetic
+1|65|Eco-Warrior|236:Raifa|196:Degga;236:Raifa||0|0||i4198*1;g5000;tCerulean Soldier
+1|73|Faded Promises|237:Romualdo|143:Treasure Chest' ;236:Kagetora;237:Alois;237:Ayame||20|4||i17775*1;tAssassin Reject
+1|19|Fallen Comrades|234:Pavvke|234:Pavvke||0|2|13116*1|g550
+1|29|Father Figure|235:Michea|235:Michea|1:13|0|2|744*1|g2200
+1|35|Fear of Flying|236:Kurando|236:Kurando||0|3|4526*1|i13113*1;tAirship Denouncer
+1|17|Forever to Hold|236:Qiji|236:Qiji;236:Romilda||0|2|12497*1|g300;tQijis Friend
+1|12|Gourmet|235:Salimah|235:Salimah||0|0||tMommys Helper
+1|37|Groceries|234:Tami|172:Zelman;234:Tami||0|0|4376*1|i13594*1
+1|3|Guest of Hauteur|236:Powhatan|236:Powhatan;236:Steel Bones|1:2|31|3||i12300*1
+1|6|Hearts of Mythril|234:Elki|106:Monument;234:Elki||0|0||i12840*1;tPursuer of the Past
+1|68|Inheritance||234:Gumbah||0|0|16952*1!|
+1|43|Love and Ice|236:Carmelo|111:Mirror Pond 1;236:Carmelo||0|0||i17356*1;tSorrow Drowner
+1|63|Lovers in the Dusk|236:Carmelo|236:Carmelo|1:62|0|6||i17346*1
+1|84|Lure of the Wildcat (Bastok)|236:Alib-Mufalib|236:Alib-Mufalib||0|0||k754
+1|51|Ghosts of the Past|236:Oggbi|236:Oggbi||0|0|13122*1|i17478*1
+1|52|The First Meeting|236:Oggbi|149:Hide Flap 2;236:Oggbi|1:51|50|0||i14090*1
+1|53|True Strength|237:Ayame|237:Ayame|1:52|50|0|4558*1;1100*1|i14215*1;tParagon of Monk Excellence
+1|25|Mean Machine|237:Unlucky Rat|237:Unlucky Rat||0|2|637*1|i4869*1
+1|39|Minesweeper|234:Gerbaum|||0|0|560*3|g150;tZeruhn Sweeper
+1|21|Mom, the Adventurer?|235:Nbu Latteh|234:Roh Latteh;235:Nbu Latteh;235:Parnika||0|0|13454*1|tRingbearer
+1|5|Out of One's Shell|236:Ronan|236:Mine Konte;236:Panana;236:Ronan|1:4|0|2|17397*3|i12501*1;tShell Outer
+1|75|Out of the Depths|237:Ayame|11:Brakobrik;234:Pavvke;236:Ravorara;237:Ayame||0|3||g1200;tTrash Collector
+1|85|Achieving True Power|235:Shamarhaan|235:Shamarhaan|6:29|66|0||i4181*1;tMaster of Manipulation
+1|23|Past Perfect|236:Evi|236:Evi||0|2||i12560*1
+1|78|Return to the Depths|237:Ayame|11:Tarnotik;237:Ayame;245:Muckvix;250:Magriffon|1:77|0|5|921*1;1661*1|i14660*1;tGoblin in Disguise
+1|20|Rivals|234:Detzo|234:Detzo||0|3|12417*1|i13089*1;tContest Rigger
+1|8|Shady Business|236:Talib||1:1|0|0|642*4|g350
+1|67|Shoot First, Ask Questions Later||237:Cid||0|0|18146*1!|
+1|48|Silence of the Rams|236:Paujean|236:Paujean||0|2|910*1+911*1|i13201*1;tPurple Belt
+1|15|Smoke on the Mountain|237:Hungry Wolf|235:Offa;237:Hungry Wolf||0|0|4395*1|g300;tHot Dog
+1|16|Stamp Hunt|235:Arawn|234:Deadly Spider;234:Tall Mountain;235:Arawn;235:Pavel;236:Ehrhard;236:Latifah;237:Elayne;237:Romualdo||0|0||i13081*1;tStampeder
+1|24|Stardust|237:Baldric|234:Drangord;237:Baldric||0|2|503*1|g300
+1|79|Teak Me to the Stars|237:Raibaht|237:Raibaht||0|3||g2100
+1|38|The Bare Bones|235:Degenhard|235:Biggorf;235:Degenhard||0|0|880*1|k392;x2000
+1|11|The Cold Light of Day|235:Malene|235:Gwill;235:Malene||0|0|550*1|g500;tCrab Crusher
+1|34|The Curse Collector|235:Zon-Fobun|147:The Mute;235:Zon-Fobun||0|4||i16387*1
+1|40|The Darksmith|237:Mighty Fist|||0|3|645*2|g8000
+1|7|The Eleventh's Hour|234:Elki|143:Old Toolbox;234:Babenn;234:Elki;234:Parraggoh;234:Pavvke|1:6|0|3||i16629*1;tPursuer of the Truth
+1|13|The Elvaan Goldsmith|235:Michea|235:Michea||0|0|648*1|g180
+1|45|The Gustaberg Tour|237:Izabele|106:Hunting Bear;237:Izabele||0|0||g500;tGustaberg Tourist
+1|4|The Quadav's Curse|236:Corann|236:Corann||0|0|596*1|i12832*1
+1|30|The Return of the Adventurer|235:Gwill|235:Gwill|1:29|0|3|628*1|i12498*1;tKulatz Bridge Companion
+1|22|The Signpost Marks the Spot|235:Nbu Latteh|108:Signpost3;234:Roh Latteh|1:21|0|2||i12601*1;tTreasure Scavenger
+1|0|The Siren's Tear|234:Wahid|236:Carmelo;236:Otto||0|0|576*1|g150;tTearjerker
+1|42|The Stars of Ifrit|236:Agapito|236:Agapito||0|3||g2100;tStar of Ifrit
+1|27|The Usual|236:Hilda|236:Hilda;237:Raibaht|1:26|0|5|4386*1|i17170*1;tSteaming Sheep Regular
+1|69|The Walls of Your Mind||236:Oggbi||0|0|17507*1!|
+1|66|The Weight of Your Limits||237:Iron Eater||0|0|16735*1!|
+1|36|The Wisdom of Elders|236:Benita|236:Benita;236:Tete||0|0|928*1|i12500*1
+1|18|Till Death Do Us Part|236:Romilda|236:Romilda|1:17|0|0|12721*1|g2000;tQijis Rival
+1|72|Trial-Size Trial by Earth|236:Ferrol|236:Ferrol||20|2|1547*1!|i4181*1
+1|61|Trial by Earth|236:Juroro|236:Juroro||0|6||
+1|92|Trust: Bastok|236:Clarion Star|236:Clarion Star;237:Naji||5|0||k2499
+1|32|Vengeful Wrath|234:Goraow|||0|3|501*1|g900;tAvenger
+1|54|The Doorman|234:Phara|149:Hide Flap 1;234:Phara;237:Naji||40|0||i16678*1
+1|55|The Talekeeper's Truth|234:Deidogg;234:Phara|234:Deidogg|1:54|50|0|1101*1|i14089*1
+1|56|The Talekeeper's Gift|234:Deidogg;234:Detzo||1:55|50|0|4394*1|i12638*1;tParagon of Warrior Excellence
+1|2|Welcome to Bastok|236:Powhatan|236:Bartolomeo;236:Powhatan||0|0||i16565*1;tBastok Welcoming Committee
+1|64|Wish Upon a Star|235:Enu;235:Malene;235:Zacc|123:Logging Point;124:Logging Point;235:Enu||0|5|1021*1;1192*1!|i1236*4
+7|6|A Little Knowledge|175:Erlene|171:Tucker;175:Erlene||30|0|2550*12|k946;k1757;tSchultz Scholar
+7|14|Hammering Hearts|87:Scarred Shark|87:Scarred Shark||0|0|2504*1+2505*1|i18855*1
+7|70|Her Memories: Azure Footfalls|87:Adelbrecht|87:Adelbrecht;88:Barricade;88:Gebhardt;88:Roderich||0|0||
+7|69|Her Memories: Carnelian Footfalls|80:Mainchelite|80:Mainchelite||0|0||
+7|64|Her Memories: Homecoming Queen||105:Weathered Gravestone;230:Amaura;231:Abioleget;231:Bertenont;232:Thierride;233:Halver||0|0|956*1|
+7|72|Her Memories: Of Malign Maladies|230:Amaura|230:Amaura;238:Library book3;244:Monberaux;80:Raustigne;89:Fey Blossoms||0|0|942*1|
+7|68|Her Memories: Operation Cupid||83:Leadavox||0|0|1652*1+5164*1+1590*1|
+7|0|Lost in Translocation|84:Thorben|175:Erik;175:Gravestone;175:Sarcophagus map quest;84:Thorben||0|0||k1881;g2000;x2000
+7|1|Message on the Wind|237:Romualdo|84:Romualdo;89:Childerich||20|0||i19202*1
+7|32|On Sabbatical|175:Erlene|175:Erlene;87:Gentle Tiger;90:Indescript Markings||40|0||i6058*1
+7|33|Downward Helix|175:Erlene|175:Erlene;98:Indescript Markings|7:32|50|0||i15004*1
+7|10|Seeing Spots|80:Wyatt|80:Wyatt||0|0|2506*4|g3000;tLady Killer
+7|5|The Dawn of Delectability|94:Ranpi-Monpi|238:Ranpi-Monpi;94:Ranpi-Monpi||0|0|5660*1+5661*1+5662*1+5473*1|i19101*1
+7|11|The Flipside of Things|164:Rarcasmeault|164:Rarcasmeault||0|0||k1879;g2000;x2000
+7|22|The Fumbling Friar|164:Fondactiont|164:Fondactiont||30|0||i4688*1
+7|26|The Lost Book||145:Quu Bokye||30|0|749*1;2550*1|i4873*1
+7|2|The Weekly Adventurer|171:Naiko-Paneiko|171:Naiko-Paneiko;91:Rakula-Motakula||0|0||k1883;g2000;x2000
+7|7|The Fighting Fourth|87:Adelbrecht|87:Adelbrecht;88:Barricade;88:Gebhardt;88:Roderich||0|0||i15754*1;tFourth Division Soldier
+7|50|What Price Loyalty|87:Gentle Tiger|137:Forbidding Portal;87:Gentle Tiger;88:Roderich|7:49|0|0||i18613*1
+7|58|The Truth Lies Hid|87:Gentle Tiger|155:Rakke;155:Rikke;155:Rokke;87:Gentle Tiger|7:50|0|0||i16305*1
+7|59|Bonds of Mythril||87:Gentle Tiger|7:58|0|0||i15857*1;tTemperer of Mythril
+7|12|Better Part of Valor||83:Leadavox;87:Engelhart;88:Solitary Ant||0|0|2521*1|k920;g10000
+7|13|Fires of Discontent|87:Engelhart|237:Iron Eater;87:Engelhart;87:Gentle Tiger;87:Pagdako|7:12|0|0||g10000
+7|19|Light in the Darkness|87:Gentle Tiger|87:Blatherix;87:Engelhart;87:Gentle Tiger;87:Pagdako|7:13|0|0|4495*30/g5000;4495*10/g1000|i655*1
+7|20|Burden of Suspicion|87:Gentle Tiger|175:Sarcophagus;87:Engelhart;87:Gentle Tiger|7:19|0|0||tAssistant Detective
+7|35|Storm on the Horizon|87:Blatherix|87:Gentle Tiger;88:Monument|7:20|0|0||i4213*1
+7|36|Fire in the Hole||87:Gentle Tiger;88:Solitary Ant;88:Stonehoused Adit|7:35|0|0||i16276*1;tMythril Musketeer No 6
+7|42|Quelling the Storm||87:Biggorf;87:Blatherix;87:Gentle Tiger;87:Paul;87:Wilhelmina|7:36|0|0|2542*1+4543*1+1241*1|i15929*1
+7|43|Honor Under Fire|87:Gentle Tiger|83:Beastman Ensign;87:Gentle Tiger|7:42|0|0||i16249*1
+7|49|Beneath the Mask|87:Gentle Tiger|136:Hoarfang;175:Red Axe;83:Leadavox;87:Gentle Tiger|7:43|0|0|913*1+2712*1|i5770*1
+7|9|Steamed Rams|164:Randecque;80:Mainchelite|80:Mainchelite||0|0||i15754*1;tKnight of the Iron Ram
+7|52|Blood of Heroes|137:Animal Spoor|137:Animal Spoor;137:Forbidding Portal;137:Wheel Rut|7:51|0|0||i18612*1;tHouse Aurchiat Retainer
+7|60|Chasing Shadows|80:Rongelouts N Distaud|137:Backfilled Pit;137:Compact Footprint;137:Sunken Footprint;80:Rholont;80:Rongelouts N Distaud;84:Fresh Snowmelt|7:52|0|0||i664*1
+7|61|Face of the Future||104:Metallic Hodgepodge;140:Clandestine Marking;142:Scrape Mark||0|0||i15856*1;tFangmonger Forestaller
+7|15|Gifts of the Griffon|80:Louxiard;80:Rholont|80:Rholont||0|0||i812*1
+7|16|Claws of the Griffon|80:Rholont|80:Rholont|7:15|0|0||i813*1
+7|24|Boy and the Beast|80:Raustigne;80:Rholont|83:Leafy Patch|7:16|0|0||i17384*1
+7|25|Wrath of the Griffon|80:Rholont|80:Rholont|7:24|0|0||k987
+7|37|Perils of the Griffon|80:Daigraffeaux;80:Rholont|80:Rholont|7:25|0|0||i4145*1;tKnight of the Swiftwing Griffin
+7|38|In a Haze of Glory|164:Diordinne|164:Diordinne;164:Wooden Crates;80:Rholont|7:37|0|0||i19214*1
+7|44|The Price of Valor|80:Rholont;80:Tree Hollow;80:Well;82:Felled Trees|83:Toppled Cresset 1;83:Toppled Cresset 2;83:Underbrush;90:Shimmering Pondweed|7:38|0|0||i2523*1
+7|45|Bonds That Never Die|80:Rholont;90:Shimmering Pondweed|80:Rholont;80:Rongelouts N Distaud;82:Mossy Stump;82:Overgrown Mushrooms|7:44|0|0||i883*1
+7|51|Songbirds in a Snowstorm|80:Daigraffeaux;80:Rholont|136:Charred Firewood;136:Colossal Footprint;136:Compressed Snow;136:Rocky Perch;80:Rholont|7:45|0|0|768*1|i4213*1
+7|8|Snake on the Plains|94:Miah Riyuh|94:Miah Riyuh||0|0||i15754*1;tCobra Unit Mercenary
+7|17|The Tigress Stirs|94:Dhea Prandoleh|94:Dhea Prandoleh||0|0||i4144*1
+7|18|The Tigress Strikes|94:Dhea Prandoleh|94:Dhea Prandoleh;96:Rotih Moalghett|7:17|0|0||i139*1;tAjido Marujidos Minder
+3|6|A Candlelight Vigil|244:Ilumida|244:Ilumida||0|4||i13094*1;tActivist for Kindness
+3|72|A Chocobo's Tale|244:Nevela|234:Wobke;244:Nevela||0|0|1685*3|g5200;tChocobo Love Guru
+3|2|A Clock Most Delicate|244:Collet|||0|2||i12727*1;g1200;tProfessional Loafer
+3|12|A Minstrel in Despair|118:Song Runes;245:Mertaire|||0|0|917*1;634*1!|g2100
+3|166|All in the Cards|245:Chululu|245:Chululu||0|0|558*1+559*1+562*1+561*1|g600;tCard Collector
+3|89|Apocalypse Nigh||245:Aldo;252:Gilgamesh;36:TR Entrance|3:88|0|0||
+3|59|Axe the Competition||244:Brutus||0|0|17933*1!|
+3|22|Candle-making|244:Rouliette|244:Rouliette||0|0|531*1|k50;tBeliever of Altana
+3|23|Child's Play|246:Karl|246:Karl||0|0|776*1|k113;tTrader of Mysteries
+3|92|Chocobo on the Loose!|244:Brutus|102:Chocobo Tracks;230:Hantileon;244:Brutus||20|0||i2312*1
+3|4|Chocobo's Wounds|244:Brutus|244:Brutus;244:Chocobo;244:Osker||20|0|534*1|k138;tChocobo Trainer
+3|10|Collect Tarut Cards|245:Chululu|245:Chululu||0|3|558*1+559*1+562*1+561*1|tCard Collector
+3|0|Crest of Davoi|244:Baudin|244:Baudin||0|0|4377*1|k21
+3|96|The Unfinished Waltz|244:Laila|244:Laila;244:Rhea Myuliah||40|0||i19203*1;tPromising Dancer
+3|97|The Road to Divadom|244:Laila|244:Laila;244:Rhea Myuliah;82:Glowing Pebbles|3:96|50|0|2558*1|tStardust Dancer
+3|98|Comeback Queen|244:Laila|235:Harmodios;244:Laila;244:Olgald;244:Rhea Myuliah|3:97|50|0||tElegant Dancer
+3|26|Deal with Tenshodo|245:Garnev|245:Garnev||0|0|554*1|k19;tTrader of Renown
+3|68|Ducal Hospitality|243:Taillegeas|243:Taillegeas||0|4||g4000;tDucal Dupe
+3|70|Empty Memories|243:Harith|243:Harith||0|0||
+3|71|Hook, Line, and Sinker|245:Omer|245:Omer||0|0|1726*1|g3000;tRod Retriever
+3|69|In the Mood for Love|245:Odasel|245:Odasel||0|0|1666*1|g4800;tPick Up Artist
+3|128|In Defiant Challenge|243:Maat|243:Maat||0|0|1089*1+1090*1+1088*1|tHorizon Breaker
+3|129|Atop the Highest Mountains|243:Maat|243:Maat||0|0||tSummit Breaker
+3|130|Whence Blows the Wind|243:Maat|243:Maat||0|0||tSky Breaker
+3|131|Riding on the Clouds|243:Maat|230:Raminel;230:Sobane;231:Maloquedil;231:Taurette;232:Brifalien;232:Fontoumant;232:Rugiette;232:Sheridan;234:Babenn;235:Brygid;235:Gwill;236:Hilda;236:Kaede;237:Lucius;237:Naji;237:Raibaht;238:Kerutoto;238:Koko Lihzeh;238:Naiko-Paneiko;239:Koru-Moru;240:Shanruru;241:Boizo-Naizo;241:Sola Jaab;242:Kupipi;243:Maat;248:Gabwaleid;248:Mathilde;248:Melyon;248:Vobo;249:Bihoro-Guhoro;249:Celestina;249:Ekokoko;249:Jikka-Abukka||61|0||tCloud Breaker
+3|132|Shattering Stars|243:Maat|243:Maat||66|0||tStar Breaker
+3|76|Beyond the Sun|243:Maat|||0|0||i15194*1;tUltimate Champion of the World
+3|137|Beyond Infinity||243:Maat|3:170|0|0|2956*5|tBushin Aspirant
+3|95|Lakeside Minuet|244:Laila|230:Valderotaux;244:Laila;244:Rhea Myuliah;82:Glowing Pebbles||30|0||tTroupe Brilioth Dancer
+3|90|Lure of the Wildcat (Jeuno)|244:Ajithaam|244:Ajithaam||0|0||k756
+3|31|Mysteries of Beadeaux I|245:Sattal-Mansal|245:Sattal-Mansal||0|0|495*1|
+3|32|Mysteries of Beadeaux II||245:Sattal-Mansal||0|0|494*1|
+3|14|Never to Return|245:Kurou-Morou|245:Kurou-Morou|3:9|0|0|12507*1|i13477*1;g1200
+3|24|Northward|243:Radeivepart|243:Radeivepart||0|4|16522*1|k412;g2000;x2000;tEnvoy to the North
+3|63|Painful Memory|245:Mertaire|166:Waters of Oblivion;245:Mertaire|3:20|40|0||i16766*1
+3|19|Path of the Beastmaster|244:Brutus||3:5|30|0||k1746;tAnimal Trainer
+3|43|Pretty Little Things|246:Zona Shodhun|||0|0|771*1|
+3|13|Rubbish Day|245:Chululu|200:Mashira;245:Chululu||0|0||i13083*1;g6000
+3|1|Save My Sister|195:Brazier;243:Neraf-Najiruf;244:Baudin;244:Mailloquetat||3:0|0|4||i17041*1;g3000;tExorcist in Training
+3|5|Save My Son||126:Nightflowers;244:Shalott|3:4|30|0||i13110*1;g2100;tLife Saver
+3|3|Save the Clock Tower|245:Derrick|244:Souren;245:Derrick|3:2|0|5|555*1!|tClock Tower Preservationist
+3|61|Scattered Into Shadow|244:Brutus|151:Tebhi;151:Treasure Chest' ;204:Underground Pool;244:Brutus;244:Osker|3:60|50|0|13121*1|i14097*1
+3|66|Searching for the Right Words|244:Ilumida;245:Kurou-Morou|244:Ilumida;245:Chululu;245:Kurou-Morou|3:6;3:13;3:14|0|6||i4882*1;g3000
+3|86|Storms of Fate||29:Unstable Displacement||0|0||
+3|17|Tenshodo Membership|236:Jabbar;236:Silver Owl;245:Ghebi Damomohe|||0|0||i548*1;k118
+3|25|The Antique Collector|246:Imasuke|246:Imasuke||0|2|16631*1|k410;g2000;x2000;tTrader of Antiquities
+3|65|The Circle of Time|245:Mertaire;246:Imasuke|112:Perennial Snow;150:Altar;233:Chalvatot;246:Imasuke|3:64|0|0||i12647*1;tParagon of Bard Excellence
+3|42|The Goblin Tailor|245:Guttrix|193:Treasure Chest' ;196:Treasure Chest' ;198:Treasure Chest' ;245:Guttrix||0|0||tGoblins Exclusive Fashion Mannequin
+3|11|The Old Monument|118:Song Runes;245:Mertaire|||30|0|917*1|i634*1;tResearcher of Classics
+3|64|The Requiem|245:Bki Tbujhja|195:Sarcophagus;245:Bki Tbujhja;245:Mataligeat|3:63|50|0|4154*1|i14098*1
+3|91|The Road to Aht Urhgan|245:Faursel|245:Faursel||0|0||
+3|77|Unlisted Qualities||243:Akta;244:Bheem;244:Luto Mewrilah;245:Kuah Dakonsa;246:Red Ghost||0|0||
+3|60|Wings of Gold|244:Brutus|157:Treasure Chest' ;158:Treasure Chest' ;244:Brutus|3:19|40|0||i16680*1
+3|9|Your Crystal Ball|245:Kurou-Morou|198:Rockwell;245:Kurou-Morou||0|2|556*1!;557*1|tFortune Teller in Training
+4|66|A Bitter Past|26:Frescheque|26:Equette;26:Frescheque;26:Raminey||0|0||i13139*1
+4|64|A Hard Day's Knight|26:Quelveuiat|26:Quelveuiat||0|0||g2100;tTavnazian Squire
+4|108|A Moral Manifest?|152:Hooknox|152:Stone Lid;241:Ponono||0|0|15202*1;828*1+830*1+65535*10000|i15216*1
+4|19|An Explorer's Footsteps|248:Abelard|248:Abelard||10|0|570*1!|
+4|77|Behind the Smile|26:Enaremand|249:Fyi Chalmwoh;26:Enaremand|4:29|0|0||i12973*1
+4|105|Better the Demon You Know||11:Koblakiq|4:104|0|0|1653*1|i18180*1;tApostate for Hire
+4|96|Bombs Away!|5:Buffalostalker Dodzbraz|||0|0|1667*2|i5267*1
+4|79|Confessions of a Bellmaker|30:Stone Monument|231:Mevreauche;235:Reinberta;30:Stone Monument||0|0||i16487*1
+4|24|Elder Memories|248:Isacio|248:Isacio;249:Vera||0|0||
+4|75|Elderly Pursuits|26:Despachiaire|230:Rouva;26:Despachiaire|4:73|0|0||i15196*1
+4|104|For the Birds|11:Koblakiq|11:Koblakiq;147:GeFhu Yagudoeye;151:Daa Bola the Seer|4:103|0|0|1663*1|i13686*1
+4|69|Go! Go! Gobmuffin!|26:Epinolle|26:Epinolle||0|0||k443;g2000;x2000
+4|80|In Search of the Truth|26:Tressia|26:Chemioue;26:Fouagine;26:Mengrenaux;26:Noam;26:Raminey;26:Tressia;26:Zadant||0|0||i15470*1
+4|26|Inside the Belly|248:Zaldon|248:Zaldon||0|0||
+4|29|It's Raining Mannequins|249:Fyi Chalmwoh|231:Cheupirudaux;248:Ramona;249:Fyi Chalmwoh||0|0|1601*1+1602*1+1603*1+1604*1+1605*1|
+4|78|Knocking on Forbidden Doors|26:Enaremand|249:Fyi Chalmwoh;26:Chemioue;27:Wooden Ladder|4:77|0|0||
+4|103|Missionary Moblin||11:Koblakiq||0|0|1686*1|g4000
+4|34|Monstrosity|109:Suspicious Hume|109:Suspicious Hume||0|0||
+4|68|Paradise, Salvation, and Maps|26:Nivorajean|26:Nivorajean;28:Treasure Chest' ||0|0||k442;g2000;x2000
+4|74|Petals for Parelbriaux|26:Chemioue;26:Ondieulix;26:Parelbriaux|26:Ondieulix||0|0||i15443*1;tPutrid Purveyor of Pungent Petals
+4|0|Rycharde the Chef|249:Rycharde;249:Take|249:Rycharde;249:Take||0|0|4359*2|g1500;tPurveyor in Training
+4|1|Way of the Cook|249:Rycharde|249:Rycharde;249:Take||0|0|4359*1+912*1|tOne Star Purveyor;g1500
+4|2|Unending Chase|249:Rycharde|249:Rycharde;249:Take||0|0|4448*1|g2100;tTwo Star Purveyor
+4|3|His Name Is Valgeir|249:Rycharde|248:Valgeir;249:Felisa;249:Rycharde;249:Take||0|0||k396;g2000
+4|4|Expertise|249:Take|248:Valgeir;249:Take||0|0|4447*1+4400*1|i132*1;tThree Star Purveyor
+4|5|The Clue|249:Rycharde|248:Valgeir;249:Rycharde;249:Take||0|5|4357*4|g3000;tFour Star Purveyor
+4|6|The Basics|249:Rycharde|248:Valgeir;249:Rycharde||0|5|4436*1!|i133*1;tFive Star Purveyor
+4|30|Recycling Rods|249:Keshab-Menjab|249:Keshab-Menjab||0|0|1668*1|g1500
+4|83|Requiem of Sin|26:Despachiaire|26:Despachiaire|4:82|0|0||tDisciple of Justice
+4|82|Tango with a Tracker|26:Despachiaire|26:Despachiaire||0|0||g10000;tSin Hunter Hunter
+4|25|Test My Mettle||149:Jar;248:Devean||0|0|13012*1!|
+4|67|The Call of the Sea|26:Anteurephiaux;26:Equette;26:Leporaitceau|26:Anteurephiaux;26:Equette;26:Leporaitceau||0|0||i13173*1
+4|21|The Gift|248:Oswald|248:Oswald||0|0|4375*1|i16497*1;tSavior of Love
+4|10|The Old Lady|249:Vera|248:Isacio;249:Vera||0|0||
+4|22|The Real Gift|248:Oswald|248:Oswald||0|0|4484*1|tThe Love Doctor
+4|23|The Rescue|248:Thunder Hawk|248:Thunder Hawk||0|1|495*1|k403;g5000;x2000;tHonorary Citizen of Selbina
+4|8|The Sand Charm|249:Blandine;249:Celestina;249:Zexu|249:Celestina||0|2|13095*1|k394;g2000;x2000
+4|17|Under the Sea|248:Jimaida;248:Oswald;248:Yaya|248:Oswald;248:Zaldon||0|2|4501*1|tLil Cupid
+4|72|Unforgiven|26:Elysia|26:Elysia;26:Pradiulot||0|0||k440;x2000
+4|81|Uninvited Guests|26:Justinius|||0|0||tMonarch Linn Patrol Guard
+4|65|X Marks the Spot|26:Despachiaire|26:Despachiaire;26:Odeya;26:Parelbriaux||0|0|5154*1|g4000
+5|3|A Question of Taste||159:Stone Picture Frame QoT;238:Angelica;250:Etteh Sulaej;250:Jakoh Wahcondalo||0|6||g3000
+5|147|Bugi Soden||252:Ryoma||0|0|17773*1!|
+5|199|Chasing Dreams|247:Rudolfo|236:Kagetora;236:Patient Wheel;247:Zoriboh;248:Abelard;252:Gimb;252:Sohyon;252:Washu||0|0|1664*5|i14655*1;g4000
+5|13|Cloak and Dagger||250:Jakoh Wahcondalo||0|0|17616*1!|
+5|163|Divine Might||122:QuHau Spring||0|0|1408*1+917*1|tPentacide Perpetrator
+5|164|Divine Might||122:QuHau Spring||0|0|1408*1+917*1|tPentacide Perpetrator
+5|4|Everyone's Grudging||250:Etteh Sulaej;250:Jakoh Wahcondalo;250:Romaa Mihgo|5:3|0|7||g11000
+5|129|Forge Your Destiny|252:Jaucribaix|252:Aeka;252:Jaucribaix;252:Ranemaud||30|0|645*1;1152*1+1153*1!|i17809*1;k1749;tBushido Blade
+5|144|I'll Take the Big Box|252:Ryoma|236:Ensetsu;247:Leodarion|5:143|0|0|17098*1|i14226*1
+5|137|It's Not Your Vault|252:Keal|252:Keal||5|3||i4961*1
+5|139|Like Shining Leggings|252:Heizo|252:Heizo||0|3||i4958*1;tLooks Good in Leggings
+5|138|Like a Shining Subligar|252:Heiji|252:Heiji||0|3||i4955*1;tLooks Sublime in a Subligar
+5|165|Open Sesame|114:Lokpix|114:Lokpix||0|0||k2051
+5|140|The Sacred Katana|252:Jaucribaix|252:Jaucribaix;252:Ranemaud|5:129|40|0|17809*1!;65535*30000;1168*1|i17812*1
+5|141|Yomi Okuri|252:Jaucribaix|252:Jaucribaix;252:Washu|5:140|50|0|939*1+4360*1+4372*1+4382*1|i14100*1
+5|142|A Thief in Norg!?|252:Jaucribaix|246:Sanosuke;249:Phoochuchu;252:Jaucribaix|5:141|50|0|823*1|i13868*1;tParagon of Samurai Excellence
+5|135|Secret of the Damp Scroll|252:Shivivi|139:Hot Springs;252:Shivivi||10|3|1210*1|i4949*1;tCracker of the Secret Code
+5|162|Soul Searching||121:Cermet Headstone||0|0||i13416*1;tGuider of Souls to the Sanctuary
+5|132|Stop Your Whining|252:Washu|252:Washu||10|4||i4952*1;tApprentice Sommelier
+5|195|The Kuftal Tour|247:Datta|247:Datta|1:45|0|3||g8000;tKuftal Tourist
+5|193|The Missing Piece|247:Alfesar|231:Charlaimagnat;247:Alfesar||10|4||i4729*1
+5|146|The Potential Within||252:Jaucribaix||0|0|17815*1!|
+5|136|The Sahagin's Stash|252:Laisrean|252:Laisrean||5|4||i4946*1;tTreasure House Ransacker
+5|12|Trial by Fire|250:Ronta-Onta|250:Dodmos;250:Ronta-Onta||0|6||
+5|161|Wandering Souls||113:Cermet Headstone||0|0|949*1|i13248*1;tBearer of Bonds Beyond Time
+5|160|Wrath of the Opo-opos||123:Cermet Headstone||0|0|790*1|i13143*1;tFriend of the Opo Opos
+5|6|You Call That a Knife?|250:Mhebi Juhbily|159:Chef Nonberry;250:Mhebi Juhbily;250:Pula Rhatti;250:Vah Keshura||0|6|4291*1;1145*1|g7200;tYa Done Good
+0|67|A Job for the Consortium||246:Illauvolahaut;246:Omiro-Zamiro;246:Purequane;246:Zedduva||0|0||g1000
+0|29|A Knight's Test|230:Balasiel|149:Disused Well;230:Balasiel;230:Baunise;230:Cahaurme|0:19|0|0||i12306*1;k1744;tTried and Tested Knight
+0|27|A Purchase of Arms|230:Helbort|104:Alexius;230:Helbort||0|2||i17090*1;tArms Trader
+0|0|A Sentry's Peril|230:Glenne|100:Aaveleon;230:Glenne||0|0|600*1!;601*1!|i12832*1;tRonfaurian Rescuer
+0|10|A Squire's Test|230:Balasiel|230:Balasiel||0|0|940*1|i16565*1;tKnight in Training
+0|19|A Squire's Test II|230:Balasiel|230:Balasiel;230:Chanpau;231:Morjean|0:10|0|0||k142;tSpelunker
+0|100|A Taste for Meat|232:Antreneau;232:Thierride|||0|0|4358*1;4358*5|g150;tRabbiter
+0|105|A Timely Visit|230:Deraquien|102:Narvecaint;230:Deraquien;230:Phillone;233:Halver||0|4||i13163*1;tObsidian Storm
+0|65|Advanced Teamwork|100:Vilatroire|100:Vilatroire||0|0||i13459*1;tFirst Rate Organizer
+0|114|Atelloune's Lament|230:Atelloune|230:Atelloune||0|2|2506*1|i15008*1
+0|31|Black Tiger Skins|230:Hanaa Punaa|230:Hanaa Punaa|0:15|0|3|861*3|i13119*1;tCat Skinner
+0|71|Blackmail|231:Dauperiat|231:Dauperiat;233:Halver||0|0|530*1|g900
+0|95|Chasing Quotas|232:Ceraulian|100:Esca;231:Miaux;232:Ceraulian;235:Ardea|0:94|0|0|12494*1|i14227*1
+0|74|Distant Loyalties|230:Femitte|230:Femitte;230:Rouva;235:Michea||0|4|653*1|i13585*1
+0|97|Eco-Warrior|230:Norejaie|193:Rojaireaut;230:Norejaie||0|0||i4198*1;g5000;tVermillion Venturer
+0|101|Exit the Gambler|231:Aurege;231:Guilberdrier|||0|0||k391;x2000;tDaybreak Gambler
+0|4|Father and Son|231:Ailbeche|230:Exoroche;230:Helbort;231:Ailbeche||0|0||i17391*1;tLost Child Officer
+0|78|Fear of the Dark|231:Secodiand|231:Secodiand||0|0|922*2|g200
+0|11|Grave Concerns||190:Tombstone Upper;230:Andecia;230:Well||0|1|547*1!;567*1!|g560;tRoyal Grave Keeper
+0|66|Grimy Signposts|230:Maugie|104:Signpost;230:Maugie||0|2||g1500
+0|62|Her Majesty's Garden|233:Chalvatot|233:Chalvatot||0|4|533*1|k390
+0|64|Intermediate Teamwork|100:Vilatroire|100:Vilatroire||0|0||i4994*1;tSecond Rate Organizer
+0|63|Introduction to Teamwork|100:Vilatroire|100:Vilatroire||0|0||i13442*1;tThird Rate Organizer
+0|15|Lizard Skins|230:Hanaa Punaa|230:Hanaa Punaa|0:5|0|2|852*3|i12697*1
+0|81|Lufet's Lake Salt|232:Nogelle|232:Nogelle||0|0|1019*3|g600;tBean Cuisine Salter
+0|113|Lure of the Wildcat (San d'Oria)|230:Amutiyaal|230:Amutiyaal||0|0||k753
+0|87|Messenger from Beyond|231:Narcheral|231:Narcheral||40|0|1096*1|i17422*1
+0|98|Methods Create Madness||230:Balasiel||0|0|16892*1!|
+0|102|Old Wounds||233:Curilla||0|0|17654*1!|
+0|88|Prelude of Black and White||231:Narcheral|0:87|50|0|1097*1+12995*1|i14091*1
+0|84|The Crimson Trial|230:Sharzalion|149:Storage Hole;230:Sharzalion;230:Valderotaux||40|0|1103*1|i16829*1
+0|85|Enveloped in Darkness|233:Curilla|230:Sharzalion;231:Pagisalis;233:Curilla||50|0|828*1|i14093*1
+0|2|Rosel the Armorer|230:Rosel|230:Rosel;231:Guilerme||0|0||tEntrance Denied
+0|90|Sharpening the Sword|231:Ailbeche|193:Stalagmite;230:Sobane;231:Ailbeche||40|0||i17643*1
+0|108|Signed in Blood|230:Sobane|193:Treasure Chest' ;230:Sobane;248:Abelard||0|3|1662*1|i14760*1;g3500
+0|80|Sleepless Nights|230:Paouala|230:Paouala||0|2|4527*1|g5000;tSheeps Milk Deliverer
+0|99|Souls in Shadow||167:Novalmauge||0|0|16793*1!|
+0|77|Starting a Flame|230:Legata|||0|0|768*4|g100
+0|109|Tea with a Tonberry?|230:Sobane|1:Riche;230:Sobane;2:Anguenet||0|4|1683*1;1682*1|i13174*1;tTalks with Tonberries
+0|12|The Brugaire Consortium|232:Fontoumant|232:Apstaule;232:Fontoumant;232:Regine;232:Thierride||0|0|g100;593*1!;594*1;595*1|i12289*1;tCourier Extraordinaire
+0|76|The Competition|232:Joulet|232:Joulet;232:Ufanne||0|0||i17386*1;k169;tCarp Diem
+0|6|The Dismayed Customer|232:Gulemont|232:Gulemont|0:100|0|0||g560;tLost Found Officer
+0|60|The General's Secret|233:Curilla|139:Hot Springs;233:Curilla||0|2||i16409*1
+0|30|The Medicine Woman|231:Abeaule|230:Amaura;231:Abeaule|0:7|0|3|920*1+642*1+846*1|g2100;tTraveling Medicine Man
+0|69|The Merchant's Bidding|230:Parvipon|||0|0|856*3|g120
+0|3|The Pickpocket|232:Altiret;232:Miene|100:Esca;232:Altiret;232:Miene||0|0|579*1!;578*1!|i16667*1;tPickpocket Pincher
+0|75|The Rivalry|232:Gallijaux|232:Gallijaux;232:Ufanne||0|0||i17386*1;k169;tCarp Diem
+0|61|The Rumor|167:Novalmauge|167:Novalmauge||5|3|930*1|i4853*1
+0|5|The Seamstress|230:Hanaa Punaa|230:Hanaa Punaa||0|0|505*3|i12696*1
+0|72|The Setting Sun|231:Vamorcote|231:Vamorcote|0:71|0|5|535*1|g10000
+0|8|The Sweetest Things||230:Raimbroy||0|2||tApiarist;g400
+0|7|The Trader in the Forest|231:Abeaule|100:Phairet;231:Abeaule||0|0|4367*1!;592*1!|i12600*1;tGreen Grocer
+0|9|The Vicasque's Sermon|231:Abioleget|101:Andelain;231:Abioleget|0:1|0|0|g70;618*1!|i13465*1;tThe Benevolent One
+0|23|Tiger's Teeth|230:Taumila|230:Taumila||0|3|884*3|g2100;tFang Finder
+0|68|Trouble at the Sluice|231:Belgidiveau|167:Novalmauge;231:Belgidiveau||0|3|959*1|i16706*1
+0|79|Warding Vampires|231:Maloquedil|||0|0|1018*2|tVampire Hunter D Minus;g900
+0|1|Waters of the Cheval|231:Miageau|101:Cheval River;231:Miageau;231:Nouveil||0|0|603*1!;g10;602*1!|i13183*1;tThe Pure One
+2|43|A Greeting Cardian|241:Kororo;241:Spare One|118:Five of Spades;238:Five of Hearts;239:Five of Diamonds;240:Five of Clubs;241:Boizo-Naizo;241:Kororo|2:24|0|3||i13330*1
+2|7|A Pose by Any Other Name|238:Angelica|238:Angelica||0|0||i206*1;k116;tSuper Model
+2|12|A Smudge on One's Record|238:Hariga-Origa|238:Hariga-Origa;238:Serukoko|2:13|0|4|637*1+4382*1|k411;g5000;x2000
+2|64|Acting in Good Faith|238:Gantineux|231:Eperdur;238:Gantineux||10|4||i4732*1;tPilgrim to Mea
+2|23|All at Sea|240:Paytah|238:Baren-Moren;240:Odilia;240:Paytah||0|3|591*1;590*1!|i13469*1
+2|11|Blast from the Past|239:Koru-Moru|239:Koru-Moru;239:Yoran-Oran;240:Tokaka|2:10|0|3|16511*1|i17030*1;tFossilized Sea Farer
+2|87|Blood and Glory||239:Shantotto||0|0|17527*1!|
+2|17|Blue Ribbon Blues|238:Kerutoto;241:Roberta|195:Hume Bones;238:Kerutoto;241:Roberta|2:16|0|5|13569*1!|tGhostie Buster
+2|13|Chasing Tales|238:Tosuka-Porika|230:Hae Jakhya;238:Furakku-Norakku;238:Tosuka-Porika;241:An Polaali;241:An Shanaa;241:Hae Jakkya|2:20|0|3||g2800;tSavior of Knowledge
+2|63|Curses, Foiled A-Golem!?|239:Shantotto|111:Torino-Samarino;239:Shantotto|2:33|10|4||i4870*1;tDoctor Shantottos Flavor of the Month
+2|32|Curses, Foiled Again!||239:Shantotto||0|0|928*1+880*2|i17081*1
+2|33|Curses, Foiled...Again!?|239:Hiwon-Biwon;239:Shantotto|239:Hiwon-Biwon;239:Shantotto|2:32|0|2|17316*2+940*1+552*1!|i17116*1;tHexer Vexer
+2|20|Early Bird Catches the Bookworm|238:Tosuka-Porika|145:Quu Bokye;238:Furakku-Norakku;238:Orn;238:Tosuka-Porika|2:30|0|2|750*1|g1500;tSavior of Knowledge
+2|84|Eco-Warrior|238:Lumomo|198:Ahko Mhalijikhari;238:Lumomo||0|0||i4198*1;g5000;tEmerald Exterminator
+2|14|Food for Thought|238:Kenapa-Keppa;238:Kerutoto;238:Ohbiru-Dohbiru|238:Kenapa-Keppa;238:Kerutoto;238:Leepe-Hoppe;238:Ohbiru-Dohbiru||0|0|4409*1;4371*1;4493*1+4408*1+624*1|tFast Food Deliverer;g440
+2|85|From Saplings Grow||241:Perih Vashai||0|0|18144*1!|
+2|30|Glyph Hanger|238:Hariga-Origa|115:Ipupu;238:Hariga-Origa;238:Serukoko;238:Sohdede||0|0||k393;x2000
+2|46|Let Sleeping Dogs Lie|238:Paku-Nakku|238:Akkeke;238:Chomoro-Kyotoro;238:Foi-Mui;238:Fuepepe;238:Kirarara;238:Koko Lihzeh;238:Mashuu-Ajuu;238:Moreno-Toeno;238:Paku-Nakku;238:Pechiru-Mashiru;238:Rukuku;240:Maabu-Sonbu||0|4|1102*1|i17117*1
+2|94|Lure of the Wildcat (Windurst)|241:Ibwam|241:Ibwam||0|0||k755
+2|3|Making Amends|240:Hakkuru-Rinkuru|240:Hakkuru-Rinkuru;240:Kuroido-Moido||0|2|937*1|tQuick Fixer;g1500
+2|4|Making the Grade|238:Fuepepe|238:Akkeke;238:Chomoro-Kyotoro;238:Foi-Mui;238:Fuepepe;238:Kirarara;238:Koko Lihzeh;238:Mashuu-Ajuu;238:Moreno-Toeno;238:Paku-Nakku;238:Pechiru-Mashiru;238:Rukuku;238:Tauwawa;239:Koru-Moru|2:28|10|3|544*1|i4855*1
+2|25|Mihgo's Amigo|241:Nanaa Mihgo|241:Bopa Greso;241:Cha Lebagta;241:Nanaa Mihgo||0|0|498*4|tCat Burglar Groupie;g200
+2|92|One Good Deed?|240:Chipmy-Popmy|240:Chipmy-Popmy||0|5||k432;g3200;x2000;tDeed Verifier
+2|86|Orastery Woes||240:Kuroido-Moido||0|0|17456*1!|
+2|15|Overnight Delivery|238:Kenapa-Keppa|238:Kenapa-Keppa;249:Kotan-Purutan|2:14|0|2||i12590*1
+2|72|Sin Hunting|241:Perih Vashai|104:Alexius;166:Perchond;241:Kapeh Myohrye;241:Muhk Johldy;241:Perih Vashai||40|0|1107*1|i17188*1
+2|26|Rock Racketeer|241:Nanaa Mihgo|235:Ardea;241:Bopa Greso;241:Cha Lebagta;241:Nanaa Mihgo;241:Varun|2:25|0|3|598*1|g2100
+2|81|The Puppet Master||236:Juroro;239:Koru-Moru||40|0||i17532*1
+2|36|Truth, Justice, and the Onion Way!|240:Kohlo-Lakolo|240:Gomada-Vulmada;240:Kohlo-Lakolo;240:Papo-Hopo;240:Pichichi;240:Pyo Nzon;240:Shanruru;240:Yafa Yaa||0|0|4444*1|i13093*1;tStar Onion Brigade Member
+2|40|Know One's Onions|240:Kohlo-Lakolo|240:Gomada-Vulmada;240:Kohlo-Lakolo;240:Papo-Hopo;240:Pichichi;240:Pyo Nzon;240:Shanruru;240:Yafa Yaa|2:36|5|0|4387*4|i4857*1;tSob Super Hero
+2|41|Inspector's Gadget!|240:Kohlo-Lakolo|238:Chamama;240:Gomada-Vulmada;240:Kohlo-Lakolo;240:Papo-Hopo;240:Pichichi;240:Pyo Nzon;240:Shanruru;240:Yafa Yaa|2:40|0|0|834*4|i13204*1;tFake Moustached Investigator
+2|42|Onion Rings|240:Kohlo-Lakolo|240:Gomada-Vulmada;240:Kohlo-Lakolo;240:Papo-Hopo;240:Pichichi;240:Pyo Nzon;240:Shanruru;240:Yafa Yaa|2:41|0|0||tStar Onion Brigadier
+2|76|Crying Over Onions|240:Kohlo-Lakolo|238:Honoi-Gomoi;240:Gomada-Vulmada;240:Kohlo-Lakolo;240:Papo-Hopo;240:Pichichi;240:Pyo Nzon;240:Shanruru;240:Yafa Yaa;241:Nanaa Mihgo|2:42|0|0|1149*1|
+2|77|Wild Card|238:Honoi-Gomoi|169:Treasure Coffer;238:Honoi-Gomoi;240:Kohlo-Lakolo;240:Papo-Hopo;241:Apururu|2:76|0|0||tDream Dweller
+2|78|The Promise|240:Kohlo-Lakolo|238:Chamama;240:Gomada-Vulmada;240:Kohlo-Lakolo;240:Papo-Hopo;240:Pichichi;240:Pyo Nzon;240:Shanruru;240:Yafa Yaa|2:77|0|0|1148*1|i13135*1
+2|50|Say It with Flowers|238:Moari-Kaaori|||0|2||i16536*1;tCupids Florist;g100
+2|38|Scooped!|238:Naiko-Paneiko|238:Chyuk-Kochak;238:Naiko-Paneiko|2:37|0|0|580*1|g1500
+2|10|Star Struck|239:Koru-Moru|239:Koru-Moru;239:Luuh Koplehn||0|0|584*1|i12502*1
+2|69|The Tenshodo Showdown|241:Nanaa Mihgo|241:Nanaa Mihgo;245:Harnek;248:Elfriede||40|0|4569*1|i16764*1
+2|70|As Thick as Thieves|241:Nanaa Mihgo|241:Bopa Greso;241:Cha Lebagta;241:Nanaa Mihgo;245:Sniggnix|2:69|50|0|936*1;534*1;4362*1;1092*1!;17474*1|i12514*1
+2|71|Hitting the Marquisate|241:Nanaa Mihgo|241:Nanaa Mihgo;245:Yatniel;249:Hagain|2:70|50|0|605*1;17314*4;1091*1|i14094*1;tParagon of Thief Excellence
+2|28|Teacher's Pet|238:Moreno-Toeno|||0|0|847*1+4368*1|g250
+2|31|The Fanged One|241:Perih Vashai|120:Tiger Bones;241:Kapeh Myohrye;241:Muhk Johldy;241:Perih Vashai||30|0||i13117*1;tThe Fanged One
+2|9|The Moonlit Path|238:Leepe-Hoppe|238:Leepe-Hoppe||0|6||tHeir of the New Moon
+2|80|Toraimarai Turmoil|238:Ohbiru-Dohbiru|238:Leepe-Hoppe;238:Ohbiru-Dohbiru;239:Polikal-Ramikal;239:Yoran-Oran|2:17|0|6|906*3|g4500;tCertified Rhinostery Venturer
+2|93|Waking Dreams|238:Kerutoto|238:Kerutoto||0|0||
+2|16|Water Way to Go!|238:Ohbiru-Dohbiru|145:Giddeus Spring;238:Ohbiru-Dohbiru|2:15|0|3|504*1!;4351*1!|g900
+2|6|Wondering Minstrel|238:Jatan-Paratan|238:Aramu-Paramu;238:Jatan-Paratan;238:Yuli Yaam;238:Yung Yaam;245:Ruslan||0|5|718*1|i17349*1;tDown Piper Pipe Upperer

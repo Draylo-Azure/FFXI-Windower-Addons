@@ -91,6 +91,18 @@ local function open_map(path, name)
     return nil
 end
 
+-- a number from bytes all through a picture: a new picture the same size isn't mistaken for the old one
+local function signature(path, bytes)
+    local sig, f = 0, io.open(path, 'rb')
+    if f then
+        for k = 0, 255 do
+            f:seek('set', (16 + floor((bytes - 16) * k / 256) + k * 1237 % 8000) % (bytes - 64))      -- (stepped across, or it would only ever see the map's left edge)
+            for c in (f:read(64) or ''):gmatch('.') do sig = (sig * 31 + c:byte()) % 1000003 end
+        end
+        f:close()
+    end
+    return sig
+end
 -- every version of a map there is (packs, then the game's), the sharpest first
 function M.sources(id)
     if type(id) == 'string' then                  -- a map MiniMap drew itself (ownmap.lua)
@@ -122,6 +134,14 @@ function M.sources(id)
     for _, s in ipairs(out) do
         s.rel, s.id = rel, id
         s.dir = CACHE .. (s.name .. '_' .. rel .. '_' .. s.bytes):gsub('%.DAT', ''):gsub('[^%w]', '_') .. '_'
+    end
+    -- a map painted for MiniMap (painted/<map file>.dat), first in the list. No id: Clearer Paths leaves it alone
+    local file = 'painted/' .. id .. '.dat'
+    local p = open_map(windower.addon_path .. file, 'Painted')
+    if p then
+        p.rel, p.painted, p.order = file, true, 0
+        p.dir = CACHE .. ('Painted_' .. id .. '_' .. p.bytes .. '_' .. signature(p.path, p.bytes)):gsub('[^%w]', '_') .. '_'
+        table.insert(out, 1, p)
     end
     return out
 end

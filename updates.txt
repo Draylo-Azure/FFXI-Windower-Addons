@@ -165,6 +165,7 @@
 2.1.0-draylo.2.1 | Sharper trust pictures, in full color from the front. Tells you in chat when a newer version is out and what changed. //xp updates off turns that off.
 
 [MiniMap]
+5.35.0 | Quest and mission !! over NPCs (point at one for what to bring). Mhaura shows your Ambuscade primers (right-click one to pick Vol. 1 or 2), Rabao your next Moglophone. Gorpa-Masorpa and two Windurst Tarutaru stand with their arms down, in their real gear.
 5.29.3 | The FFXIDB plugin is only unloaded when something really loads it (a load ffxidb line or a plugin entry in settings), never because the word shows up in a comment, so no red "not loaded" line.
 5.29.2 | Walk of Echoes: a map for every floor of Sheol A, B and C (C had none), named in the title (Sheol C Floor 2), without the big flat rectangles. The map switches floor by where you stand.
 5.29.1 | Maps for 58 zones that had none (Talacca Cove...), with wading water in blue, dead-end signs and battlefield entrances. Edge arrows point to warps and battlefields off the map. Temenos: the way up is a swirl, the way in says Entrance, the exit is a door.

@@ -49,6 +49,9 @@
     //mmp mine             your characters in your other windows show on the map (in their colour), party or not, on or off
     //mmp nmspots          in Abyssea, every NM where it usually is (faint, silver crown) until the real one is in sight, on or off
     //mmp seen             NMs stay on the map where they were last seen, under a silver crown (lying down where they died), on or off
+    //mmp quests           the game's !! over NPCs with a quest for you (green: you can start it, blue: you're on it), on or off.
+                           //mmp quests start: only ones you can start.  //mmp quests size <50 to 300>
+    //mmp missions         red !! over NPCs with a part in the mission you're on, on or off
     //mmp nms              the NMs you've seen in this zone, and when
     //mmp loot             what each monster in that list may drop, with pictures (point at one for all of it), on or off
     //mmp legend           the list under the big map, of every monster on it, on or off
@@ -63,7 +66,7 @@
 ]]
 _addon.name = 'MiniMap'
 _addon.author = 'Draylo'
-_addon.version = '5.29.3'
+_addon.version = '5.35.0'
 _addon.commands = {'minimap', 'mmp'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
 -- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
@@ -115,6 +118,7 @@ do
 end
 
 
+require('updatecheck')                          -- says when a newer version is out (//mmp updates off: don't)
 local DAT = require('mapdat')
 local THEMES = require('themes')
 local TABLE = require('maptable')
@@ -129,7 +133,6 @@ local SPECIAL = require('npcs')
 local NPC_SPOTS = require('npcspots')
 local MARKS = require('marks')
 local ZONEPIC = require('zonepic')
-require('updatecheck')                          -- says when a newer version is out (//mmp updates off: don't)
 local zones = require('resources').zones
 
 local floor, min, max, abs, sqrt, pi = math.floor, math.min, math.max, math.abs, math.sqrt, math.pi
@@ -140,8 +143,8 @@ local prim, wtext = windower.prim, windower.text
 local DEFAULT = {show = true, x = -1, y = -1, size = 280, big = 0, theme = 'slate', pack = 'auto', shape = 'square',
     mobs = true, npcs = true, players = true, party = true, pets = true, places = true, names = true, line = true, scan = true,
     range = 0, dots = 100,
-    i_mob = 'itself', i_aggro = 'itself', i_nm = 'itself', looks = 2, models = 100, bigmodels = 100, legend = true, moving = true, tidy = true, paths = true, nmspots = true, chips = false, edges = true, mine = true, abystyle = 'duo', hide = '', wear = true, wear_on = true, pulse = true, loot = true, special = true, gather = true, doors = true, shops = true, trusts = true, seen = true, banner = true, figure = true, i_npc = 'square', i_pet = 'itself', i_avatar = 'itself', i_places = 'itself', i_player = 'pointer', i_party = 'pointer',
-    z1 = 11, z2 = 11, z4 = 11, zb = 1, zone_zoom = true, zz = '|', zz_v = 0}      -- zoom step of the small map (kept the same for the game's three map scales, so it stays as set when you zone)
+    i_mob = 'itself', i_aggro = 'itself', i_nm = 'itself', looks = 2, models = 100, bigmodels = 100, legend = true, moving = true, tidy = true, paths = true, painted = true, nmspots = true, chips = false, edges = true, mine = true, abystyle = 'duo', hide = '', wear = true, wear_on = true, pulse = true, loot = true, special = true, gather = true, doors = true, shops = true, trusts = true, seen = true, banner = true, figure = true, i_npc = 'square', i_pet = 'itself', i_avatar = 'itself', i_places = 'itself', i_player = 'pointer', i_party = 'pointer',
+    z1 = 11, z2 = 11, z4 = 11, zb = 1, zone_zoom = true, zz = '|', zz_v = 0, kiline = true, quests = true, missions = true, queststart = false, questsize = 100, mog_at = 0, primers = 'both'}      -- zoom step of the small map (kept the same for the game's three map scales, so it stays as set when you zone)
 local set, who = {}, nil
 for k, v in pairs(DEFAULT) do set[k] = v end
 local save_at = nil
@@ -357,9 +360,21 @@ local function build()
     for i = 1, 3 do ui.sheet[i] = new_pic() end
     for i = 1, 40 do ui.sicons[i] = new_pic() end
     for _, k in ipairs({'title', 'foot', 'tip', 'help', 'b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8'}) do ui.texts[k] = new_text(true, k == 'title' and 'Palatino Linotype' or nil) end
+    pcall(function()                                                     -- (5.31.2) tips get a dark backing, so nothing shows through them
+        local n = ui.texts.tip.n
+        wtext.set_bg_color(n, 200, 18, 16, 14); wtext.set_bg_border_size(n, 4); wtext.set_bg_visibility(n, true)
+    end)
     ui.abyp = {new_pic(IMG .. 'aby_fill.png'), new_pic(IMG .. 'aby_rim.png'), new_pic(IMG .. 'aby_glow.png'), new_pic(),    -- plate: fill, rim, glow, the zone's boss
         new_pic(IMG .. 'aby_glow.png'), new_pic(), new_pic(IMG .. 'aby_stone.png')}                                  -- duo: the right glow and figure; stone
     ui.texts.aby, ui.texts.abygain = new_text(true, 'Impact'), new_text(true, 'Impact')      -- Abyssea: time left, and what a chest just added
+    ui.kip = {}                                    -- (5.30) under the map: Rabao's moogle with his megaphone, Mhaura's two primers, 8 frames each
+    for _, k in ipairs({'mog', 'book1', 'book2'}) do for i = 0, 7 do ui.kip[#ui.kip + 1] = new_pic(IMG .. 'ki_' .. k .. '_' .. i .. '.png') end end
+    for _, k in ipairs({{'mogr', 24}, {'bopen1', 14}, {'bopen2', 14}, {'bflut1', 12}, {'bflut2', 12}, {'mogs', 16}}) do      -- (5.32) 101-116: asleep while the Moglophone cools down      -- (5.31) 25-48 the moogle sounding his horn, 49-76 the books opening, 77-100 their pages turning
+        for i = 0, k[2] - 1 do ui.kip[#ui.kip + 1] = new_pic(IMG .. 'ki_' .. k[1] .. '_' .. i .. '.png') end
+    end
+    ui.texts.ki1, ui.texts.ki2 = new_text(true), new_text(true)
+    ui.kin = {}; for i = 1, 12 do ui.kin[i] = new_text(true) end
+    ui.kitip = {}; for i = 1, 12 do ui.kitip[i] = new_text(true, 'Consolas') end   -- (5.31.3) the key item tooltip: a line each, so each can have its colour             -- (5.31) under each primer: which of your characters here have it
 end
 
 ---------------------------------------------------------------- the map for where you are
@@ -438,7 +453,10 @@ local function set_rec(r)
     if V.rec == r then return end
     DAT.drop(); DAT.close(V.src)
     V.rec, V.src, V.si = r, r and step('open_maps', DAT.sources, r[2]) or {}, 1
-    for i, s in ipairs(V.src) do if s.name == set.pack then V.si = i end end
+    if V.src[1] and V.src[1].painted and not set.painted and #V.src > 1 then V.si = 2 end      -- (a painted map is always the first)
+    if not (V.src[1] and V.src[1].painted and set.painted) then
+        for i, s in ipairs(V.src) do if s.name == set.pack then V.si = i end end
+    end
     V.S = V.src[V.si]
     V.placed, V.later, V.shown_src = nil, nil, nil
     dirty = true
@@ -1629,7 +1647,8 @@ if true then
                 elseif GAME_ART[p.kind] and set.i_places ~= 'badge' then pic('poi', IMG .. 'g_' .. p.kind .. '.png', x, y, badge * 1.35)
                 else pic('poi', IMG .. 'p_' .. p.kind .. '.png', x, y, badge, nil, 245) end
                 hit(x, y, p.kind == 'exit' and (p.label == 'Exit' and 'Way out' or 'To ' .. p.label) or p.label)
-                if big and p.kind == 'exit' and p.label ~= 'Exit' and yalm > 0.6 then label(p.label, x + s * 0.55, y - lfs, {255, 225, 190}, lfs) end
+                if big and p.kind == 'exit' and p.label ~= 'Exit' and yalm > 0.6 and not (V.S and V.S.painted) then      -- (painted maps have the names on them)
+                    label(p.label, x + s * 0.55, y - lfs, {255, 225, 190}, lfs) end
             end
         end
     end
@@ -2009,6 +2028,7 @@ local function draw()
     V.draw_marks(now, k, yalm, pic, hit)
     V.draw_seen(now, k, pic, hit, still, me)
     if set.places or set.special then V.draw_places(now, k, lfs, yalm, pic, hit, label) end
+    if V.draw_quests then V.draw_quests(pic, hit, k, now) end       -- the !! over NPCs with a quest or mission for you
 
     if me and not V.floor then
         local mx, my, mon = screen(to_px(V.rec, me.x, me.y))
@@ -2305,10 +2325,18 @@ local function draw()
     if help then centred(ui.texts.help, help, geo.mx + geo.ms / 2, geo.plain and fy + floor(ff * 1.7) or geo.y + geo.h + 4, ff, 255, 235, 170)
     else off(ui.texts.help) end
     V.draw_aby(now, ff, fy, help)
+    tip = V.draw_ki(now, ff, fy, help) or tip
     if tip then
         local one, two = tip:match('^(.-)\n(.*)$')
         local tw = max(#(one or tip), #(two or '')) * geo.fs * 0.7 + (geo.plain and geo.ms * 0.06 or 0)
-        write(ui.texts.tip, tip, min(mouse.x + 14, max(geo.mx, geo.mx + geo.ms - tw)), max(geo.my, mouse.y - geo.fs * (two and 3.8 or 2.2)), geo.fs, 255, 255, 255)
+        local lines, long = 1, 0
+        for ln in (tip .. '\n'):gmatch('(.-)\n') do lines = lines + 1; long = max(long, #ln) end
+        if lines > 3 then                                                -- a longer list (who has the key items): below the mouse, clear of what's being pointed at
+            tw = long * geo.fs * 0.55
+            write(ui.texts.tip, tip, min(mouse.x + 18, max(geo.mx, geo.mx + geo.ms - tw)), mouse.y + geo.fs * 1.6, geo.fs, 255, 255, 255)
+        else
+            write(ui.texts.tip, tip, min(mouse.x + 14, max(geo.mx, geo.mx + geo.ms - tw)), max(geo.my, mouse.y - geo.fs * (two and 3.8 or 2.2)), geo.fs, 255, 255, 255)
+        end
     else off(ui.texts.tip) end
     V.loot_sheet(now)
 end
@@ -2530,6 +2558,253 @@ function V.draw_aby(now, ff, fy, help)
     else off(og) end
 end
 
+---------------------------------------------------------------- 5.30: key items, under the map
+-- Rabao: when your next Moglophone (Odyssey's key item, from the ??? by the moogle) can be had, its cooldown is 20 hours.
+-- Mhaura: which Ambuscade primers you have (Volume One, Volume Two), so you know before you go to the tome.
+-- The Moglophone's time comes from: the moment the key item turns up (+20 hours), what the moogle says when it's too early
+-- ("not for another 3 hours").
+V.KI_ZONE = {[247] = 'mog', [249] = 'primer'}
+V.KI_MOG, V.KI_P1, V.KI_P2, V.MOG_COOL = 3212, 3052, 3053, 20 * 3600
+V.ki = {t = -9, have = {}, mt = -99}
+function V.ki_scan(now)
+    if now - V.ki.t < 1.5 then return end
+    V.ki.t = now
+    local have = {}
+    for _, id in pairs(windower.ffxi.get_key_items() or {}) do have[id] = true end
+    local was = V.ki.have[V.KI_MOG]
+    if V.ki.known and not was and have[V.KI_MOG] then set.mog_at = os.time() + V.MOG_COOL; save() end    -- it just came in
+    V.ki.have, V.ki.known = have, true
+    local p1, p2 = have[V.KI_P1] and 1 or 0, have[V.KI_P2] and 1 or 0
+    local mg, mat = have[V.KI_MOG] and 1 or 0, floor(math.max(set.mog_at or 0, V.ki.mat or 0))
+    local key = p1 .. p2 .. mg .. ':' .. mat
+    if who and V.ki.wk ~= key then                                      -- (5.31) your primers and Moglophone, for your other characters' maps: numbers only
+        if not windower.dir_exists(windower.addon_path .. 'data') then windower.create_dir(windower.addon_path .. 'data') end
+        local f = io.open(windower.addon_path .. 'data/ki_' .. who .. '.lua', 'w')
+        if f then f:write(('return {p1 = %d, p2 = %d, mog = %d, mat = %d, at = %d}\n'):format(p1, p2, mg, mat, os.time())); f:close(); V.ki.wk = key end
+    end
+end
+V.DEMO_PARTY = {{'Lyrin', 1, 1, 1, 0}, {'Davos', 1, 0, 0, -1}, {'Mikel', 1, 1, 0, 5400}, {'Seren', 1, 0, 0, 0}, {'Orla', 1, 1, 1, 0}}   -- (mog at: -1 ready, 0 not known, else seconds from now)
+function V.ki_party(now)                          -- (5.31) you and your characters in the party (those whose map wrote a primer file), and their primers
+    if V.ki.pt and now - V.ki.pt < 2 and not demo then return V.ki.party end
+    V.ki.pt = now
+    local out = {{who or 'You', V.ki.have[V.KI_P1] and 1 or 0, V.ki.have[V.KI_P2] and 1 or 0, V.ki.have[V.KI_MOG] and 1 or 0, floor(math.max(set.mog_at or 0, V.ki.mat or 0))}}
+    if demo then
+        out[1] = {who or 'You', 1, 0, 0, os.time() + 3 * 3600 + 720}
+        for _, q in ipairs(V.DEMO_PARTY) do out[#out + 1] = {q[1], q[2], q[3], q[4], q[5] > 0 and os.time() + q[5] or q[5] < 0 and os.time() - 60 or 0} end
+    else
+        local pt = windower.ffxi.get_party() or {}
+        for i = 1, 5 do
+            local m = pt['p' .. i]
+            local n = m and m.name
+            if type(n) == 'string' and n:match('^%a+$') and n ~= who then
+                local f = loadfile(windower.addon_path .. 'data/ki_' .. n .. '.lua')
+                if f then
+                    setfenv(f, {})                         -- data only: nothing in it can run anything
+                    local ok, t = pcall(f)
+                    if ok and type(t) == 'table' then out[#out + 1] = {n, tonumber(t.p1) == 1 and 1 or 0, tonumber(t.p2) == 1 and 1 or 0, tonumber(t.mog) == 1 and 1 or 0, tonumber(t.mat) or 0} end
+                end
+            end
+        end
+    end
+    V.ki.party = out
+    return out
+end
+function V.kin_off() for _, q in ipairs(ui.kin or {}) do off(q) end end
+function V.kitip_off() for _, q in ipairs(ui.kitip or {}) do off(q) end end
+-- (5.31.3) a box of coloured lines beside the map: below it if there's room, else above, else to the right, else the left, never over it
+function V.kitip_show(lines)
+    local T = THEMES.list[set.theme] or THEMES.list.slate
+    local fs = max(9, geo.fs)
+    local len = 0
+    for _, l in ipairs(lines) do len = max(len, #l[1]) end
+    local w, lh = floor((len + 2) * fs * 0.62), floor(fs * 1.5 + 2)
+    local h = lh * #lines
+    local sw = windower.get_windower_settings()
+    local kb = V.ki_box or {geo.x, geo.y, geo.x + geo.w, geo.y + geo.h}
+    local x0, y0 = min(geo.x, kb[1]), min(geo.y, kb[2])
+    local x1, y1 = max(geo.x + geo.w, kb[3]), max(geo.y + geo.h, kb[4])
+    local cx = floor((x0 + x1) / 2 - w / 2)
+    local x, y
+    if y1 + 6 + h <= sw.ui_y_res then x, y = cx, y1 + 6
+    elseif y0 - 6 - h >= 0 then x, y = cx, y0 - 6 - h
+    elseif x1 + 8 + w <= sw.ui_x_res then x, y = x1 + 8, floor((y0 + y1) / 2 - h / 2)
+    else x, y = x0 - 8 - w, floor((y0 + y1) / 2 - h / 2) end
+    x, y = max(0, min(sw.ui_x_res - w, x)), max(0, min(sw.ui_y_res - h, y))
+    for i, o in ipairs(ui.kitip) do
+        local l = lines[i]
+        if l then
+            if not o.bgset then
+                wtext.set_bg_color(o.n, 235, T.bg[1], T.bg[2], T.bg[3]); wtext.set_bg_border_size(o.n, 2); wtext.set_bg_visibility(o.n, true); o.bgset = true
+            end
+            write(o, ' ' .. l[1] .. (' '):rep(len - #l[1] + 1), x, y + (i - 1) * lh, fs, l[2], l[3], l[4])
+        else off(o) end
+    end
+end
+function V.mog_file() end
+function V.mog_chunk(id, data)                    -- the moogle's menu, when you ask him yourself
+    if zone_id() ~= 247 then return end
+    if id == 0x034 then
+        local function u16(i) return data:byte(i) + data:byte(i + 1) * 256 end
+        V.ki.menu = #data >= 46 and u16(41) == 151 and u16(45) == 2001
+        return
+    end
+    if not V.ki.menu or #data < 16 then return end
+    local function u32(i) return data:byte(i) + data:byte(i + 1) * 256 + data:byte(i + 2) * 65536 + data:byte(i + 3) * 16777216 end
+    local kind, n, unit = u32(5), u32(9), u32(13)
+    if not (n > 0 and n <= 60 and (unit == 1 or kind == 2 and (unit == 2 or unit == 0 and n <= 20))) then return end
+    local size, now = unit == 0 and 3600 or unit == 1 and 60 or 1, os.time()
+    local at = set.mog_at or 0
+    if not (at >= now + n * size and at <= now + (n + 1) * size) then set.mog_at = now + n * size + 3; save() end   -- (he rounds down)
+end
+function V.span(s)
+    if s >= 3600 then return ('%dh %02dm'):format(floor(s / 3600), floor(s % 3600 / 60)) end
+    return ('%dm %02ds'):format(floor(s / 60), s % 60)
+end
+function V.draw_ki(now, ff, fy, help)
+    local P, A, B = ui.kip or {}, ui.texts.ki1, ui.texts.ki2
+    local kind = V.KI_ZONE[zone_id() or 0]
+    if demo and not kind then kind = floor(now / 10) % 2 == 0 and 'mog' or 'primer' end
+    if not (kind and set.kiline and A) or V.KI_ZONE[V.peek or 0] == nil and V.peek then for _, q in ipairs(P) do off(q) end; off(A); off(B); V.kin_off(); V.kitip_off(); V.ki_box = nil; return end
+    V.ki_scan(now)
+    local size = ff + (big and 3 or 4)
+    local is = floor(size * 2.9)                                         -- icon size
+    local y = geo.plain and fy + floor(ff * 1.7) or geo.y + geo.h + 4 + floor(size * 0.5)
+    if help then y = y + floor(ff * 1.8) end
+    if big then y = fy + floor(ff * 1.8) end
+    y = y + floor(size * 0.9)                                            -- (5.30.1) room for the bigger pictures
+    local cx = geo.mx + geo.ms / 2
+    local mid = y + floor(size * 0.7)                                    -- the words' middle, the icons centred on it
+    V.ki_box = {floor(cx - size * 12), y - floor(size * 1.5), floor(cx + size * 12), y + floor(size * 4.5)}
+    local function inside(x0, y0, w, h) return hover and mouse.x >= x0 and mouse.x < x0 + w and mouse.y >= y0 and mouse.y < y0 + h end
+    local tip
+    if kind == 'mog' then
+        off(B); V.kin_off()
+        local has, label, r, g, b, about, ready, asleep
+        local at = math.max(set.mog_at or 0, V.mog_file(now) or 0)
+        local left = at - os.time()
+        if demo then has, left, at = false, 3 * 3600 + 720 - floor(now) % 60, os.time() + 3 * 3600 + 720 end
+        if not demo and V.ki.have[V.KI_MOG] then
+            has, label, r, g, b = true, 'Have It', 170, 240, 140
+            about = 'Moglophone: You Have One'; ready = true                 -- (5.31.3) he sounds his horn when you have it, too
+        elseif left > 0 then
+            label, r, g, b = V.span(left), 255, 225, 150
+            about = 'Next Moglophone: ' .. os.date('%H:%M', at) .. ' (' .. V.span(left) .. ')'; asleep = true
+        elseif at > 0 then
+            local k = 0.85 + 0.15 * math.sin(now * 2.5)
+            label, r, g, b = 'Ready', floor(150 * k), floor(255 * k), floor(150 * k)
+            about = 'Moglophone: Ready At The ???'; ready = true
+        else
+            label, r, g, b = 'Ask The ???', 215, 215, 215
+            about = 'Moglophone: Time Not Known Yet\nAsk At The ??? Once To Learn It'
+        end
+        local tw = #label * size * 0.6
+        local is = floor(is * 1.6)                                       -- (the moogle and his megaphone, big enough to read)
+        local whole = is + floor(size * 0.3) + tw
+        local x0 = floor(cx - whole / 2)
+        local n = floor(now / 0.29) % 8 + 1                              -- his idle (floating, wings going), a frame at a time
+        local z = is
+        if ready then n, z = 25 + floor(now / 0.1) % 24, floor(is * 1.6) end    -- (5.31) ready: he raises the horn and sounds off, like Excenmille's Stag Cry
+        if asleep then n, z = 101 + floor(now / 0.15) % 16, floor(is * 1.6) end -- (5.32) cooling down: asleep, lying back in the air, the game's sleep Z's drifting up
+        for i = 1, #P do if i ~= n then off(P[i]) end end
+        tint(P[n], 255, 255, 255, 255); put(P[n], floor(x0 + is / 2 - z / 2), floor(mid - z / 2), z, z)
+        write(A, label, x0 + is + floor(size * 0.3), y, size, r, g, b)
+        if inside(x0, mid - is / 2, whole, is) then
+            local lines = {}                                             -- (5.31.3) its own box beside the map, coloured: have it green, don't red, not known grey
+            for ln in (about .. '\n'):gmatch('(.-)\n') do lines[#lines + 1] = {ln, 255, 235, 170} end
+            local party = V.ki_party(now)
+            if #party >= 2 then
+                lines[#lines + 1] = {'', 255, 255, 255}
+                for _, q in ipairs(party) do
+                    if q[4] == 1 then lines[#lines + 1] = {q[1] .. ': Have It', 170, 240, 140}
+                    elseif (q[5] or 0) <= 0 then lines[#lines + 1] = {q[1] .. ': Missing (Time Not Known)', 150, 150, 150}
+                    elseif q[5] - os.time() > 0 then lines[#lines + 1] = {q[1] .. ': Missing (Ready In ' .. V.span(q[5] - os.time()) .. ')', 255, 110, 100}
+                    else lines[#lines + 1] = {q[1] .. ': Missing (Ready Now)', 255, 110, 100} end
+                end
+            end
+            V.kitip_show(lines)
+        else V.kitip_off() end
+    else
+        V.kitip_off()
+        for i = 1, 8 do off(P[i]) end
+        for i = 25, 48 do off(P[i]) end
+        for i = 101, 116 do off(P[i]) end
+        local party = V.ki_party(now)
+        V.kin_off()
+        local zn = demo and ('d' .. floor(now / 10)) or zone_id()
+        if V.bk_zone ~= zn then V.bk_zone, V.bk_t0 = zn, now end           -- (5.31) just arrived: the books you have open up (again)
+        local f = floor(now / 0.2) % 8                                   -- the books float (their own idle), bobbing a little
+        local h1, h2 = V.ki.have[V.KI_P1], V.ki.have[V.KI_P2]
+        if demo then h1, h2 = true, false end
+        local l1, l2 = 'Vol. 1', 'Vol. 2'
+        local is = floor(is * 1.3)
+        local tw = #l1 * size * 0.6
+        local gap = floor(size * 1.6)
+        local one = is + floor(size * 0.25) + tw
+        local x0 = floor(cx - (one * 2 + gap) / 2)
+        local function vol(i, base, txt, x, has)
+            local n, z = base + f, is
+            V.bk_got = V.bk_got or {}                                    -- (5.35) a book you have opens and stays open, its pages turning, for as long as you have it
+            if not has then V.bk_got[i] = nil elseif not V.bk_got[i] or V.bk_got[i] < V.bk_t0 then V.bk_got[i] = now end
+            local el = has and now - V.bk_got[i] - 0.6 - (i - 1) * 0.35 or -1
+            if el >= 0 then
+                local o, fl = (i == 1 and 49 or 63), (i == 1 and 77 or 89)
+                if el < 1.3 then n = o + math.min(13, floor(el / 1.3 * 14)) else n = fl + floor((el - 1.3) / 0.1) % 12 end      -- opening (1.3s), then the pages
+                z = floor(is * 1.6)
+            end
+            local all = #party >= 2                                      -- (5.31) every one of your characters here has it: the book pulses
+            for _, q in ipairs(party) do if q[i + 1] ~= 1 then all = false end end
+            if all then z = floor(z * (1 + 0.09 * math.sin(now * 5))) end
+            for j = 0, 7 do off(P[base + j]) end
+            for j = (i == 1 and 49 or 63), (i == 1 and 62 or 76) do off(P[j]) end
+            for j = (i == 1 and 77 or 89), (i == 1 and 88 or 100) do off(P[j]) end
+            local pic = P[n]
+            if has then tint(pic, 255, 255, 255, 255) else tint(pic, 110, 150, 150, 150) end
+            local bob = floor(math.sin(now * 2.2 + i * 1.7) * size * 0.18 + 0.5)
+            put(pic, floor(x + is / 2 - z / 2), floor(mid - z / 2) + bob, z, z)
+            local r, g, b = 170, 240, 140
+            if not has then r, g, b = 150, 150, 150 end
+            write(txt, (i == 1 and l1 or l2), x + is + floor(size * 0.25), y, size, r, g, b)
+            if #party >= 2 then                                          -- the names under it: green has it, grey doesn't (rows of three)
+                local fs = floor(size * 0.72)
+                local base = (i - 1) * 6
+                local gapw, maxw = floor(fs * 1.1), one + floor(size * 1.6)
+                local rows, cur, cw = {}, {}, 0                          -- names in rows, each row no wider than the book and its label
+                for k, q in ipairs(party) do
+                    local w = floor(#q[1] * fs * 0.62)
+                    if #cur > 0 and cw + gapw + w > maxw then rows[#rows + 1] = {cur, cw}; cur, cw = {}, 0 end
+                    cw = cw + (#cur > 0 and gapw or 0) + w; cur[#cur + 1] = {k, q, w}
+                end
+                if #cur > 0 then rows[#rows + 1] = {cur, cw} end
+                for ri, row in ipairs(rows) do
+                    local nx = x + floor((one - row[2]) / 2)
+                    local ny = mid + floor(is / 2) + floor(size * 0.2) + (ri - 1) * floor(fs * 1.35)
+                    for _, e in ipairs(row[1]) do
+                        local k, q, w = e[1], e[2], e[3]
+                        if q[i + 1] == 1 then write(ui.kin[base + k], q[1], nx, ny, fs, 170, 240, 140) else write(ui.kin[base + k], q[1], nx, ny, fs, 135, 135, 135) end
+                        nx = nx + w + gapw
+                    end
+                end
+            end
+            V.bk_hit[i] = {x, mid - is / 2, x + one, mid + is / 2}       -- (5.35) right-click a book to pick which volumes show
+            if inside(x, mid - is / 2, one, is) then tip = 'Ambuscade Primer Volume ' .. (i == 1 and 'One' or 'Two') .. (has and ': You Have It' or ': Missing\nGorpa-Masorpa, Here In Mhaura') .. '\nRight-Click: Choose Which Volumes Show' end
+        end
+        V.bk_hit = {}
+        local which = set.primers or 'both'                              -- (5.30.3) some only ever do Vol. 1 (or Vol. 2)
+        if which == 'both' then
+            vol(1, 9, A, x0, h1)
+            vol(2, 17, B, x0 + one + gap, h2)
+        else
+            local i = which == '2' and 2 or 1
+            local xs = floor(cx - one / 2)
+            for k = (i == 1 and 17 or 9), (i == 1 and 24 or 16) do off(P[k]) end
+            off(i == 1 and B or A)
+            for k = 49, #P do off(P[k]) end
+            vol(i, i == 1 and 9 or 17, i == 1 and A or B, xs, i == 1 and h1 or h2)
+        end
+    end
+    return tip
+end
+
 ---------------------------------------------------------------- keeping up
 local function visible() return set.show and (demo or (who and zone_id() and me_mob())) and true or false end
 local function follow()                            -- the zone and floor you're in (or the zone Go To is showing you)
@@ -2726,6 +3001,7 @@ windower.register_event('incoming chunk', function(id, data)
         if k and k ~= V.limbus_named then V.limbus_named = k; t_floor = 0 end
     end
     if id == 0x063 then pcall(V.aby_buff, data) end
+    if id == 0x034 or id == 0x05C then pcall(V.mog_chunk, id, data) end
     if id == 0x037 and #data >= 0x5C then                -- your own state: the mount you're on (its number + 1; 0 on a chocobo)
         local me = windower.ffxi.get_mob_by_target('me')
         local v = data:byte(0x5C)
@@ -2814,10 +3090,18 @@ local function toggle_big()
     destroy(true)                                  -- made again, so it's drawn over every other addon's pictures
     if big then set.show = true; require('ontop').focus() end
 end
+function V.paint(on)                               -- the painted map of this zone, or the usual one
+    set.painted = on; save()
+    local r = V.rec; V.rec = nil; set_rec(r); dirty = true
+    pcall(windower.play_sound, windower.addon_path .. 'sounds/' .. (set.painted and 'click.wav' or 'remove.wav'))
+    chat(set.painted and 'Painted maps: on, in the zones that have one.' or 'Painted maps: off.')
+end
 local function next_pack()
     if #V.src < 2 then chat('This map only comes in one version here' .. (V.S and ' (' .. V.S.name .. ').' or '.')); return end
     V.si = V.si % #V.src + 1; V.S = V.src[V.si]
-    set.pack = V.S.name; save()
+    if V.src[1].painted then set.painted = V.S.painted or false end
+    if not V.S.painted then set.pack = V.S.name end
+    save()
     DAT.drop(); dirty = true
     chat('Map: ' .. V.S.name .. ' (used wherever it has one).')
 end
@@ -2949,11 +3233,21 @@ function open_menu(x, y, list, on)             -- list: which one is dropped dow
             items[#items + 1] = {(n == set.abystyle and '  * ' or '    ') .. about[n], function() set.abystyle = n; save(); open_menu(x, y, list, best) end, n == set.abystyle}
         end
     end
+    if (demo or zone_id() == 249) and set.kiline and head('primers', 'Primers Shown: ' .. ({both = 'Both', ['1'] = 'Vol. 1', ['2'] = 'Vol. 2'})[set.primers or 'both']) then
+        for _, q in ipairs({{'both', 'Both Volumes'}, {'1', 'Vol. 1 Only'}, {'2', 'Vol. 2 Only'}}) do
+            local on = (set.primers or 'both') == q[1]
+            items[#items + 1] = {(on and '  * ' or '    ') .. q[2], function() set.primers = q[1]; save()
+                pcall(windower.play_sound, windower.addon_path .. 'sounds/click.wav'); open_menu(x, y, list, best) end, on}
+        end
+    end
     if big and set.legend then items[#items + 1] = {set.loot and 'Hide the Loot' or 'Show the Loot', function() set.loot = not set.loot; save() end} end
     if big then items[#items + 1] = {set.legend and 'Hide the List' or 'Show the List', function() set.legend = not set.legend; save(); dirty = true end} end
     items[#items + 1] = {set.wear and 'Show Party As Arrows' or 'Show Party In Lockstyle', function() set.wear = not set.wear; save() end}
     items[#items + 1] = {set.tidy and 'Show Every Model' or 'Tidy Crowds', function() set.tidy = not set.tidy; save() end}
-    if V.src and V.src[1] and DAT.has_walk(V.src[1]) then
+    if V.src and V.src[1] and V.src[1].painted then
+        items[#items + 1] = {set.painted and 'Turn Off Painted Map' or 'Turn On Painted Map', function() V.paint(not set.painted) end}
+    end
+    if V.S and DAT.has_walk(V.S) then
         items[#items + 1] = {set.paths and 'Plain Map' or 'Clearer Paths', function() set.paths = not set.paths; DAT.walk_on = set.paths; V.zone = nil; save() end}
     end
     if big and V.rec and V.rec.where then                -- MiniMap's own floors (Temenos, Apollyon): line the picture up by hand
@@ -2967,6 +3261,12 @@ function open_menu(x, y, list, on)             -- list: which one is dropped dow
     items[#items + 1] = {set.moving and 'Keep Monsters Still' or 'Let Monsters Move', function() set.moving = not set.moving; save() end}
     items[#items + 1] = {set.edges and 'Turn Off Edge Markers' or 'Turn On Edge Markers', function() set.edges = not set.edges; save(); V.edge_list = nil
         pcall(windower.play_sound, windower.addon_path .. 'sounds/' .. (set.edges and 'click.wav' or 'remove.wav')); chat(set.edges and 'Edge markers on: teleports, your party and your target off the small map show at its edge.' or 'Edge markers off.') end}
+    items[#items + 1] = {set.quests and 'Turn Off Quest Markers' or 'Turn On Quest Markers', function() set.quests = not set.quests; save(); if V.quest_reset then V.quest_reset() end
+        pcall(windower.play_sound, windower.addon_path .. 'sounds/' .. (set.quests and 'click.wav' or 'remove.wav')); chat(set.quests and 'Quest markers on: green over an NPC with a quest you can start, blue over one with a part in a quest you are on.' or 'Quest markers off.') end}
+    items[#items + 1] = {set.missions and 'Turn Off Mission Markers' or 'Turn On Mission Markers', function() set.missions = not set.missions; save(); if V.quest_reset then V.quest_reset() end
+        pcall(windower.play_sound, windower.addon_path .. 'sounds/' .. (set.missions and 'click.wav' or 'remove.wav')); chat(set.missions and 'Mission markers on: red over an NPC with a part in your mission.' or 'Mission markers off.') end}
+    if demo or V.KI_ZONE[zone_id() or 0] then items[#items + 1] = {set.kiline and 'Turn Off Key Item Line' or 'Turn On Key Item Line', function() set.kiline = not set.kiline; save()
+        pcall(windower.play_sound, windower.addon_path .. 'sounds/' .. (set.kiline and 'click.wav' or 'remove.wav')); chat(set.kiline and 'Key item line on: Rabao shows when your next Moglophone is ready, Mhaura which Ambuscade primers you have.' or 'Key item line off.') end} end
     items[#items + 1] = {set.chips and 'Turn Off Hide Buttons' or 'Turn On Hide Buttons', function() set.chips = not set.chips; save(); t_scan = 0; V.chips = {}
         pcall(windower.play_sound, windower.addon_path .. 'sounds/' .. (set.chips and 'click.wav' or 'remove.wav')); chat(set.chips and 'Hide buttons on: when there are lots of one kind, a button beside the map hides them.' or 'Hide buttons off: everything is shown.') end}
     local which = big and 'bigmodels' or 'models'
@@ -3289,7 +3589,14 @@ local function handler(t, x, y, delta, blocked)
         if t == 1 or t == 2 or t == 4 or t == 5 then return true end
     end
     local over = on_panel(x, y) and not blocked
-    if t == 0 and over ~= hover then hover = over; dirty = true end
+    local kb = V.ki_box                                                  -- (5.31.2) the key item line under the map: hovering it shows who has what
+    local kio = kb and not blocked and x >= kb[1] and x < kb[3] and y >= kb[2] and y < kb[4]
+    if t == 0 and (over or kio or false) ~= hover then hover = over or kio or false; dirty = true end
+    if kio and (t == 4 or t == 5) then                                   -- (5.35) right-click on a primer: straight to Primers Shown
+        for _, h in pairs((demo or zone_id() == 249) and V.bk_hit or {}) do
+            if x >= h[1] and x < h[3] and y >= h[2] and y < h[4] then if t == 5 then open_menu(x, y, 'primers') end; return true end
+        end
+    end
     if t == 2 and held then held = false; return true end
     if not over then return end
     local on_map = on_shape(x, y)
@@ -3400,18 +3707,19 @@ windower.register_event('ipc message', function(msg)
 end)
 
 ---------------------------------------------------------------- //mmp
-local TOGGLE = {mobs = 'Monsters', npcs = 'NPCs', players = 'Other players', party = 'Party', pets = 'Pets', legend = 'List of monsters under the big map', moving = 'Moving monsters', tidy = 'Tidy crowds', mine = 'Your other characters on the map, party or not', nmspots = 'Abyssea NMs where they usually are', chips = 'Buttons beside the map to hide a kind there are lots of', edges = 'Markers at the edge of the small map for teleports, your party and your target off the map', paths = 'Clearer paths (Abyssea - Attohwa)', wear = 'You and your party in your lockstyles', pulse = 'Red pulse on monsters attacking you', loot = 'Loot in the list under the big map', special = 'Special NPCs as themselves', banner = 'Zone banner', figure = 'Character in the zone banner', gather = 'Tools on gathering points', doors = 'Doors, levers and elevators', shops = 'Shops, guilds, stables and delivery', trusts = 'Your trusts as themselves', seen = 'NMs where they were last seen', places = 'Places (home points, exits...)', names = 'Party names', line = 'Line to your target', scan = 'Wide scan results'}
+local TOGGLE = {mobs = 'Monsters', npcs = 'NPCs', players = 'Other players', party = 'Party', pets = 'Pets', legend = 'List of monsters under the big map', moving = 'Moving monsters', tidy = 'Tidy crowds', mine = 'Your other characters on the map, party or not', nmspots = 'Abyssea NMs where they usually are', chips = 'Buttons beside the map to hide a kind there are lots of', quests = 'Quest markers (green: you can start one, blue: one you are on)', missions = 'Mission markers (red)', edges = 'Markers at the edge of the small map for teleports, your party and your target off the map', paths = 'Clearer paths (Abyssea - Attohwa)', wear = 'You and your party in your lockstyles', pulse = 'Red pulse on monsters attacking you', loot = 'Loot in the list under the big map', special = 'Special NPCs as themselves', banner = 'Zone banner', figure = 'Character in the zone banner', gather = 'Tools on gathering points', doors = 'Doors, levers and elevators', shops = 'Shops, guilds, stables and delivery', trusts = 'Your trusts as themselves', seen = 'NMs where they were last seen', places = 'Places (home points, exits...)', names = 'Party names', line = 'Line to your target', scan = 'Wide scan results'}
 V.TOGGLE = TOGGLE
 local api = {set = set, chat = chat, MONSTERS = MONSTERS, TABLE = TABLE, DAT = DAT, PICS = PICS, DEFAULT = DEFAULT, rec_at = rec_at, to_px = to_px, screen = screen, shape = shape, on_shape = on_shape, zone_id = zone_id, float = float, ask_game = ask_game,
-    geo = function() return geo end, demo = function() return demo end, who = function() return who end, me = me_mob, big = function() return big end, save = save, set_rec = set_rec}
+    geo = function() return geo end, demo = function() return demo end, around = function() return around end, who = function() return who end, me = me_mob, big = function() return big end, save = save, set_rec = set_rec}
 require('find')(V, api)
 require('route')(V, api)
+require('questmap')(V, api)
 require('ownmap')(V, api)
 local extras = loadfile(windower.addon_path .. 'mine.lua')       -- (only in the author's own copy)
 if extras then extras()(V, api) end
 windower.register_event('addon command', function(cmd, a, b, ...)
-    if require('updatecheck').command(cmd, a, b, ...) then return end
     cmd = (cmd or ''):lower(); a = a and a:lower()
+    if require('updatecheck').command(cmd, a, b, ...) then return end
     if cmd == 'find' then V.find(table.concat({a or '', b or '', ...}, ' ')); return end
     if cmd == 'nms' then V.list_nms(); return end
     if cmd == '' or cmd == 'toggle' then set.show = not set.show; save(); if set.show then t_floor = 0 end
@@ -3422,10 +3730,15 @@ windower.register_event('addon command', function(cmd, a, b, ...)
         else chat('Double-click a spot on the big map for the way there (or right-click someone: Route To). //mmp route clear drops it.') end
     elseif cmd == 'maps' or cmd == 'map' then next_pack()
     elseif cmd == 'walk' and a == 'stop' and V.walk_stop then V.walk_stop('Stopped walking.')
+    elseif cmd == 'painted' then
+        if a == 'on' or a == 'off' then V.paint(a == 'on') else V.paint(not set.painted) end
     elseif TOGGLE[cmd] then
         if a == 'on' or a == 'off' then set[cmd] = a == 'on' else set[cmd] = not set[cmd] end
         if cmd == 'legend' or cmd == 'banner' or cmd == 'figure' then dirty = true end
         if cmd == 'paths' then DAT.walk_on = set.paths; V.zone = nil end         -- the map's pieces again, with or without
+        if cmd == 'quests' and a == 'start' then set.quests, set.queststart = true, true elseif cmd == 'quests' then set.queststart = false end
+        if cmd == 'quests' and a == 'size' then set.quests = true; set.questsize = max(50, min(300, tonumber(b) or 100)) end
+        if (cmd == 'quests' or cmd == 'missions') and V.quest_reset then V.quest_reset() end
         save(); t_scan = 0; chat(TOGGLE[cmd] .. ((cmd == 'moving' or cmd == 'tidy' or cmd == 'paths' or cmd == 'walk' or cmd == 'nmspots' or cmd == 'mine' or cmd == 'wear' or cmd == 'pulse' or cmd == 'share' or cmd == 'ask') and (set[cmd] and ': on.' or ': off.') or set[cmd] and ': shown.' or ': hidden.'))
     elseif cmd == 'range' then set.range = max(0, min(50, tonumber(a) or 0)); save(); chat(set.range > 0 and ('Circle at %d yalms.'):format(set.range) or 'Circle off. //mmp range 21 shows one at 21 yalms.')
     elseif cmd == 'models' or cmd == 'model' then
@@ -3457,6 +3770,10 @@ windower.register_event('addon command', function(cmd, a, b, ...)
         for _, k in ipairs(V.ABY_STYLES) do if k == n then ok = true end end
         if ok then set.abystyle = n; save(); chat('Abyssea timer: ' .. n .. '.')
         else chat('//mmp abystyle duo|plate|stone|plain  (or right-click the map > Abyssea Timer). Now: ' .. (set.abystyle or 'duo') .. '.') end
+    elseif cmd == 'primers' then                                         -- (5.35)
+        local n = ({['1'] = '1', ['2'] = '2', both = 'both', all = 'both'})[a or '']
+        if n then set.primers = n; save() end
+        chat((n and 'Primers shown: ' or '//mmp primers 1|2|both  (or right-click a primer under the map in Mhaura). Now: ') .. ({both = 'Both', ['1'] = 'Vol. 1 Only', ['2'] = 'Vol. 2 Only'})[set.primers or 'both'] .. '.')
     elseif cmd == 'abycheck' then
         local now_t = os.time()
         local function mmss(t) return t and ('%d:%02d'):format(floor((t - now_t) / 60), (t - now_t) % 60) or 'none' end
