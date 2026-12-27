@@ -25,7 +25,7 @@
       * //tmr demo shows made-up timers and names, for testing and screenshots
 ]]
 _addon.name = 'TimersPlus'
-_addon.version = '1.9.0'
+_addon.version = '1.9.2'
 _addon.author = 'Draylo'
 _addon.commands = {'timersplus', 'tmr'}
 
@@ -175,6 +175,7 @@ local defaults = {
     immune = {},                    -- mob name -> status name -> true
     want = {},                      -- job -> buff name (lower case) -> true: shown as missing when it's not on
     want_battle = false,            -- missing buffs only while engaged
+    want_word = true,               -- the word "missing" beside them
     ready = {},                     -- recast name (lower case) -> true: a READY line when it comes back
     ready_chat = false,             -- and a chat line
     share = {},                     -- timer name (lower case) -> true: sent to your other characters
@@ -240,6 +241,22 @@ function U.round(v) return math.floor(v + 0.5) end
 function U.nice(s)              -- 'paralysis' -> 'Paralysis'
     s = tostring(s or '?')
     return (s:gsub('^%l', string.upper))
+end
+-- (1.9.2) a buff's game number and proper name from its name in any capitals: 'last resort' -> 64, 'Last Resort'
+function U.buff_known(k)
+    if not U.buffs_by then
+        U.buffs_by = {}
+        for id, r in pairs(res.buffs) do
+            local n = type(r) == 'table' and (r.en or r.english)
+            if n then
+                local was = U.buffs_by[n:lower()]
+                if not was or id < was[1] then U.buffs_by[n:lower()] = {id, n} end
+            end
+        end
+    end
+    local b = U.buffs_by[tostring(k):lower()]
+    if b then return b[1], U.nice(b[2]) end
+    return nil, U.nice(k)
 end
 function U.fmt(left)
     if not left then return '' end
@@ -2705,11 +2722,14 @@ function D.list(g, now)
                     local r = res.buffs[b.id]
                     if r then have[(r.en or r.english or ''):lower()] = true end
                 end
-                for k in pairs(want) do
-                    if not have[k] then
-                        local r = res.buffs:with('en', k) or res.buffs:with('en', U.nice(k))
-                        out[#out + 1] = {name = U.nice(k), base = U.nice(k), icon = r and r.id, ts = 'missing', col = RED,
-                            tcol = RED, nobar = true, order = -1, missing = true}
+                local ks = {}
+                for k in pairs(want) do if not have[k] then ks[#ks + 1] = k end end
+                table.sort(ks)                              -- always in the same order
+                for i, k in ipairs(ks) do
+                    do
+                        local id, nm = U.buff_known(k)
+                        out[#out + 1] = {name = nm, base = nm, icon = id, ts = st.want_word ~= false and 'missing' or '', col = RED,
+                            tcol = RED, nobar = true, order = -2 + i / 1000, missing = true}
                     end
                 end
             end
@@ -3966,11 +3986,11 @@ do
     local function option_page(p)
         local w = 304
         local function part(x, y, title, list)
-            card(p, x, y, w, 28 + #list * 22 + 4, title)
+            card(p, x, y, w, 28 + #list * 22 + 4, tc(title))
             for i, q in ipairs(list) do
                 local yy = y + 26 + (i - 1) * 22
                 if q.step then q.step(yy) else
-                    switch(p, x, yy, w, 'o_' .. q[1], q[2], st[q[1]] ~= false, function() st[q[1]] = st[q[1]] == false; A.changed() end, q[3])
+                    switch(p, x, yy, w, 'o_' .. q[1], tc(q[2]), st[q[1]] ~= false, function() st[q[1]] = st[q[1]] == false; A.changed() end, q[3])
                 end
             end
         end
@@ -3998,20 +4018,21 @@ do
             {'sleep_alert', 'Warn when a sleep breaks early', 'A chat line when something you slept wakes'},
             {'immunity', 'Remember immunities', '"No effect" is kept for each kind of monster, and shown'},
             {'want_battle', 'Missing buffs only in battle', 'The buffs on your Missing list (Lists)'},
+            {'want_word', 'The word "missing" beside them', 'Off: just the icon and the name in red, more compact'},
             {'ready_chat', 'READY in chat too', 'For the recasts on your READY list (Lists)'},
             {'show_others', 'Show other characters\' timers', 'The ones they share with this character'},
         })
-        part(324, 218, 'Game menus', {
+        part(324, 240, 'Game menus', {
             {'menu_hover', 'Spell under the menu cursor', 'With its MP cost and recast, or READY'},
             {'menu_only_keys', 'Only for Ctrl + M / J / W / B', 'Off: any menu shows the menu box'},
         })
-        part(324, 300, 'Window', {
+        part(324, 322, 'Window', {
             {'hide_on_zone', 'Hide while zoning'},
             {'hide_on_cutscene', 'Hide in cutscenes'},
             {'hide_in_windows', 'Hide in game windows', 'Items, equipment, search, trade, macros, the Auction House...'},
             {'click_open', 'A click on a box opens this window'},
         })
-        p.button(324, 434, w, 22, 'forget', ni == 0 and 'No immunities remembered' or ('Forget the immunities of %d kind%s of monster'):format(ni, ni == 1 and '' or 's'),
+        p.button(324, 452, w, 22, 'forget', ni == 0 and 'No immunities remembered' or ('Forget the immunities of %d kind%s of monster'):format(ni, ni == 1 and '' or 's'),
             ni > 0 and function() st.immune = {}; A.changed() end or nil)
     end
     local function list_page(p)
@@ -4069,7 +4090,7 @@ do
             local x, y = 24 + at % 4 * 149, 198 + math.floor(at / 4) * 25
             local name = 'n_' .. k
             p.fill(x, y, cw, 21, p.hover == name and C.RED or p.edge); p.fill(x, y, cw, 21, p.hover == name and p.hov or p.tile, 1)
-            p.lab(x + 8, y + 10.5, V.cut(U.nice(k), 8.5, cw - 30), 8.5, C.WHITE)
+            p.lab(x + 8, y + 10.5, V.cut(select(2, U.buff_known(k)), 8.5, cw - 30), 8.5, C.WHITE)
             p.lab(x + cw - 11, y + 10, 'x', 8, p.hover == name and C.RED or C.GREY, 'c')
             p.hit(x, y, cw, 21, name, function() cur[3][k] = nil; WILD = {}; A.changed() end)
         end
@@ -4534,7 +4555,7 @@ local function help()
         '//tmr grow down|up|right|left|downright|downleft|upright|upleft [box]   which way timers go (box: buffs, target...; main = like the main panel)',
         '//tmr wrap <0-20> [box]   timers per column or line, 0 = all  |  //tmr step <0-300> [box]   how far over each one goes when diagonal',
         '//tmr show | hide | demo | reset | sync (copy this setup to your other characters)',
-        '//tmr want|unwant <buff>  missing reminder (Shift + right-click a buff)',
+        '//tmr want|unwant <buff>  missing reminder (Shift + right-click a buff)  |  //tmr missing on|off  the word "missing" beside them',
         '//tmr ready|unready <recast>  READY alert (Shift + right-click a recast)',
         '//tmr share|unshare <timer>  send to your other characters (Ctrl + right-click a timer)',
         '//tmr immune [clear [mob]] | opacity <10-100> [bg 0-100] | clutter on|off | lines on|off (buff values on a 2nd line) | hover on|off (details box) | skill (your magic skills, with merits and gifts)',
@@ -4755,11 +4776,14 @@ windower.register_event('addon command', function(cmd, ...)
     elseif cmd == 'clutter' then
         st.clutter = (args[1] or (st.clutter and 'off' or 'on')) == 'on'
         msg('Hide clutter (Atma, Ensphere, Signet...): ' .. (st.clutter and 'on' or 'off'))
+    elseif cmd == 'missing' then
+        st.want_word = (args[1] or (st.want_word ~= false and 'off' or 'on')) == 'on'
+        msg('The word "missing" beside missing buffs: ' .. (st.want_word and 'on' or 'off'))
     elseif cmd == 'want' or cmd == 'unwant' then
         local p = windower.ffxi.get_player()
         local job = p and p.main_job or '?'
         st.want[job] = st.want[job] or {}
-        if rest == '' then local l = {} for k in pairs(st.want[job]) do l[#l + 1] = U.nice(k) end
+        if rest == '' then local l = {} for k in pairs(st.want[job]) do l[#l + 1] = select(2, U.buff_known(k)) end
             return msg('Missing reminders (' .. job .. '): ' .. (#l > 0 and table.concat(l, ', ') or 'none') .. '   (//tmr want <buff>)') end
         local name = find_name(rest)
         local sp = res.spells:with('en', name)                  -- a spell: the buff it gives (Occultation -> Blink)
