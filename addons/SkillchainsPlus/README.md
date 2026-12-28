@@ -61,3 +61,12 @@ Profiles keep everything except where the box sits, so each window can keep its 
 - **Nsane**: additional features (Prema and Aeonic weapon detection, and more)
 - **Rubenator**: `icon_extractor.lua` (BSD 3-Clause)
 - **Draylo**: styled box, icons, effects, blue magic tests, profiles and per-character settings
+
+## Drawn On The Graphics Card
+
+Its window is drawn on the graphics card by Easel, which comes with the addon (`easel.lua` and `libs/v11-easel.dll`). There's nothing to set up, and if it can't start, Windower draws the addon as before.
+
+* `//easel off skillchainsplus` goes back to Windower's drawing, `//easel on skillchainsplus` turns it on again.
+* If Windows says `v11-easel.dll` is in use when you unzip an update, choose Skip: it's the same file.
+
+Source: the `easel` branch of github.com/Draylo-Azure/FFXI-Windower-Addons. Its hook in the game's frame is from [nui](https://github.com/jintawk/nui) by jintawk (BSD 3-Clause, see `libs/LICENSE_nui.txt`).

@@ -79,3 +79,12 @@ It sends the same request the in-game RoE menu sends when you pick an objective,
 - At the next monthly update it comes back as the title bar (never the full panel by itself), tracking I. Click + to open it.
 - **Hide** (on the folded bar): hides the panel completely until the next monthly update, when it comes back as the title bar. `//pfoes` brings it back sooner.
 - **Auto** (on the folded bar, off by default): keeps the panel folded except in your current foe's zone, or Upper Jeuno while Elijah is waiting. Click + to open it anyway until you next zone.
+
+## Drawn On The Graphics Card
+
+Its window is drawn on the graphics card by Easel, which comes with the addon (`easel.lua` and `libs/v11-easel.dll`). There's nothing to set up, and if it can't start, Windower draws the addon as before.
+
+* `//easel off peculiarfoes` goes back to Windower's drawing, `//easel on peculiarfoes` turns it on again.
+* If Windows says `v11-easel.dll` is in use when you unzip an update, choose Skip: it's the same file.
+
+Source: the `easel` branch of github.com/Draylo-Azure/FFXI-Windower-Addons. Its hook in the game's frame is from [nui](https://github.com/jintawk/nui) by jintawk (BSD 3-Clause, see `libs/LICENSE_nui.txt`).

@@ -30,8 +30,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 _addon.name = 'Reraise'
 _addon.author = 'DTR (icon display by Draylo)'
-_addon.version = '1.1.1'   -- 1.1.0: icon display (rrhud.lua)
+_addon.version = '1.1.2'   -- 1.1.0: icon display (rrhud.lua)
 _addon.commands = {'rr'}
+pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off reraise: Windower draws them)
 require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
 
 require('tables')

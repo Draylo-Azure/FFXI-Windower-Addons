@@ -27,13 +27,15 @@
     The target's level and ID: //libra level, //libra id (off to start; InfoBarPlus can show them too).
 ]]
 _addon.name = 'Libra'
-_addon.version = '1.99.1'
+_addon.version = '1.99.2'
 _addon.author = 'Draylo'
 _addon.commands = {'libra'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
 -- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
 -- busiest moment needed last time, and every text made later lets one spare go first: windows opening later fit in
 -- the room already there instead of growing it. (The number is kept per character in data/textpeak_<name>.txt.)
+pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off libra: Windower draws them)
+LIFT = (function() local E = package.loaded.easel; return type(E) == 'table' and E.lift and E.lift() or nil end)()      -- (lifts a pop-up over the page, so it covers what's under it; nil when Windower draws)
 do
     local T_ = require('texts')
     local real_new, real_destroy = T_.new, T_.destroy

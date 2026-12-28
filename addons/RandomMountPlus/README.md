@@ -21,3 +21,12 @@ Commands: //rm (window), //rm random, //rm <mount> (moog, mog, pot, chair... par
 character only, //rm off, //rm fav <mount>, //rm block <mount>, //rm music <mount> <song>|off, //rm help.
 
 Pictures: rendered from the game files with the FFXI model renderer (pics/). Song names: setbgm (Seth VanHeulen).
+
+## Drawn On The Graphics Card
+
+Its window is drawn on the graphics card by Easel, which comes with the addon (`easel.lua` and `libs/v11-easel.dll`). There's nothing to set up, and if it can't start, Windower draws the addon as before.
+
+* `//easel off randommountplus` goes back to Windower's drawing, `//easel on randommountplus` turns it on again.
+* If Windows says `v11-easel.dll` is in use when you unzip an update, choose Skip: it's the same file.
+
+Source: the `easel` branch of github.com/Draylo-Azure/FFXI-Windower-Addons. Its hook in the game's frame is from [nui](https://github.com/jintawk/nui) by jintawk (BSD 3-Clause, see `libs/LICENSE_nui.txt`).

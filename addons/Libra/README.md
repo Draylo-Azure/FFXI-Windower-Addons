@@ -101,3 +101,12 @@ icon_extractor.lua by Rubenator; debuff tracking from Draylo's TimersPlus.
 - Needs `libs/_LibraEyes.dll`: Lua can't see the game's camera, so this small helper works out where heads
   are on screen. It's built on Broguypal's SceneHook (as TargetRing is) and shares the game's 3D hook with it.
   Source in `src/`, built with: `i686-w64-mingw32-g++ -std=c++17 -O2 -shared -static -ISceneHook -o _LibraEyes.dll LibraEyes.cpp -Wl,--kill-at`
+
+## Drawn On The Graphics Card
+
+Its window is drawn on the graphics card by Easel, which comes with the addon (`easel.lua` and `libs/v11-easel.dll`). There's nothing to set up, and if it can't start, Windower draws the addon as before.
+
+* `//easel off libra` goes back to Windower's drawing, `//easel on libra` turns it on again.
+* If Windows says `v11-easel.dll` is in use when you unzip an update, choose Skip: it's the same file.
+
+Source: the `easel` branch of github.com/Draylo-Azure/FFXI-Windower-Addons. Its hook in the game's frame is from [nui](https://github.com/jintawk/nui) by jintawk (BSD 3-Clause, see `libs/LICENSE_nui.txt`).

@@ -34,10 +34,13 @@
     //avh updates  (look for a new version now; //avh updates off: don't tell me)
 ]]
 _addon.name = 'AvatarHUD'
-_addon.version = '1.26.1'
+_addon.version = '1.26.2'
 _addon.author = 'Draylo (parts from SMN-HUD by Nalfey)'
 _addon.commands = {'avatarhud', 'avh'}
 
+pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off avatarhud: Windower draws them)
+FRONT = (function() local E = package.loaded.easel; return type(E) == 'table' and E.layer and E.layer() or nil end)()      -- (what's made with it lies over the rest; nil when Windower draws)
+function OVER(f, ...) if FRONT then return FRONT(f, ...) end return f(...) end
 local texts = require('texts')
 local images = require('images')
 local packets = require('packets')
@@ -1337,7 +1340,7 @@ local function open_menu(kind)
     L.hot = {math.min(255, th.btn[1] + 40), math.min(255, th.btn[2] + 40), math.min(255, th.btn[3] + 40)}
     for col = 1, 2 do
         for line = 1, MENU_LINES do
-            local o = texts.new('', {pos = {x = -4000, y = -4000}, bg = {visible = true, alpha = 255, red = L.bg[1], green = L.bg[2], blue = L.bg[3]}, padding = 0,
+            local o = OVER(texts.new, '', {pos = {x = -4000, y = -4000}, bg = {visible = true, alpha = 255, red = L.bg[1], green = L.bg[2], blue = L.bg[3]}, padding = 0,
                 flags = {draggable = false, bold = true}, text = {font = 'Consolas', size = math.max(8, math.floor(9 * st.size + 0.5)), alpha = 255, red = 235, green = 235, blue = 235,
                 stroke = {width = 0, alpha = 0, red = 0, green = 0, blue = 0}}})
             o:show()
@@ -1656,7 +1659,7 @@ local function show_tip(now, held)
     local text = tip_text(kind, p, full, row)
     if not tip.o then
         local bg = themes.list[st.theme].bg
-        tip.o = texts.new('', {pos = {x = -4000, y = -4000}, bg = {visible = true, alpha = 255, red = bg[1], green = bg[2], blue = bg[3]}, padding = 0,
+        tip.o = OVER(texts.new, '', {pos = {x = -4000, y = -4000}, bg = {visible = true, alpha = 255, red = bg[1], green = bg[2], blue = bg[3]}, padding = 0,
             flags = {draggable = false, bold = true}, text = {font = 'Consolas', size = math.max(8, math.floor(9 * st.size + 0.5)), alpha = 255, red = 235, green = 235, blue = 235,
             stroke = {width = 0, alpha = 0, red = 0, green = 0, blue = 0}}})
         tip.o:show()
@@ -2148,6 +2151,7 @@ function P.items(name)                                  -- {code, words} for eve
 end
 function P.build()
     if P.ui then return end
+    if FRONT and not P.over then P.over = true; FRONT(P.build); P.over = nil; return end
     P.ui = {bg = rect(), edge = {rect(), rect(), rect(), rect()}, bar = rect(), mark = rect(), hover = rect(), mark_in = rect(), hover_in = rect(), fmark = rect(), fmark_in = rect(), mline = rect(), name_on = rect(), moon = {rect(), rect()},
         pv_frame = rect(), pv_back = rect(), pv_bg = picture(), pv_av = picture(), tabs = {rect(), rect(), rect()}}
     P.ui.title, P.ui.close, P.ui.say, P.ui.ftitle, P.ui.ptitle, P.ui.mtitle = label(), label(), label(), label(), label(), label()
@@ -2236,7 +2240,7 @@ function P.draw()
     local fmark
     for i = 1, math.max(#P.FITS, #P.fcells) do
         local c = P.fcells[i]
-        if not c then local bq = picture(true); c = {bg = bq, pic = picture(true)}; P.fcells[i] = c end
+        if not c then local bq = OVER(picture, true); c = {bg = bq, pic = OVER(picture, true)}; P.fcells[i] = c end
         local f = P.FITS[i]
         if f and fits then
             local cx, cy = x + pad + left + fgap / 2 + ((i - 1) % fcols) * (fcell + fgap), y + ftop + z(18) + fgap / 2 + math.floor((i - 1) / fcols) * (fcell + fgap)
@@ -2250,7 +2254,7 @@ function P.draw()
     else P.ui.fmark.show(false); P.ui.fmark_in.show(false) end
     for i = 1, math.max(#items, #P.cells) do             -- the pictures, each with what is behind it, as it would be
         local c = P.cells[i]
-        if not c then local bq = picture(true); c = {bg = bq, pic = picture(true)}; P.cells[i] = c end
+        if not c then local bq = OVER(picture, true); c = {bg = bq, pic = OVER(picture, true)}; P.cells[i] = c end
         local it = items[i]
         if it then
             local cx, cy = x + pad + left + ((i - 1) % cols) * (cell + gap), y + top + math.floor((i - 1) / cols) * (cell + gap)
@@ -2293,7 +2297,7 @@ function P.refit(f)                                     -- a changed fit: shown 
     save_at = os.clock() + 1
 end
 function P.start_carry(x, y, b, a, f, apply)
-    if not P.carry_q then local bq = picture(true); P.carry_q = {bq, picture(true)} end      -- (made last, so it is over the window)
+    if not P.carry_q then local bq = OVER(picture, true); P.carry_q = {bq, OVER(picture, true)} end      -- (made last, so it is over the window)
     P.carry = {x = x, y = y, b = b, a = a, f = f, apply = apply}
 end
 function P.mouse(t, x, y, delta)

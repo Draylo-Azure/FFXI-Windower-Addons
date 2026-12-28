@@ -106,9 +106,11 @@ Switching on the death message is based on the approach of Auto Target Assist
 
 _addon.name     = 'AutoTargetPlus'
 _addon.author   = 'Draylo (fast switching based on ATA by Toast)'
-_addon.version  = '3.7.3'
+_addon.version  = '3.7.4'
 _addon.commands = {'atp', 'autotargetplus', 'lt'}
 
+pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off autotargetplus: Windower draws them)
+LIFT = (function() local E = package.loaded.easel; return type(E) == 'table' and E.lift and E.lift() or nil end)()      -- (lifts a pop-up over the page, so it covers what's under it; nil when Windower draws)
 local packets = require('packets')
 local config  = require('config')
 require('updatecheck')                          -- says when a newer version is out (//atp updates off: don't)

@@ -110,3 +110,12 @@ warms to amber from 10 minutes, and only turns into the flickering red flame for
 right, changing every 8 seconds; **Plate** puts the time on a plate in the zone's colour with the boss; **Stone** shows a small
 traverser stone; **Plain** is just the time. `//mmp demo` shows the zone you're in (or each Abyssea zone in turn elsewhere).
 `//mmp abycheck` shows the time from the game's lines and from the Visitant buff.
+
+## Drawn On The Graphics Card
+
+Its window is drawn on the graphics card by Easel, which comes with the addon (`easel.lua` and `libs/v11-easel.dll`). There's nothing to set up, and if it can't start, Windower draws the addon as before.
+
+* `//easel off minimap` goes back to Windower's drawing, `//easel on minimap` turns it on again.
+* If Windows says `v11-easel.dll` is in use when you unzip an update, choose Skip: it's the same file.
+
+Source: the `easel` branch of github.com/Draylo-Azure/FFXI-Windower-Addons. Its hook in the game's frame is from [nui](https://github.com/jintawk/nui) by jintawk (BSD 3-Clause, see `libs/LICENSE_nui.txt`).

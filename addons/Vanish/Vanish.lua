@@ -3,7 +3,7 @@
 -- this notice and the license stay with it. Original: github.com/Draylo-Azure/FFXI-Windower-Addons
 _addon.name     = 'Vanish'
 _addon.author   = 'Draylo'
-_addon.version  = '1.6.0'
+_addon.version  = '1.6.1'
 _addon.commands = {'vanish', 'van'}
 
 --[[
@@ -20,6 +20,7 @@ _addon.commands = {'vanish', 'van'}
   //van help lists the commands. Settings: data/<character>.lua, one file each.
 ]]
 
+pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off vanish: Windower draws them)
 local bit   = require('bit')
 require('pack')
 local ontop = require('ontop')                   -- clicks stay with the window in use, not whatever is under it

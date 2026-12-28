@@ -25,10 +25,12 @@
       * //tmr demo shows made-up timers and names, for testing and screenshots
 ]]
 _addon.name = 'TimersPlus'
-_addon.version = '1.12.0'
+_addon.version = '1.12.1'
 _addon.author = 'Draylo'
 _addon.commands = {'timersplus', 'tmr'}
 
+pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off timersplus: Windower draws them)
+LIFT = (function() local E = package.loaded.easel; return type(E) == 'table' and E.lift and E.lift() or nil end)()      -- (lifts a pop-up over the page, so it covers what's under it; nil when Windower draws)
 require('luau')
 local images = require('images')
 local texts = require('texts')

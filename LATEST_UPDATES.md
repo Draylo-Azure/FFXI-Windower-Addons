@@ -8,42 +8,64 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 
 | Addon | Version | Updated | What Kind | Download |
 |---|---|---|---|---|
-| AddonManager | 3.0.5 | 2026-12-21 | Fixes | [Zip](downloads/AddonManager.zip) |
-| Anon | 1.6.23 | 2026-12-28 | Fixes | [Zip](downloads/Anon.zip) |
-| AutoTargetPlus | 3.7.3 | 2026-12-24 | New | [Zip](downloads/AutoTargetPlus.zip) |
-| AvatarHUD | 1.26.1 | 2026-12-18 | Improvements | [Zip](downloads/AvatarHUD.zip) |
-| BuffBar | 1.12.9 | 2026-12-27 | Improvements | [Zip](downloads/BuffBar.zip) |
-| DressUpPlus | 0.83.5 | 2026-12-25 | New | [Zip](downloads/DressUpPlus.zip) |
-| EquipViewerPlus | 1.4.1 | 2026-12-26 | Fixes | [Zip](downloads/EquipViewerPlus.zip) |
+| AddonManager | 3.0.6 | 2026-12-28 | New | [Zip](downloads/AddonManager.zip) |
+| Anon | 1.6.24 | 2026-12-28 | New + Fixes | [Zip](downloads/Anon.zip) |
+| AutoTargetPlus | 3.7.4 | 2026-12-28 | New + Fixes | [Zip](downloads/AutoTargetPlus.zip) |
+| AvatarHUD | 1.26.2 | 2026-12-28 | New + Fixes | [Zip](downloads/AvatarHUD.zip) |
+| BuffBar | 1.12.10 | 2026-12-28 | New + Fixes | [Zip](downloads/BuffBar.zip) |
+| DressUpPlus | 0.83.6 | 2026-12-28 | New + Fixes | [Zip](downloads/DressUpPlus.zip) |
+| EquipViewerPlus | 1.4.2 | 2026-12-28 | New + Fixes | [Zip](downloads/EquipViewerPlus.zip) |
 | Hoxne | 1.9.1 | 2026-12-22 | Fixes | [Zip](downloads/Hoxne.zip) |
-| InvSpacePlus | 1.78.0 | 2026-12-28 | New | [Zip](downloads/InvSpacePlus.zip) |
-| Libra | 1.99.1 | 2026-12-25 | Fixes | [Zip](downloads/Libra.zip) |
-| LimbusScout | 1.31.0 | 2026-12-27 | Fixes | [Zip](downloads/LimbusScout.zip) |
-| MiniMap | 5.39.3 | 2026-12-28 | Fixes | [Zip](downloads/MiniMap.zip) |
-| PeculiarFoes | 1.0.3.1 | 2026-12-17 | Improvements | [Zip](downloads/PeculiarFoes.zip) |
-| PhantomGemPlus | 2.3.1 | 2026-12-26 | Fixes | [Zip](downloads/PhantomGemPlus.zip) |
-| RandomMountPlus | 2.2.3 | 2026-12-20 | New | [Zip](downloads/RandomMountPlus.zip) |
-| Reraise | 1.1.1 | 2026-12-17 | Improvements | [Zip](downloads/Reraise.zip) |
-| Segments | 5.0.0 | 2026-12-26 | New | [Zip](downloads/Segments.zip) |
-| SkillchainsPlus | 2026.12.21 | 2026-12-21 | Improvements | [Zip](downloads/SkillchainsPlus.zip) |
-| TimersPlus | 1.12.0 | 2026-12-28 | New | [Zip](downloads/TimersPlus.zip) |
-| TreasurePool | 3.5.1 | 2026-12-17 | Improvements | [Zip](downloads/TreasurePool.zip) |
-| Vanish | 1.6.0 | 2026-12-20 | New | [Zip](downloads/Vanish.zip) |
-| WyvHUD | 2.0.2 | 2026-12-22 | Fixes | [Zip](downloads/WyvHUD.zip) |
-| XivParty | 2.1.0-draylo.16 | 2026-12-28 | New | [Zip](downloads/XivParty.zip) |
+| InvSpacePlus | 1.78.1 | 2026-12-28 | New + Fixes | [Zip](downloads/InvSpacePlus.zip) |
+| Libra | 1.99.2 | 2026-12-28 | New + Fixes | [Zip](downloads/Libra.zip) |
+| LimbusScout | 1.31.1 | 2026-12-28 | New + Fixes | [Zip](downloads/LimbusScout.zip) |
+| MiniMap | 5.39.4 | 2026-12-28 | New + Fixes | [Zip](downloads/MiniMap.zip) |
+| PeculiarFoes | 1.0.3.2 | 2026-12-28 | New | [Zip](downloads/PeculiarFoes.zip) |
+| PhantomGemPlus | 2.3.2 | 2026-12-28 | New + Fixes | [Zip](downloads/PhantomGemPlus.zip) |
+| RandomMountPlus | 2.2.4 | 2026-12-28 | New + Fixes | [Zip](downloads/RandomMountPlus.zip) |
+| Reraise | 1.1.2 | 2026-12-28 | New | [Zip](downloads/Reraise.zip) |
+| Segments | 5.0.1 | 2026-12-28 | New + Fixes | [Zip](downloads/Segments.zip) |
+| SkillchainsPlus | 2026.12.28 | 2026-12-28 | New | [Zip](downloads/SkillchainsPlus.zip) |
+| TimersPlus | 1.12.1 | 2026-12-28 | New + Fixes | [Zip](downloads/TimersPlus.zip) |
+| TreasurePool | 3.5.2 | 2026-12-28 | New | [Zip](downloads/TreasurePool.zip) |
+| Vanish | 1.6.1 | 2026-12-28 | New + Fixes | [Zip](downloads/Vanish.zip) |
+| WyvHUD | 2.0.3 | 2026-12-28 | New | [Zip](downloads/WyvHUD.zip) |
+| XivParty | 2.1.0-draylo.17 | 2026-12-28 | New + Fixes | [Zip](downloads/XivParty.zip) |
 
 ## Day By Day
 
 ### 2026-12-28
 
+- **AddonManager 3.0.6** (New): New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off addonmanager goes back to the old way.
+- **AutoTargetPlus 3.7.4** (New + Fixes): New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off autotargetplus goes back to the old way. Fixed: Words beside an open menu or another addon's window no longer disappear.
+- **AvatarHUD 1.26.2** (New + Fixes): New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off avatarhud goes back to the old way. Fixed: Words beside an open menu or another addon's window no longer disappear.
+- **BuffBar 1.12.10** (New + Fixes): New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off buffbar goes back to the old way. Fixed: Words beside another addon's window no longer disappear.
+- **DressUpPlus 0.83.6** (New + Fixes): New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off dressupplus goes back to the old way. Fixed: Words beside another addon's window no longer disappear.
+- **EquipViewerPlus 1.4.2** (New + Fixes): New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off equipviewerplus goes back to the old way. Fixed: Words beside another addon's window no longer disappear.
+- **InvSpacePlus 1.78.1** (New + Fixes): New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off invspaceplus goes back to the old way. Fixed: Words beside an open menu or another addon's window no longer disappear.
 - **InvSpacePlus 1.78.0** (New): New: the Item Box: items you choose, in a box of their own, with icon, how many and in which bags. Right-click an item in the bag window: Show In The Item Box, or //isp items add &lt;item&gt;. Hover for every character. Can keep its own items and settings for each job.
+- **Libra 1.99.2** (New + Fixes): New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off libra goes back to the old way. Fixed: Words beside an open menu or another addon's window no longer disappear.
+- **LimbusScout 1.31.1** (New + Fixes): New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off limbusscout goes back to the old way. Fixed: Words beside another addon's window no longer disappear.
+- **PeculiarFoes 1.0.3.2** (New): New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off peculiarfoes goes back to the old way.
+- **Reraise 1.1.2** (New): New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off reraise goes back to the old way.
+- **Segments 5.0.1** (New + Fixes): New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off segments goes back to the old way. Fixed: Words beside another addon's window no longer disappear.
+- **SkillchainsPlus 2026.12.28** (New): New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off skillchainsplus goes back to the old way.
+- **TimersPlus 1.12.1** (New + Fixes): New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off timersplus goes back to the old way. Fixed: Words beside an open menu or another addon's window no longer disappear.
 - **TimersPlus 1.12.0** (New): New: pop-ups for Wild Card (what it reset) and Random Deal (what came back, and for whom), on by default: Options &gt; Pop-Ups, or //tmr pop deal off. Bolter's Roll shows its speed. Protect and Shell count Sheltered Ring, Brachyura Earring and a Paladin's shield.
 - **TimersPlus 1.11.0** (New): New: each box can have its own width. //tmr setup &gt; Boxes, click a box set to Own box, then Width at the bottom. Or hold Ctrl + Shift and roll the wheel over it, or //tmr width 260 target. The narrowest is now 80. Nothing changes until you set one.
 - **TimersPlus 1.9.2** (Improvements): Missing buffs with names of two or more words (Last Resort, Dread Spikes...) now show their icon, and the list keeps the same order. The word "missing" can be turned off for a more compact look: Options &gt; Alerts, or //tmr missing off.
+- **TreasurePool 3.5.2** (New): New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off treasurepool goes back to the old way.
+- **WyvHUD 2.0.3** (New): New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off wyvhud goes back to the old way.
+- **XivParty 2.1.0-draylo.17** (New + Fixes): New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off xivparty goes back to the old way. Fixed: Words beside another addon's window no longer disappear.
 - **XivParty 2.1.0-draylo.16** (New): New: //xp showemptyrows party keeps the full box in a party but shows only your own row while solo. //xp leaderglow pulse, steady or off changes the gold border round the party leader. Both are in //xp menu too. Nothing changes unless you pick them.
+- **MiniMap 5.39.4** (New + Fixes): New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off minimap goes back to the old way. Fixed: Words beside another addon's window no longer disappear.
 - **MiniMap 5.39.3** (Fixes): Fixed: in zones the game has no map for (Odyssey's Sheol, battlefields, Dynamis \[D\]), many maps were drawn at the wrong size, so you stood off the ground, and small ones didn't show. 143 redrawn. Sheol C Floor 2 now has both conflux alcoves.
 - **MiniMap 5.39.2** (Improvements): Painted maps, as an optional extra download: 331 maps redrawn with grass, water and cliffs. See MiniMap on the GitHub page for the four zips. Right-click the map, Map Style, to swap between Painted and Original for one zone or all of them.
 - **MiniMap 5.39.1** (Improvements): Abyssea NMs show as small pictures where they usually are: point at one for how far around it can spawn. Right-click a quest or mission !! for a route there. //mmp sync now copies every option, and each zone's own zoom at once in other zones. Hover text no longer shows through menus.
+- **PhantomGemPlus 2.3.2** (New + Fixes): New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off phantomgemplus goes back to the old way. Fixed: Words beside another addon's window no longer disappear.
+- **RandomMountPlus 2.2.4** (New + Fixes): New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off randommountplus goes back to the old way. Fixed: Words beside an open menu or another addon's window no longer disappear.
+- **Vanish 1.6.1** (New + Fixes): New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off vanish goes back to the old way. Fixed: Words beside another addon's window no longer disappear.
+- **Anon 1.6.24** (New + Fixes): New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off anon goes back to the old way. Fixed: Words beside another addon's window no longer disappear.
 - **Anon 1.6.23** (Fixes): Fixed: turning Anon on near someone knocked out showed them alive with old HP, and a raise could fail to take. Spells and Shortcuts (//raise &lt;name&gt;) now work on shown names. Names cut short by the game ("Johnsmit") are recognised for your own characters, also after turning it off.
 
 ### 2026-12-27

@@ -44,3 +44,12 @@ About 134 MB, almost all of it the avatars' animations, packed into a few files 
 
 ## Credits and licence
 By Draylo. The pet packet handling and the avatar pictures in `images/` come from SMN-HUD by Nalfey (BSD 3-Clause). The model reader in `libs/_AvatarLook4.dll` (source in `src/`) uses what was learned from Vanalytics by Soverance Studios (MIT); it only reads the game's files and never touches the running game. Blood pact icons are the game's own. See `LICENSE.txt`.
+
+## Drawn On The Graphics Card
+
+Its window is drawn on the graphics card by Easel, which comes with the addon (`easel.lua` and `libs/v11-easel.dll`). There's nothing to set up, and if it can't start, Windower draws the addon as before.
+
+* `//easel off avatarhud` goes back to Windower's drawing, `//easel on avatarhud` turns it on again.
+* If Windows says `v11-easel.dll` is in use when you unzip an update, choose Skip: it's the same file.
+
+Source: the `easel` branch of github.com/Draylo-Azure/FFXI-Windower-Addons. Its hook in the game's frame is from [nui](https://github.com/jintawk/nui) by jintawk (BSD 3-Clause, see `libs/LICENSE_nui.txt`).

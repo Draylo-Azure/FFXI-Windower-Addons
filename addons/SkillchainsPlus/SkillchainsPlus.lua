@@ -32,7 +32,8 @@ per-character settings by Draylo.
 _addon.author  = 'Ivaar, additional features by Nsane, UI and effects by Draylo'
 _addon.command = 'sc'
 _addon.name    = 'SkillchainsPlus'
-_addon.version = '2026.12.21'
+_addon.version = '2026.12.28'
+pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off skillchainsplus: Windower draws them)
 require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
 require('retire').setup({'Skillchains'})        -- offers to rename the old Skillchains this replaces (//sc retire)
 

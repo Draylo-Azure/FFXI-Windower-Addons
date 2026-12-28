@@ -142,10 +142,11 @@ position and options are saved per character in data/gui.xml. Tabs and notes
 you change are saved in data/catalog.txt (shared by all characters).
 ]]
 
-_addon.version = '3.0.5'
+_addon.version = '3.0.6'
 _addon.author = 'Byrth (GUI: Draylo)'
 _addon.name = 'AddonManager'
 _addon.commands = {'adm', 'pm', 'addonmanager'}   -- not 'am': Windower's AnsweringMachine uses that
+pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off addonmanager: Windower draws them)
 require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
 require('retire').setup({'plugin_manager', 'PluginManager'})          -- offers to rename the old addon this replaces (//<command> retire)
 

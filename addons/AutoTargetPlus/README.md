@@ -56,3 +56,12 @@ It sends the same switch-target and engage requests the game sends when you do t
 ## Credits
 
 Fast switching based on ATA by Toast (BSD 3-Clause, https://github.com/toast-ffxi/FFXIAddons). Window and drawing from Draylo's other addons.
+
+## Drawn On The Graphics Card
+
+Its window is drawn on the graphics card by Easel, which comes with the addon (`easel.lua` and `libs/v11-easel.dll`). There's nothing to set up, and if it can't start, Windower draws the addon as before.
+
+* `//easel off autotargetplus` goes back to Windower's drawing, `//easel on autotargetplus` turns it on again.
+* If Windows says `v11-easel.dll` is in use when you unzip an update, choose Skip: it's the same file.
+
+Source: the `easel` branch of github.com/Draylo-Azure/FFXI-Windower-Addons. Its hook in the game's frame is from [nui](https://github.com/jintawk/nui) by jintawk (BSD 3-Clause, see `libs/LICENSE_nui.txt`).

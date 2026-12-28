@@ -43,3 +43,12 @@ Settings are saved in `data/settings.xml` and can be customized:
 
 - The addon does not currently track Reraise gained from rarer Reraise items, nor will it attempt to use from those sources. It also does not know where Reraise from Field Manuals or random other places in the game came from, and will just state it's an unknown source on the display.
 - I have used the word Reraise 23 times in this readme and now the word has lost all meaning to me.
+
+## Drawn On The Graphics Card
+
+Its window is drawn on the graphics card by Easel, which comes with the addon (`easel.lua` and `libs/v11-easel.dll`). There's nothing to set up, and if it can't start, Windower draws the addon as before.
+
+* `//easel off reraise` goes back to Windower's drawing, `//easel on reraise` turns it on again.
+* If Windows says `v11-easel.dll` is in use when you unzip an update, choose Skip: it's the same file.
+
+Source: the `easel` branch of github.com/Draylo-Azure/FFXI-Windower-Addons. Its hook in the game's frame is from [nui](https://github.com/jintawk/nui) by jintawk (BSD 3-Clause, see `libs/LICENSE_nui.txt`).

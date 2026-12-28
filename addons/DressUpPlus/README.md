@@ -59,3 +59,12 @@ By Draylo, made with AI help (Claude). DressUpPlus is free software under the GN
 It's a rework of DressUp by Cairthenn (BSD 3-Clause). Monster numbers, moves, gear numbers and many names come from LandSandBoat (GPL-3.0), other names from AltanaView's lists. Item pictures use Rubenator's icon_extractor (BSD 3-Clause). The memory helper `libs/_WindowerMemory.dll` is from XICamera by Hokuten (BSD 3-Clause). Model file layouts were learned from Vanalytics by Soverance Studios (MIT), packet layouts from atom0s' XiPackets, and what is where in memory from Ashita's plugin headers and TargetRing by Broguypal (BSD 3-Clause). The game's sounds are read with FFmpeg's ATRAC3 decoder (LGPL 2.1 or later). Their notices are in `THIRD_PARTY_NOTICES.txt`.
 
 Final Fantasy XI is Square Enix's. This addon isn't made or approved by them. The monsters, their motions and their sounds are read from your own copy of the game.
+
+## Drawn On The Graphics Card
+
+Its window is drawn on the graphics card by Easel, which comes with the addon (`easel.lua` and `libs/v11-easel.dll`). There's nothing to set up, and if it can't start, Windower draws the addon as before.
+
+* `//easel off dressupplus` goes back to Windower's drawing, `//easel on dressupplus` turns it on again.
+* If Windows says `v11-easel.dll` is in use when you unzip an update, choose Skip: it's the same file.
+
+Source: the `easel` branch of github.com/Draylo-Azure/FFXI-Windower-Addons. Its hook in the game's frame is from [nui](https://github.com/jintawk/nui) by jintawk (BSD 3-Clause, see `libs/LICENSE_nui.txt`).

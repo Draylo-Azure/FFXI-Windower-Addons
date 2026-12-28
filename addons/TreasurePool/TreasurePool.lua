@@ -30,8 +30,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.]]
 
 _addon.name     = 'TreasurePool'
 _addon.author   = 'Kenshi (3.0+ UI rework by Draylo)'
-_addon.version  = '3.5.1'
+_addon.version  = '3.5.2'
 _addon.commands = {'treasurepool', 'tpool'}
+pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off treasurepool: Windower draws them)
 require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
 
 require('luau')

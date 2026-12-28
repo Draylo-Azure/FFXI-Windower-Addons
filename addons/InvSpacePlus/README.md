@@ -159,3 +159,12 @@ The game only sends currency totals when you open its Currencies menu. InvSpaceP
 
 ## Credits
 InvSpace by Kenshi. `icon_extractor` by Rubenator. Sell prices from LandSandBoat's item table (https://github.com/LandSandBoat/server).
+
+## Drawn On The Graphics Card
+
+Its window is drawn on the graphics card by Easel, which comes with the addon (`easel.lua` and `libs/v11-easel.dll`). There's nothing to set up, and if it can't start, Windower draws the addon as before.
+
+* `//easel off invspaceplus` goes back to Windower's drawing, `//easel on invspaceplus` turns it on again.
+* If Windows says `v11-easel.dll` is in use when you unzip an update, choose Skip: it's the same file.
+
+Source: the `easel` branch of github.com/Draylo-Azure/FFXI-Windower-Addons. Its hook in the game's frame is from [nui](https://github.com/jintawk/nui) by jintawk (BSD 3-Clause, see `libs/LICENSE_nui.txt`).

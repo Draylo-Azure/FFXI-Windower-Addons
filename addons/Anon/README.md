@@ -59,3 +59,12 @@ Lines already in the chat log (`//anon clear`), pictures, Windower plugins, link
 ## Credits
 
 By Draylo. The idea, which messages carry names, and the linkshell names from Lili's WitnessProtection. The draw hook is Broguypal's SceneHook, and finding the character list is from TargetRing (both Copyright (c) 2026, Broguypal, BSD 3-Clause, see THIRD_PARTY_NOTICES.txt). The gear list is from LandSandBoat's item tables (GPL-3.0), DressUp by Cairthenn (Copyright (c) 2013, BSD 3-Clause) and Windower's item list. Item pictures use Rubenator's icon_extractor (Copyright (c) 2021, BSD 3-Clause, notice in the file). The model file layouts are from the Vanalytics project (Copyright (c) 2026 Soverance Studios, MIT). Source and build lines are in `src/`.
+
+## Drawn On The Graphics Card
+
+Its window is drawn on the graphics card by Easel, which comes with the addon (`easel.lua` and `libs/v11-easel.dll`). There's nothing to set up, and if it can't start, Windower draws the addon as before.
+
+* `//easel off anon` goes back to Windower's drawing, `//easel on anon` turns it on again.
+* If Windows says `v11-easel.dll` is in use when you unzip an update, choose Skip: it's the same file.
+
+Source: the `easel` branch of github.com/Draylo-Azure/FFXI-Windower-Addons. Its hook in the game's frame is from [nui](https://github.com/jintawk/nui) by jintawk (BSD 3-Clause, see `libs/LICENSE_nui.txt`).

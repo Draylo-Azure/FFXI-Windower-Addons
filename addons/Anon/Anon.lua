@@ -3,7 +3,7 @@
 -- this notice and the license stay with it. Original: github.com/Draylo-Azure/FFXI-Windower-Addons
 _addon.name     = 'Anon'
 _addon.author   = 'Draylo'
-_addon.version  = '1.6.23'
+_addon.version  = '1.6.24'
 _addon.commands = {'anon'}
 
 --[[
@@ -23,6 +23,7 @@ _addon.commands = {'anon'}
   The idea of renaming everyone, and which messages carry names, come from Lili's WitnessProtection.
 ]]
 
+pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off anon: Windower draws them)
 local bit   = require('bit')
 require('updatecheck')                          -- says when a newer version is out (//anon updates off: don't)
 local names = require('anon_names')              -- the shared part: how a text is changed, and the list other addons read

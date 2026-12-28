@@ -1,7 +1,7 @@
 # EquipViewerPlus
 
 **Author:** Draylo — a rework of EquipViewer 3.3.1 by Tako and Rubenator<br>
-**Version:** 1.4.1<br>
+**Version:** 1.4.2<br>
 **Command:** `//evp`
 
 Shows your current equipment as a grid of icons, with ammo count and encumbrance marks, like EquipViewer.
@@ -51,3 +51,12 @@ It is a separate addon, so Windower's updater never overwrites it. If you use th
 ```
 
 Item icons are read from the game's own files the first time each item is seen and kept in `icons/`.
+
+## Drawn On The Graphics Card
+
+Its window is drawn on the graphics card by Easel, which comes with the addon (`easel.lua` and `libs/v11-easel.dll`). There's nothing to set up, and if it can't start, Windower draws the addon as before.
+
+* `//easel off equipviewerplus` goes back to Windower's drawing, `//easel on equipviewerplus` turns it on again.
+* If Windows says `v11-easel.dll` is in use when you unzip an update, choose Skip: it's the same file.
+
+Source: the `easel` branch of github.com/Draylo-Azure/FFXI-Windower-Addons. Its hook in the game's frame is from [nui](https://github.com/jintawk/nui) by jintawk (BSD 3-Clause, see `libs/LICENSE_nui.txt`).

@@ -20,6 +20,14 @@ When you log in, one short message in chat lists which of these addons have a ne
 - `//<command> updates` looks now for that addon, for example `//isp updates`. `//<command> updates all` shows what changed in all of them.
 - `//<command> updates off` turns it off for that addon, `//<command> updates offall` for all of them. `on` and `onall` turn it back on.
 
+### Drawn On The Graphics Card
+
+These addons (all but Hoxne) are drawn on the graphics card by **Easel**, a small engine that comes inside each one, so there's nothing else to download. It should make them smoother, above all when you drag or scroll a window. If it can't start, Windower draws them as before.
+
+- `//easel off <addon>` goes back to Windower's drawing for one addon, `//easel on <addon>` turns it on again
+- If Windows says `v11-easel.dll` is in use when you unzip an update, choose Skip: it's the same file
+- The source is on the [`easel` branch](https://github.com/Draylo-Azure/FFXI-Windower-Addons/tree/easel). Its hook in the game's frame is from [nui](https://github.com/jintawk/nui) by jintawk. Thank you!
+
 ### Old versions
 AddonManager, InvSpacePlus, EquipViewerPlus, SkillchainsPlus, AutoTargetPlus, DressUpPlus, RandomMountPlus and PhantomGemPlus each replace an older addon (plugin_manager, InvSpace, EquipViewer, Skillchains, LimbusTarget, DressUp, RandomMount, PhantomGem). If the old one is still in your addons folder, the new one says so once in chat and asks. `//<command> retire` (for example `//isp retire`) unloads the old addon and renames its folder to `<name>OLD`, so it can't be loaded by mistake next to the new one. Nothing is deleted or changed unless you type it.
 

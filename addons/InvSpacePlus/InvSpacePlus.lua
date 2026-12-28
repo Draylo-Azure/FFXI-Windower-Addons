@@ -48,9 +48,11 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.78.0'   -- 1.78.0: Item Box: the items you choose, in a box of their own: icon, how many, and which bags; its own settings for each job if you like. 1.64.7: no red "InvSpace is not loaded" line once the old InvSpace folder is renamed. 1.62.0: hidden spare texts made at load, so the menu and the bag window don't flash the screen the first time they open
+_addon.version = '1.78.1'   -- 1.78.0: Item Box: the items you choose, in a box of their own: icon, how many, and which bags; its own settings for each job if you like. 1.64.7: no red "InvSpace is not loaded" line once the old InvSpace folder is renamed. 1.62.0: hidden spare texts made at load, so the menu and the bag window don't flash the screen the first time they open
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
+pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off invspaceplus: Windower draws them)
+UNDER = (function() local E = package.loaded.easel; return type(E) == 'table' and E.layer and E.layer('under') or nil end)()      -- (what's made with it lies under the rest; nil when Windower draws)
 require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
 require('retire').setup({'InvSpace'})          -- offers to rename the old addon this replaces (//<command> retire)
 
@@ -887,6 +889,11 @@ local function build()
         ui.peers[i] = e
     end
 end
+if UNDER then                                    -- (the panel lies under the windows of this addon)
+    local own, all = build_own, build
+    build_own = function() UNDER(own) end
+    build = function() UNDER(all) end
+end
 
 local function cs(c) return ('\\cs(%d,%d,%d)'):format(c[1], c[2], c[3]) end
 
@@ -896,7 +903,7 @@ local bagwin = nil
 local hooks = {}        -- filled in later by the bag window's code (the menu is defined before it)
 local function under_bagwin(x, y, w, h)
     local b = bagwin
-    return b ~= nil and x < b.x + b.w and x + w > b.x and y < b.y + b.h and y + h > b.y
+    return b ~= nil and not (UNDER and w > 1) and x < b.x + b.w and x + w > b.x and y < b.y + b.h and y + h > b.y      -- (graphics card: the window covers it by itself. w = 1: asked about the mouse)
 end
 
 local function row_texts(i)

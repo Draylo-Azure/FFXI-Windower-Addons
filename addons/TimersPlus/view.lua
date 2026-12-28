@@ -424,7 +424,13 @@ function W.layout()
         if mark then fill(x + U.clamp(ww * mark - 1, 0, ww - 3), y - 2, 3, hh + 4, mcol or C.WHITE) end
     end
     local p = {fill = fill, lab = lab, hit = hit, button = button, meter = meter, w = w, bg = bg, tile = tile, edge = edge, bar = bar, hov = hov, soft = soft, bcol = bcol, hover = W.hover}
+    local over_                                  -- (graphics card) from which fill, word and picture on a pop-up is drawn: those are lifted over the page
     function p.cover(x, y, ww, hh)               -- something opens over the page here: words and buttons under it go (words always draw over backgrounds)
+        if LIFT then
+            over_ = over_ or {#fills, #labs, #icons}
+            for i = #hits, 1, -1 do local q = hits[i]; if q.x < x + ww and q.x + q.w > x and q.y < y + hh and q.y + q.h > y then table.remove(hits, i) end end
+            return
+        end
         for i = #labs, 1, -1 do
             local l = labs[i]
             local lw = U.width(l.s, l.size)
@@ -442,6 +448,9 @@ function W.layout()
         icons[#icons + 1] = ic
     end
     h = W.content(p, W.mini) or h
+    if over_ then over_[4], over_[5], over_[6] = #fills, #labs, #icons end
+    local function lifted(k, i) return over_ and i > over_[k] and i <= over_[k + 3] or false end
+    local up_ = false
     if full then
         local tip
         for _, q in ipairs(hits) do if q.name == W.hover then tip = q.tip end end
@@ -461,7 +470,7 @@ function W.layout()
     local n, pieces = 0, {}
     local holes = {}
     local function put0(r, c)
-        local function one(y, hh) n = n + 1; pieces[n] = {r.x - hide, y, r.w, hh, c} end
+        local function one(y, hh) n = n + 1; pieces[n] = {r.x - hide, y, r.w, hh, c, up = up_} end
         local short = fit_h(r.h)
         if short == r.h or not W.sm then one(r.y, r.h)
         elseif short < 1 or r.h < W.sm.lh then one(r.y, W.sm.lh)
@@ -479,11 +488,15 @@ function W.layout()
     put0({x = X0 + W.geo.w - side, y = Y0, w = side, h = W.geo.h}, bcol)
     put({x = X0 + bw, y = Y0 + bw, w = W.geo.w - bw * 2, h = W.geo.h - bw * 2}, bg)
     put({x = X0 + bw, y = Y0 + bw, w = W.geo.w - bw * 2, h = top - bw}, bar)
-    for _, f in ipairs(fills) do
+    local mine = {}                              -- (a pop-up is only cut around its own pictures)
+    for i = 1, #icons do if lifted(3, i) then mine[#mine + 1] = holes[i] end end
+    for fi, f in ipairs(fills) do
         local r = rect(f)
         if f.inset then local b = math.max(1, px(f.inset)); r = {x = r.x + b, y = r.y + b, w = r.w - b * 2, h = r.h - b * 2} end
-        put(r, f.c)
+        up_ = lifted(1, fi)
+        if up_ then for _, q in ipairs(minus(r, mine)) do put0(q, f.c) end else put(r, f.c) end
     end
+    up_ = false
     W.used = {n, #labs, #icons}
     if W.force or n > #W.slabs or #labs > #W.labels then      -- a new set is needed. Until it's there, what's on screen stays as it is
         W.force = nil
@@ -521,6 +534,11 @@ function W.layout()
             else o[3]:hide() end
         else for k = 1, 3 do o[k]:hide() end end
     end
+    if LIFT then
+        local t = {}
+        for i, o in ipairs(W.pics) do if icons[i] and lifted(3, i) then t[#t + 1] = W.unders[i]; for k = 1, 3 do t[#t + 1] = o[k] end end end
+        LIFT(t, W.pics)
+    end
     end end
     for i = n + 1, #W.slabs do W.slabs[i]:hide() end
     -- words: placed by their measured size; one not measured yet is placed by a guess for a frame
@@ -549,6 +567,12 @@ function W.layout()
     W.measure_in = 3
     for _, q in ipairs(hits) do local r = rect(q); q.x, q.y, q.w, q.h = r.x, r.y, r.w, r.h end
     W.hits = hits
+    if LIFT then
+        local t = {}
+        for i, q in ipairs(pieces) do if q.up then t[#t + 1] = W.slabs[0 + i] end end
+        for i in ipairs(labs) do if lifted(2, i) then t[#t + 1] = W.labels[i] end end
+        LIFT(t, W)
+    end
 end
 function W.align(now)                            -- each frame: measure what's new, show the window once it can be drawn properly
     W.frame = (W.frame or 0) + 1

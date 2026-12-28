@@ -18,9 +18,11 @@
 ]]
 _addon.name     = 'RandomMountPlus'
 _addon.author   = 'Draylo (based on RandomMount by Xurion of Bismarck)'
-_addon.version  = '2.2.3'   -- 2.2.3: right-click the Music button to hear the mount's song; 2.2.2: favourite songs, Ride It closes the window, Stop Preview always puts the music back, song info on the bottom line; 2.2.1: songs grouped by BG-Wiki's lists (add-ons, Rhapsodies, TVR, other); 2.2.0: animated mount pictures, centred buttons, song preview always put back; 2.1.0: backgrounds as pictures
+_addon.version  = '2.2.4'   -- 2.2.3: right-click the Music button to hear the mount's song; 2.2.2: favourite songs, Ride It closes the window, Stop Preview always puts the music back, song info on the bottom line; 2.2.1: songs grouped by BG-Wiki's lists (add-ons, Rhapsodies, TVR, other); 2.2.0: animated mount pictures, centred buttons, song preview always put back; 2.1.0: backgrounds as pictures
 _addon.commands = {'rm', 'rmp', 'randommountplus'}
 
+pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off randommountplus: Windower draws them)
+LIFT = (function() local E = package.loaded.easel; return type(E) == 'table' and E.lift and E.lift() or nil end)()      -- (lifts a pop-up over the page, so it covers what's under it; nil when Windower draws)
 require('pack')
 local texts = require('texts')
 local images = require('images')
@@ -1345,6 +1347,8 @@ function W.layout()
     local cover = overlay and rect(overlay)
     local used = 0
     W.young = nil
+    local lift = {}
+    if LIFT and show then for i = 1, #tops do lift[i] = G.top[i] end end      -- (graphics card: the menu is lifted over the page)
     for i, l in ipairs(labs) do
         local fs = math.max(6, U.round(l.size * k))
         local key = fs .. '|' .. l.s
@@ -1355,7 +1359,7 @@ function W.layout()
         local ax = U.round(l.how == 'c' and x - lw / 2 or l.how == 'r' and x - lw or x)
         local ay = U.round(l.how == 't' and y or y - lh / 2)
         local text = l.s
-        local hidden = cover and i < first_lab and ax < cover.x + cover.w and ax + lw > cover.x and ay < cover.y + cover.h and ay + lh > cover.y
+        local hidden = not LIFT and cover and i < first_lab and ax < cover.x + cover.w and ax + lw > cover.x and ay < cover.y + cover.h and ay + lh > cover.y
         if hidden and (l.how == 'l' or l.how == 't') and not text:find('\n') and cover.x - ax >= fs * 3 then
             text = U.cut(text, fs, cover.x - ax - 6)       -- partly under the menu: the part left of it stays
             if text ~= l.s and U.width(text, fs) <= cover.x - ax - 4 then hidden = false; key = fs .. '|' .. text else text = l.s end
@@ -1364,6 +1368,7 @@ function W.layout()
             used = used + 1
             local o = G.label[used]
             if not o then o = new_label(); G.label[used] = o end
+            if i >= first_lab then lift[#lift + 1] = o end
             if rawget(o, 'txt') ~= key then rawset(o, 'txt', key); rawset(o, 'tf', W.frame) end
             o:size(fs); o:text(text); o:color(l.col[1], l.col[2], l.col[3]); o:pos(ax, ay)
             if not rawget(o, 'on') then rawset(o, 'on', true); rawset(o, 'born', W.frame) end
@@ -1375,6 +1380,7 @@ function W.layout()
         end
     end
     for i = used + 1, #G.label do local o = G.label[i]; o:hide(); rawset(o, 'on', nil) end
+    if LIFT then LIFT(lift, 'window') end
     W.last = {fills = fills, labs = labs, icons = icons, hits = hits, w = w, h = h, labels = used, boxes = #boxes, tops = #tops}
     for _, q in ipairs(hits) do local r = rect(q); q.x, q.y, q.w, q.h = r.x, r.y, r.w, r.h end
     if W.grid then local r = rect(W.grid); W.grid.sx, W.grid.sy, W.grid.sw, W.grid.sh = r.x, r.y, r.w, r.h end

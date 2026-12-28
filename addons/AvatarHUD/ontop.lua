@@ -176,11 +176,12 @@ function T.under(n)
     local ok2, w, h = false, nil, nil            -- (a hidden text measures wrong, only its padding: what was measured before counts, or it would come back and go again)
     if not T.gone[n] or not T.size[n] then ok2, w, h = pcall(windower.text.get_extents, n) end
     if ok2 and type(w) == 'number' and type(h) == 'number' and w > 0 then T.size[n] = {w, h} end
+    local card = package.loaded.easel and package.loaded.easel.on      -- the graphics card draws (Easel): a window covers what's under it by itself, so words only partly under one stay
     w, h = 1, 1
     if T.size[n] then w, h = T.size[n][1], T.size[n][2] end
     if T.right[n] then x = x - w end
     for _, c in ipairs(T.over) do
-        if x < c.x2 and x + w > c.x1 and y < c.y2 and y + h > c.y1
+        if x < c.x2 and x + w > c.x1 and y < c.y2 and y + h > c.y1 and (not card or x >= c.x1 - 3 and x + w <= c.x2 + 3 and y >= c.y1 - 3 and y + h <= c.y2 + 3)
             and not (S.at >= c.at and inside(T.mine, x + w / 2, y + h / 2)) then return true end
     end
     return false
@@ -231,7 +232,7 @@ function T.learn()                               -- texts made (with Windower's 
     for _, t in ipairs(windower.text.saved_texts or {}) do pcall(function() if t:visible() then t:visible(true) end end) end
 end
 
-function M.covers() return T.covers or {} end     -- (with clips = true) the windows of other addons in front of ours: {x =, y =, w =, h =}, ...
+function M.covers() return not (package.loaded.easel and package.loaded.easel.on) and T.covers or {} end     -- (with clips = true) the windows of other addons in front of ours: {x =, y =, w =, h =}, ...
 
 function M.wrap(handler, opts)
     o = opts

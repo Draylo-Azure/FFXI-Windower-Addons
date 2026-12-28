@@ -1,6 +1,6 @@
 _addon.name     = 'PhantomGemPlus'
 _addon.author   = 'Draylo, from PhantomGem by Wiener and DTR'
-_addon.version  = '2.3.1'
+_addon.version  = '2.3.2'
 _addon.commands = {'phantomgemplus', 'pg'}
 
 --[[
@@ -20,6 +20,7 @@ _addon.commands = {'phantomgemplus', 'pg'}
   Rewritten from PhantomGem (Copyright (c) 2026, DTR, Wiener. All rights reserved; BSD licence, see LICENSE.txt).
 ]]
 
+pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off phantomgemplus: Windower draws them)
 require('pack')
 local packets = require('packets')
 require('updatecheck')                           -- says when a newer version is out (//pg updates off: don't)

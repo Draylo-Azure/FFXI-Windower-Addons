@@ -140,3 +140,12 @@ To line up with the game's buff menu, BuffBar reads which game menu is open with
 - **Buff icons:** [KenshiDRK](https://github.com/KenshiDRK), made for the community and also used by XivParty. Thank you!
 - **XIPivot:** Heals, [github.com/HealsCodes/XIPivot](https://github.com/HealsCodes/XIPivot).
 - BuffBar by Draylo.
+
+## Drawn On The Graphics Card
+
+Its window is drawn on the graphics card by Easel, which comes with the addon (`easel.lua` and `libs/v11-easel.dll`). There's nothing to set up, and if it can't start, Windower draws the addon as before.
+
+* `//easel off buffbar` goes back to Windower's drawing, `//easel on buffbar` turns it on again.
+* If Windows says `v11-easel.dll` is in use when you unzip an update, choose Skip: it's the same file.
+
+Source: the `easel` branch of github.com/Draylo-Azure/FFXI-Windower-Addons. Its hook in the game's frame is from [nui](https://github.com/jintawk/nui) by jintawk (BSD 3-Clause, see `libs/LICENSE_nui.txt`).

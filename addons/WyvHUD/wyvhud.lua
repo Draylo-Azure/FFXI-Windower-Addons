@@ -27,8 +27,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 _addon.name     = 'WyvHUD'
 _addon.author   = 'Draylo (based on SMN-HUD by Nalfey)'
-_addon.version  = '2.0.2'
+_addon.version  = '2.0.3'
 _addon.commands = {'wyvhud', 'wyv'}
+pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off wyvhud: Windower draws them)
 require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
 
 --[[

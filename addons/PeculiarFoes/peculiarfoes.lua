@@ -3,8 +3,9 @@
 -- this notice and the license stay with it. Original: github.com/Draylo-Azure/FFXI-Windower-Addons
 _addon.name     = 'PeculiarFoes'
 _addon.author   = 'Draylo'
-_addon.version  = '1.0.3.1'
+_addon.version  = '1.0.3.2'
 _addon.commands = {'peculiarfoes', 'pfoes'}
+pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off peculiarfoes: Windower draws them)
 require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
 
 --[[

@@ -44,3 +44,12 @@ Gem names, bosses, battlefields, the old addon's short names (`aahm`, `dm`, `cod
 It sends the same requests the NPC's menu does. Like any Windower addon it's against Square Enix's terms in principle: use it at your own risk.
 
 Need help? Discord: @Draylo
+
+## Drawn On The Graphics Card
+
+Its window is drawn on the graphics card by Easel, which comes with the addon (`easel.lua` and `libs/v11-easel.dll`). There's nothing to set up, and if it can't start, Windower draws the addon as before.
+
+* `//easel off phantomgemplus` goes back to Windower's drawing, `//easel on phantomgemplus` turns it on again.
+* If Windows says `v11-easel.dll` is in use when you unzip an update, choose Skip: it's the same file.
+
+Source: the `easel` branch of github.com/Draylo-Azure/FFXI-Windower-Addons. Its hook in the game's frame is from [nui](https://github.com/jintawk/nui) by jintawk (BSD 3-Clause, see `libs/LICENSE_nui.txt`).

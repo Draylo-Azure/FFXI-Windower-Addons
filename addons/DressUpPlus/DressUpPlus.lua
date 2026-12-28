@@ -1,6 +1,6 @@
 _addon.name     = 'DressUpPlus'
 _addon.author   = 'Draylo'
-_addon.version  = '0.83.5'
+_addon.version  = '0.83.6'
 _addon.commands = {'dressupplus', 'dup'}
 
 --[[
@@ -23,6 +23,7 @@ _addon.commands = {'dressupplus', 'dup'}
   Copyright (c) 2026 Draylo. Free software under the GNU General Public License, version 3, without any warranty: see LICENSE.
 ]]
 
+pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off dressupplus: Windower draws them)
 local bit   = require('bit')
 local ontop = require('ontop')
 require('updatecheck')                          -- says when a newer version is out (//dup updates off: don't)
