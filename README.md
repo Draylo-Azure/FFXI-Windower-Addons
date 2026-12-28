@@ -14,10 +14,10 @@ Message me on Discord: **@Draylo**. Bug reports are also welcome in the Issues t
 ### New versions
 **[Latest Updates](LATEST_UPDATES.md)** lists every update of every addon, newest first. If you stopped using one because of a bug, look there: it may be fixed.
 
-When you log in or load one of these addons, it tells you in chat if a newer version is out, with a short summary of what changed. It only tells you: nothing is downloaded or installed by itself.
+When you log in, one short message in chat lists which of these addons have a newer version, also ones in your addons folder that you don't have loaded. Each new version is told once. It only tells you: nothing is downloaded or installed by itself.
 
 - For this it reads one text file, [`updates.txt`](updates.txt), from this page, at most once an hour for all the addons and game windows together. Nothing about you or your characters is sent.
-- `//<command> updates` looks now, for example `//isp updates`.
+- `//<command> updates` looks now for that addon, for example `//isp updates`. `//<command> updates all` shows what changed in all of them.
 - `//<command> updates off` turns it off for that addon, `//<command> updates offall` for all of them. `on` and `onall` turn it back on.
 
 ### Old versions
