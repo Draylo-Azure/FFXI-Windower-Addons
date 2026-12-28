@@ -3,9 +3,11 @@
 # The addons read this file to tell players about a newer version (updatecheck.lua in each addon folder).
 # With every release, add a line at the top of the addon's part:   version | what changed, in a sentence or two
 # The version is the _addon.version in its lua file. Plain letters only, 300 at most. Then run: python3 tools/check_updates.py
+# Say "Fixed: ..." for bug fixes and "New: ..." for new things: the login message and LATEST_UPDATES.md go by those words.
+# The same command also writes LATEST_UPDATES.md: commit that file too.
 
 [AddonManager]
-3.0.5 | No red "not loaded" line on load: it only unloads plugin_manager or PluginManager while their folders still have those names.
+3.0.5 | Fixed: No red "not loaded" line on load: it only unloads plugin_manager or PluginManager while their folders still have those names.
 3.0.4 | If the old plugin_manager is still in your addons folder, it asks once: //adm retire unloads it and renames its folder to plugin_managerOLD so it cannot be loaded by mistake. //adm retire undo puts it back.
 3.0.3 | Tells you in chat when a newer version is out and what changed. //adm updates off turns that off.
 
@@ -30,8 +32,8 @@
 1.12.9 | Help for when the game's own small icons still show with the HideStatus pack on: set Icon Type to 2 in the game (Config > Misc) and zone. In the README, the Settings window and in chat.
 1.12.8 | In Game Windows also covers every Auction House window, Sales Status included.
 1.12.7 | In Game Windows also covers the help desk (FAQ and guides), macro editing and the friend list.
-1.12.6 | In Game Windows now covers every Mog bag: Storage, Locker, Case, Satchel, Sack and the Wardrobes (and the list you pick them from). Before, Small or Hide did nothing there.
-1.12.5 | Settings hints no longer run out of the window: two were shortened, and any long hint now stops at the window's edge.
+1.12.6 | Fixed: In Game Windows now covers every Mog bag: Storage, Locker, Case, Satchel, Sack and the Wardrobes (and the list you pick them from). Before, Small or Hide did nothing there.
+1.12.5 | Fixed: Settings hints no longer run out of the window: two were shortened, and any long hint now stops at the window's edge.
 1.12.4 | The setting for those windows is now called In Game Windows (right-click menu and settings window), as it covers search, status, quests and more, not just items and equipment.
 1.12.3 | The bar now goes small (or hides, your pick) in more game windows that open over the icons: search results (/sea all), status, key items, quests, missions, linkshell lists, trade, bazaar, shops, delivery box and synthesis, as it already did in the item and equipment menus.
 1.12.2 | Buff times survive a reload: they're kept for ten minutes as the addon unloads, so a reload no longer leaves the bar without times until the game next sends them. //bb check says when the game last sent them.
@@ -53,24 +55,24 @@
 
 [DressUpPlus]
 0.83.5 | New: Christmas Cait Sith (//dup christmas cait sith, needs XIPivot). The name over the Christmas Rosulatia is lower: become her again, then zone once. A chat line says when a mount you can't see stops you casting. Beta: cutscene emotes (//dup emote), please report wrong ones.
-0.81.4 | The tail and bobble of the Santa Leafkin's hat now really swing in the game (before, they stayed still). Pick him again (//dup santa leafkin) so he is made anew, then zone once.
-0.81.3 | //dup all reset and //dup reset all now really put everyone back: NPCs and enemies kept a changed size, and a wandering one could keep its changed look. If one is still stuck from before, zone once.
+0.81.4 | Fixed: The tail and bobble of the Santa Leafkin's hat now really swing in the game (before, they stayed still). Pick him again (//dup santa leafkin) so he is made anew, then zone once.
+0.81.3 | Fixed: //dup all reset and //dup reset all now really put everyone back: NPCs and enemies kept a changed size, and a wandering one could keep its changed look. If one is still stuck from before, zone once.
 0.81.2 | The bobble and tail of the Santa Leafkin's hat now sway while he stands, too. Pick him again (//dup santa leafkin) so he is made anew, and zone once if he still looks the old way.
 0.81.1 | New: Christmas Rosulatia (//dup christmas rosulatia, needs XIPivot), with glowing lights, sparkling earrings and a bow that swings. The Santa Leafkin has a swinging hat tail. //dup reset also puts back enemies you changed, and //dup all reset puts back everyone.
 0.79.0 | First public version, a beta: be any monster, NPC or gear on your own screen, and turn trusts, pets, players, NPCs and enemies into them. Many models are still being worked on, so please report any that look wrong.
 
 [EquipViewerPlus]
-1.4.1 | Fewer screen flashes when windows open after loading. The tooltip no longer blinks when another addon's window is near the panel; //evp why says which one it last gave way to.
+1.4.1 | Fixed: Fewer screen flashes when windows open after loading. The tooltip no longer blinks when another addon's window is near the panel; //evp why says which one it last gave way to.
 1.4.0 | New: a theme for each job (//evp job azure for the job you are on, //evp job WAR fire for another; //evp job list). //evp border off now stays off when you change theme. Fixed: //evp colormode on and off now do what they say.
 1.3.18 | If the old EquipViewer is still in your addons folder, it asks once: //evp retire unloads it and renames its folder to equipviewerOLD so it cannot be loaded by mistake. //evp retire undo puts it back.
 1.3.17 | Tells you in chat when a newer version is out and what changed. //evp updates off turns that off.
 
 [Hoxne]
-1.9.1 | Each character now has its own settings file, so with several game windows open one can no longer put another's gil count or position back to an older one. Your settings carry over. Hold Ctrl and roll the wheel over it to resize.
+1.9.1 | Fixed: Each character now has its own settings file, so with several game windows open one can no longer put another's gil count or position back to an older one. Your settings carry over. Hold Ctrl and roll the wheel over it to resize.
 1.8.1 | Tells you in chat when a newer version is out and what changed. //hoxne updates off turns that off.
 
 [InvSpacePlus]
-1.64.7 | No red "InvSpace is not loaded" line once the old InvSpace folder is renamed.
+1.64.7 | Fixed: No red "InvSpace is not loaded" line once the old InvSpace folder is renamed.
 1.64.6 | A blue Sell Here button at the bottom of the bag window sells everything on your Sell List to the shop NPC you are standing by, from all your bags.
 1.64.5 | Marked items can go on the Sell List in one go. Open And Sell now sells as it goes and makes room before the inventory is full, so it no longer stops on a coffer with two things inside.
 1.64.3 | Hovering a stack shows what the whole stack sells to an NPC for, next to the price each (12 x 2 = 24g). The same total is on the right-click list.
@@ -79,11 +81,11 @@
 1.59.2 | Tells you in chat when a newer version is out and what changed. //isp updates off turns that off.
 
 [Libra]
-1.99.1 | Monsters that come down on you or up from the ground (yovras, phuabos, hpemdes) keep their HP bar and marks just over them, not way up in the sky.
+1.99.1 | Fixed: Monsters that come down on you or up from the ground (yovras, phuabos, hpemdes) keep their HP bar and marks just over them, not way up in the sky.
 1.99.0 | Drag the HP bar on your target to move every monster's bar (//libra overhead mobbar reset puts them back); it also sits a little lower, clear of the name. New: //libra beside puts the level left of the target's name and the job and ID right of it.
 1.98.1 | New (off to start): your target's level, job and ID right on the monster, //libra overhead target. Drag it anywhere. Also //libra level, //libra id and //libra jobs everywhere. Monsters' HP bars sit just under their names at any zoom, and buffs come back after a reload.
-1.93.5 | No more white boxes over heads: the + pop, buff icons and action icons wait for their picture to load before showing, and an animation landing on several monsters at once (Dreamflower) waits until its new pictures are loaded.
-1.93.3 | A new target's name no longer jumps a little as it appears: it shows up already in its place.
+1.93.5 | Fixed: No more white boxes over heads: the + pop, buff icons and action icons wait for their picture to load before showing, and an animation landing on several monsters at once (Dreamflower) waits until its new pictures are loaded.
+1.93.3 | Fixed: A new target's name no longer jumps a little as it appears: it shows up already in its place.
 1.93.2 | Buff timers on others are now real: your characters share their exact times with each other, and other players' buffs are learned when they wear off (not the base time). New bar styles, and monsters' levels on the bars over heads.
 1.92.61 | With Anon on, your target's name is centred on the bar again: Libra measured the real name, not the other one Anon shows in its place.
 1.92.60 | A monster's job (BLU/NIN) no longer sits on top of its name on the target bar: the name's width was guessed too narrow before the game reported it.
@@ -140,7 +142,7 @@
 1.9.2 | Missing buffs with names of two or more words (Last Resort, Dread Spikes...) now show their icon, and the list keeps the same order. The word "missing" can be turned off for a more compact look: Options > Alerts, or //tmr missing off.
 1.9.0 | Hides while a game window is open (items, equipment, search, trade, Mog bags, macros, the Auction House...): Options > Window, on by default. Border on/off that stays off when you change theme. A box can have its own whitelist or hidden list (Lists page: pick the box).
 1.8.4 | The spell, ability and weapon skill under the menu cursor pause after a game update until you check them (//tmr menuhover ok). Enhancing and enfeebling durations worked out with merits, job points and gear.
-1.8.2 | No more red "not loaded" line at every reload: the word Timers in a comment of your init script no longer counts as loading the plugin. Only a real load timers line or a plugin entry in Windower or AddonManager settings does.
+1.8.2 | Fixed: No more red "not loaded" line at every reload: the word Timers in a comment of your init script no longer counts as loading the plugin. Only a real load timers line or a plugin entry in Windower or AddonManager settings does.
 1.8.1 | Regen V, songs and other buffs you cast on others now use how long your own cast really lasts (not the base 1:00 / 2:00). Stratagems show charges used and left, counting down to the next one. New skins for how timers look.
 1.7.4 | No red "not loaded" line on load: it only unloads the Timers plugin if something loads it (Windower settings, init script or AddonManager). //tmr plugin on still unloads it at once.
 1.7.3 | First public version. Buff, recast, target debuff and party buff timers set up with the mouse, a replacement for the Timers plugin. Never uses a see-through status icon file (like BuffBar's HideStatus pack) for its icons.
@@ -149,7 +151,7 @@
 3.5.1 | Tells you in chat when a newer version is out and what changed. //tpool updates off turns that off.
 
 [WyvHUD]
-2.0.2 | Each character now has its own settings file, so with several game windows open one can no longer undo another's position or settings. Your settings carry over. Hold Ctrl and roll the wheel over it to resize. Redraws only on changes, for better FPS.
+2.0.2 | Fixed: Each character now has its own settings file, so with several game windows open one can no longer undo another's position or settings. Your settings carry over. Hold Ctrl and roll the wheel over it to resize. Redraws only on changes, for better FPS.
 1.9.1 | Tells you in chat when a newer version is out and what changed. //wyv updates off turns that off.
 
 [XivParty]
@@ -172,7 +174,7 @@
 5.39.2 | Painted maps, as an optional extra download: 331 maps redrawn with grass, water and cliffs. See MiniMap on the GitHub page for the four zips. Right-click the map, Map Style, to swap between Painted and Original for one zone or all of them.
 5.39.1 | Abyssea NMs show as small pictures where they usually are: point at one for how far around it can spawn. Right-click a quest or mission !! for a route there. //mmp sync now copies every option, and each zone's own zoom at once in other zones. Hover text no longer shows through menus.
 5.35.0 | Quest and mission !! over NPCs (point at one for what to bring). Mhaura shows your Ambuscade primers (right-click one to pick Vol. 1 or 2), Rabao your next Moglophone. Gorpa-Masorpa and two Windurst Tarutaru stand with their arms down, in their real gear.
-5.29.3 | The FFXIDB plugin is only unloaded when something really loads it (a load ffxidb line or a plugin entry in settings), never because the word shows up in a comment, so no red "not loaded" line.
+5.29.3 | Fixed: The FFXIDB plugin is only unloaded when something really loads it (a load ffxidb line or a plugin entry in settings), never because the word shows up in a comment, so no red "not loaded" line.
 5.29.2 | Walk of Echoes: a map for every floor of Sheol A, B and C (C had none), named in the title (Sheol C Floor 2), without the big flat rectangles. The map switches floor by where you stand.
 5.29.1 | Maps for 58 zones that had none (Talacca Cove...), with wading water in blue, dead-end signs and battlefield entrances. Edge arrows point to warps and battlefields off the map. Temenos: the way up is a swirl, the way in says Entrance, the exit is a door.
 5.26.6 | Zoom Per Zone is now on for everyone: each zone keeps the zoom you set there. Click the magnifier under the small map to turn it off (it then stays off).
@@ -185,7 +187,7 @@
 5.21.0 | First public version: a map of your zone with monsters drawn from their own models, your party in their lockstyles, routes on the big map, loot lists and Abyssea NM spots.
 
 [PhantomGemPlus]
-2.3.1 | Head Wind shows all three Shikaree sisters, each with her own attack.
+2.3.1 | Fixed: Head Wind shows all three Shikaree sisters, each with her own attack.
 2.3.0 | First public version, rewritten from PhantomGem: all 27 phantom gems, on one or all of your characters at once, by text (//pg all dawn) or in a window. Free gem of the day from the box, and this month's Records of Eminence battlefield. Sounds, models and backgrounds can be turned off.
 
 [RandomMountPlus]
@@ -196,10 +198,10 @@
 
 [Anon]
 1.6.23 | Fixed: turning Anon on near someone knocked out showed them alive with old HP, and a raise could fail to take. Spells and Shortcuts (//raise <name>) now work on shown names. Names cut short by the game ("Johnsmit") are recognised for your own characters, also after turning it off.
-1.6.19 | Turning Anon off (or reloading it) now puts back every name it changed in the game, also a shown name the game had cut short (like "Johnsmit"): before, one could stay over a head and in battle lines until you zoned.
+1.6.19 | Fixed: Turning Anon off (or reloading it) now puts back every name it changed in the game, also a shown name the game had cut short (like "Johnsmit"): before, one could stay over a head and in battle lines until you zoned.
 1.6.18 | Fixed a rare game crash: the helper that shows names in the linkshell members list and /search results could close the game when memory it was reading was freed at that moment. The new helper (libs/_AnonList6.dll) never reads the game's memory directly.
-1.6.17 | Window titles and taskbar names go back to the real name when it's turned off, also if a window was busy or Anon was reloaded in between. If an older name is still stuck in a title from before, restart that game window once.
-1.6.16 | Renaming someone by the name you see (//anon <shown name> <new name>) now always renames that person; before, it could be saved for nobody and not be undone. Names saved wrongly for your own characters are put right when it loads.
+1.6.17 | Fixed: Window titles and taskbar names go back to the real name when it's turned off, also if a window was busy or Anon was reloaded in between. If an older name is still stuck in a title from before, restart that game window once.
+1.6.16 | Fixed: Renaming someone by the name you see (//anon <shown name> <new name>) now always renames that person; before, it could be saved for nobody and not be undone. Names saved wrongly for your own characters are put right when it loads.
 1.6.15 | Invites work for characters in other zones too, by real or shown name, and chosen names can be any length again. Old or cut-off shown names left in the party list are put right and no longer taken for new people.
 1.6.14 | /invite and /pcmd add work for your characters near you while names are hidden, also from an alias. A window that starts late or comes back after a crash gets the newest names. Chosen names can't be longer than the real one (those can't be invited).
 1.6.11 | The linkshell members list shows shown names too (//anon members all, mine or off); /search results are not covered. Your own name no longer flickers in the game's party list.

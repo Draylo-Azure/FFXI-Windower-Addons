@@ -12,6 +12,8 @@ Windower 4 addons for Final Fantasy XI, built for **multiboxing**. Each one work
 Message me on Discord: **@Draylo**. Bug reports are also welcome in the Issues tab.
 
 ### New versions
+**[Latest Updates](LATEST_UPDATES.md)** lists every update of every addon, newest first. If you stopped using one because of a bug, look there: it may be fixed.
+
 When you log in or load one of these addons, it tells you in chat if a newer version is out, with a short summary of what changed. It only tells you: nothing is downloaded or installed by itself.
 
 - For this it reads one text file, [`updates.txt`](updates.txt), from this page, at most once an hour for all the addons and game windows together. Nothing about you or your characters is sent.
