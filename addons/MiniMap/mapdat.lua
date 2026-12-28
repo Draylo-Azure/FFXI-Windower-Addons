@@ -55,10 +55,10 @@ function M.packs()                        -- the overlays XIPivot is set to use,
 end
 
 -- the picture inside a map file: its size and kind, or nil if it isn't one this can read
-local function open_map(path, name)
+local function open_map(path, name, from)            -- from: where in the file the picture starts
     local f = io.open(path, 'rb')
     if not f then return nil end
-    local o = 0
+    local o = from or 0
     for _ = 1, 40 do
         f:seek('set', o)
         local h = f:read(80)
@@ -106,14 +106,17 @@ end
 -- every version of a map there is (packs, then the game's), the sharpest first
 function M.sources(id)
     if type(id) == 'string' then                  -- a map MiniMap drew itself (ownmap.lua)
-        local s = open_map(windower.addon_path .. (id:find('^own/') and 'data/' or '') .. id, 'Own')     -- (drawn as you go in data/, the ones that come with MiniMap in maps/)
+        local file, from = id:match('^(.+)#(%d+)$')      -- (one of several pictures kept in one file: navmaps.lua)
+        file, from = windower.addon_path .. (id:find('^own/') and 'data/' or '') .. (file or id), tonumber(from) or 0
+        local s = open_map(file, 'Own', from)     -- (drawn as you go in data/, the ones that come with MiniMap in maps/)
         if not s then return {} end
         s.order, s.rel, s.own = 1, id, true
         -- (a few bytes from all through the picture in the name too: a new picture the same size isn't mistaken for the old one)
-        local sig, f = 0, io.open(windower.addon_path .. (id:find('^own/') and 'data/' or '') .. id, 'rb')
+        local sig, f = 0, io.open(file, 'rb')
+        local long = file:find('%.bin$') and 263248 or s.bytes
         if f then
             for k = 0, 63 do
-                f:seek('set', 16 + floor((s.bytes - 16) * k / 64))
+                f:seek('set', from + 16 + floor((long - 16) * k / 64))
                 for c in (f:read(64) or ''):gmatch('.') do sig = (sig * 31 + c:byte()) % 1000003 end
             end
             f:close()

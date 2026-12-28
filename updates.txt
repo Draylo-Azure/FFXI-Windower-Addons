@@ -168,6 +168,7 @@
 2.1.0-draylo.2.1 | Sharper trust pictures, in full color from the front. Tells you in chat when a newer version is out and what changed. //xp updates off turns that off.
 
 [MiniMap]
+5.39.3 | Fixed: in zones the game has no map for (Odyssey's Sheol, battlefields, Dynamis [D]), many maps were drawn at the wrong size, so you stood off the ground, and small ones didn't show. 143 redrawn. Sheol C Floor 2 now has both conflux alcoves.
 5.39.2 | Painted maps, as an optional extra download: 331 maps redrawn with grass, water and cliffs. See MiniMap on the GitHub page for the four zips. Right-click the map, Map Style, to swap between Painted and Original for one zone or all of them.
 5.39.1 | Abyssea NMs show as small pictures where they usually are: point at one for how far around it can spawn. Right-click a quest or mission !! for a route there. //mmp sync now copies every option, and each zone's own zoom at once in other zones. Hover text no longer shows through menus.
 5.35.0 | Quest and mission !! over NPCs (point at one for what to bring). Mhaura shows your Ambuscade primers (right-click one to pick Vol. 1 or 2), Rabao your next Moglophone. Gorpa-Masorpa and two Windurst Tarutaru stand with their arms down, in their real gear.
