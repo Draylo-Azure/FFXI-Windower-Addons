@@ -24,6 +24,8 @@
     //mmp paths            Abyssea - Attohwa's map with the ground you can walk on lit, the rest darkened (on/off)
     //mmp route clear      drop the route (double-click a spot on the big map for one, or right-click someone: Route To)
     //mmp maps             the next version of this map (Remapster, Map Pack, the game's own)
+    //mmp painted on|off   painted maps (a separate download) or the original ones, in every zone; //mmp painted here on|off: only in this zone,
+                           remembered. Also in the right-click menu: Map Style
     //mmp mobs|npcs|players|party|pets|places|names|line|scan    turn one of these on or off
     //mmp range <yalms>    a circle around you (//mmp range off)
     //mmp dots <n>         dot size, 50 to 250 (100 = normal)
@@ -47,7 +49,7 @@
     //mmp find <name>      shows where every monster (or NPC) of that name is, was last seen, or usually is; part of a name will do.
                            //mmp find alone stops. Also in the right-click menu: Find a Monster
     //mmp mine             your characters in your other windows show on the map (in their colour), party or not, on or off
-    //mmp nmspots          in Abyssea, every NM where it usually is (silver crown) until the real one is in sight, on or off.
+    //mmp nmspots          in Abyssea and on painted maps, every NM where it usually is (silver crown) until the real one is in sight, on or off.
                            Point at one for its name and how far around it can spawn
     //mmp seen             NMs stay on the map where they were last seen, under a silver crown (lying down where they died), on or off
     //mmp quests           the game's !! over NPCs with a quest for you (green: you can start it, blue: you're on it), on or off.
@@ -67,7 +69,7 @@
 ]]
 _addon.name = 'MiniMap'
 _addon.author = 'Draylo'
-_addon.version = '5.39.1'
+_addon.version = '5.39.2'
 _addon.commands = {'minimap', 'mmp'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
 -- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
@@ -3871,7 +3873,7 @@ windower.register_event('addon command', function(cmd, a, b, ...)
     elseif cmd == 'maps' or cmd == 'map' then next_pack()
     elseif cmd == 'walk' and a == 'stop' and V.walk_stop then V.walk_stop('Stopped walking.')
     elseif cmd == 'questclick' and not (V.chron_opens and V.chron_opens()) then chat('That needs a copy of the Chronicle addon (by Jintawk) that can open a page when asked.')
-    elseif cmd == 'painted' and not windower.dir_exists(windower.addon_path .. 'painted') then chat('There are no painted maps in this copy.')
+    elseif cmd == 'painted' and not windower.dir_exists(windower.addon_path .. 'painted') then chat('The painted maps are a separate download: see MiniMap on github.com/Draylo-Azure/FFXI-Windower-Addons.')
     elseif cmd == 'painted' then
         b = b and b:lower()
         if a == 'here' then V.paint(b == 'on' or b ~= 'off' and not V.paint_on(), true)

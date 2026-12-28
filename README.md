@@ -421,6 +421,10 @@ A map of the zone you're in, in the spirit of Windower's FFXIDB minimap, with ne
 
 **Two downloads** (GitHub takes no file over 100 MB): unzip both into `Windower/addons/`, they fill the same MiniMap folder. Without part 2, monsters stay still.
 
+**Optional: painted maps.** 331 maps redrawn with grass, water and cliffs, for maps the Remapster pack doesn't cover. Four zips (about 310 MB), unzipped into `Windower/addons/` the same way: [1](https://github.com/Draylo-Azure/FFXI-Windower-Addons/raw/minimap-painted/MiniMap_painted_1.zip) · [2](https://github.com/Draylo-Azure/FFXI-Windower-Addons/raw/minimap-painted/MiniMap_painted_2.zip) · [3](https://github.com/Draylo-Azure/FFXI-Windower-Addons/raw/minimap-painted/MiniMap_painted_3.zip) · [4](https://github.com/Draylo-Azure/FFXI-Windower-Addons/raw/minimap-painted/MiniMap_painted_4.zip). Right-click the map > Map Style swaps between Painted and Original, zone by zone or everywhere.
+
+![A painted map](https://raw.githubusercontent.com/Draylo-Azure/FFXI-Windower-Addons/minimap-painted/painted_preview.jpg)
+
 *Navmeshes, places, drops and quest data from LandSandBoat; map details from ffxidb-minimap-patches; avatar pictures from SMN-HUD by Nalfey; zone scenery from Bryenne's Tourist; Temenos and Apollyon maps drawn from LandSandBoat's navmeshes. By Draylo.* [Download](downloads/MiniMap.zip) · [Download part 2](downloads/MiniMap_part2.zip)
 
 ## RandomMountPlus — your mounts in a window, random mounts for everyone
