@@ -16,7 +16,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 | DressUpPlus | 0.83.5 | 2026-12-25 | New | [Zip](downloads/DressUpPlus.zip) |
 | EquipViewerPlus | 1.4.1 | 2026-12-26 | Fixes | [Zip](downloads/EquipViewerPlus.zip) |
 | Hoxne | 1.9.1 | 2026-12-22 | Fixes | [Zip](downloads/Hoxne.zip) |
-| InvSpacePlus | 1.64.7 | 2026-12-21 | Fixes | [Zip](downloads/InvSpacePlus.zip) |
+| InvSpacePlus | 1.78.0 | 2026-12-28 | New | [Zip](downloads/InvSpacePlus.zip) |
 | Libra | 1.99.1 | 2026-12-25 | Fixes | [Zip](downloads/Libra.zip) |
 | LimbusScout | 1.31.0 | 2026-12-27 | Fixes | [Zip](downloads/LimbusScout.zip) |
 | MiniMap | 5.39.3 | 2026-12-28 | Fixes | [Zip](downloads/MiniMap.zip) |
@@ -36,6 +36,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 
 ### 2026-12-28
 
+- **InvSpacePlus 1.78.0** (New): New: the Item Box: items you choose, in a box of their own, with icon, how many and in which bags. Right-click an item in the bag window: Show In The Item Box, or //isp items add &lt;item&gt;. Hover for every character. Can keep its own items and settings for each job.
 - **TimersPlus 1.12.0** (New): New: pop-ups for Wild Card (what it reset) and Random Deal (what came back, and for whom), on by default: Options &gt; Pop-Ups, or //tmr pop deal off. Bolter's Roll shows its speed. Protect and Shell count Sheltered Ring, Brachyura Earring and a Paladin's shield.
 - **TimersPlus 1.11.0** (New): New: each box can have its own width. //tmr setup &gt; Boxes, click a box set to Own box, then Width at the bottom. Or hold Ctrl + Shift and roll the wheel over it, or //tmr width 260 target. The narrowest is now 80. Nothing changes until you set one.
 - **TimersPlus 1.9.2** (Improvements): Missing buffs with names of two or more words (Last Resort, Dread Spikes...) now show their icon, and the list keeps the same order. The word "missing" can be turned off for a more compact look: Options &gt; Alerts, or //tmr missing off.

@@ -72,6 +72,7 @@
 1.8.1 | Tells you in chat when a newer version is out and what changed. //hoxne updates off turns that off.
 
 [InvSpacePlus]
+1.78.0 | New: the Item Box: items you choose, in a box of their own, with icon, how many and in which bags. Right-click an item in the bag window: Show In The Item Box, or //isp items add <item>. Hover for every character. Can keep its own items and settings for each job.
 1.64.7 | Fixed: No red "InvSpace is not loaded" line once the old InvSpace folder is renamed.
 1.64.6 | A blue Sell Here button at the bottom of the bag window sells everything on your Sell List to the shop NPC you are standing by, from all your bags.
 1.64.5 | Marked items can go on the Sell List in one go. Open And Sell now sells as it goes and makes room before the inventory is full, so it no longer stops on a coffer with two things inside.

@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.64.7'   -- 1.64.7: no red "InvSpace is not loaded" line once the old InvSpace folder is renamed. 1.62.0: hidden spare texts made at load, so the menu and the bag window don't flash the screen the first time they open
+_addon.version = '1.78.0'   -- 1.78.0: Item Box: the items you choose, in a box of their own: icon, how many, and which bags; its own settings for each job if you like. 1.64.7: no red "InvSpace is not loaded" line once the old InvSpace folder is renamed. 1.62.0: hidden spare texts made at load, so the menu and the bag window don't flash the screen the first time they open
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
@@ -250,6 +250,7 @@ local defaults = {
     visible = true,
     hide_on_zone = true,
     hide_on_cutscene = true,
+    itembox = nil,              -- the Item Box (itembox.lua makes and checks its own settings)
     slip_bag = 'sack',          -- where Storage Slips go when a store job ends: sack, satchel, case, inventory, safe, safe2, storage, locker, or off (left where they are)
     synced = 0,
 }
@@ -318,6 +319,7 @@ local function sanitize()
     st.menu.scale = math.max(0.6, math.min(1.8, tonumber(st.menu.scale) or 1))
     st.peerwin.scale = math.max(0.6, math.min(1.8, tonumber(st.peerwin.scale) or 1))
     st.size = math.max(14, math.min(60, st.size))
+    st.itembox = require('itembox').clean(st.itembox)
     if st.fx_v ~= 2 then st.move_fx, st.fx_v = 'combo', 2 end   -- (1.30: the combined effect becomes the default once)
     if st.move_fx ~= 'combo' and st.move_fx ~= 'whoosh' and st.move_fx ~= 'warp' and st.move_fx ~= 'fly' and st.move_fx ~= 'off' then st.move_fx = 'combo' end
     for _, b in pairs(st.cur_boxes) do b.size = math.max(14, math.min(60, tonumber(b.size) or st.size)) end
@@ -338,6 +340,7 @@ local function from_file(t)
             end
         end
     end
+    s.itembox = t.itembox                            -- (checked in sanitize)
     for _, k in ipairs({'junk', 'protect', 'sell', 'open_watch', 'open_auto'}) do   -- item id lists
         s[k] = {}
         if type(t[k]) == 'table' then for _, id in ipairs(t[k]) do if tonumber(id) then s[k][#s[k] + 1] = tonumber(id) end end end
@@ -787,6 +790,7 @@ local function short_names(list)
 end
 local press, drag = nil, nil
 local menu = {open = false}  -- the right-click menu
+pv_box = require('itembox')  -- the Item Box: items you choose, in a box of their own
 
 local function shown()
     return ui ~= nil and st.visible and not zoning and not cutscene
@@ -1330,6 +1334,8 @@ local function menu_entries()
     opt(2, 'Pulse when a bag is full', 'pulse')
     opt(2, 'Auto-hide until a bag is nearly full', 'autohide')
     opt(2, 'Other characters\' inventory (above)', 'others')
+    add(2, {kind = 'check', text = 'Item Box (Items You Choose, Which Bags)', on = function() return pv_box.shown() end,
+        act = function() pv_box.set(not pv_box.shown()) end})
     opt(2, 'Hide names (for videos)', 'anon')
     opt(2, 'Wardrobes tab in the bag window', 'wardrobes')
     opt(2, 'Item descriptions on hover (bag window)', 'item_tips')
@@ -3897,6 +3903,11 @@ local pv = {};
         end))
     end
     pv.title_case = title_case
+    -- for the Item Box (itembox.lua): its lists use this window's list, icons and item names
+    function pv.set_pop(p) pop = p; if p then pv.pop_build() else destroy_P() end end
+    function pv.get_pop() return pop end
+    function pv.char_w(fs) return text_cw[fs] or fs * 0.62 end
+    pv.icon_of, pv.item_name, pv.slips = function(id) return icon_path(id) or extract(id) end, item_name, slips
     function pv.pop_build()
         destroy_P()
         if not pop then return end
@@ -3910,7 +3921,7 @@ local pv = {};
         if not slab_m and not (U and U.probe) then P.probe = probe_make(k) end
         local pw = math.floor(z.ms * 9)
         local longest = 0
-        for _, en in ipairs(pop.entries) do if en.text then longest = math.max(longest, #(en.text:gsub('\\cs%b()', ''):gsub('\\cr', ''))) end end
+        for _, en in ipairs(pop.entries) do if en.text then longest = math.max(longest, en.wide or 0, #(en.text:gsub('\\cs%b()', ''):gsub('\\cr', '')) + ((en.tick ~= nil or en.icon) and 3 or 0)) end end
         pw = math.max(pw, math.floor(longest * (text_cw[fs] or fs * 0.62) + p * 2 + 4))
         local sh = math.max(4, math.floor(mh / 2))       -- a separator line's row
         local ph = p
@@ -3930,8 +3941,23 @@ local pv = {};
                 local t = k(label())
                 local col = en.head and GOLD or en.note and GREY
                 t:text((col and cs(col) or '') .. en.text .. (col and '\\cr' or '')); t:font(st.font); t:size(fs)
-                place_text(t, px + p, ey, mh, fs); t:show()
-                P.els[#P.els + 1] = {kind = 'pop', x = px + 1, y = ey, w = pw - 2, h = mh, t = t, i = #P.els + 1, en = en, tx = px + p}
+                local tx = px + p
+                if en.tick ~= nil then                  -- a drawn tick box: filled green when it's on
+                    local s = math.max(8, math.floor(mh * 0.6))
+                    local by, on = ey + math.floor((mh - s) / 2), en.tick
+                    slab_put(k(slab()), tx, by, s, s, on and GREEN or GREY, 255)
+                    slab_put(k(slab()), tx + 1, by + 1, s - 2, s - 2, {st.bg.red, st.bg.green, st.bg.blue}, 255)
+                    if on then slab_put(k(slab()), tx + 3, by + 3, s - 6, s - 6, GREEN, 255) end
+                    tx = tx + s + 6
+                end
+                if en.icon then                         -- an item's icon before its name
+                    local s = mh - 4
+                    local o = k(picture())
+                    o:path(en.icon); o:size(s, s); o:pos(tx, ey + 2); o:show()
+                    tx = tx + s + 6
+                end
+                place_text(t, tx, ey, mh, fs); t:show()
+                P.els[#P.els + 1] = {kind = 'pop', x = px + 1, y = ey, w = pw - 2, h = mh, t = t, i = #P.els + 1, en = en, tx = tx}
                 ey = ey + mh
             end
         end
@@ -4112,7 +4138,17 @@ local pv = {};
             end
             veil_push()
         end
-        if P then for _, e in ipairs(P.els) do fix(e.t, e.tx, e.y, e.h, z.fs) end end
+        if P then
+            local wide = nil
+            for _, e in ipairs(P.els) do
+                local tw = fix(e.t, e.tx, e.y, e.h, z.fs)
+                local n = #plain(e.t:text())
+                if tw and n >= 8 then wide = math.max(wide or 0, tw / n) end
+            end
+            if wide and not text_cw[z.fs] and wide >= z.fs * 0.45 and wide <= z.fs * 1.4 then      -- (no bag window opened yet: the list learns its font's width here, and fits its words)
+                if P.cw and math.abs(P.cw - wide) < 0.3 then text_cw[z.fs] = wide; pv.pop_build() else P.cw = wide; pv.align_frames = math.max(pv.align_frames or 0, 2) end
+            end
+        end
     end
 
     -- a glowing blue star on each row whose item is still waiting in the job going on (moves, drops, gathers,
@@ -6251,6 +6287,12 @@ local pv = {};
                 if wl then table.remove(st.open_watch, wl) else st.open_watch[#st.open_watch + 1] = it.id end
                 save(); set_status(true, name .. (wl and ' is no longer watched.' or ' is watched: opening coffers stops when one comes out.'))
             end}
+            local ib = pv_box.has(it.id)
+            local jb = pv_box.job()
+            pop.entries[#pop.entries + 1] = {text = (ib and 'Take Out Of The Item Box' or 'Show In The Item Box') .. (jb and (' (' .. jb .. ')') or ''), act = function()
+                if ib then pv_box.remove(it.id) else pv_box.add(it.id) end
+                set_status(true, name .. (ib and ' is out of the Item Box.' or ' is in the Item Box: drag it where you like, right-click it for its options.'))
+            end}
         end
         if sp then table.insert(pop.entries, 2, {text = ('NPC: ~%sg each'):format(comma(sp)) .. ((it.count or 1) > 1 and ('  (%d x %s = ~%sg)'):format(it.count, comma(sp), comma(sp * it.count)) or ''), note = true}) end   -- what a shop pays
         if w.bag ~= 'recycle' and w.view == 'bag' then  -- up top, under Protect: this character gathers it into one bag
@@ -7468,7 +7510,14 @@ local pv = {};
         return true                                     -- the game doesn't see keys while you type here
     end
 
+    pv.find_item = find_item
     function pv.key(dik, down)
+        if pop and pop.on_key then                      -- a list that takes typing (the Item Box: Add An Item)
+            local ch = KEYS[dik] or (NUMPAD[dik])
+            if dik == 42 or dik == 54 then shift_down = down; return true end
+            local took = pop.on_key(dik, down, ch)
+            if took ~= nil then return took end
+        end
         if pop and pop.amt and pop.amt.typing then return amt_key(dik, down) end
         if w.open and w.input then return type_key(dik, down) end
         if dik ~= 1 or not pv.is_open() then return false end
@@ -7870,6 +7919,21 @@ local pv = {};
     end
 end)()
 
+pv_box.setup({st = function() return st end, me = function() return me end, demo = function() return demo end, save = save, msg = msg, cs = cs, comma = comma,
+    BAGS = BAGS, CARRIED = CARRIED, texts = texts, rect = rect, picture = picture, label = label, shown_name = shown_name,
+    gen = function() return ui_gen end, char_w = function(fs) return pv.char_w(fs) end, under = under_bagwin,
+    panel = function() return geo end,
+    under_sig = function() local b = bagwin; return b and ('%d,%d,%d,%d'):format(b.x, b.y, b.w, b.h) or '' end,
+    visible = function() return st ~= nil and st.visible and not zoning and not cutscene end, zoning = function() return zoning end,
+    bags_at = function() return HV.bags_at or 0 end, slips = pv.slips, icon_of = pv.icon_of, item_name = pv.item_name,
+    find_item = pv.find_item, suggest = pv.suggest, sound = pv.ui_sound, pop = pv.get_pop, set_pop = pv.set_pop,
+    bag_icon = function(key)
+        if key == 'slips' then return pv.icon_of(29312) end                  -- (Storage Slip 01's own icon)
+        if is_wardrobe(key) then key = 'wardrobe' elseif key == 'safe2' then key = 'safe' end
+        local p = ICONS .. key .. '.png'
+        return windower.file_exists(p) and p or nil
+    end})
+
 local function tip_update(x, y)
     if not st or not ui or press or opress or menu.mdrag or (bagwin and under_bagwin(x, y, 1, 1)) then return tip_hide() end
     local l = nil
@@ -7894,9 +7958,14 @@ end
 local function moves_pass(f) return function(t, ...) local r = f(t, ...); if t == 0 then return false end; return r end end
 windower.register_event('mouse', require('ontop').wrap(moves_pass(function(t, x, y, delta, blocked)
     if t == 0 then tip_update(x, y) elseif t == 1 or t == 4 then tip_hide() end
-    if st and HV.mouse(t, x, y, delta) then return true end                -- the game's item: who has it
-    if st and pv.mouse(t, x, y, delta, ctrl_down) then return true end     -- another character's bag window
+    if st and HV.mouse(t, x, y, delta) then pv_box.left(); return true end                -- the game's item: who has it
+    if st and not pv_box.busy() and pv.mouse(t, x, y, delta, ctrl_down) then pv_box.left(); return true end     -- another character's bag window
     if not st or not ui then return end
+    if not (menu.open and (menu.mdrag or menu.press or in_menu(x, y))) and not press and not opress
+        and pv_box.mouse(t, x, y, delta, ctrl_down, blocked) then       -- the Item Box
+        if menu.open and (t == 1 or t == 4) then menu_close() end
+        return true
+    end
     if menu.open then
         local function on_x(px, py)
             local g = menu.xgeo
@@ -8043,8 +8112,8 @@ windower.register_event('mouse', require('ontop').wrap(moves_pass(function(t, x,
     end
 end), {   -- ontop.lua: clicks stay with the window in use, not whatever is under it
     windows = function() return st and pv.rects() or nil end,
-    panel = function(x, y) return st and ui and (on_panel(x, y) or own_at(x, y)) and true or false end,
-    busy = function() return press or drag or opress or odrag or pv.dragging() or (menu.open and (menu.mdrag or menu.press)) end,
+    panel = function(x, y) return st and ui and (on_panel(x, y) or own_at(x, y) or pv_box.over(x, y)) and true or false end,
+    busy = function() return press or drag or opress or odrag or pv.dragging() or pv_box.busy() or (menu.open and (menu.mdrag or menu.press)) end,
 }))
 
 -- Ctrl held? (left 29 / right 157) - each game window only hears its own keyboard
@@ -8062,6 +8131,7 @@ windower.register_event('prerender', function()
     if not st then return end
     pv.tick()
     HV.tick()
+    pv_box.tick()
     local now = os.clock()
     if now - last_poll >= 0.5 then last_poll = now; refresh(); if not (odrag or opress) then cur_share_tick() end end
     if not ui then return end
@@ -8533,6 +8603,7 @@ local function stop()
     if tip.o then tip.o:destroy(); tip.o = nil end
     tip.l = nil
     HV.destroy(); HV.id = nil
+    pv_box.reset()
     menu.open = false
     menu_destroy()
     save()
@@ -8573,6 +8644,7 @@ end)
 
 windower.register_event('ipc message', function(m)
     if not st then return end
+    if pv_box.ipc(m) then return end                            -- the Item Box: how many everyone has (itembox.lua)
     if pv.ipc(m) then return end                                -- bag window requests and answers
     if HV.ipc(m) then return end                                -- who has the item under the game's cursor
     local name, c, mx = m:match('^isp inv (%S+) (%d+) (%d+)$')
@@ -8589,7 +8661,7 @@ windower.register_event('ipc message', function(m)
         return
     end         -- someone just loaded: say our count now
     local gone = m:match('^isp bye (%S+)$')
-    if gone then peers[gone] = nil; return end
+    if gone then peers[gone] = nil; pv_box.gone(gone); return end
     local from, stamp = m:match('^isp sync (%S+) (%d+)$')
     if from and adopt(from, tonumber(stamp)) then fit_w = nil; signature = ''; refresh() end
     local con, cfrom = m:match('^isp curshare (%a+) (%S+)$')        -- currency sharing turned on or off everywhere
@@ -8659,6 +8731,7 @@ local function help()
     msg('//isp autohide (only show while a bag is nearly full)')
     msg("//isp others [on|off|free|used] | others all [on|off]  (your other characters' inventory, above the panel)")
     msg('Click a strip box for that character\'s inventory, right-click it to pick satchel/sack/case.  //isp view <name|me> [bag]')
+    msg('//isp items [on|off] | add <item> | remove <item> | list | jobs [on|off]   (the Item Box: items you choose, how many and in which bags)')
     msg('//isp junk add|remove|list <item>   //isp protect add|remove|list <item>   //isp anon (made-up names, for videos)')
     msg('//isp theme <name> | theme next | theme prev  (//isp theme lists all ' .. #theme_names .. ')   //isp icons')
     msg('//isp border [on|off] | border <r> <g> <b> [a] | border width <1-8>')
@@ -8822,6 +8895,11 @@ windower.register_event('addon command', function(cmd, ...)
         msg('Made-up character names: ' .. onoff(st.anon) .. (st.anon and ' (your real items still show; //isp demo makes up those too)' or ''))
         rebuild = true
         if pv.is_open() then pv.render() end
+
+    elseif cmd == 'items' or cmd == 'itembox' then          -- the Item Box
+        pv_box.command(a)
+        if menu.open then menu_build() end
+        return
 
     elseif cmd == 'find' or cmd == 'search' then
         pv.find_command(table.concat(a, ' '))

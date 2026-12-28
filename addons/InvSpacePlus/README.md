@@ -24,6 +24,10 @@ A reworked **InvSpace** (original by Kenshi). It shows how full your bags are, p
 ![The currencies window](../../previews/invspaceplus_currency_window.gif)
 
 - **Other characters' inventory**: a strip of small boxes above the panel, one per character you have logged in (`Al 12` = a character whose name starts with Al, 12 free), coloured green, orange or red like the bags. Turn it on for one character (`//isp others` or the right-click menu), or for all of them at once (`//isp others all on|off`, or the menu's "...for all characters" lines). Each character's strip shows everyone except itself. Each game window tells the others its own inventory count through Windower's IPC messages (local to your PC, no shared file); a character drops off the strip when it logs out or isn't heard from for a minute. Demo mode shows made-up names
+- **Item Box**: the items you choose, in a small box of their own. Each shows its icon with how many you have on it, and beside it the places they're in (a bag's icon and the number there: every bag, the Mog House ones too, and Storage Slips). Hover one for the full list on every character.
+  - Add items from the bag window (right-click one: **Show In The Item Box**), from the box itself (right-click it: **Add An Item...**, then type part of a name), or with `//isp items add <item>`.
+  - Drag it anywhere, Ctrl + mouse wheel over it to resize. Right-click for its options: icons only or with the bags, count every character, only what is carried, how many in a row, and for each item a number at which it turns orange (red at none).
+  - **Own Settings For Each Job**: each main job keeps its own items, place, size and options, and the box changes with your job. A job's first time starts as a copy of what you had; **Copy From Another Job...** fills one from another; the box can be hidden on some jobs only.
 - Gil changes show for a few seconds as +/- in the gil box
 - All 8 wardrobes, optionally combined into one "Wardrobes" box
 - Bags you haven't unlocked are left out
@@ -138,6 +142,7 @@ The game only sends currency totals when you open its Currencies menu. InvSpaceP
 | `sharelists [on\|off]` | The same junk and protect lists on all your characters |
 | `wardrobes [on\|off]` | The Wardrobes tab in the bag window |
 | `others [on\|off\|free\|used]` / `others all [on\|off]` | Your other characters' inventory above the panel, as free slots or used/max |
+| `items [on\|off]`, `items add\|remove <item>`, `items list`, `items jobs [on\|off]`, `items size <18-90>` | The Item Box: items you choose, how many and in which bags |
 | `autohide` | Only show the panel while a bag has `warn` free slots or fewer |
 | `theme <name>` / `icons` | Colour theme; icons on or off |
 | `border [on\|off]` / `border <r> <g> <b> [a]` / `border width <1-8>` | Panel border |
