@@ -414,7 +414,7 @@ A map of the zone you're in, in the spirit of Windower's FFXIDB minimap, with ne
 - Double-click a spot on the big map for the shortest walk there (confluxes, portals and waypoints when quicker)
 - Abyssea: NMs where they usually pop, the time left, buttons to hide chests
 - Maps for places the game has none of: every floor of Temenos and Apollyon (picked by itself), and the Mog Garden, drawn as you walk it
-- Quest and mission !! over the NPCs with something for you: point at one for what to bring and the reward
+- Quest and mission !! over the NPCs with something for you: point at one for what to bring and the reward, right-click it for a route there
 - Mhaura shows which Ambuscade primers you have, Rabao when your next Moglophone is ready
 - Zoom Per Zone: click the magnifier under the small map and each zone keeps its own zoom
 - Maps from your own game files (XIPivot map packs like Remapster if you have them); six shapes, 31 themes, per-character settings, `//mmp sync`, `//mmp demo`

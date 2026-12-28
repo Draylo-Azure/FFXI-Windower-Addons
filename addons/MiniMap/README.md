@@ -44,10 +44,10 @@ your game files as the game shows you, on a small arrow of your colour, facing y
 from DressUpPlus's gear list (LandSandBoat's item tables, GPL-3.0), in `kinds.lua`.
 On a mount, you're drawn as the mount, running (on a chocobo, the chocobo badge for now).
 
-**Abyssea NMs:** in every Abyssea zone, each NM shows faintly where it usually is (from the spawn list), under a small silver crown;
-point at one for its name. When the real one is in sight (or one of your windows has seen it), it takes over. `//mmp nmspots` turns them on or off.
+**Abyssea NMs:** in every Abyssea zone, each NM shows as a small picture where it usually is (from the spawn list), under a small silver crown;
+point at one for its name and a circle of how far around it can spawn (5.36). When the real one is in sight (or one of your windows has seen it), it takes over. `//mmp nmspots` turns them on or off.
 
-**Quests and missions (5.33).** The game's own !! marks the NPCs with something for you: green for a quest you can start, blue for a part in one you're on, red for a part in your mission. Point at one for its name, what to bring and the reward. It fills in the first time you change areas. `//mmp quests` and `//mmp missions` turn them on or off (also in the right-click menu), `//mmp quests start` shows only the ones you can start, `//mmp quests size 150` makes them bigger. Quest and mission data from LandSandBoat; not every quest is in it.
+**Quests and missions (5.33).** The game's own !! marks the NPCs with something for you: green for a quest you can start, blue for a part in one you're on, red for a part in your mission. Point at one for its name, what to bring and the reward. It fills in the first time you change areas. `//mmp quests` and `//mmp missions` turn them on or off (also in the right-click menu), `//mmp quests start` shows only the ones you can start, `//mmp quests size 150` makes them bigger. Quest and mission data from LandSandBoat; not every quest is in it. Right-click a !! for Route To (5.39).
 
 **Key items (5.30).** A line under the map in two towns (right-click the map > Turn Off Key Item Line):
 - **Mhaura:** your Ambuscade primers, Vol. 1 and Vol. 2. One you have is an open book with its pages turning, one you don't is closed and dim. Only want one? Right-click a book, or `//mmp primers 1|2|both`.
@@ -85,6 +85,8 @@ map, a gold diamond marks the spot. It doesn't know about gates you need a key f
 **Fit This Map (5.25):** the Limbus maps no longer need it, but it's still there: if a Temenos or Apollyon floor ever sits a little off, open the big map, right-click, Fit This Map. A box comes out beside the map with how to do it: drag on the map to move everyone (you, NPCs, the others) onto where they really stand, Ctrl + scroll to spread them out or bring them closer, then Done (or Cancel, or Put Back for the floor as it came). Each character keeps its own file (`data/fit_<name>.txt`), every window uses the newest fit of each floor. The floor shown also follows the name the game gives it in its Limbus display (NW_Floor_#2 and so on).
 
 **Edge markers (5.27):** zoomed in, warps, Home Points, Survival Guides, battlefield entrances and, in Limbus, the ???, the way out and the way up show as an arrow on the map's edge pointing at them, with how far. Click one for a route there. Right-click the map: Turn Off Edge Markers. In Temenos the teleport where you come in is marked Entrance, and the Matter Diffusion Module that takes you up a floor shows as a swirl, Portal Up (5.29.1).
+
+**Copying settings to your other characters:** `//mmp sync` copies position, size, zoom (also each zone's own) and options. Characters in another zone switch to that zone's zoom at once (5.39).
 
 **Zoom Per Zone (5.24, on by default from 5.26.6):** the magnifier just right of the plate under the small map. Off (grey): one zoom for every zone. On (gold): each zone keeps the zoom you last set there and puts it back when you come in again. Hover it for what it's set to; it's kept per character and copied by `//mmp sync`.
 
