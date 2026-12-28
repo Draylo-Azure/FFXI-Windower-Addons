@@ -13,11 +13,21 @@ local DEMO = {
     {id = 4116, own = {inventory = 12, satchel = 36, safe = 24}},
     {id = 4112, own = {inventory = 4, sack = 12}},
     {id = 4096, own = {sack = 144, case = 60, safe = 96, storage = 12, locker = 24}},
+    {id = 'food', own = {inventory = 14, satchel = 24}},
     {id = 847, own = {}},
 }
 local DEMO_PEERS = {{'Aldric', 12}, {'Brienne', 40}, {'Cairn', 3}}
 local WHITE, GREEN, ORANGE, RED, GOLD, TEAL, GREY = {240, 240, 240}, {120, 230, 120}, {255, 170, 60}, {255, 95, 95}, {255, 215, 90}, {110, 210, 235}, {150, 150, 150}
 local MAX_ITEMS = 40
+-- item types: counted together, as one item is (Food: everything you can eat). An entry's id is the type's short name then
+local TYPES, TYPE = require('itemtypes'), {}
+for _, t in ipairs(TYPES) do
+    t.set = {}
+    for a, b in t.ids:gmatch('(%d+)%-?(%d*)') do for i = tonumber(a), tonumber(b) or tonumber(a) do t.set[i] = true end end
+    TYPE[t.key] = t
+end
+local function name_of(id) return TYPE[id] and TYPE[id].label or C.item_name(id) end
+local function icon_for(id) return C.icon_of(TYPE[id] and TYPE[id].icon or id) end
 
 local job, ui, geo, tip = nil, nil, nil, {}
 local peers = {}                                -- character -> {t = when it answered, [item id] = {bag key -> count}}
@@ -39,7 +49,7 @@ local function clean_cfg(t)
     c.across_bags = math.max(1, math.min(20, math.floor(c.across_bags)))
     local seen = {}
     for _, e in ipairs(type(t.items) == 'table' and t.items or {}) do
-        local id = type(e) == 'table' and tonumber(e.id)
+        local id = type(e) == 'table' and (TYPE[e.id] and e.id or tonumber(e.id))
         if id and not seen[id] and #c.items < MAX_ITEMS then seen[id] = true; c.items[#c.items + 1] = {id = id, low = tonumber(e.low) or 0} end
     end
     return c
@@ -109,6 +119,10 @@ end
 -- this character's: bag key -> count (a piece put away on a Storage Slip too)
 local function mine(id)
     local o = {}
+    if TYPE[id] then
+        for i, t in pairs(index()) do if TYPE[id].set[i] then for k, n in pairs(t) do o[k] = (o[k] or 0) + n end end end
+        return o
+    end
     for k, n in pairs(index()[id] or {}) do o[k] = n end
     local P = C.slips()
     if P and P.stored and M.on_slips then
@@ -144,15 +158,15 @@ end
 local function want_ids() local t = {}; for i, e in ipairs(items()) do t[i] = e.id end return t end
 
 function M.ipc(m)
-    local from, ids = m:match('^isp ibq (%S+) ([%d,]+)$')
+    local from, ids = m:match('^isp ibq (%S+) ([%w,]+)$')
     if from then
         if from ~= C.me() then
             local head = ('isp ibr %s %s '):format(from, C.me())
             local part, len = {}, 0
             local function send() if #part > 0 then windower.send_ipc_message(head .. table.concat(part, ';')); part, len = {}, 0 end end
-            for id in ids:gmatch('%d+') do
+            for id in ids:gmatch('%w+') do
                 local t = {}
-                for k, n in pairs(mine(tonumber(id))) do t[#t + 1] = k .. ':' .. n end
+                for k, n in pairs(mine(tonumber(id) or id)) do t[#t + 1] = k .. ':' .. n end
                 local s = id .. '=' .. (#t > 0 and table.concat(t, ',') or '-')
                 if len + #s > 400 then send() end
                 part[#part + 1] = s; len = len + #s + 1
@@ -167,10 +181,10 @@ function M.ipc(m)
             local p = peers[who] or {}
             peers[who] = p
             p.t = os.clock()
-            for id, l in data:gmatch('(%d+)=([^;]+)') do
+            for id, l in data:gmatch('(%w+)=([^;]+)') do
                 local t = {}
                 for k, n in l:gmatch('(%w+):(%d+)') do t[k] = tonumber(n) end
-                p[tonumber(id)] = t
+                p[tonumber(id) or id] = t
             end
             dirty = true
             if tip.id then M.tip_draw() end
@@ -266,8 +280,9 @@ local function draw()
     if not ui or ui.nt < #cells or ui.nc < nchips then make(math.max(#cells, 1), nchips + (c.bags and 6 or 0)) end
     ui.put, ui.cells = {}, cells
     local S = c.size
-    local bw = s.border.on and s.border.width or 0
-    local pad, gap = math.max(3, math.floor(S * 0.14)) + bw, math.max(2, math.floor(S * 0.1))
+    local bare = s.bare                                                     -- (no frames or padding, as on the panel)
+    local bw = s.border.on and not bare and s.border.width or 0
+    local pad, gap = bare and 0 or math.max(3, math.floor(S * 0.14)) + bw, math.max(2, math.floor(S * 0.1))
     local fs = math.max(7, math.floor(S * 0.32 + 0.5))
     local cs_, cfs = math.max(10, math.floor(S * 0.47)), math.max(6, math.floor(S * 0.27 + 0.5))      -- a bag's icon, and its number
     local cgap = math.max(3, math.floor(S * 0.12))
@@ -304,7 +319,7 @@ local function draw()
     local x = math.max(0, math.min(wx, math.max(0, ws.ui_x_res - w)))
     local y = math.max(0, math.min(wy, math.max(0, ws.ui_y_res - h)))
     geo = {x = x, y = y, w = w, h = h}
-    ui.bg:color(s.bg.red, s.bg.green, s.bg.blue); ui.bg:alpha(s.bg.alpha); ui.bg:pos(x, y); ui.bg:size(w, h); ui.bg:show()
+    ui.bg:color(s.bg.red, s.bg.green, s.bg.blue); ui.bg:alpha(s.bg.alpha); ui.bg:pos(x, y); ui.bg:size(w, h); if bare and not hint then ui.bg:hide() else ui.bg:show() end
     for i, r in ipairs({{x, y, w, bw}, {x, y + h - bw, w, bw}, {x, y, bw, h}, {x + w - bw, y, bw, h}}) do
         local e = ui.edge[i]
         if bw > 0 then e:color(s.border.red, s.border.green, s.border.blue); e:alpha(s.border.alpha); e:pos(r[1], r[2]); e:size(r[3], r[4]); e:show() else e:hide() end
@@ -319,8 +334,8 @@ local function draw()
             q.x, q.y, q.w, q.h = qx, qy, cw, S
             local none, low = q.total == 0, q.e.low and q.e.low > 0 and q.total <= q.e.low
             t.card:color(none and 150 or low and 160 or 255, none and 40 or low and 100 or 255, none and 40 or low and 30 or 255)
-            t.card:alpha((none or low) and 70 or 22); t.card:pos(qx, qy); t.card:size(S, S); t.card:show()
-            pic(t.icon, C.icon_of(q.e.id), qx + 1, qy + 1, S - 2, none and 110 or 255)
+            t.card:alpha((none or low) and 70 or 22); t.card:pos(qx, qy); t.card:size(S, S); if bare then t.card:hide() else t.card:show() end
+            pic(t.icon, icon_for(q.e.id), qx + (bare and 0 or 1), qy + (bare and 0 or 1), S - (bare and 0 or 2), none and 110 or 255)
             say(t.num, short(q.total), none and RED or low and ORANGE or WHITE, fs, qx, qy, S - 1, S, 'right')
             if c.bags and #q.chips == 0 then
                 n = n + 1
@@ -376,13 +391,23 @@ function M.tip_draw()
         local rows = {}
         for _, b in ipairs(C.BAGS) do if p[2][b.key] then rows[#rows + 1] = {b.label, p[2][b.key]} end end
         if p[2].slips then rows[#rows + 1] = {SLIP.label, p[2].slips} end
-        if #rows > 0 then
+        if #rows > 0 and TYPE[tip.id] and p[1] == C.me() and not C.demo() then      -- a type: which of its items this character has
+            lines[#lines + 1] = C.cs(TEAL) .. C.shown_name(p[1]) .. '\\cr'
+            local own = {}
+            for i, t in pairs(index()) do if TYPE[tip.id].set[i] then local n = 0; for _, v in pairs(t) do n = n + v end; own[#own + 1] = {C.item_name(i), n} end end
+            table.sort(own, function(a, b) if a[2] ~= b[2] then return a[2] > b[2] end return a[1] < b[1] end)
+            for i, r in ipairs(own) do
+                total = total + r[2]
+                if i <= 12 then lines[#lines + 1] = ('  %-20s'):format(r[1]) .. C.cs(WHITE) .. ('%6s'):format(C.comma(r[2])) .. '\\cr' end
+            end
+            if #own > 12 then lines[#lines + 1] = C.cs(GREY) .. ('  And %d More'):format(#own - 12) .. '\\cr' end
+        elseif #rows > 0 then
             lines[#lines + 1] = C.cs(TEAL) .. C.shown_name(p[1]) .. '\\cr'
             for _, r in ipairs(rows) do lines[#lines + 1] = ('  %-13s'):format(r[1]) .. C.cs(WHITE) .. ('%7s'):format(C.comma(r[2])) .. '\\cr'; total = total + r[2] end
         end
     end
     if total == 0 then lines[1] = C.cs(GREY) .. 'None, On Any Character' .. '\\cr' end
-    table.insert(lines, 1, C.cs(GOLD) .. C.item_name(tip.id) .. '\\cr' .. (total > 0 and ('  ' .. C.comma(total) .. ' In All') or ''))
+    table.insert(lines, 1, C.cs(GOLD) .. name_of(tip.id) .. '\\cr' .. (total > 0 and ('  ' .. C.comma(total) .. ' In All') or ''))
     local s = C.st()
     if not tip.o or tip.gen ~= C.gen() then
         if tip.o then tip.o:destroy() end
@@ -468,6 +493,21 @@ local function add_list(x, y, buf)
         return true
     end})
 end
+-- the item types, each with its picture and a tick when it's in the box
+local type_list
+function type_list(x, y)
+    local e = {{text = 'Item Types', head = true}}
+    for _, t in ipairs(TYPES) do
+        local has = find(t.key) ~= nil
+        e[#e + 1] = {text = t.label, tick = has, icon = icon_for(t.key), keep = true, act = function()
+            if has then M.remove(t.key) else M.add(t.key) end
+            type_list(x, y)
+        end}
+    end
+    e[#e + 1] = {sep = true}
+    e[#e + 1] = {text = 'Back', act = function() menu(x, y) end}
+    open(e, x, y)
+end
 local function pick(title, list, now, x, y, back, set)
     local e = {{text = title, head = true}}
     for _, v in ipairs(list) do
@@ -483,7 +523,7 @@ function menu(x, y, id)
     local function tick(text, on, set) e[#e + 1] = {text = text, tick = on, keep = true, act = function() C.sound(not on); set(not on); changed(); menu(x, y, id) end} end
     if i then
         local it = c.items[i]
-        e[1] = {text = C.item_name(id), head = true, no_tc = true, icon = C.icon_of(id)}
+        e[1] = {text = name_of(id), head = true, no_tc = true, icon = icon_for(id)}
         e[#e + 1] = {text = 'Warn When Low: ' .. C.cs(TEAL) .. (it.low > 0 and (it.low .. ' Or Fewer') or 'Off') .. '\\cr', act = function()
             pick('Orange At Or Below', {{0, 'Off'}, {1}, {3}, {5}, {10}, {12}, {20}, {24}, {50}, {99}, {200}, {500}}, it.low, x, y, id, function(v) it.low = v end)
         end}
@@ -494,6 +534,7 @@ function menu(x, y, id)
     end
     e[#e + 1] = {text = 'Item Box' .. (a.per_job and job and (': ' .. job) or ''), head = true}
     e[#e + 1] = {text = 'Add An Item...', act = function() add_list(x, y) end}
+    e[#e + 1] = {text = 'Add An Item Type (Food, Reraise...)', act = function() type_list(x, y) end}
     tick('Show Which Bags They Are In', c.bags, function(v) c.bags = v end)
     tick('Count Every Character', c.everyone, function(v) c.everyone = v; last_ask = -99 end)
     tick('Only Count What Is Carried', c.carried, function(v) c.carried = v end)
@@ -580,7 +621,7 @@ function M.tick()
         local pg = C.panel()
         local g = C.under_sig() .. (vis and cfg().x < 0 and ('|%s,%s'):format(tostring(pg.x), tostring(pg.y)) or '')
         local s = C.st()
-        local sig = tostring(vis) .. '|' .. tostring(C.demo()) .. '|' .. g .. '|' .. s.theme .. s.font .. tostring(s.border.on) .. s.border.width .. ',' .. s.bg.red .. ',' .. s.bg.alpha .. ',' .. s.border.red
+        local sig = tostring(vis) .. '|' .. tostring(C.demo()) .. '|' .. g .. '|' .. s.theme .. s.font .. tostring(s.bare) .. tostring(s.border.on) .. s.border.width .. ',' .. s.bg.red .. ',' .. s.bg.alpha .. ',' .. s.border.red
         if vis then
             for _, e in ipairs(items()) do
                 local n, by = count(e)
@@ -608,21 +649,28 @@ function M.command(a)
     elseif v == 'on' or v == 'off' then M.set(v == 'on')
     elseif v == 'add' or v == 'remove' then
         if rest == '' then C.msg('//isp items ' .. v .. ' <item name>'); return end
-        local id, hits = C.find_item(rest)
+        local id, hits
+        local want = rest:lower():gsub('[^%a]', '')
+        for _, t in ipairs(TYPES) do if want == t.key or want == t.label:lower():gsub('[^%a]', '') then id = t.key end end
+        if not id then id, hits = C.find_item(rest) end
         if not id then C.msg(#hits == 0 and ('No item called "%s".'):format(rest) or ('%d items have "%s" in their name: type more of it, or use Add An Item in the box\'s menu.'):format(#hits, rest)); return end
         local ok
         if v == 'add' then ok = M.add(id) else ok = M.remove(id) end
-        C.msg(C.item_name(id) .. (v == 'add' and (ok and ' is in the Item Box.' or ' was already in the Item Box.') or (ok and ' is out of the Item Box.' or ' wasn\'t in the Item Box.')))
+        C.msg(name_of(id) .. (v == 'add' and (ok and ' is in the Item Box.' or ' was already in the Item Box.') or (ok and ' is out of the Item Box.' or ' wasn\'t in the Item Box.')))
+    elseif v == 'types' then
+        local t = {}
+        for i, q in ipairs(TYPES) do t[i] = q.key end
+        C.msg('Item types: ' .. table.concat(t, ', ') .. '   (//isp items add food)')
     elseif v == 'list' then
         local t = {}
-        for i, e in ipairs(cfg().items) do t[i] = C.item_name(e.id) .. ' x' .. (count(e)) end
+        for i, e in ipairs(cfg().items) do t[i] = name_of(e.id) .. ' x' .. (count(e)) end
         C.msg('Item Box' .. (s.per_job and job and (' (' .. job .. ')') or '') .. ': ' .. (#t > 0 and table.concat(t, ', ') or 'empty'))
     elseif v == 'jobs' then
         local w = (a[2] or ''):lower()
         s.per_job = w == 'on' or (w ~= 'off' and not s.per_job)
         changed(); C.msg('Own Item Box settings for each job: ' .. (s.per_job and 'on' or 'off') .. '.')
     elseif v == 'size' and tonumber(a[2]) then cfg().size = math.max(18, math.min(90, math.floor(tonumber(a[2])))); changed()
-    else C.msg('//isp items [on|off] | add <item> | remove <item> | list | jobs [on|off] | size <18-90>') end
+    else C.msg('//isp items [on|off] | add <item> | remove <item> | types | list | jobs [on|off] | size <18-90>') end
 end
 
 function M.setup(env) C = env; return M end

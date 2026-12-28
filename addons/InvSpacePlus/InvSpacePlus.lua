@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.78.1'   -- 1.78.0: Item Box: the items you choose, in a box of their own: icon, how many, and which bags; its own settings for each job if you like. 1.64.7: no red "InvSpace is not loaded" line once the old InvSpace folder is renamed. 1.62.0: hidden spare texts made at load, so the menu and the bag window don't flash the screen the first time they open
+_addon.version = '1.79.0'   -- 1.79.0: the panel can leave out the bags' names, the colors by how full a bag is, and every frame and padding; the Item Box counts item types too (Food, Reraise Items...). 1.78.0: Item Box: the items you choose, in a box of their own: icon, how many, and which bags; its own settings for each job if you like. 1.64.7: no red "InvSpace is not loaded" line once the old InvSpace folder is renamed. 1.62.0: hidden spare texts made at load, so the menu and the bag window don't flash the screen the first time they open
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off invspaceplus: Windower draws them)
@@ -112,6 +112,7 @@ for i = 1, 8 do CARRIED[i == 1 and 'wardrobe' or 'wardrobe' .. i] = true end
 
 local GREEN  = {120, 230, 120}
 local ORANGE = {255, 170, 60}
+PLAIN = {215, 220, 230}
 local RED    = {255, 80, 80}
 local GOLD   = {255, 215, 90}
 local TEAL   = {110, 210, 235}
@@ -211,6 +212,9 @@ local defaults = {
     warn = 10,                  -- this many free slots or fewer = orange
     font = 'Consolas',
     icons = true,
+    box_names = true,           -- the bags' names beside their icons (a wardrobe's number stays)
+    fill_colors = true,         -- green, orange and red by how full a bag is (off: one plain color)
+    bare = false,               -- no background, borders, boxes or padding: just the icons and numbers, on any theme
     gil = true,
     gil_delta = true,
     total = false,              -- the "Carried" box
@@ -678,6 +682,7 @@ end
 
 local function status_col(r)
     if r.gil then return GOLD end
+    if not st.fill_colors then return r.cur and TEAL or r.max == 0 and GREY or PLAIN end
     if r.cur then
         if r.cap and r.value then
             if r.value >= r.cap then return RED elseif r.value >= r.cap * 0.9 then return ORANGE end
@@ -906,21 +911,30 @@ local function under_bagwin(x, y, w, h)
     return b ~= nil and not (UNDER and w > 1) and x < b.x + b.w and x + w > b.x and y < b.y + b.h and y + h > b.y      -- (graphics card: the window covers it by itself. w = 1: asked about the mouse)
 end
 
+-- what stands beside a box's icon: its name, or with the names off nothing (a wardrobe's or second safe's number; a name where the icon doesn't tell)
+local function row_label(d, r)
+    r.bare_name = not st.box_names and st.icons and r.has_icon and d.icon ~= 'currency'
+    if not r.bare_name then return d.label end
+    return d.bag and d.label:match('(%d+)$') or ''
+end
+
 local function row_texts(i)
     local d, r = rows[i], ui.rows[i]
     local c = status_col(d)
     if d.gil then
-        if gil_t and st.gil_delta then
+        local name, delta = row_label(d, r), gil_t and st.gil_delta
+        if delta and not r.bare_name then
             r.name:text(cs(gil_delta >= 0 and GREEN or RED) .. (gil_delta >= 0 and '+' or '') .. comma(gil_delta) .. '\\cr')
         else
-            r.name:text('Gil')
+            r.name:text(name)
         end
-        r.num:text(cs(GOLD) .. comma(d.gil) .. '\\cr')
+        r.num:text(delta and r.bare_name and (cs(gil_delta >= 0 and GREEN or RED) .. (gil_delta >= 0 and '+' or '') .. comma(gil_delta) .. '\\cr')      -- (no name there: the change shows where the gil stands)
+            or cs(GOLD) .. comma(d.gil) .. '\\cr')
     elseif d.cur then
-        r.name:text(d.label)
+        r.name:text(row_label(d, r))
         r.num:text(cs(c) .. (d.value and comma(d.value) or '...') .. '\\cr')
     else
-        r.name:text(d.label)
+        r.name:text(row_label(d, r))
         local free = d.max - d.count
         local s
         if st.numbers == 'used' then s = ('%d/%d'):format(d.count, d.max)
@@ -936,10 +950,11 @@ local function redraw()
     local vis = shown()
     local size = st.size
     local k = size / 22
-    local bw = st.border.on and math.max(1, math.floor(st.border.width * k + 0.5)) or 0
-    local pad = math.floor(st.pad * k + 0.5)
+    local bare = st.bare                                        -- (just the icons and numbers)
+    local bw = st.border.on and not bare and math.max(1, math.floor(st.border.width * k + 0.5)) or 0
+    local pad = bare and 0 or math.floor(st.pad * k + 0.5)
     local gap = math.floor(st.gap * k + 0.5)
-    local rbw = st.boxes.style ~= 'off' and math.max(1, math.floor(st.boxes.width * k + 0.5)) or 0
+    local rbw = st.boxes.style ~= 'off' and not bare and math.max(1, math.floor(st.boxes.width * k + 0.5)) or 0
     local strip = math.max(4, math.floor(size * 0.3 + 0.5))     -- height of a folded box
     local inner = fit_w or math.floor(size * 10.5)
     local n = #rows
@@ -960,16 +975,16 @@ local function redraw()
     end
 
     ui.bg:color(st.bg.red, st.bg.green, st.bg.blue); ui.bg:alpha(st.bg.alpha)
-    place(ui.bg, x + bw, y + bw, w - bw * 2, h - bw * 2, vis)
+    place(ui.bg, x + bw, y + bw, w - bw * 2, h - bw * 2, vis and not bare)
     local b = st.border
     for i = 1, 4 do ui.border[i]:color(b.red, b.green, b.blue); ui.border[i]:alpha(b.alpha) end
-    place(ui.border[1], x, y, w, bw, vis and b.on)
-    place(ui.border[2], x, y + h - bw, w, bw, vis and b.on)
-    place(ui.border[3], x, y + bw, bw, h - bw * 2, vis and b.on)
-    place(ui.border[4], x + w - bw, y + bw, bw, h - bw * 2, vis and b.on)
+    place(ui.border[1], x, y, w, bw, vis and b.on and not bare)
+    place(ui.border[2], x, y + h - bw, w, bw, vis and b.on and not bare)
+    place(ui.border[3], x, y + bw, bw, h - bw * 2, vis and b.on and not bare)
+    place(ui.border[4], x + w - bw, y + bw, bw, h - bw * 2, vis and b.on and not bare)
 
     local fs = math.max(6, math.floor(size * 0.45 + 0.5))
-    local isz = math.max(8, math.floor((size - rbw * 2) * 0.82 + 0.5))
+    local isz = math.max(8, bare and size or math.floor((size - rbw * 2) * 0.82 + 0.5))
     local ry = y + bw + pad
     for i, d in ipairs(rows) do
         local r = ui.rows[i]
@@ -980,10 +995,10 @@ local function redraw()
         local c = status_col(d)
 
         r.card:color(st.cells.red, st.cells.green, st.cells.blue); r.card:alpha(st.cells.alpha)
-        place(r.card, rx, ry, inner, rh, vis and st.cells.on)
+        place(r.card, rx, ry, inner, rh, vis and st.cells.on and not bare)
 
         local ec, ea = c, st.boxes.alpha
-        if st.boxes.style == 'on' then ec, ea = {b.red, b.green, b.blue}, math.floor(b.alpha * 0.6) end
+        if st.boxes.style == 'on' or (d.bag and not st.fill_colors) then ec, ea = {b.red, b.green, b.blue}, math.floor(b.alpha * 0.6) end
         for e = 1, 4 do r.edge[e]:color(ec[1], ec[2], ec[3]); r.edge[e]:alpha(ea) end
         local ebw = folded and math.min(rbw, 1) or rbw
         local eon = vis and ebw > 0
@@ -1000,7 +1015,7 @@ local function redraw()
             place(r.fill, rx + ebw, ry + ebw, fw, rh - ebw * 2, vis and fw > 0 and st.bar ~= 'off')
         elseif st.bar == 'full' then
             r.fill:alpha(st.bar_alpha)
-            place(r.fill, rx + rbw, ry + rbw, fw, rh - rbw * 2, vis and fw > 0)
+            place(r.fill, rx + rbw, ry + rbw, fw, rh - rbw * 2, vis and fw > 0 and not bare)
         else
             local th = math.max(2, math.floor(size * 0.12 + 0.5))
             r.fill:alpha(230)
@@ -1008,7 +1023,7 @@ local function redraw()
         end
 
         local icon_on = st.icons and r.has_icon
-        local ip = math.floor(4 * k + 0.5) + rbw
+        local ip = bare and 0 or math.floor(4 * k + 0.5) + rbw
         place(r.icon, rx + ip, ry + math.floor((rh - isz) / 2), isz, isz, vis and icon_on and not folded)
         r.tx = rx + ip + (icon_on and (isz + math.floor(5 * k + 0.5)) or math.floor(2 * k + 0.5))
 
@@ -1037,15 +1052,15 @@ local function redraw()
             local e = ui.peers[i]
             local pw = peer_w[pd.name] or math.floor(size * 2.6)
             local free = pd.max - pd.count
-            local c = pd.max == 0 and GREY or (free <= 0 and RED) or (free <= st.warn and ORANGE) or GREEN
+            local c = pd.max == 0 and GREY or not st.fill_colors and PLAIN or (free <= 0 and RED) or (free <= st.warn and ORANGE) or GREEN
             e.x, e.y, e.w, e.h, e.name = sx, sy, pw, ph, pd.name
             e.bg:color(st.bg.red, st.bg.green, st.bg.blue); e.bg:alpha(math.max(st.bg.alpha, 170))
-            place(e.bg, sx, sy, pw, ph, vis)
+            place(e.bg, sx, sy, pw, ph, vis and not bare)
             for j = 1, 4 do e.edge[j]:color(c[1], c[2], c[3]); e.edge[j]:alpha(st.boxes.alpha) end
-            place(e.edge[1], sx, sy, pw, pbw, vis)
-            place(e.edge[2], sx, sy + ph - pbw, pw, pbw, vis)
-            place(e.edge[3], sx, sy + pbw, pbw, ph - pbw * 2, vis)
-            place(e.edge[4], sx + pw - pbw, sy + pbw, pbw, ph - pbw * 2, vis)
+            place(e.edge[1], sx, sy, pw, pbw, vis and not bare)
+            place(e.edge[2], sx, sy + ph - pbw, pw, pbw, vis and not bare)
+            place(e.edge[3], sx, sy + pbw, pbw, ph - pbw * 2, vis and not bare)
+            place(e.edge[4], sx + pw - pbw, sy + pbw, pbw, ph - pbw * 2, vis and not bare)
             local val = st.others_show == 'used' and ('%d/%d'):format(pd.count, pd.max) or tostring(free)
             e.t:text(pd.short .. ' ' .. cs(c) .. val .. '\\cr')
             e.t:font(st.font); e.t:size(math.max(6, math.floor(size * 0.4 + 0.5)))
@@ -1061,8 +1076,8 @@ local function redraw()
         local r, bx = ui.own[i], d.box
         local osz = bx.size or size
         local ok = osz / 22
-        local orbw = st.boxes.style ~= 'off' and math.max(1, math.floor(st.boxes.width * ok + 0.5)) or 0
-        local obw = math.max(1, math.floor(2 * ok + 0.5))
+        local orbw = st.boxes.style ~= 'off' and not bare and math.max(1, math.floor(st.boxes.width * ok + 0.5)) or 0
+        local obw = bare and 0 or math.max(1, math.floor(2 * ok + 0.5))
         local ow = own_w[d.key] or math.floor(osz * 7)
         local tw, th = ow + obw * 2, osz + obw * 2
         bx.x = math.max(0, math.min(bx.x, ws.ui_x_res - tw))
@@ -1073,9 +1088,9 @@ local function redraw()
         local c = status_col(d)
         local ivis = ovis and own_w[d.key] ~= nil          -- the box waits for its text (no empty box first)
         r.bg:color(b.red, b.green, b.blue); r.bg:alpha(b.on and b.alpha or 0)
-        place(r.bg, bx.x, bx.y, tw, th, ivis)
+        place(r.bg, bx.x, bx.y, tw, th, ivis and not bare)
         r.card:color(st.bg.red, st.bg.green, st.bg.blue); r.card:alpha(math.max(st.bg.alpha, 200))
-        place(r.card, rx, ry, ow, osz, ivis)
+        place(r.card, rx, ry, ow, osz, ivis and not bare)
         for e = 1, 4 do r.edge[e]:color(c[1], c[2], c[3]); r.edge[e]:alpha(st.boxes.alpha) end
         local eon = ivis and orbw > 0
         place(r.edge[1], rx, ry, ow, orbw, eon)
@@ -1084,10 +1099,10 @@ local function redraw()
         place(r.edge[4], rx + ow - orbw, ry + orbw, orbw, osz - orbw * 2, eon)
         local fw = math.floor((ow - orbw * 2) * fill_ratio(d) + 0.5)
         r.fill:color(c[1], c[2], c[3]); r.fill:alpha(st.bar_alpha)
-        place(r.fill, rx + orbw, ry + orbw, fw, osz - orbw * 2, ivis and fw > 0 and st.bar == 'full')
-        local oisz = math.max(8, math.floor((osz - orbw * 2) * 0.82 + 0.5))
+        place(r.fill, rx + orbw, ry + orbw, fw, osz - orbw * 2, ivis and fw > 0 and st.bar == 'full' and not bare)
+        local oisz = math.max(8, bare and osz or math.floor((osz - orbw * 2) * 0.82 + 0.5))
         local icon_on = st.icons and r.has_icon
-        local ip = math.floor(4 * ok + 0.5) + orbw
+        local ip = bare and 0 or math.floor(4 * ok + 0.5) + orbw
         place(r.icon, rx + ip, ry + math.floor((osz - oisz) / 2), oisz, oisz, ivis and icon_on)
         r.tx = rx + ip + (icon_on and (oisz + math.floor(5 * ok + 0.5)) or math.floor(2 * ok + 0.5))
         local covered = under_bagwin(rx, ry, ow, osz)
@@ -1096,12 +1111,12 @@ local function redraw()
             t:font(st.font); t:size(ofs)
             if ovis and not covered then t:show() else t:hide() end
         end
-        r.name:text(d.label)
+        r.name:text(row_label(d, r))
         r.num:text(cs(c) .. (d.value and comma(d.value) or '...') .. '\\cr')
         if r.nw then                                    -- placed straight away (a dragged box keeps its text)
             local otp = math.floor(6 * ok + 0.5) + orbw
             r.name:pos(r.tx, ry + math.floor((osz - r.nh) / 2))
-            r.num:pos(rx + ow - otp - r.mw, ry + math.floor((osz - r.mh) / 2))
+            r.num:pos(st.bare and r.bare_name and r.tx or rx + ow - otp - r.mw, ry + math.floor((osz - r.mh) / 2))
         end
     end
     align_frames = 10
@@ -1109,17 +1124,25 @@ end
 
 -- text sits by its measured size: names after the icon, numbers on the right, both centred in the box.
 -- Also widens or narrows the panel to fit the widest line.
+local function name_size(r)                      -- (no name there: no width, and nothing to wait for)
+    if r.bare_name and r.name:text() == '' then return 0, st.size end
+    return r.name:extents()
+end
+local function num_x(r, nw, mw, tp, k)            -- the number: at the right edge, or with no names and no frames right beside the icon
+    if st.bare and r.bare_name then return r.tx + nw + (nw > 0 and math.floor(8 * k) or 0) end
+    return r.x + r.w - tp - mw
+end
 local function align()
     if not ui then return end
     if not shown() then
         for i, r in ipairs(ui.own or {}) do
             local d = orows[i]
-            local nw, nh = r.name:extents()
+            local nw, nh = name_size(r)
             local mw, mh = r.num:extents()
-            if d and r.x and nw and nw > 0 and mw and mw > 0 then
+            if d and r.x and nw and (nw > 0 or r.name:text() == '') and mw and mw > 0 then
                 local otp = math.floor(6 * r.k + 0.5) + r.rbw
                 r.name:pos(r.tx, r.y + math.floor((r.h - nh) / 2))
-                r.num:pos(r.x + r.w - otp - mw, r.y + math.floor((r.h - mh) / 2))
+                r.num:pos(num_x(r, nw, mw, otp, r.k), r.y + math.floor((r.h - mh) / 2))
             end
         end
         return
@@ -1129,24 +1152,24 @@ local function align()
     for _, r in ipairs(ui.rows) do
         if not r.folded then
             any = true
-            local nw, nh = r.name:extents()
+            local nw, nh = name_size(r)
             local mw, mh = r.num:extents()
-            if nw and nw > 0 then r.name:pos(r.tx, r.y + math.floor((r.h - nh) / 2)) else measured = false end
-            if mw and mw > 0 then r.num:pos(r.x + r.w - tp - mw, r.y + math.floor((r.h - mh) / 2)) else measured = false end
-            need = math.max(need, (r.tx - r.x) + (nw or 0) + (mw or 0) + tp + math.floor(14 * geo.k))
+            if nw and (nw > 0 or r.name:text() == '') then r.name:pos(r.tx, r.y + math.floor((r.h - nh) / 2)) else measured = false end
+            if mw and mw > 0 then r.num:pos(num_x(r, nw or 0, mw, tp, geo.k), r.y + math.floor((r.h - mh) / 2)) else measured = false end
+            need = math.max(need, (r.tx - r.x) + (nw or 0) + (mw or 0) + tp + ((nw or 0) > 0 and math.floor(14 * geo.k) or 0))
         end
     end
     local ochanged = false
     for i, r in ipairs(ui.own or {}) do
         local d = orows[i]
-        local nw, nh = r.name:extents()
+        local nw, nh = name_size(r)
         local mw, mh = r.num:extents()
-        if d and r.x and nw and nw > 0 and mw and mw > 0 then
+        if d and r.x and nw and (nw > 0 or r.name:text() == '') and mw and mw > 0 then
             local otp = math.floor(6 * r.k + 0.5) + r.rbw
             r.name:pos(r.tx, r.y + math.floor((r.h - nh) / 2))
-            r.num:pos(r.x + r.w - otp - mw, r.y + math.floor((r.h - mh) / 2))
+            r.num:pos(num_x(r, nw, mw, otp, r.k), r.y + math.floor((r.h - mh) / 2))
             r.nw, r.nh, r.mw, r.mh = nw, nh, mw, mh
-            local need_w = (r.tx - r.x) + nw + mw + otp + math.floor(14 * r.k)
+            local need_w = (r.tx - r.x) + nw + mw + otp + (nw > 0 and math.floor(14 * r.k) or 0)
             if not own_w[d.key] or math.abs(own_w[d.key] - need_w) > 2 then own_w[d.key] = need_w; ochanged = true end
         end
     end
@@ -1162,7 +1185,7 @@ local function align()
         end
     end
     if any and measured and need > 0 then
-        need = math.max(need, math.floor(st.size * 5))
+        need = math.max(need, math.floor(st.size * (st.box_names and 5 or 2)))
         if not fit_w or math.abs(need - fit_w) > 2 then fit_w = need; redraw(); return end
     end
     if pchanged then redraw() end
@@ -1338,6 +1361,13 @@ local function menu_entries()
     opt(2, 'Gil', 'gil')
     opt(2, 'Gil +/- when it changes', 'gil_delta')
     opt(2, 'Icons', 'icons', true)
+    local function look(text, field)                -- (every box is measured again)
+        add(2, {kind = 'check', text = text, on = function() return st[field] == true end,
+            act = function() st[field] = not st[field]; fit_w = nil; for q in pairs(own_w) do own_w[q] = nil end; pv_box.redraw() end})
+    end
+    look('Names Beside The Icons', 'box_names')
+    look('Colors By How Full A Bag Is', 'fill_colors')
+    look('No Frames Or Padding (Just Icons And Numbers)', 'bare')
     opt(2, 'Pulse when a bag is full', 'pulse')
     opt(2, 'Auto-hide until a bag is nearly full', 'autohide')
     opt(2, 'Other characters\' inventory (above)', 'others')
@@ -3928,7 +3958,7 @@ local pv = {};
         if not slab_m and not (U and U.probe) then P.probe = probe_make(k) end
         local pw = math.floor(z.ms * 9)
         local longest = 0
-        for _, en in ipairs(pop.entries) do if en.text then longest = math.max(longest, en.wide or 0, #(en.text:gsub('\\cs%b()', ''):gsub('\\cr', '')) + ((en.tick ~= nil or en.icon) and 3 or 0)) end end
+        for _, en in ipairs(pop.entries) do if en.text then longest = math.max(longest, en.wide or 0, #(en.text:gsub('\\cs%b()', ''):gsub('\\cr', '')) + (en.tick ~= nil and 3 or 0) + (en.icon and 3 or 0)) end end
         pw = math.max(pw, math.floor(longest * (text_cw[fs] or fs * 0.62) + p * 2 + 4))
         local sh = math.max(4, math.floor(mh / 2))       -- a separator line's row
         local ph = p
@@ -8738,9 +8768,10 @@ local function help()
     msg('//isp autohide (only show while a bag is nearly full)')
     msg("//isp others [on|off|free|used] | others all [on|off]  (your other characters' inventory, above the panel)")
     msg('Click a strip box for that character\'s inventory, right-click it to pick satchel/sack/case.  //isp view <name|me> [bag]')
-    msg('//isp items [on|off] | add <item> | remove <item> | list | jobs [on|off]   (the Item Box: items you choose, how many and in which bags)')
+    msg('//isp items [on|off] | add <item> | remove <item> | types | list | jobs [on|off]   (the Item Box: items or item types you choose, how many and in which bags)')
     msg('//isp junk add|remove|list <item>   //isp protect add|remove|list <item>   //isp anon (made-up names, for videos)')
     msg('//isp theme <name> | theme next | theme prev  (//isp theme lists all ' .. #theme_names .. ')   //isp icons')
+    msg('//isp names | colors | bare  (names beside the icons; colors by how full a bag is; no frames or padding)')
     msg('//isp border [on|off] | border <r> <g> <b> [a] | border width <1-8>')
     msg('//isp boxes <off|on|status> | boxes width <1-4>   //isp bar <full|thin|off> | bar alpha <0-255>')
     msg('//isp bg <r> <g> <b> [a]   //isp cells [on|off] | cells <r> <g> <b> [a]')
@@ -8980,6 +9011,13 @@ windower.register_event('addon command', function(cmd, ...)
     elseif cmd == 'icons' then
         st.icons = toggle(st.icons, v); fit_w = nil
         msg('Icons ' .. onoff(st.icons))
+
+    elseif cmd == 'names' or cmd == 'colors' or cmd == 'bare' then
+        local field = cmd == 'names' and 'box_names' or cmd == 'colors' and 'fill_colors' or 'bare'
+        st[field] = toggle(st[field], v); fit_w = nil
+        for q in pairs(own_w) do own_w[q] = nil end
+        pv_box.redraw()
+        msg((cmd == 'names' and 'Names beside the icons ' or cmd == 'colors' and 'Colors by how full a bag is ' or 'No frames or padding ') .. onoff(st[field]))
 
     elseif cmd == 'theme' then
         if v == 'next' or v == 'prev' then v = step_theme(st.theme, v == 'next' and 1 or -1) end

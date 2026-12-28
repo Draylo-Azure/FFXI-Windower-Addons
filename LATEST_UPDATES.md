@@ -16,7 +16,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 | DressUpPlus | 0.83.6 | 2026-12-28 | New + Fixes | [Zip](downloads/DressUpPlus.zip) |
 | EquipViewerPlus | 1.4.2 | 2026-12-28 | New + Fixes | [Zip](downloads/EquipViewerPlus.zip) |
 | Hoxne | 1.9.1 | 2026-12-22 | Fixes | [Zip](downloads/Hoxne.zip) |
-| InvSpacePlus | 1.78.1 | 2026-12-28 | New + Fixes | [Zip](downloads/InvSpacePlus.zip) |
+| InvSpacePlus | 1.79.0 | 2026-12-28 | New | [Zip](downloads/InvSpacePlus.zip) |
 | Libra | 1.99.2 | 2026-12-28 | New + Fixes | [Zip](downloads/Libra.zip) |
 | LimbusScout | 1.31.1 | 2026-12-28 | New + Fixes | [Zip](downloads/LimbusScout.zip) |
 | MiniMap | 5.39.4 | 2026-12-28 | New + Fixes | [Zip](downloads/MiniMap.zip) |
@@ -42,6 +42,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 - **BuffBar 1.12.10** (New + Fixes): New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off buffbar goes back to the old way. Fixed: Words beside another addon's window no longer disappear.
 - **DressUpPlus 0.83.6** (New + Fixes): New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off dressupplus goes back to the old way. Fixed: Words beside another addon's window no longer disappear.
 - **EquipViewerPlus 1.4.2** (New + Fixes): New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off equipviewerplus goes back to the old way. Fixed: Words beside another addon's window no longer disappear.
+- **InvSpacePlus 1.79.0** (New): New: a leaner look, on any theme: //isp names (no names beside the icons), //isp colors (no green, orange, red), //isp bare (no frames or padding). The Item Box counts item types too, like Food or Reraise Items: right-click it, Add An Item Type, or //isp items add food.
 - **InvSpacePlus 1.78.1** (New + Fixes): New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off invspaceplus goes back to the old way. Fixed: Words beside an open menu or another addon's window no longer disappear.
 - **InvSpacePlus 1.78.0** (New): New: the Item Box: items you choose, in a box of their own, with icon, how many and in which bags. Right-click an item in the bag window: Show In The Item Box, or //isp items add &lt;item&gt;. Hover for every character. Can keep its own items and settings for each job.
 - **Libra 1.99.2** (New + Fixes): New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off libra goes back to the old way. Fixed: Words beside an open menu or another addon's window no longer disappear.

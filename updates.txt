@@ -78,6 +78,7 @@
 1.8.1 | Tells you in chat when a newer version is out and what changed. //hoxne updates off turns that off.
 
 [InvSpacePlus]
+1.79.0 | New: a leaner look, on any theme: //isp names (no names beside the icons), //isp colors (no green, orange, red), //isp bare (no frames or padding). The Item Box counts item types too, like Food or Reraise Items: right-click it, Add An Item Type, or //isp items add food.
 1.78.1 | New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off invspaceplus goes back to the old way. Fixed: Words beside an open menu or another addon's window no longer disappear.
 1.78.0 | New: the Item Box: items you choose, in a box of their own, with icon, how many and in which bags. Right-click an item in the bag window: Show In The Item Box, or //isp items add <item>. Hover for every character. Can keep its own items and settings for each job.
 1.64.7 | Fixed: No red "InvSpace is not loaded" line once the old InvSpace folder is renamed.
