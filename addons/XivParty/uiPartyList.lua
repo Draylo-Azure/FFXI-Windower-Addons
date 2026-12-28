@@ -246,7 +246,11 @@ function uiPartyList:update()
 	-- update the background
 	local count = self.listItems:length()
 	local rowCount = math.floor((count - 1) / self.layout.columns) + 1
-	if partySettings.showEmptyRows then
+	-- (draylo.16) empty rows only in a party: one row while you're on your own. Shrinking waits a moment, as zoning can briefly show you alone
+	if self.partyIndex == 0 and count > 1 then self.partyAt = os.clock() end
+	local alone = self.partyIndex == 0 and count == 1 and Settings.emptyRowsSolo == false
+		and not (self.partyAt and os.clock() - self.partyAt < 1.5)
+	if partySettings.showEmptyRows and not alone then
 		rowCount = self.layout.rows
 	end
 	local contentHeight = rowCount * self.layout.rowHeight + (rowCount - 1) * partySettings.itemSpacing

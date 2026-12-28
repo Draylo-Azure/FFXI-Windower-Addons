@@ -31,7 +31,7 @@ This is Tylas's XivParty 2.1.0 with these changes. The original is at https://gi
 * **`//xp portraits big|small`:** in a party, big portraits in place of the small job pictures, framed in the box's theme colour (the party leader keeps the gold ring). Rows get taller to fit; the solo card keeps its own picture.
 * **`//xp release trusts`:** releases all your trusts at once (also `//xp disband` or `//xp dismiss`). `//xp release <name>` releases just one; the start of the name is enough, e.g. `//xp release babban`.
 * **Your other characters' jobs:** each game window shares its own character's job, so your other characters' rows show their job and moogle right after a reload instead of waiting for the game's next party update.
-* **Party leader:** the leader's job picture gets a pulsing gold border. The leader is read from the game all the time, so it shows straight after a reload.
+* **Party leader:** the leader's job picture gets a pulsing gold border. The leader is read from the game all the time, so it shows straight after a reload. `//xp leaderglow pulse|steady|off` makes it hold still or turns it off (also in `//xp menu`, Look tab).
 * **`//xp anon`:** shows everyone as Player1, Player2... for videos and screenshots. Not saved; type it again to go back.
 * **Settings window:** `//xp menu` opens a window with every size and look setting, picked from lists in four tabs (Bars, Text And Rows, Look, More): bar length and thickness, space between the bars, number, name, job text and action sizes, longest name, row height, job picture and buff icon size, theme, solid box, portraits and more. Point at a setting to read what it does; drag the window anywhere, CTRL + mouse wheel to resize it. Every change shows at once and is saved for that character; Preview Party shows a made-up full party to try it on.
 * **Compact mode:** `//xp compact on|off` stacks HP, MP and TP under each name, with the numbers beside them, for a list little more than half as wide. Each member's distance shows under their job picture instead of the job letters while distance numbers are on (the window's Bars tab, Under The Job Picture, brings the job back). Not for the mirrored layout.
@@ -67,7 +67,7 @@ This is Tylas's XivParty 2.1.0 with these changes. The original is at https://gi
 | //xp mouseTargeting     | Toggles targeting party members using the mouse. Disabling allows click through.               |
 | //xp swapSingleAlliance | When only one alliance party exists, its members will be shown in the 2nd alliance list. Prevents a gap when party lists are stacked in the same order as the original game UI. |
 | //xp alignBottom        | Expands the party lists from bottom to top.                                                    |
-| //xp showEmptyRows      | Shows empty rows in partially filled parties.                                                  |
+| //xp showEmptyRows      | Shows empty rows in partially filled parties. `party` = only in a party: one row while solo.   |
 | //xp job                | Toggles job specific settings for current job. Settings changes to range or buffs will only affect this job. |
 | (mouse)                 | Click and drag the party list anytime to move it (a plain click still targets). Hold CTRL while dragging for grid snap, CTRL + mouse wheel to scale. Saved per character. |
 | //xp setup              | Toggles setup mode showing a full alliance of fake party members. Move the UI via drag and drop, hold CTRL for grid snap. Use mouse wheel to scale the UI. |

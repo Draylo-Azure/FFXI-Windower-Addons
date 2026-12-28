@@ -28,7 +28,8 @@
 
 _addon.name = 'XivParty'
 _addon.author = 'Tylas'
-_addon.version = '2.1.0-draylo.14' -- XivParty 2.1.0 by Tylas, with Draylo's changes
+_addon.version = '2.1.0-draylo.16' -- XivParty 2.1.0 by Tylas, with Draylo's changes
+AWAY = (function() local ok, m = pcall(require, 'away'); return ok and type(m) == 'table' and m.skip or function() return false end end)()      -- (draws less while this window isn't in focus)
 _addon.commands = {'xp', 'xivparty'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
 -- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
@@ -214,6 +215,7 @@ end
 
 windower.register_event('prerender', function()
 	if isZoning or not isInitialized then return end
+	if AWAY('list', 0.3) then return end
 
 	local timeMsec = socket.gettime() * 1000
 	if timeMsec - lastFrameTimeMsec < Settings.updateIntervalMsec then return end
@@ -344,7 +346,8 @@ local function showHelp()
 	log('buffs left | right - buff icons left of the job picture (growing leftwards) or right (original)')
 	log('swapSingleAlliance - shows single alliance in the 2nd alliance list')
 	log('alignBottom - expands the party list from bottom to top')
-	log('showEmptyRows - show empty rows in partially filled parties')
+	log('showEmptyRows on|off|party - show empty rows in partially filled parties (party = only in a party, one row while solo)')
+	log('leaderGlow pulse|steady|off - the gold border round the party leader\'s job picture')
 	log('job - toggles job specific settings for current job')
 	log('setup - move the UI using drag and drop, hold CTRL for grid snap, mouse wheel to scale the UI')
 	log('layout <file> - loads a UI layout file')
@@ -794,7 +797,26 @@ windower.register_event('addon command', function(...)
 	elseif command == 'alignbottom' then
 		handlePartySettingsOnOff("alignBottom", args[2], args[3], 'Bottom alignment')
 	elseif command == 'showemptyrows' then
-		handlePartySettingsOnOff("showEmptyRows", args[2], args[3], 'Display of empty rows')
+		local v = args[2] and args[2]:lower()
+		if v == 'party' or v == 'solo' then       -- your own party's list only: its empty rows go while you're on your own
+			Settings.party.showEmptyRows = true
+			Settings.emptyRowsSolo = false
+			Settings:save()
+			log('Empty rows: shown in a party, one row while you are on your own.')
+		else
+			if v == 'on' or args[3] and args[2] == '0' and args[3]:lower() == 'on' then Settings.emptyRowsSolo = true end
+			handlePartySettingsOnOff("showEmptyRows", args[2], args[3], 'Display of empty rows')
+		end
+	elseif command == 'leaderglow' then
+		local v = args[2] and args[2]:lower()
+		if v == 'on' then v = 'pulse' elseif not v then v = Settings.leaderGlow == 'off' and 'pulse' or 'off' end
+		if v ~= 'pulse' and v ~= 'steady' and v ~= 'off' then
+			error('Unknown leader glow \'' .. v .. '\'. Use pulse, steady or off.')
+		else
+			Settings.leaderGlow = v
+			Settings:save()
+			log('Party leader\'s gold border: ' .. v .. '.')
+		end
 	elseif command == 'customorder' then
 		local ret = handleCommandOnOff(Settings.buffs.customOrder, args[2], 'Custom buff order')
 		Settings.buffs.customOrder = ret

@@ -325,9 +325,11 @@ function uiListItem:placeAction(acting)
 end
 
 function uiListItem:updateLeader()
-	local lead = self.player.isLeader and true or false
+	local glow = Settings.leaderGlow or 'pulse'                            -- (draylo.16) pulse, steady or off (//xp leaderglow)
+	local lead = self.player.isLeader and glow ~= 'off' or false
 	local a = 0
-	if lead then   -- slow pulse
+	if lead and glow == 'steady' then a = LEADER_RING.hi
+	elseif lead then   -- slow pulse
 		a = math.floor(LEADER_RING.lo + (LEADER_RING.hi - LEADER_RING.lo) * (0.5 + 0.5 * math.sin(socket.gettime() * 2.5)))
 	end
 	for _, img in ipairs(self.leaderRing) do

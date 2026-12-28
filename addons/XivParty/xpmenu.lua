@@ -114,6 +114,10 @@ function M.rows_of(tab)
 		header('Rows And Buffs')
 		lookPick('Extra Row Height', 'lookRowExtra', signed({-10, -5, 0, 5, 10, 15, 20, 30}, 'None'),
 			'Extra space between the rows of the party list.')
+		pick('Empty Rows', {{'off', 'Off'}, {'party', 'In A Party Only'}, {'on', 'Always, Solo Too'}},
+			function() return not Settings.party.showEmptyRows and 'off' or Settings.emptyRowsSolo == false and 'party' or 'on' end,
+			function(v) cmd(v == 'party' and 'showemptyrows party' or 'showemptyrows 0 ' .. v) end,
+			'Your party\'s list keeps its full height, with room for everyone. In A Party Only: just your own row while you are on your own.')
 		lookPick('Buff Icon Size', 'lookBuffSize', sizes({0, 12, 14, 16, 18, 20, 22, 24, 28, 32}, OWN),
 			'Size of the buff icons.')
 		pick('Buffs Side', {{'left', 'Left'}, {'right', 'Right'}},
@@ -144,6 +148,9 @@ function M.rows_of(tab)
 			'Trusts show their own animated figures instead of a job moogle.')
 		pick('Portraits', {{true, 'Big'}, {false, 'Small'}}, function() return Settings.portraits == true end,
 			function(v) cmd('portraits ' .. (v and 'big' or 'small')) end, 'Big framed portraits in a party, in place of the small job pictures.')
+		pick('Leader Glow', {{'pulse', 'Pulsing'}, {'steady', 'Steady'}, {'off', 'Off'}},
+			function() return Settings.leaderGlow or 'pulse' end, function(v) cmd('leaderglow ' .. v) end,
+			'The gold border round the party leader\'s job picture. The small leader mark stays.')
 		onOff('Solo Card', function() return Settings.soloCard ~= false end, 'solo on', 'solo off',
 			'When you are on your own: a taller box with a bigger job picture and your target\'s name and HP.')
 		pick('Buff Icons From', {{'xivparty', 'XivParty\'s Own'}, {'pack', 'Your Icon Pack (XIPivot)'}, {'own', 'Your Own Folder'}},
