@@ -10,6 +10,7 @@
     It's <temp folder>/windower_anon_<character>.txt, one per character, so several game windows never mix.
         line 1   <epoch, 8 digits> <time, 10 digits> <1 or 0: names in the game's memory can be changed too> <1 or 0: on>
         others   <real> <shown> <kind>     o = your own character, n = anyone, w = also an ordinary word
+        @<id> <real>       the id of one of your own characters
     New names are added at the end; anything else starts a new epoch. A list not touched for 30 seconds is ignored.
 ]]
 local M = {on = false, map = {}, back = {}, own = {}, n = 0}
@@ -19,7 +20,7 @@ function M.path(name)
     local dir = os.getenv and (os.getenv('TEMP') or os.getenv('TMP'))
     return dir and name and (dir .. '/windower_anon_' .. name .. '.txt') or nil
 end
-function M.clear() M.map, M.back, M.own, M.low, M.n, M.v = {}, {}, {}, {}, 0, (M.v or 0) + 1 end
+function M.clear() M.wide, M.vague, M.ids = {}, {}, {}; M.map, M.back, M.own, M.low, M.n, M.v = {}, {}, {}, {}, 0, (M.v or 0) + 1 end
 M.clear()
 function M.add(real, shown, kind)
     if not M.map[real] then M.n = M.n + 1 end
@@ -28,7 +29,17 @@ function M.add(real, shown, kind)
     -- still the same person, not someone new.
     local cut = #shown > #real and shown:sub(1, #real)
     if cut and not M.map[cut] and not M.back[cut] then M.back[cut] = real end
+    if M.wide[real] then M.back[real], M.wide[real] = nil, nil end       -- (someone is really called what we took for a cut name)
+    M.wide[shown] = nil
+    -- Elsewhere it's cut to 8 letters, whoever it is ("Johnsmit" for Johnsmith), and there may be other sizes. So for your own
+    -- characters any length from 7 letters on is known, unless two of them start the same that far. These are "wide": a stranger
+    -- can really be called that ("Immortal"), so they only count for someone with your character's id.
     if kind == 'o' then
+        for k = 7, #shown - 1 do
+            local c = shown:sub(1, k)
+            if M.wide[c] and M.back[c] ~= real then M.back[c], M.wide[c], M.vague[c] = nil, nil, true
+            elseif not M.back[c] and not M.vague[c] and not M.map[c] then M.back[c], M.wide[c] = real, true end
+        end
         M.own[#M.own + 1] = {real, shown}
         M.low[real:lower()], M.low[real:upper()] = shown:lower(), shown:upper()
     end
@@ -109,6 +120,7 @@ end
 ----------------------------------------------------------------------------- reading the list
 function M.read(text)                            -- lines of the list
     for real, shown, kind in text:gmatch('(%a+) (%a+) (%a)\n') do M.add(real, shown, kind) end
+    for id, real in text:gmatch('@(%d+) (%a+)\n') do M.ids[real] = tonumber(id) end
 end
 function M.head(line)
     local epoch, t, mem, on = (line or ''):match('^(%d%d%d%d%d%d%d%d) (%d%d%d%d%d%d%d%d%d%d) (%d) (%d)')
@@ -148,14 +160,15 @@ local me                                         -- your real name
 -- (trust Prishe when one of your characters is shown as "Prishe") keeps its own name. Their IDs are 0x01000000 and up.
 local function npc(t) return type(t) == 'table' and (t.is_npc or (t.id and t.id >= 0x1000000)) end
 local function real(t)
-    if type(t) == 'table' and t.name and M.back[t.name] and not npc(t) then t.name = M.back[t.name] end
+    local r = type(t) == 'table' and t.name and M.back[t.name]
+    if r and not npc(t) and not (M.wide[t.name] and (t.id or t.mob and t.mob.id) ~= M.ids[r]) then t.name = r end
     return t
 end
 local HOW = {
     get_player = function(t) if t and me then t.name = me end return t end,
     get_mob_by_id = real, get_mob_by_index = real, get_mob_by_target = real,
     get_mob_array = function(t) for _, m in pairs(t or {}) do real(m) end return t end,
-    get_mob_list = function(t) for i, n in pairs(t or {}) do if M.back[n] and i < 0x700 then t[i] = M.back[n] end end return t end,   -- (players only)
+    get_mob_list = function(t) for i, n in pairs(t or {}) do if M.back[n] and not M.wide[n] and i < 0x700 then t[i] = M.back[n] end end return t end,   -- (players only)
     get_party = function(t)
         for _, m in pairs(t or {}) do if type(m) == 'table' and not npc(m.mob) then real(m); real(m.mob) end end
         return t
@@ -175,6 +188,32 @@ if F.get_mob_by_name then
     end
 end
 local function unmask(on) M.unmasked = on end
+-- Shortcuts (//raise devi, //cure4 john) looks the name up among the real ones, so a shown name found nobody. For Shortcuts only, a
+-- shown name at the end of a command becomes the real one before it looks; the first letters do for your own characters.
+local CMD = {ma = 1, magic = 1, ja = 1, jobability = 1, ws = 1, weaponskill = 1, ra = 1, range = 1, item = 1, pet = 1, so = 1, song = 1, nin = 1, ninjutsu = 1,
+    ta = 1, target = 1, assist = 1, as = 1, follow = 1, check = 1, c = 1}
+function M.typed(s)
+    local slash = s:match('^/(%S+)')
+    if s:sub(1, 1) == '/' and not (slash and CMD[slash:lower()]) then return s end      -- (never the words you say)
+    local head, w, tail = s:match('^(.+%s)(%a+)(%s*)$')
+    if not w or #w < 3 then return s end
+    w = w:lower()
+    for real, q in pairs(M.map) do if real:lower() == w then return s end end
+    for real, q in pairs(M.map) do if q[2] ~= 'w' and q[1]:lower() == w then return head .. real .. tail end end
+    for _, o in ipairs(M.own) do if o[1]:sub(1, #w):lower() == w then return s end end
+    local one
+    for _, o in ipairs(M.own) do if o[2]:sub(1, #w):lower() == w then if one then return s end; one = o[1] end end   -- (two of them: not clear who)
+    return one and head .. one .. tail or s
+end
+if _addon and tostring(_addon.name):lower() == 'shortcuts' and windower.convert_auto_trans then
+    local orig = windower.convert_auto_trans
+    windower.convert_auto_trans = function(s, ...)
+        local t = orig(s, ...)
+        if not M.on or type(t) ~= 'string' then return t end
+        local ok, r = pcall(M.typed, t)
+        return ok and r or t
+    end
+end
 local function switch(on)
     if M.on == on then return end
     M.on = on

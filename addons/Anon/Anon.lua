@@ -3,7 +3,7 @@
 -- this notice and the license stay with it. Original: github.com/Draylo-Azure/FFXI-Windower-Addons
 _addon.name     = 'Anon'
 _addon.author   = 'Draylo'
-_addon.version  = '1.6.19'
+_addon.version  = '1.6.23'
 _addon.commands = {'anon'}
 
 --[[
@@ -246,7 +246,7 @@ function E.learn(n, kind, id)
     if kind == 'n' and not st.others and not st.names[n] then return end
     if not had then
         E.seen[n], E.count = true, E.count + 1
-        local clash = names.back[n]              -- someone really has a name we gave away: that one gets another
+        local clash = not names.wide[n] and names.back[n] or nil              -- someone really has a name we gave away: that one gets another
         if clash then st.roll[clash] = (st.roll[clash] or 0) + 1; S.later(); E.rebuild = true end
     end
     E.kind[n] = had == 'o' and 'o' or had == 'p' and kind == 'n' and 'p' or kind
@@ -266,6 +266,10 @@ function E.learn(n, kind, id)
         E.lines[#E.lines + 1] = line; E.add[#E.add + 1] = line
         if kind ~= 'n' then E.hurry = true end
     end
+    if st.mine[n] and E.ids[n] and E.told[n] ~= E.ids[n] then     -- (1.6.23) the other addons know your characters' ids
+        local line = '@' .. E.ids[n] .. ' ' .. n .. '\n'
+        E.told[n] = E.ids[n]; E.lines[#E.lines + 1] = line; E.add[#E.add + 1] = line
+    end
     E.sent[n] = E.ids[n] or 0
     if E.dll then E.dll.set(n, shown, E.kind[n] ~= 'n' and E.ids[n] or 0) end
     W.dirty = true
@@ -273,14 +277,42 @@ end
 -- (1.6.15) A name read from the game's memory, not said by the server. It can be one we gave: an older one, or a chosen one the
 -- game cut to the real name's length ("Pris" for a four-letter name shown as Prishe). That's still them, not a new person who
 -- gets a name of their own. Someone the server says is really called that is learned from its messages as always.
-E.given = {}
-function E.owner_of(n)
+E.given, E.told = {}, {}
+function E.typed_back(n) return not names.wide[n] and names.back[n] or nil end     -- (a name you type: only a whole one, or a stranger could be meant)
+function E.owner_of(n, id)
     if E.kind[n] or st.mine[n] or st.party[n] then return n end
+    if names.wide[n] then return id and id == E.ids[names.back[n]] and names.back[n] or n end
     if names.back[n] then return names.back[n] end
     for r, v in pairs(st.names) do if v == n or #v > #r and v:sub(1, #r) == n then return r end end
     return E.given[n] or n
 end
-function E.learn_seen(n, kind, id) if valid(n) then n = E.owner_of(n); local g = E.given[n]; E.learn(n, kind, id); E.given[n] = g end end
+function E.learn_seen(n, kind, id, mob) if valid(n) then n = E.owner_of(n, id or mob); local g = E.given[n]; E.learn(n, kind, id); E.given[n] = g end end
+-- (1.6.23) Off, and still a shown name (whole or cut short) on someone in your party or on one of your characters: the game copied it
+-- after everything had been put right. Looked at every 2 seconds; the id says whose it is, and then the names are put right once more.
+function E.leftover()
+    if st.on or st.game == 'off' or not E.live then return false end
+    local who = {}
+    for r, id in pairs(E.ids) do if st.mine[r] or st.party[r] then who[id] = r end end
+    local function wrong(n, id)
+        local r = id and who[id]
+        return r and n and n ~= r and names.back[n] == r
+    end
+    for _, q in pairs(windower.ffxi.get_party() or {}) do
+        if type(q) == 'table' and q.name and (wrong(q.name, q.mob and q.mob.id) or q.mob and wrong(q.mob.name, q.mob.id)) then return true end
+    end
+    for r in pairs(st.mine) do
+        local m = E.ids[r] and windower.ffxi.get_mob_by_id(E.ids[r])
+        if m and wrong(m.name, m.id) then return true end
+    end
+    return false
+end
+function E.watch_left(now)
+    if now < (E.left_at or 0) then return end
+    E.left_at = now + 2
+    if not E.leftover() then E.left_tries = 0; return end
+    E.left_tries = (E.left_tries or 0) + 1
+    if E.left_tries <= 5 then E.mends = 0; E.mend() end    -- (it takes a moment, so not over and over if it can't be helped)
+end
 -- (1.6.16) A name chosen by typing someone's shown name could be kept for that shown name, as if it were a real one. The random
 -- names can be worked out again from the seed, so it's known whose it was: the chosen name goes to them.
 function E.tidy_names()
@@ -309,7 +341,7 @@ end
 function E.start_list()                          -- from the top: everyone gets their name again
     local old = E.kind
     names.clear()
-    E.kind, E.sent, E.lines, E.add, E.count, E.rebuild = {}, {}, {}, {}, 0, nil
+    E.kind, E.sent, E.lines, E.add, E.count, E.rebuild, E.told = {}, {}, {}, {}, 0, nil, {}
     E.epoch = ((E.epoch or os.time()) + 1) % 100000000
     if E.dll then E.dll.clear() end
     -- your characters first and in order, so every window gives them the same names
@@ -332,12 +364,12 @@ function E.around()                              -- your party, and who you're l
         end
     end
     local t = windower.ffxi.get_mob_by_target('t')
-    if t and t.id < 0x1000000 then E.learn_seen(t.name, 'n'); E.hurry = true end
+    if t and t.id < 0x1000000 then E.learn_seen(t.name, 'n', nil, t.id); E.hurry = true end
 end
 function E.everyone()                            -- all players in sight (once, when it's turned on)
     for i = 0x400, 0x6FF do
         local m = windower.ffxi.get_mob_by_index(i)
-        if m and m.name then E.learn_seen(m.name, 'n') end
+        if m and m.name then E.learn_seen(m.name, 'n', nil, m.id) end
     end
 end
 
@@ -435,6 +467,11 @@ windower.register_event('incoming chunk', function(id, original, d, injected, bl
         local was = st.lsitems[key]
         if item >= 513 and item <= 528 then st.lsitems[key] = hex(original) else st.lsitems[key] = nil end
         if was ~= st.lsitems[key] then S.later() end
+    end
+    -- (1.6.21) everyone's HP, MP and TP as the server said them last (0x0DD, 0x0DF), for party_names
+    if not injected and (id == 0x0DD and #original >= 0x20 or id == 0x0DF and #original >= 0x18) then
+        local at = id == 0x0DD and 0x1E or 0x17
+        E.vitals[u32(original, 5)] = {original:sub(9, 20), original:sub(at, at + 1)}
     end
     if st and id == 0x0DD and not injected and #original > 0x2A then          -- party ids, also while off (for putting real names back)
         local who, n = u32(original, 5), original:match('^%u%l+', 0x29)
@@ -581,7 +618,7 @@ end)
 -- else the real one (a word that isn't anyone's name stays as it is).
 function E.as_game(typed)
     local n = titled(typed)
-    local r = E.chosen_of(n) or names.back[n] or n
+    local r = E.chosen_of(n) or E.typed_back(n) or n
     local m = names.map[r]
     local shown = m and m[1] ~= r and m[2] ~= 'w' and m[1] or nil
     if not shown or not E.held() then return r ~= n and r or names.back[n] and r or typed end
@@ -616,6 +653,18 @@ local SECOND = {tell = true, t = true, invite = true, pcmd = true, partycmd = tr
 local LASTW = {ma = true, magic = true, ja = true, jobability = true, ws = true, weaponskill = true, ra = true, range = true, shoot = true,
     item = true, pet = true, so = true, song = true, nin = true, ninjutsu = true, ta = true, target = true, targetnpc = true, assist = true, as = true,
     follow = true, check = true, c = true, attack = true, a = true, blockhelp = true, trade = true, bazaar = true}
+-- (1.6.22) Spells and abilities on someone near you go by their id: the game (and GearSwap) take that as a target, and then it
+-- doesn't matter which name the game has for them at that moment. A raise by name could find nobody.
+local BYID = {ma = true, magic = true, ja = true, jobability = true, so = true, song = true, nin = true, ninjutsu = true}
+function E.near_id(typed)
+    local n = titled(typed)
+    local r = E.chosen_of(n) or E.typed_back(n) or n
+    local m = names.map[r]
+    if not m or m[1] == r then return nil end
+    local id = E.ids[r]
+    local mob = id and windower.ffxi.get_mob_by_id(id) or windower.ffxi.get_mob_by_name(m[1]) or windower.ffxi.get_mob_by_name(r)
+    if mob and mob.id and mob.id > 0 and mob.id < 0x1000000 and not mob.is_npc and mob.valid_target then return mob.id end
+end
 -- (1.6.15) An invite to someone who isn't near: the game first asks for them by name and compares the answer, and only then
 -- sends the invite, 0.7 to 1 second later (measured with //anon invitetest). While it waits, the name is in its memory, and
 -- hiding it there made it never send. So that one real name is left alone until the invite has gone, 6 seconds at most.
@@ -649,7 +698,7 @@ function E.out_text(original, modified, blocked)
         if s ~= modified then return s end
         return
     end
-    local function real(n) return E.chosen_of(n) or names.back[titled(n)] end
+    local function real(n) return E.chosen_of(n) or E.typed_back(titled(n)) end
     local s = modified
     if SECOND[cmd] then
         if cmd == 't' or cmd == 'tell' or cmd == 'lcmd' then   -- (the server finds the person: the real name)
@@ -670,6 +719,8 @@ function E.out_text(original, modified, blocked)
     elseif LASTW[cmd] then
         s = s:gsub('(%s)(%a+)(%s*)$', function(a, n, z)
             -- (held: the game itself only knows the other name)
+            local id = E.held() and BYID[cmd] and E.near_id(n)
+            if id then E.watch_note = ' (by id)'; return a .. id .. z end
             if E.held() then local w = E.as_game(n); return w ~= n and a .. w .. z or nil end
             if real(n) then return a .. real(n) .. z end
         end)
@@ -692,7 +743,7 @@ function E.trace_start(line)
     c = c:lower()
     if not (c == 'invite' or (c == 'pcmd' or c == 'partycmd' or c == 'acmd') and line:lower():find('^/%a+%s+add%s')) then return end
     if E.traced and E.traced.at and os.clock() - E.traced.at < 1 then return end      -- (the same line, sent again)
-    w = E.chosen_of(w) or names.back[titled(w)] or titled(w)
+    w = E.chosen_of(w) or E.typed_back(titled(w)) or titled(w)
     E.traced = {to = me, at = os.clock(), till = os.clock() + 8}
     msg(E.trace_state()); windower.send_ipc_message('anon|trace?|' .. me .. '|' .. w)
 end
@@ -868,7 +919,7 @@ function E.mend()
     end
     for i = 0x400, 0x6FF do
         local b = windower.ffxi.get_mob_by_index(i)
-        local r = b and b.name and names.back[b.name]
+        local r = b and b.name and E.typed_back(b.name)
         if r and st.mine[r] and not E.ids[r] then E.ids[r] = b.id end
     end
     -- party members met before (their ids are kept): their shown names are worked out again, the same as when it was on, so any
@@ -884,6 +935,20 @@ end
 -- The party list can be left with a shown name, or only the start of one ("Pero" for "Peromet"), for someone in another zone:
 -- nothing in it says whose it is. The server's own last message about them (kept as it came, real name and all) is given
 -- to the game again, so it writes the real name back. Only to this game: nothing is sent to the server.
+-- (1.6.21) ... but with the HP, MP and TP of now. As it came it also brought back old HP: someone knocked out was alive again on
+-- your screen, and in their own window a raise didn't take. Nothing known about them now: the message isn't given.
+E.vitals = {}
+local function le(n, size)
+    n = math.max(0, math.floor(tonumber(n) or 0))
+    local s = ''
+    for _ = 1, size do s = s .. string.char(n % 256); n = math.floor(n / 256) end
+    return s
+end
+function E.fresh(d, q)
+    local v = E.vitals[u32(d, 5)]
+    if not v and tonumber(q.hp) and tonumber(q.hpp) then v = {le(q.hp, 4) .. le(q.mp, 4) .. le(q.tp, 4), le(q.hpp, 1) .. le(q.mpp, 1)} end
+    return v and d:sub(1, 8) .. v[1] .. d:sub(21, 0x1D) .. v[2] .. d:sub(0x20) or nil
+end
 function E.party_names()
     local byid = {}
     for r, id in pairs(st.ids) do if type(id) == 'number' and (st.mine[r] or st.party[r] or not byid[id]) then byid[id] = r end end
@@ -903,7 +968,10 @@ function E.party_names()
             local hex = whose and st.party[whose]
             if hex and #hex % 2 == 0 and #hex >= 0x50 and hex:find('^%x+$') then
                 local d = hex:gsub('%x%x', function(h) return string.char(tonumber(h, 16)) end)
-                if d:byte(1) == 0xDD and d:match('^%u%l+', 0x29) == whose then windower.packets.inject_incoming(0x0DD, d) end
+                if d:byte(1) == 0xDD and d:match('^%u%l+', 0x29) == whose then
+                    d = E.fresh(d, q)
+                    if d then windower.packets.inject_incoming(0x0DD, d) end
+                end
             end
         end
     end
@@ -1301,6 +1369,7 @@ windower.register_event('prerender', function()
     if E.wipe then E.wiping() end
     E.title(now)
     E.members(now)
+    E.watch_left(now)
     if E.mend_at and now >= E.mend_at then E.mend_at = nil; if not st.on then E.mend() end end
     if st.on then
         if E.deep_at and now >= E.deep_at and E.dll then E.deep, E.deep_at = true, nil; E.game_names() end
@@ -1438,7 +1507,7 @@ function E.test_run(now)
 end
 function E.test_start(w)
     if E.test then return E.test_end('stopped.') end
-    w = w and (E.chosen_of(w) or names.back[titled(w)] or titled(w))
+    w = w and (E.chosen_of(w) or E.typed_back(titled(w)) or titled(w))
     if not w or w == me or not st.mine[w] then return msg('//anon invitetest <one of your characters>, from the party leader. It takes about a minute.') end
     E.watch = nil
     E.test = {who = w, t0 = os.clock(), at = 0, step = 'clean', n = 0, tries = 0, out = {}, sum = {}, was = {st.on, st.game, st.members}}
