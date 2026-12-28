@@ -63,6 +63,15 @@ TimersPlus never uses a see-through status icon file (BuffBar's HideStatus pack,
 * **A theme per box**: each own box can have its own theme (window: *Box themes*, or `//tmr theme <name>|main <box>`).
 * Debuffs from your party and alliance (your other characters, trusts, pets) show in the normal colour; other players' are grey (*Grey party's debuffs* greys your party's too).
 
+## Wild Card and Random Deal pop-ups
+
+* **Wild Card**: its number and what it did, like "6 - Reset All Abilities!".
+* **Random Deal**: which abilities came back, for each of your characters. Each game window sees only its own recasts, so they
+  tell each other; a party member without TimersPlus isn't listed.
+* Only the game window in focus shows them. Drag one anywhere, Ctrl + mouse wheel to size it, right-click to send it away; it stays
+  while the mouse is on it. On, off and how the letters come in: Options, *Pop-Ups*, or `//tmr pop wild|deal on|off` and
+  `//tmr pop style <name>`. `//tmr pop` shows made-up ones.
+
 ## Durations
 
 Your buffs use the game's real times. Party buffs and target debuffs start from the game data's base time, and then:
@@ -143,6 +152,12 @@ Some buffs show their strength when they landed (no countdown, the game doesn't 
 * **Your characters' buffs on each other:** when one of your characters casts Refresh, Regen and the like on another,
   the caster's window sends the value with its own gear counted, instead of the base.
 * **Phantom Roll:** the number rolled, from the roll itself, updated by Double-Up.
+  **Bolter's Roll** also shows the movement speed, like "4: +36% Speed": the roll's own value, +4% for each point of
+  the Corsair's highest "Phantom Roll"+ piece, x1.2 with Crooked Cards, +60% at most. With your own Corsair, its window sends it.
+* **Protect and Shell with bonus gear**: a Sheltered Ring or Brachyura Earring on the character it lands on, as it lands,
+  adds +2 defense or +1/256 magic damage taken per tier (Shell V: -31% instead of -29%). One of the two counts, and only for its
+  wearer. A Paladin's Protect adds its shield's DEF (Shield Barrier). The caster's Party timer shows who had one on, and the
+  time each buff really lasts on your other characters.
 * **Refresh, Refresh II, III, Battery Charge:** 3, 6, 9, 3 MP per tick. **Regen I-V, Regeneration:** 5, 12, 20,
   30, 40, 25 HP per tick. Your own casts add "Refresh potency" / "Regen potency" gear; from someone else it shows
   the base, since their gear can't be seen. Merits and Light Arts aren't counted.
@@ -182,6 +197,7 @@ are shown together on one *Cruor Boosts* line with the amounts, worked out from 
 //tmr step <0-300> [box]     how far each timer moves over on a diagonal
 //tmr lock | unlock | show | hide | pos <x> <y>
 //tmr demo                    made-up timers and names, for testing and screenshots (closing the settings window ends it)
+//tmr pop [wild|deal] [on|off]   try the pop-ups, or turn them on or off (on)
 //tmr sync                    copy this character's setup to your other characters
 //tmr reset                   back to default (learned durations kept)
 //tmr plugin on|off           unload the Timers plugin and take its commands (on by default)

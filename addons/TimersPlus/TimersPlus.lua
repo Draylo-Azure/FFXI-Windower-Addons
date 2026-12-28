@@ -25,13 +25,14 @@
       * //tmr demo shows made-up timers and names, for testing and screenshots
 ]]
 _addon.name = 'TimersPlus'
-_addon.version = '1.11.0'
+_addon.version = '1.12.0'
 _addon.author = 'Draylo'
 _addon.commands = {'timersplus', 'tmr'}
 
 require('luau')
 local images = require('images')
 local texts = require('texts')
+POP = require('popup')                           -- (1.10.0) the Wild Card and Random Deal pop-ups
 local res = require('resources')
 require('updatecheck')                          -- says when a newer version is out (//tmr updates off: don't)
 -- small helper (libs/_TimersMenu.dll): which spell the game's magic menu cursor is on
@@ -191,6 +192,7 @@ local defaults = {
     border_off = false,             -- (1.9.0) no border round the boxes, whatever the theme (a theme no longer brings it back)
     retire_plugin = true,           -- unload the Timers plugin, which draws the same things
     icon_set = 'auto',              -- auto | xipivot | xivparty | game
+    pop = {wild = true, deal = true, x = -1, y = 330, scale = 1, style = 'random'},   -- (1.10.0) the Wild Card / Random Deal pop-ups; x -1: at the right
     learn_ver = 2,
     sleep_off = true,
     synced = 0,
@@ -658,6 +660,22 @@ local function u32(data, o)
     return (a or 0) + (b or 0) * 256 + (c or 0) * 65536 + (d or 0) * 16777216
 end
 
+-- (1.10.0) a buff one of your other characters cast on this one: how long the game says it lasts, sent back to the caster, whose
+-- Party timer then shows the real time (its own gear is counted there already, but not what this character receives with)
+D.recv = {}                                      -- status -> {spell, from, t}
+function D.tell_length(list, old, now)
+    for id, r in pairs(D.recv) do
+        local best = nil
+        for _, b in ipairs(list) do if b.id == id and b.end_c and (not best or b.end_c > best) then best = b.end_c end end
+        local before = nil
+        for k, o in pairs(old) do if o.id == id and o.end_c and (not before or o.end_c > before) then before = o.end_c end end
+        if best and (not before or best > before + 1.5) and now - r.t < 6 then
+            local secs = U.round(best - r.t)
+            if secs >= 10 and secs <= 3 * 3600 and D.tell then D.tell('length', r.spell, tostring(r.from), tostring(secs), tostring(D.me_id)) end
+            D.recv[id] = nil
+        elseif now - r.t > 6 then D.recv[id] = nil end
+    end
+end
 D.self_cast = {}                                 -- (1.8.1) status -> {name, t}: your own spell that just landed on you
 -- the game's buff timers (packet 0x063, part 9): your buffs and when each one ends, in server time
 function D.take_buffs(data)
@@ -705,6 +723,7 @@ function D.take_buffs(data)
             end
         end
     end
+    D.tell_length(list, old, now_c)
     for id, sc in pairs(D.self_cast) do if now_c - sc.t > 6 then D.self_cast[id] = nil end end
     D.buffs = list
     local have = {}
@@ -1155,9 +1174,11 @@ function D.add_party(sp, tids, status, self_hit)
     -- (x3) and what you receive with (Embolden, Rune Fencer gifts) count for you alone
     local enh = sp.skill == 34
     local d = dur_of(sp.en, not enh and seen or est or base)
+    if D.ps_worn[sp.en] then for who, w in pairs(D.ps_worn[sp.en]) do if now - w.t > 3 then D.ps_worn[sp.en][who] = nil end end end
     local e = {base = sp.en, status = status or sp.status, start = now, end_c = d and (now + d) or nil, total = d,
         targets = {}, n = #tids}
     for _, t in ipairs(tids) do e.targets[t] = true end
+    if D.PS[sp.en] and D.PS[sp.en][1] == 'Protect' then e.shield = D.ps_barrier() end
     if self_hit then e.status = e.status or self_hit end
     if aoe then
         e.name = ('%s (x%d)'):format(sp.en, count)
@@ -1595,12 +1616,6 @@ local function per_tick(base, word, unit)
 end
 local function fixed(text, info) return function() return text, info, {} end end
 local FIXED_SPELLS = {
-    ['Protect'] = fixed('+20 DEF', '+20 defense'), ['Protect II'] = fixed('+50 DEF', '+50 defense'),
-    ['Protect III'] = fixed('+90 DEF', '+90 defense'), ['Protect IV'] = fixed('+140 DEF', '+140 defense'),
-    ['Protect V'] = fixed('+220 DEF', '+220 defense'),
-    ['Shell'] = fixed('-11% MDT', '-11% magic damage taken (27/256)'), ['Shell II'] = fixed('-16% MDT', '-16% magic damage taken (42/256)'),
-    ['Shell III'] = fixed('-22% MDT', '-22% magic damage taken (56/256)'), ['Shell IV'] = fixed('-26% MDT', '-26% magic damage taken (67/256)'),
-    ['Shell V'] = fixed('-29% MDT', '-29% magic damage taken (75/256)'),
     ['Haste'] = fixed('15% haste', '15% magic haste'), ['Haste II'] = fixed('30% haste', '30% magic haste'),
     ['Erratic Flutter'] = fixed('30% haste', '30% magic haste'), ['Refueling'] = fixed('10% haste', '10% magic haste'),
     ['Animating Wail'] = fixed('15% haste', '15% magic haste'),
@@ -1625,9 +1640,52 @@ local FIXED_SPELLS = {
             function(elapsed) return '~+' .. steps[math.min(7, math.floor(elapsed / 30) + 1)] .. ' MDB' end
     end,
 }
-for _, t in ipairs({'', ' II', ' III', ' IV', ' V'}) do
-    FIXED_SPELLS['Protectra' .. t] = FIXED_SPELLS['Protect' .. t]
-    FIXED_SPELLS['Shellra' .. t] = FIXED_SPELLS['Shell' .. t]
+-- (1.10.0) Protect and Shell, with the gear that changes them (bg-wiki):
+--  * Sheltered Ring / Brachyura Earring, worn by the one it lands on as it lands: Protect +2 defense per tier, Shell +1/256 per tier.
+--    One of them counts, not both. Worn by the caster they do nothing for the others.
+--  * Shield Barrier (PLD 70): the caster's shield's DEF on top of Protect
+D.PS = {}                                       -- spell -> {kind, tier, base}
+for i, t in ipairs({'', ' II', ' III', ' IV', ' V'}) do
+    for _, n in ipairs({'Protect', 'Protectra'}) do D.PS[n .. t] = {'Protect', i, ({20, 50, 90, 140, 220})[i]} end
+    for _, n in ipairs({'Shell', 'Shellra'}) do D.PS[n .. t] = {'Shell', i, ({27, 42, 56, 67, 75})[i]} end
+end
+D.PS_GEAR = {[10764] = true, [11039] = true}    -- Sheltered Ring, Brachyura Earring
+D.ps_shield = {}                                -- spell -> {n, t}: the shield bonus the caster's window sent
+D.ps_worn = {}                                  -- spell -> character -> {ring, t}: who had the ring or earring on when you cast it
+function D.ps_ring()
+    for _, g in ipairs(worn_text()) do if D.PS_GEAR[g.id] then return g.name end end
+end
+function D.ps_barrier()                         -- your shield's DEF, on PLD
+    local p = windower.ffxi.get_player()
+    if not p or p.main_job ~= 'PLD' or (p.main_job_level or 0) < 70 then return 0 end
+    for _, g in ipairs(worn_text()) do
+        local r = res.items[g.id]
+        if r and r.shield_size then return tonumber(g.text:match('def:%s*(%d+)')) or 0, g.name end
+    end
+    return 0
+end
+function D.ps_value(spell, shield, ring)
+    local d = D.PS[spell]
+    local kind, tier, base = d[1], d[2], d[3]
+    if kind == 'Shell' then
+        local n = base + (ring and tier or 0)
+        local pct = math.floor(n / 256 * 100 + 0.5)
+        return ('-%d%% MDT'):format(pct), ('-%d%% magic damage taken (%d/256%s)'):format(pct, n, ring and (': %d, +%d from %s'):format(base, tier, ring) or '')
+    end
+    local n = base + (ring and tier * 2 or 0) + (shield or 0)
+    local why = {}
+    if ring then why[#why + 1] = ('+%d from %s'):format(tier * 2, ring) end
+    if (shield or 0) > 0 then why[#why + 1] = ('+%d from the caster\'s shield'):format(shield) end
+    return ('+%d DEF'):format(n), ('+%d defense%s'):format(n, #why > 0 and (' (%d, %s)'):format(base, table.concat(why, ', ')) or '')
+end
+for name, d in pairs(D.PS) do
+    FIXED_SPELLS[name] = function(own)          -- it landed on you
+        local ring = D.ps_ring()
+        local sent = D.ps_shield[name]
+        local shield = d[1] == 'Protect' and (own and D.ps_barrier() or sent and os.clock() - sent.t < 5 and sent.n) or 0
+        local text, info = D.ps_value(name, shield, ring)
+        return text, info, ring and {ring} or {}, nil, {spell = name, ring = ring, shield = shield}
+    end
 end
 local TICK_SPELLS = {
     ['Refresh'] = per_tick(3, 'refresh', 'MP'), ['Refresh II'] = per_tick(6, 'refresh', 'MP'),
@@ -1868,6 +1926,29 @@ local function take(kind, key, text, info, pieces)
     elseif kind == 'buff' then
         local b = tonumber(key)
         if b then STR[b] = {spell = info:match('^([^:]+):') or 'Buff', text = text, info = info, pieces = pieces or {}, t = now, shared = true} end
+    elseif kind == 'roll' then                             -- (1.10.0) the Corsair's window: the roll with its gear counted
+        local b = tonumber(key)
+        if b then STR[b] = {spell = info:match('^([^:]+):') or 'Roll', text = text, info = info, pieces = {}, t = now, shared = true, num = tonumber(text:match('^%d+'))} end
+    elseif kind == 'shield' and D.PS[key] and tonumber(text) then      -- a Paladin's Protect: its shield's DEF
+        D.ps_shield[key] = {n = tonumber(text), t = now}
+        for _, v in pairs(STR) do                          -- (it had landed already)
+            if type(v.n) == 'table' and v.n.spell == key and now - v.t < 5 then
+                v.n.shield = tonumber(text)
+                v.text, info = D.ps_value(key, v.n.shield, v.n.ring)
+                v.info = key .. ': ' .. info
+            end
+        end
+    elseif kind == 'worn' and D.PS[key] and info:find('^%a+$') then    -- one you cast it on had the ring or earring on
+        D.ps_worn[key] = D.ps_worn[key] or {}
+        D.ps_worn[key][info] = {ring = text:sub(1, 40), t = now}
+    elseif kind == 'length' and tonumber(text) and tonumber(info) then -- how long it really lasts on the one you cast it on
+        local secs, id = tonumber(text), tonumber(info)
+        for _, e in pairs(D.party) do
+            if e.base == key and e.targets[id] and now - e.start < 8 and secs >= 10 and secs <= 3 * 3600 then
+                if not e.told or secs < e.total then e.total, e.end_c = secs, e.start + secs end      -- (several: the one it leaves first)
+                e.told = true
+            end
+        end
     elseif kind == 'geo' then
         for _, n in ipairs(GEO_BUFFS[key] or {}) do
             local id = buff_named(n)
@@ -1875,6 +1956,7 @@ local function take(kind, key, text, info, pieces)
         end
     end
 end
+D.tell = share
 function SH.extra()                                       -- songs and GEO values, for //tmr sh
     local out = {}
     for _, v in pairs(NAMED) do out[#out + 1] = v.info end
@@ -1915,6 +1997,11 @@ function SH.share_cast(act)
         share('geo', effect, '*', text, name .. ': ' .. info)
         return
     end
+    if D.PS[name] then                                     -- each one works out its own ring; only your shield has to be sent
+        local n = D.PS[name][1] == 'Protect' and D.ps_barrier() or 0
+        if n > 0 and #others > 0 then share('shield', name, table.concat(others, ','), tostring(n), '') end
+        return
+    end
     local sp = STR_BY_ID[act.param]
     if sp and not sp.own_only and #others > 0 then
         local buff = buff_of(act.param)
@@ -1927,20 +2014,69 @@ end
 
 -- Phantom Roll: the action carries the roll's total, so the number is exact. Double-Up changes the total of
 -- the last roll that same Corsair made.
-local ROLL_LAST = {}                                       -- corsair id -> {buff, name}
+local ROLL_LAST = {}                                       -- corsair id -> {buff, name, plus, crooked}
+-- (1.10.0) Bolter's Roll (bg-wiki): movement speed for 1 to 11, +4% for each point of "Phantom Roll"+ on the Corsair (the highest
+-- piece only; once worn it stays for the Double-Ups), then x1.2 with Crooked Cards. The game stops at +60%, everything together.
+D.BOLTER = {6, 6, 16, 8, 8, 10, 10, 12, 4, 14, 20}
+D.ROLL_KNIFE = {[21579] = 6, [21580] = 7, [21581] = 8}     -- Commodore's Knife, Lanun Knife, Rostam: Path C, in the main hand
+D.crooked = {}                                             -- corsair id -> when Crooked Cards was used
+function D.roll_plus()                                     -- your highest "Phantom Roll"+, and the piece
+    local best, name = 0, nil
+    local eq = windower.ffxi.get_items('equipment')
+    local main = eq and eq.main and eq.main > 0
+    for i, g in ipairs(worn_text()) do
+        local n = 0
+        for v in g.text:gmatch('phantom roll%+(%d+)') do n = math.max(n, tonumber(v)) end
+        if main and i == 1 and D.ROLL_KNIFE[g.id] and (g.aug or ''):find('path: c', 1, true) then n = math.max(n, D.ROLL_KNIFE[g.id]) end
+        if n > best then best, name = n, g.name end
+    end
+    return best, name
+end
+function D.roll_text(roll, n, mine)                        -- what to show for a roll: its number, and for Bolter's Roll the speed
+    if roll.name ~= "Bolter's Roll" or not D.BOLTER[n] then return tostring(n), roll.name .. ': rolled ' .. n end
+    local base, plus = D.BOLTER[n], roll.plus or 0
+    local v = (base + 4 * plus) * (roll.crooked and 1.2 or 1)
+    local cap = v > 60
+    v = math.min(60, v)
+    local pct = v % 1 < 0.05 and ('%d'):format(v) or ('%.1f'):format(v)
+    local why = {('%d%%'):format(base)}
+    if plus > 0 then why[#why + 1] = ('+%d%% from %s (Phantom Roll+%d)'):format(4 * plus, roll.piece or 'gear', plus) end
+    if roll.crooked then why[#why + 1] = 'x1.2 from Crooked Cards' end
+    return ('%d: +%s%% Speed'):format(n, pct), ('%s: rolled %d, +%s%% movement speed (%s%s)%s'):format(roll.name, n, pct, table.concat(why, ', '),
+        cap and ', 60% at most' or '', not mine and ' - more if the Corsair has Phantom Roll+ gear, which can\'t be seen from here' or '')
+end
 local function roll_action(act, a)
     local ja = res.job_abilities[act.param]
     local name = ja and (ja.en or ja.english)
     if not name or not a.param or a.param < 1 or a.param > 12 then return end
-    local roll
-    if name == 'Double-Up' then roll = ROLL_LAST[act.actor_id]
-    elseif name:sub(-5) == ' Roll' then
+    local mine = act.actor_id == D.me_id
+    local up = name == 'Double-Up'
+    for _, t in ipairs(act.targets or {}) do for _, x in ipairs(t.actions or {}) do if x.message == 424 or x.message == 425 then up = true end end end
+    local roll = up and ROLL_LAST[act.actor_id] or nil
+    if not roll and name:sub(-5) == ' Roll' then
         local buff = buff_named(name)
-        if buff then roll = {buff = buff, name = name}; ROLL_LAST[act.actor_id] = roll end
+        if buff then
+            local c = D.crooked[act.actor_id]
+            roll = {buff = buff, name = name, crooked = c and os.clock() - c < 65 or false}
+            D.crooked[act.actor_id] = nil
+            ROLL_LAST[act.actor_id] = roll
+        end
     end
     if not roll then return end
-    STR[roll.buff] = {spell = roll.name, text = tostring(a.param), info = roll.name .. ': rolled ' .. a.param, pieces = {}, t = os.clock()}
-    if SH.verbose then msg(('%s: %d (msg %s)'):format(roll.name, a.param, tostring(a.message))) end
+    if mine then
+        local plus, piece = D.roll_plus()
+        if plus > (roll.plus or 0) then roll.plus, roll.piece = plus, piece end
+    end
+    local had = STR[roll.buff]
+    if not mine and had and had.shared and had.num == a.param and os.clock() - had.t < 5 then return end      -- the Corsair's window said it already
+    local text, info = D.roll_text(roll, a.param, mine)
+    STR[roll.buff] = {spell = roll.name, text = text, info = info, pieces = {}, t = os.clock(), num = a.param}
+    if mine and D.BOLTER[a.param] and roll.name == "Bolter's Roll" then
+        local others = {}
+        for _, t in ipairs(act.targets or {}) do if t.id ~= D.me_id then others[#others + 1] = tostring(t.id) end end
+        if #others > 0 then share('roll', roll.buff, table.concat(others, ','), text, info) end
+    end
+    if SH.verbose then msg(('%s (msg %s)'):format(info, tostring(a.message))) end
 end
 function SH.on_action(act)
     if not D.me_id then return end
@@ -1988,6 +2124,10 @@ function SH.on_action(act)
                     if buff and not keep then
                         local text, info, pieces, dyn, n = st_sp.f(mine)
                         STR[buff] = {spell = st_sp.name, text = text, info = info, pieces = pieces, t = os.clock(), dyn = dyn, n = n}
+                        if D.PS[st_sp.name] then           -- (1.10.0) how it's worked out, and the caster told when your ring or earring counted
+                            STR[buff].info = st_sp.name .. ': ' .. info
+                            if n.ring and not mine and me then share('worn', st_sp.name, tostring(act.actor_id), n.ring, me) end
+                        end
                         if SH.verbose then msg(st_sp.name .. ': ' .. info) end
                     end
                 end
@@ -2093,6 +2233,11 @@ function D.on_action(act)
     if not act or not D.me_id then return end
     pcall(D.pet_debuffs, act)
     pcall(D.pet_buffs, act)
+    pcall(POP.on_action, act)
+    if act.category == 6 then                                      -- (1.10.0) Crooked Cards: kept for that Corsair's next roll
+        local ja = res.job_abilities[act.param]
+        if ja and (ja.en or ja.english) == 'Crooked Cards' then D.crooked[act.actor_id] = os.clock() end
+    end
     if act.actor_id == D.me_id and act.category == 6 then          -- Marcato: kept for your next song
         local ja = res.job_abilities[act.param]
         if ja and (ja.en or ja.english) == 'Marcato' then D.marcato_t = os.clock() end
@@ -2160,6 +2305,8 @@ function D.on_action(act)
                     if mine then
                         self_hit = a.param                                 -- your own spell landed on you too (AoE, Diffusion)
                         D.self_cast[a.param] = {name = sp.en, t = os.clock()}   -- (1.8.1) its real length comes with the game's buff times
+                    elseif kind and not sp.en:find('^Indi%-') then
+                        D.recv[a.param] = {spell = sp.en, from = act.actor_id, t = os.clock()}   -- (1.10.0) told to the caster when it's known
                     end
                 elseif mine and t.id ~= D.me_id and (m == 230 or m == 266) then
                     others[#others + 1] = t.id
@@ -2337,11 +2484,11 @@ end
 ----------------------------------------------------------------------------- demo: made-up timers and names
 local DEMO_MOB = 'Gilded Tortoise'
 local DEMO = {
-    buffs = {{40, 'Protect (Protect V)', 1800, '+220 DEF'}, {41, 'Shell (Shell V)', 1800, '-29% MDT'}, {33, 'Haste (Haste II)', 180, '30% haste'},
+    buffs = {{40, 'Protect (Protect V)', 1800, '+220 DEF'}, {41, 'Shell (Shell V)', 1800, '-31% MDT'}, {33, 'Haste (Haste II)', 180, '30% haste'},
         {43, 'Refresh', 150, '11 MP/t'}, {36, 'Occultation (13)', 300}, {612, 'Colure Active (Indi-Fury)', 180, '+61.7% ATT'},
         {251, 'Food', 1800}, {116, 'Phalanx', 180, '-61 dmg/hit'}, {42, 'Regen', 60, '25 HP/t'}, {93, 'Cocoon', 90, '+50% DEF'}},
     debuffs = {{4, 'Paralysis', 60}, {13, 'Slow', 90}, {148, 'Evasion Down', 45}},
-    party = {{214, 'Victory March (x5)', 180}, {214, "Honor March (x5)", 180}, {33, 'Haste > Pyrra', 180},
+    party = {{41, 'Shellra V (x6)', 1800, '-29% MDT   Mimiru -31% MDT'}, {"Bolter's Roll", "Bolter's Roll 4", 300, '+36% Speed'}, {214, 'Victory March (x5)', 180}, {214, "Honor March (x5)", 180}, {33, 'Haste > Pyrra', 180},
         {43, 'Refresh > Aldric', 150}, {'Chaos Roll', 'Chaos Roll 11', 300}},
     target = {{134, 'Dia III', 180}, {4, 'Paralyze II', 120}, {13, 'Slow II', 180}, {148, 'Distract III', 150},
         {5, 'Blind II', 120}},
@@ -2657,6 +2804,28 @@ function D.share_take(from, payload)
     end
     if #list == 0 then D.others[from] = nil else D.others[from] = {t = os.clock(), list = list} end
 end
+-- (1.10.0) what a Party timer is worth: Bolter's Roll's speed; Protect and Shell, with who had a Sheltered Ring or Brachyura Earring on
+function D.party_value(e)
+    if e.base == "Bolter's Roll" then
+        local v = STR[e.self_status or -1]
+        return v and v.text:match('%+[%d%.]+%% Speed') or nil, v and v.info or nil
+    end
+    if not D.PS[e.base] then return nil end
+    if not e.str then e.str, e.str_info = D.ps_value(e.base, e.shield or 0, nil) end
+    local more = {}
+    local v = e.self_status and STR[e.self_status]
+    if v and type(v.n) == 'table' and v.n.spell == e.base and v.n.ring and me then more[1] = me .. ' ' .. v.text end
+    local names = {}
+    for who, w in pairs(D.ps_worn[e.base] or {}) do if w.t >= e.start - 3 then names[#names + 1] = who end end
+    table.sort(names)
+    if e.n == 1 and #names == 1 and not e.self_status then           -- cast on one person, who had it on
+        local text, info = D.ps_value(e.base, e.shield or 0, D.ps_worn[e.base][names[1]].ring)
+        return text, e.base .. ': ' .. info
+    end
+    for _, who in ipairs(names) do more[#more + 1] = who .. ' ' .. (D.ps_value(e.base, e.shield or 0, D.ps_worn[e.base][who].ring)) end
+    if #more == 0 then return e.str, e.base .. ': ' .. e.str_info end
+    return e.str .. '   ' .. table.concat(more, '   '), e.base .. ': ' .. e.str_info .. '\nMore with a Sheltered Ring or Brachyura Earring on: ' .. table.concat(more, ', ')
+end
 -- greyed: other players' debuffs (your party's too, if you choose)
 function D.dim(e)
     if e.mine then return false end
@@ -2787,8 +2956,10 @@ function D.list(g, now)
                     end
                     if best then end_c, total = best, best - e.start end
                 end
-                out[#out + 1] = {name = e.name, base = e.base, icon = e.status, left = end_c and (end_c - now),
-                    total = total, order = e.start}
+                local name, sub, info = e.name, D.party_value(e)
+                if sub and st.two_lines == false then name, sub = name .. ' (' .. sub .. ')', nil end
+                out[#out + 1] = {name = name, base = e.base, icon = e.status, left = end_c and (end_c - now),
+                    total = total, order = e.start, sub = sub, info = info}
             end
         end
     elseif g == 'target' then
@@ -4034,6 +4205,17 @@ do
         })
         local ni = 0
         for _ in pairs(st.immune) do ni = ni + 1 end
+        part(12, 372, 'Pop-Ups', {                          -- (1.10.0)
+            {step = function(y) switch(p, 12, y, w, 'pop_wild', 'Wild Card', st.pop.wild, function() st.pop.wild = not st.pop.wild; A.changed() end, 'Its number and what it did, like RoePlus\'s pop-up. Only in the game window in focus') end},
+            {step = function(y) switch(p, 12, y, w, 'pop_deal', 'Random Deal', st.pop.deal, function() st.pop.deal = not st.pop.deal; A.changed() end, 'What came back, and for which of your characters. Only in the game window in focus') end},
+            {step = function(y)
+                local list = {{'random', 'Random'}}
+                for _, n in ipairs(POP.STYLES) do list[#list + 1] = {n, POP.STYLE_NAME[n]} end
+                drop(p, 24, y, 150, 'pop_style', list, st.pop.style, function(v) st.pop.style = v; A.changed(); POP.test('wild') end, 'How the letters come in')
+                p.button(182, y, 58, 20, 'pop_t1', 'Wild', function() POP.test('wild') end, false, nil, 'Shows a made-up Wild Card')
+                p.button(244, y, 58, 20, 'pop_t2', 'Deal', function() POP.test('deal') end, false, nil, 'Shows a made-up Random Deal')
+            end},
+        })
         part(324, 70, 'Alerts', {
             {'sleep_alert', 'Warn when a sleep breaks early', 'A chat line when something you slept wakes'},
             {'immunity', 'Remember immunities', '"No effect" is kept for each kind of monster, and shown'},
@@ -4052,7 +4234,7 @@ do
             {'hide_in_windows', 'Hide in game windows', 'Items, equipment, search, trade, macros, the Auction House...'},
             {'click_open', 'A click on a box opens this window'},
         })
-        p.button(324, 452, w, 22, 'forget', ni == 0 and 'No immunities remembered' or ('Forget the immunities of %d kind%s of monster'):format(ni, ni == 1 and '' or 's'),
+        p.button(324, 452, w, 22, 'forget', ni == 0 and 'No Immunities Remembered' or ('Forget The Immunities Of %d Kind%s Of Monster'):format(ni, ni == 1 and '' or 's'),
             ni > 0 and function() st.immune = {}; A.changed() end or nil)
     end
     local function list_page(p)
@@ -4132,9 +4314,9 @@ do
         local page = ({look = look_page, boxes = box_page, options = option_page, lists = list_page})[W.tab] or look_page
         page(p)
         local y = 479
-        p.button(12, y, 110, 24, 'demo', D.demo and 'Demo: on' or 'Demo', function() windower.send_command('tmr demo') end, D.demo, nil, 'Made-up timers and names, to try things out or for pictures')
-        p.button(128, y, 110, 24, 'lock', st.locked and 'Locked' or 'Lock boxes', flip('locked'), st.locked, nil, 'Locked: the boxes stay put and clicks go through them')
-        p.button(244, y, 246, 24, 'sync', 'Copy to my other characters', function() windower.send_command('tmr sync') end, false, nil, 'Everything here. What each one has learned stays its own.')
+        p.button(12, y, 110, 24, 'demo', D.demo and 'Demo: On' or 'Demo', function() windower.send_command('tmr demo') end, D.demo, nil, 'Made-up timers and names, to try things out or for pictures')
+        p.button(128, y, 110, 24, 'lock', st.locked and 'Locked' or 'Lock Boxes', flip('locked'), st.locked, nil, 'Locked: the boxes stay put and clicks go through them')
+        p.button(244, y, 246, 24, 'sync', 'Copy To My Other Characters', function() windower.send_command('tmr sync') end, false, nil, 'Everything here. What each one has learned stays its own.')
         local sure = A.sure and os.clock() - A.sure < 4
         p.button(496, y, 132, 24, 'reset', sure and 'Sure? Click again' or 'Reset', function()
             if A.sure and os.clock() - A.sure < 4 then A.sure = nil; windower.send_command('tmr reset') else A.sure = os.clock() end
@@ -4161,6 +4343,7 @@ windower.register_event('mouse', require('ontop').wrap(function(t, x, y, delta, 
             M.dirty = true
         end
     end
+    if st and (#POP.rects > 0 or POP.drag) and not (W.open and W.geo and inside(W.geo, x, y) and not POP.drag) and POP.mouse(t, x, y, delta, M.ctrl) then return true end
     if t == 0 and not M.press and not W.open then return end
     if not st then return end
     -- the window first: nothing under it gets its clicks or wheel
@@ -4304,8 +4487,8 @@ end, {   -- ontop.lua: clicks stay with the window in use, not whatever is under
     windows = function() return st and W.open and W.geo and W.revealed and {W.geo} or nil end,
     first = function(x, y) return st and W.open and W.geo and W.revealed and y < W.geo.y + W.TITLE * (W.k or 1) and inside(W.geo, x, y) end,   -- its title bar and x: always ours
     raise = function() W.raise() end,
-    panel = function(x, y) return st and B.shown() and B.at(x, y) ~= nil end,
-    busy = function() return W.drag or W.press or M.press or M.drag end,
+    panel = function(x, y) return st and (POP.at(x, y) ~= nil or B.shown() and B.at(x, y) ~= nil) end,
+    busy = function() return W.drag or W.press or M.press or M.drag or POP.drag end,
 }))
 
 -- Ctrl held? (left 29 / right 157) - each game window only hears its own keyboard
@@ -4333,6 +4516,7 @@ windower.register_event('prerender', function()
     SK.tick(); SK.watch_tick()
     if not st then return end
     local now = os.clock()
+    POP.tick(now)
     if now - last.rec >= 1 then last.rec = now; if not D.demo then D.poll_recasts() end end
     if now - last.buffs >= 1 then last.buffs = now; if not D.demo then D.check_buffs(); SS.check(); SH.check() end; D.expire(now) end
     -- the game's menu opened or closed, or its cursor moved: draw now, not at the next quarter second
@@ -4406,6 +4590,14 @@ local function retire_plugin(asked)
     coroutine.schedule(function() windower.send_command('alias timers lua c timersplus plugin') end, 1)
 end
 
+POP.setup({                                     -- (1.10.0) what the pop-ups need from here (popup.lua)
+    path = PATH, settings = function() return st end, me = function() return me end, me_id = function() return D.me_id end,
+    theme = function() return (st.theme == 'classic' or st.theme == 'glass' or st.theme == 'crystal') and {12, 16, 28} or st.bg end,
+    icon = function(name) return (R.menu_icon(name)) end, name = ability_recast_name, mob_name = mob_name,
+    recasts = function() return windower.ffxi.get_ability_recasts() end, demo = function() return D.demo end,
+    away = function() return D.zoning or D.cutscene or (windower.has_focus and windower.has_focus() == false) end,
+    send = function(m) windower.send_ipc_message(m) end, save = function() S.save() end, later = function() S.later() end,
+})
 local function start(name)
     local p = windower.ffxi.get_player()
     me = name or (p and p.name)
@@ -4438,6 +4630,7 @@ end
 
 local function stop()
     M.press, M.drag = nil, nil
+    POP.clear(); POP.hist = {}
     W.close(); W.destroy()
     if st then S.save() end
     B.destroy_all()
@@ -4515,6 +4708,7 @@ end)
 
 windower.register_event('ipc message', function(m)
     if m:sub(1, 9) == 'tmr str2|' then pcall(SH.ipc, m); return end
+    if m:sub(1, 8) == 'tmr pop|' then if st then pcall(POP.ipc, m) end return end
     local who, payload = m:match('^tmr share (%S+) ?(.*)$')
     if who then if st and who ~= me then D.share_take(who, payload); M.dirty = true end; return end
     local from, stamp = m:match('^tmr sync (%S+) (%d+)$')
@@ -4582,6 +4776,7 @@ local function help()
         '//tmr immune [clear [mob]] | opacity <10-100> [bg 0-100] | clutter on|off | lines on|off (buff values on a 2nd line) | hover on|off (details box) | skill (your magic skills, with merits and gifts)',
         '//tmr ss [watch]   Stoneskin strength  |  //tmr sh [watch]   shadows left, Phalanx/Aquaveil/Barspell/Refresh/Regen strength',
         '//tmr atma [clear]   the Atma you have on, with what each does (Abyssea). Learnt from the Atma Infusionist.',
+        '//tmr pop [wild 1-6 | deal]   try the pop-ups  |  //tmr pop wild|deal on|off  |  //tmr pop style <name>   (drag to move, Ctrl + wheel to size, right-click to send away)',
         '//tmr plugin on|off        unload the Timers plugin and take its commands (on by default)',
     }) do msg(l) end
 end
@@ -4951,6 +5146,20 @@ windower.register_event('addon command', function(cmd, ...)
             if a then any = true; msg(('%d. %s: %s'):format(i, a.name, a.fx)) end
         end
         if not any then msg('No Atma known. Talk to an Atma Infusionist (or infuse one) and TimersPlus will name them.') end
+    elseif cmd == 'pop' then                               -- (1.10.0) the Wild Card and Random Deal pop-ups
+        local a, b = (args[1] or ''):lower(), (args[2] or ''):lower()
+        if (a == 'wild' or a == 'deal') and (b == 'on' or b == 'off') then
+            st.pop[a] = b == 'on'
+            msg((a == 'wild' and 'Wild Card' or 'Random Deal') .. ' pop-up ' .. b .. '.')
+        elseif a == 'style' then
+            local pick
+            for k, n in pairs(POP.STYLE_NAME) do if k == b or n:lower() == table.concat(args, ' ', 2):lower() then pick = k end end
+            if pick then st.pop.style = pick; msg('Pop-up letters: ' .. POP.STYLE_NAME[pick] .. '.'); POP.test('wild')
+            else msg('Styles: random, ' .. table.concat(POP.STYLES, ', ')) end
+        elseif a == 'reset' then st.pop = U.copy(defaults.pop)
+        elseif a == 'wild' then POP.test('wild', tonumber(b))
+        elseif a == 'deal' then POP.test('deal')
+        else POP.test('deal'); POP.test('wild') end
     elseif cmd == 'demo' then
         local pet = (args[1] or ''):lower() == 'pet'
         if pet and not (D.demo and D.demo_pet) then D.demo, D.demo_pet = true, true
@@ -4958,6 +5167,7 @@ windower.register_event('addon command', function(cmd, ...)
         else D.demo, D.demo_pet = not D.demo, false end
         D.demo_t0 = os.clock()
         M.dirty = true
+        if D.demo and not D.demo_pet then POP.test('deal'); POP.test('wild', 6) else POP.clear() end
         msg(not D.demo and 'Demo off.' or D.demo_pet and 'Demo on: only your made-up pet\'s buffs and debuffs. //tmr demo pet again to stop.'
             or 'Demo on: made-up timers and names. //tmr demo again to stop (//tmr demo pet: only the pet\'s).')
     elseif cmd == 'plugin' then
