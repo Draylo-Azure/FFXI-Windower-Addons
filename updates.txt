@@ -139,6 +139,7 @@
 2026.12.20 | First version under the new name (it was Skillchains). Only your party and alliance's weapon skills and spells count, and monsters claimed by others show nothing; //sc partyonly switches that off. //sc retire renames the old Skillchains folder. Settings and profiles are copied over.
 
 [TimersPlus]
+1.11.0 | New: each box can have its own width. //tmr setup > Boxes, click a box set to Own box, then Width at the bottom. Or hold Ctrl + Shift and roll the wheel over it, or //tmr width 260 target. The narrowest is now 80. Nothing changes until you set one.
 1.9.2 | Missing buffs with names of two or more words (Last Resort, Dread Spikes...) now show their icon, and the list keeps the same order. The word "missing" can be turned off for a more compact look: Options > Alerts, or //tmr missing off.
 1.9.0 | Hides while a game window is open (items, equipment, search, trade, Mog bags, macros, the Auction House...): Options > Window, on by default. Border on/off that stays off when you change theme. A box can have its own whitelist or hidden list (Lists page: pick the box).
 1.8.4 | The spell, ability and weapon skill under the menu cursor pause after a game update until you check them (//tmr menuhover ok). Enhancing and enfeebling durations worked out with merits, job points and gear.

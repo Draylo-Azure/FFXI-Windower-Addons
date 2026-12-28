@@ -26,7 +26,7 @@ TimersPlus never uses a see-through status icon file (BuffBar's HideStatus pack,
 
 * **`//tmr setup`** (or just `//tmr`) opens the settings window. It has four tabs:
   * **Look:** theme, size, width, opacity, bars, icons, and which way the main panel grows.
-  * **Boxes:** for each kind of timer, where it goes, its direction, how many are shown and the sorting. Click a name for that box's own theme, size and layout.
+  * **Boxes:** for each kind of timer, where it goes, its direction, how many are shown and the sorting. Click a name for that box's own theme, size, width and layout.
   * **Options:** switches for what is shown, alerts and game menus. Point at one and it's explained at the bottom.
   * **Lists:** hidden timers or your whitelist, missing buffs, READY alerts and shared timers. Click a name to take it off.
 * **Skins** (1.8.0): how the timers are built up, apart from the colours, so each one works with every theme. Pick one under
@@ -38,7 +38,7 @@ TimersPlus never uses a see-through status icon file (BuffBar's HideStatus pack,
   * **No background:** Floating, Words Only, Ribbon, Glossy, Pill, Fade, Candy, Blocks, Neon, Gauge, Twin.
   * **Icons** and **Icon Cards**: only the icon and its time. Point at one for its name. Good with Direction: Right.
 * **Bar colours:** per kind, the theme's, or **By Time** (green, orange, red by the time left), with any skin.
-* **Drag** any panel or box to move it, any time (no setup mode). **Ctrl + mouse wheel** over it resizes it. The settings window drags and resizes the same way.
+* **Drag** any panel or box to move it, any time (no setup mode). **Ctrl + mouse wheel** over it resizes it, **Ctrl + Shift + mouse wheel** makes it wider or narrower. The settings window drags and resizes the same way.
 * **Right-click** a timer to hide it (bring it back from the Hidden list in the window).
 * Each kind of timer goes in the **main panel**, in an **own box** (moved and sized on its own), or is **hidden**. The `^` buttons change their order in the panel.
 * Bars: **under** the names, **full** (behind the row), or **none**. Colours per kind or from the theme.
@@ -176,7 +176,7 @@ are shown together on one *Cruor Boosts* line with the amounts, worked out from 
 //tmr dur <name> <seconds>    | dur <name> reset | dur
 //tmr hide <name> | unhide <name> | unhide (all)
 //tmr create <name> <seconds> [up] | delete <name>
-//tmr size <10-48> | width <120-500> | bars under|full|none
+//tmr size <10-48> | width <80-500> [box] | bars under|full|none
 //tmr grow down|up|right|left|downright|downleft|upright|upleft [box]   which way timers go (box: buffs, target...)
 //tmr wrap <0-20> [box]      timers per column or line (0 = all)
 //tmr step <0-300> [box]     how far each timer moves over on a diagonal

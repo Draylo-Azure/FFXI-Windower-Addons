@@ -26,7 +26,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 | Reraise | 1.1.1 | 2026-12-17 | Improvements | [Zip](downloads/Reraise.zip) |
 | Segments | 5.0.0 | 2026-12-26 | New | [Zip](downloads/Segments.zip) |
 | SkillchainsPlus | 2026.12.21 | 2026-12-21 | Improvements | [Zip](downloads/SkillchainsPlus.zip) |
-| TimersPlus | 1.9.2 | 2026-12-28 | Improvements | [Zip](downloads/TimersPlus.zip) |
+| TimersPlus | 1.11.0 | 2026-12-28 | New | [Zip](downloads/TimersPlus.zip) |
 | TreasurePool | 3.5.1 | 2026-12-17 | Improvements | [Zip](downloads/TreasurePool.zip) |
 | Vanish | 1.6.0 | 2026-12-20 | New | [Zip](downloads/Vanish.zip) |
 | WyvHUD | 2.0.2 | 2026-12-22 | Fixes | [Zip](downloads/WyvHUD.zip) |
@@ -36,6 +36,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 
 ### 2026-12-28
 
+- **TimersPlus 1.11.0** (New): New: each box can have its own width. //tmr setup &gt; Boxes, click a box set to Own box, then Width at the bottom. Or hold Ctrl + Shift and roll the wheel over it, or //tmr width 260 target. The narrowest is now 80. Nothing changes until you set one.
 - **TimersPlus 1.9.2** (Improvements): Missing buffs with names of two or more words (Last Resort, Dread Spikes...) now show their icon, and the list keeps the same order. The word "missing" can be turned off for a more compact look: Options &gt; Alerts, or //tmr missing off.
 - **XivParty 2.1.0-draylo.16** (New): New: //xp showemptyrows party keeps the full box in a party but shows only your own row while solo. //xp leaderglow pulse, steady or off changes the gold border round the party leader. Both are in //xp menu too. Nothing changes unless you pick them.
 - **MiniMap 5.39.3** (Fixes): Fixed: in zones the game has no map for (Odyssey's Sheol, battlefields, Dynamis \[D\]), many maps were drawn at the wrong size, so you stood off the ground, and small ones didn't show. 143 redrawn. Sheol C Floor 2 now has both conflux alcoves.

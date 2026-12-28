@@ -13,7 +13,7 @@
       * each kind goes in the main panel, in a box of its own, or nowhere - and each box can be
         dragged and resized on its own
       * //tmr setup opens the settings window; everything in it is a click
-      * drag anything any time; Ctrl + mouse wheel over it resizes it; double right-click a timer to hide it
+      * drag anything any time; Ctrl + mouse wheel over it resizes it (with Shift: its width); double right-click a timer to hide it
       * 31 colour themes (the same set as the other addons; //adm theme switches them together)
       * 17 skins (//tmr skin): the old Timers plugin's look, bars with no background, cards, icons only and more;
         each works with every colour theme, and an own box can have its own
@@ -25,7 +25,7 @@
       * //tmr demo shows made-up timers and names, for testing and screenshots
 ]]
 _addon.name = 'TimersPlus'
-_addon.version = '1.9.2'
+_addon.version = '1.11.0'
 _addon.author = 'Draylo'
 _addon.commands = {'timersplus', 'tmr'}
 
@@ -275,6 +275,9 @@ local S = {}
 local B = {boxes = {}}            -- the boxes on screen (further down)
 -- (1.9.0) a box can have its own Whitelist / Hidden list instead of the main ones: false = it uses the main lists
 for _, g in ipairs(GROUPS) do defaults.groups[g].own_list = false end
+-- (1.11.0) a box can have its own width too: 0 = the main width
+for _, g in ipairs(GROUPS) do defaults.groups[g].width = 0 end
+B.MIN_W, B.MAX_W = 80, 500
 function S.save()
     if not st or not me then return end
     local file, tmp = DATA .. me .. '.lua', DATA .. me .. '.tmp'
@@ -307,6 +310,8 @@ function S.sanitize()
         else c.own_list = false end
         if not st.colors[g] then st.colors[g] = U.copy(defaults.colors[g]) end
         c.size = U.clamp(math.floor(c.size), 10, 48)
+        c.width = math.floor(tonumber(c.width) or 0)
+        if c.width ~= 0 then c.width = U.clamp(c.width, B.MIN_W, B.MAX_W) end
         if type(c.theme) ~= 'string' or (c.theme ~= '' and not themes[c.theme]) then c.theme = '' end
         if c.skin ~= '' and not B.SKINS[c.skin] then c.skin = '' end
         if not B.WAY[c.grow] then c.grow = '' end
@@ -318,7 +323,7 @@ function S.sanitize()
     if not B.WAY[st.grow] then st.grow = 'down' end
     st.wrap, st.step = U.clamp(math.floor(st.wrap), 0, 20), U.clamp(math.floor(st.step), 0, 300)
     st.size = U.clamp(math.floor(st.size), 10, 48)
-    st.width = U.clamp(math.floor(st.width), 120, 500)
+    st.width = U.clamp(math.floor(st.width), B.MIN_W, B.MAX_W)
     st.win.scale = U.clamp(st.win.scale, 0.6, 2)
     st.opacity = U.clamp(math.floor(st.opacity), 10, 100)
     st.bg_opacity = U.clamp(math.floor(st.bg_opacity), 0, 100)
@@ -3159,6 +3164,14 @@ function B.groups(b)
     return out
 end
 function B.size(b) return b.key == 'panel' and st.size or st.groups[b.key].size end
+function B.width(b)                              -- how wide one of its timers is (at size 18): its own, or the main width
+    local w = b.key ~= 'panel' and st.groups[b.key].width or 0
+    return w > 0 and w or st.width
+end
+function B.set_width(b, w)
+    w = U.clamp(math.floor(w), B.MIN_W, B.MAX_W)
+    if b.key == 'panel' then st.width = w else st.groups[b.key].width = w end
+end
 -- the ways a box can grow. The corner named here stays put on screen while timers come and go.
 B.WAYS = {'down', 'up', 'right', 'left', 'downright', 'downleft', 'upright', 'upleft'}
 B.WAY = {
@@ -3393,7 +3406,7 @@ function B.draw(b, now, lists)
     local pad = U.round(4 * k)
     if sk.bg == 'card' then pad = U.round(3 * k) end
     local ggap = U.round(5 * k)
-    local w = U.round(st.width * k)
+    local w = U.round(B.width(b) * k)
     local headh = st.headers and U.round(size * 0.85) or 0
     local fs = math.max(6, U.round(size * 0.47))
     local hfs = math.max(6, U.round(size * 0.42))
@@ -3658,7 +3671,7 @@ function B.tip()
     for _, l in ipairs(lines) do tw = math.max(tw, #(l:gsub('\\c[sr]%b()', ''):gsub('\\cr', ''))) end
     tw = tw * fs * 0.62 + 12
     local x, y = b.geo.x + b.geo.w + 6, row.y
-    if b.diag or b.geo.w > st.width * B.size(b) / 18 * 1.5 then   -- timers beside it: the details go under it, or over it near the bottom
+    if b.diag or b.geo.w > B.width(b) * B.size(b) / 18 * 1.5 then   -- timers beside it: the details go under it, or over it near the bottom
         local tall = (#lines * fs * 1.7) + 12
         x, y = math.max(0, math.min(row.x, xres - tw)), row.y + row.h + 8
         if y + tall > windower.get_windower_settings().ui_y_res then y = math.max(0, row.y - tall - 6) end
@@ -3673,7 +3686,7 @@ function B.at(x, y)              -- the box under the mouse, and the row
             local on = not b.cards                 -- diagonal: only the timers themselves, not the empty corners
             for _, q in ipairs(b.cards or {}) do on = on or inside(q, x, y) end
             if on then
-                local wide = b.tile or b.geo.w > st.width * B.size(b) / 18 * 1.5
+                local wide = b.tile or b.geo.w > B.width(b) * B.size(b) / 18 * 1.5
                 for i, r in ipairs(b.rows or {}) do
                     if y >= r.y and y < r.y + r.h and (not wide or inside(r, x, y)) then return b, i, r end
                 end
@@ -3894,7 +3907,7 @@ do
         r = r + 25
         row(p, L, r, 'Theme'); drop(p, L + 132, r, 160, 'theme', theme_list(), st.theme, function(v) S.apply_theme(v); A.changed() end, 'The colours of everything here. Boxes of their own can have another (Boxes).', 4)
         row(p, L, r + 25, 'Size'); stepper(p, L + 192, r + 25, 100, 'size', tostring(st.size), stepped(st, 'size', -1, 10, 48), stepped(st, 'size', 1, 10, 48), 'The main panel. Ctrl + mouse wheel over any box does the same for that box.')
-        row(p, L, r + 50, 'Width'); stepper(p, L + 192, r + 50, 100, 'width', tostring(st.width), stepped(st, 'width', -10, 120, 500), stepped(st, 'width', 10, 120, 500), 'How wide one timer is')
+        row(p, L, r + 50, 'Width'); stepper(p, L + 192, r + 50, 100, 'width', tostring(st.width), stepped(st, 'width', -10, B.MIN_W, B.MAX_W), stepped(st, 'width', 10, B.MIN_W, B.MAX_W), 'How wide one timer is. A box of its own can have another (Boxes). Ctrl + Shift + mouse wheel over a box does it too')
         row(p, L, r + 75, 'Opacity'); stepper(p, L + 192, r + 75, 100, 'opacity', st.opacity .. '%', stepped(st, 'opacity', -10, 10, 100), stepped(st, 'opacity', 10, 10, 100), 'Everything in the boxes')
         row(p, L, r + 100, 'Background'); stepper(p, L + 192, r + 100, 100, 'bg', st.bg_opacity .. '%', stepped(st, 'bg_opacity', -10, 0, 100), stepped(st, 'bg_opacity', 10, 0, 100), 'Only the colour behind the timers')
         switch(p, L, r + 125, w, 'border', 'Border', not st.border_off, function() st.border_off = not st.border_off; A.changed() end, 'Round every box. Off stays off when you pick another theme')
@@ -3952,7 +3965,7 @@ do
             drop(p, 176, y, 100, 'where_' .. g, {{'panel', WHERE_NAME.panel}, {'own', WHERE_NAME.own}, {'hide', WHERE_NAME.hide}}, c.where, function(v)
                 if v == 'own' and c.where ~= 'own' then       -- a new own box starts beside the panel
                     local pb = B.boxes.panel.geo
-                    if pb then c.x, c.y = B.corner(B.boxes[g], {x = pb.x + pb.w + 8, y = pb.y, w = U.round(st.width * st.size / 18), h = pb.h}) end
+                    if pb then c.x, c.y = B.corner(B.boxes[g], {x = pb.x + pb.w + 8, y = pb.y, w = U.round(B.width(B.boxes[g]) * st.size / 18), h = pb.h}) end
                     c.size = st.size
                 end
                 c.where = v; A.sel = g; A.changed(true)
@@ -3981,7 +3994,14 @@ do
         end
         row(p, 12, 394, 'Size'); stepper(p, 174, 394, 100, 'bsize', tostring(t.size), stepped(t, 'size', -1, 10, 48), stepped(t, 'size', 1, 10, 48), 'Ctrl + mouse wheel over the box does it too')
         grow_rows(p, 12, 419, 274, b, t, c and 'Same As Main')
-        sketch(p, 306, 344, 310, 113, B.way(b), B.way(b).diag and 0 or B.lines(b).wrap)
+        sketch(p, 306, 344, 310, 90, B.way(b), B.way(b).diag and 0 or B.lines(b).wrap)
+        row(p, 294, 442, 'Width')                               -- (1.11.0) each box's own
+        if B.skin(b).lay == 'tile' then p.lab(616, 452, 'Set By The Skin', 8.5, C.DIM, 'r')
+        else
+            local function go(d) return function() B.set_width(b, B.width(b) + d); A.changed() end end
+            stepper(p, 382, 442, 100, 'bwidth', tostring(B.width(b)), go(-10), go(10), (c and 'This box only. ' or 'Also for every box without its own width. ') .. 'Ctrl + Shift + mouse wheel over the box does it too')
+            if c then p.button(490, 442, 126, 20, 'bwsame', 'Same As Main', function() c.width = 0; A.changed() end, c.width == 0, nil, 'Follows the main panel\'s width') end
+        end
     end
     local function option_page(p)
         local w = 304
@@ -4273,7 +4293,8 @@ windower.register_event('mouse', require('ontop').wrap(function(t, x, y, delta, 
         return true
     elseif t == 10 and M.ctrl then                      -- Ctrl + wheel: bigger or smaller
         local d = delta > 0 and 1 or -1
-        if b.key == 'panel' then st.size = U.clamp(st.size + d, 10, 48)
+        if M.shift then B.set_width(b, B.width(b) + d * 5)  -- (1.11.0) with Shift too: wider or narrower
+        elseif b.key == 'panel' then st.size = U.clamp(st.size + d, 10, 48)
         else local c = st.groups[b.key]; c.size = U.clamp(c.size + d, 10, 48) end
         S.save(); M.dirty = true
         if W.open then W.use(); W.dirty = true end
@@ -4551,7 +4572,7 @@ local function help()
         '//tmr list black|white   blacklist (everything except hidden) or whitelist (only //tmr add <name> | remove <name>)',
         '//tmr import [path]   bring over the Timers plugin\'s whitelist or blacklist (plugins/settings/timers.xml)',
         '//tmr create <name> <seconds> [up] | delete <name>   a timer of your own',
-        '//tmr size <10-48> | width <120-500> | bars under|full|none | lock',
+        '//tmr size <10-48> | width <80-500> [box] | bars under|full|none | lock',
         '//tmr grow down|up|right|left|downright|downleft|upright|upleft [box]   which way timers go (box: buffs, target...; main = like the main panel)',
         '//tmr wrap <0-20> [box]   timers per column or line, 0 = all  |  //tmr step <0-300> [box]   how far over each one goes when diagonal',
         '//tmr show | hide | demo | reset | sync (copy this setup to your other characters)',
@@ -4643,7 +4664,7 @@ windower.register_event('addon command', function(cmd, ...)
         end
         if v == 'own' and st.groups[cmd].where ~= 'own' then
             local pg = B.boxes.panel.geo
-            if pg then st.groups[cmd].x, st.groups[cmd].y = B.corner(B.boxes[cmd], {x = pg.x + pg.w + 8, y = pg.y, w = U.round(st.width * st.groups[cmd].size / 18), h = pg.h}) end
+            if pg then st.groups[cmd].x, st.groups[cmd].y = B.corner(B.boxes[cmd], {x = pg.x + pg.w + 8, y = pg.y, w = U.round(B.width(B.boxes[cmd]) * st.groups[cmd].size / 18), h = pg.h}) end
         end
         st.groups[cmd].where = v; rebuild = true
         msg(TITLE[cmd] .. ': ' .. WHERE_NAME[v])
@@ -4821,9 +4842,19 @@ windower.register_event('addon command', function(cmd, ...)
         if not n then return msg('Size: ' .. st.size) end
         st.size = U.clamp(math.floor(n), 10, 48)
     elseif cmd == 'width' then
-        local n = tonumber(args[1])
-        if not n then return msg('Width: ' .. st.width) end
-        st.width = U.clamp(math.floor(n), 120, 500)
+        -- (1.11.0) //tmr width <n> [box], //tmr width same <box>
+        local a, box = (args[1] or ''):lower(), (args[2] or 'panel'):lower()
+        if TITLE[a] and args[2] then a, box = args[2]:lower(), a end      -- (either order)
+        local n = tonumber(a)
+        local same = (a == 'same' or a == 'main') and box ~= 'panel'
+        if box ~= 'panel' and not TITLE[box] or not n and not same then
+            local own = {}
+            for _, g in ipairs(GROUPS) do if st.groups[g].width > 0 then own[#own + 1] = g .. ' ' .. st.groups[g].width end end
+            return msg('Width: ' .. st.width .. (#own > 0 and ' (' .. table.concat(own, ', ') .. ')' or '') .. '   //tmr width <80-500> [' .. table.concat(GROUPS, '|') .. ']   //tmr width same <box>')
+        end
+        if same then st.groups[box].width = 0 else B.set_width(B.boxes[box], n) end
+        msg((box == 'panel' and 'Main width' or LONG[box] .. ' box width') .. ': ' .. (same and 'same as main' or B.width(B.boxes[box])) .. '.')
+        if box ~= 'panel' and st.groups[box].where ~= 'own' then msg('It shows when that kind has a box of its own (//tmr ' .. box .. ' own).') end
     elseif cmd == 'bars' then
         local v = (args[1] or ''):lower()
         if v ~= 'under' and v ~= 'full' and v ~= 'none' then return msg('//tmr bars under|full|none   (now: ' .. st.bars .. ')') end
