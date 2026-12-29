@@ -16,7 +16,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 | DressUpPlus | 0.83.6 | 2026-12-28 | New + Fixes | [Zip](downloads/DressUpPlus.zip) |
 | EquipViewerPlus | 1.4.2 | 2026-12-28 | New + Fixes | [Zip](downloads/EquipViewerPlus.zip) |
 | Hoxne | 1.9.1 | 2026-12-22 | Fixes | [Zip](downloads/Hoxne.zip) |
-| InvSpacePlus | 1.79.0 | 2026-12-28 | New | [Zip](downloads/InvSpacePlus.zip) |
+| InvSpacePlus | 1.80.1 | 2026-12-29 | Fixes | [Zip](downloads/InvSpacePlus.zip) |
 | Libra | 1.99.2 | 2026-12-28 | New + Fixes | [Zip](downloads/Libra.zip) |
 | LimbusScout | 1.31.1 | 2026-12-28 | New + Fixes | [Zip](downloads/LimbusScout.zip) |
 | MiniMap | 5.40.0 | 2026-12-29 | New | [Zip](downloads/MiniMap.zip) |
@@ -36,6 +36,8 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 
 ### 2026-12-29
 
+- **InvSpacePlus 1.80.1** (Fixes): Fixed: the Junk, Sell, Protected and Find lists fit the screen, and the bag window keeps its size after them. No more gaps along its frames. A sale that can't go on stops and says why.
+- **InvSpacePlus 1.80.0** (New + Fixes): New: Sell All Marked On Every Character: each sells its own marked items at the shop it stands by. Sells to the Curio Vendor Moogle, whose shop is behind a menu. Fixed: big sales no longer say done with items left; they say what didn't sell and why.
 - **TimersPlus 1.13.1** (New): New: Shared timers can show in one place only: //tmr share Random Deal sortie, or odyssey, or both. Scholar's stratagems can be shared by name: //tmr share Accession shows the charges left and the time to the next one.
 - **WyvHUD 2.3.2** (New): New: Buttons beside the HP with recasts: Steady Wing, Spirit Link, Restoring Breath, Spirit Surge (asks Sure first). At low HP, a big Spirit Link button over the name and a red line in the game to your wyvern. //wyv buttons under or off, //wyv lowbutton off and //wyv line off change it.
 - **WyvHUD 2.1.0** (New + Fixes): Fixed: Low HP no longer puts a red box over the picture. The wyvern itself pulses red, with a soft glow round its shape. Fixed: //wyv warn, //wyv size and //wyv color now do what they say. New: //wyv warnlook box brings the old red square back.

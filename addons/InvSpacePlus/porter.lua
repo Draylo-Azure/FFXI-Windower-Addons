@@ -1,3 +1,4 @@
+local raise = raise or error      -- (see InvSpacePlus.lua: the logger library's error() only prints)
 --[[
     porter - Storage Slips and the Porter Moogle, for JobChangePlus and InvSpacePlus (the same file in both:
     a change to one goes in the other).
@@ -88,7 +89,7 @@ end
 
 ---------------------------------------------------------------- waiting
 local clock = os.clock
-function P.check() if P.halt then local h = P.halt; P.halt = nil; error({say = h}, 0) end end
+function P.check() if P.halt then local h = P.halt; P.halt = nil; raise({say = h}, 0) end end
 function P.wait(cond, secs)
     local till = clock() + secs
     while true do
@@ -107,7 +108,7 @@ P.say = nil                                      -- a function(text) told each s
 local function say(t) if P.say then pcall(P.say, t) end end
 local function bagname(b) local r = res.bags[b]; return r and r.en or 'bag' end
 function P.step(secs) P.pause(secs * (P.pace or 1)) end
-local function stop(s) error({say = s}, 0) end
+local function stop(s) raise({say = s}, 0) end
 
 ---------------------------------------------------------------- the moogle
 function P.npc()

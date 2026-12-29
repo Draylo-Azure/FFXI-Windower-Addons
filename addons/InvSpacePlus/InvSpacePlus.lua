@@ -48,9 +48,10 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.79.0'   -- 1.79.0: the panel can leave out the bags' names, the colors by how full a bag is, and every frame and padding; the Item Box counts item types too (Food, Reraise Items...). 1.78.0: Item Box: the items you choose, in a box of their own: icon, how many, and which bags; its own settings for each job if you like. 1.64.7: no red "InvSpace is not loaded" line once the old InvSpace folder is renamed. 1.62.0: hidden spare texts made at load, so the menu and the bag window don't flash the screen the first time they open
+_addon.version = '1.80.1'   -- 1.80.1: a sale or shop trip that can't go on really stops and says why; the junk, sell, protect and find lists fit the screen, and the bags no longer keep their width; no gaps between the bag window's frames and backgrounds. 1.80.0: sell what's marked on every character at once; a big sale sells the inventory first, follows items the game sorts, tries what failed again and says what didn't go. 1.79.1: sells to NPCs that open a menu before their shop (Curio Vendor Moogle), and learns others from you. 1.79.0: the panel can leave out the bags' names, the colors by how full a bag is, and every frame and padding; the Item Box counts item types too (Food, Reraise Items...). 1.78.0: Item Box: the items you choose, in a box of their own: icon, how many, and which bags; its own settings for each job if you like. 1.64.7: no red "InvSpace is not loaded" line once the old InvSpace folder is renamed. 1.62.0: hidden spare texts made at load, so the menu and the bag window don't flash the screen the first time they open
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
+raise = error          -- Lua's own: the logger library (through luau) puts one in its place that only prints a line and goes on
 pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off invspaceplus: Windower draws them)
 UNDER = (function() local E = package.loaded.easel; return type(E) == 'table' and E.layer and E.layer('under') or nil end)()      -- (what's made with it lies under the rest; nil when Windower draws)
 require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
@@ -256,6 +257,7 @@ local defaults = {
     visible = true,
     hide_on_zone = true,
     hide_on_cutscene = true,
+    shop_menus = {},            -- NPCs with a menu before their shop: name -> the answers that open it, as you gave them ("1,0;2,0")
     itembox = nil,              -- the Item Box (itembox.lua makes and checks its own settings)
     slip_bag = 'sack',          -- where Storage Slips go when a store job ends: sack, satchel, case, inventory, safe, safe2, storage, locker, or off (left where they are)
     synced = 0,
@@ -345,6 +347,9 @@ local function from_file(t)
                 s.cur_boxes[l] = {x = tonumber(b.x) or 300, y = tonumber(b.y) or 300, size = tonumber(b.size) or s.size}
             end
         end
+    end
+    for k, v in pairs(type(t.shop_menus) == 'table' and t.shop_menus or {}) do
+        if type(k) == 'string' and type(v) == 'string' and v:match('^[%d,;]+$') then s.shop_menus[k] = v end
     end
     s.itembox = t.itembox                            -- (checked in sanitize)
     for _, k in ipairs({'junk', 'protect', 'sell', 'open_watch', 'open_auto'}) do   -- item id lists
@@ -1545,7 +1550,7 @@ end
 -- text only - even its background and border are "slabs": text objects whose characters are invisible
 -- and whose background is the colour wanted. Made when the menu opens, they sit above other addons'
 -- text and pictures (a party list, for one) instead of letting them show through.
-local slab_m = nil          -- measured slab text: {cw = character width, lh = one line's height, step = spacing of stacked lines}
+local slab_m = nil          -- measured slab text: a line of n characters is wb + n * cw wide, l lines are lh + (l - 1) * step high
 local function slab()
     local o = texts.new('', {
         pos = {x = 0, y = 0},
@@ -1559,41 +1564,50 @@ local function slab()
     if VEILING then VREC[o] = {bg_alpha = 0} end
     return o
 end
--- a slab covering x, y, w, h: one line of n invisible characters, padded out to the height wanted
-local function slab_put(o, x, y, w, h, c, a)
+-- a slab covering x, y, w, h: a line or two of invisible characters, padded out to the height wanted. Never short of it (a gap
+-- would show the game): at most a pixel over. A frame's line (line = true) never sticks out at its end instead
+local function slab_put(o, x, y, w, h, c, a, line)
     if w < 1 or h < 1 then o:hide(); return end
-    local cw, lh = slab_m and slab_m.cw or 1, slab_m and slab_m.lh or 2
-    local step = slab_m and slab_m.step or lh
-    local pad = math.max(0, math.floor((h - lh) / 2))
-    local lines = 1
-    if w - pad * 2 < cw then                        -- taller than wide: stack lines instead
-        pad = math.max(0, math.floor((w - cw) / 2))
-        -- stacked lines sit closer together than one line is tall: one line, then 'step' for each more
-        lines = math.max(1, math.floor((h - pad * 2 - lh) / step + 1 + 0.5))
+    local m = slab_m or {cw = 1, wb = 0, lh = 2, step = 2}
+    local pad, lines, off
+    for l = 1, 4 do                                 -- the number of lines whose height, with the padding, comes nearest
+        local lh = m.lh + (l - 1) * m.step
+        if l > 1 and lh > h then break end
+        local q = math.max(0, math.ceil((h - math.floor(lh + 0.01)) / 2))
+        local d = q * 2 + math.floor(lh + 0.01) - h; if d < 0 then d = 2 - d end
+        if not off or d < off - 0.3 then pad, lines, off = q, l, d end
     end
-    local n = math.max(1, math.floor((w - pad * 2) / cw + 0.5))
-    local line = ('.'):rep(n)
-    local t = {}
-    for i = 1, lines do t[i] = line end
-    o:pad(pad); o:text(table.concat(t, '\n'))
+    if w - pad * 2 < m.cw + m.wb then               -- taller than wide: stack lines instead
+        pad = math.max(0, math.floor((w - m.cw - m.wb) / 2))
+        lines = math.max(1, line and math.floor((h - pad * 2 - m.lh - 1.5) / m.step + 1) or math.ceil((h - pad * 2 - m.lh + 0.5) / m.step + 0.9))
+    end
+    local n = (w - pad * 2 - m.wb) / m.cw
+    local dots = ('.'):rep(math.max(1, line and lines == 1 and math.floor(n - (1.5 + w / 800) / m.cw) or math.ceil(n + 0.5 / m.cw - 0.1)))
+    o:pad(pad); o:text(dots .. ('\n' .. dots):rep(lines - 1))
     o:bg_color(c[1], c[2], c[3])
     if VREC[o] then VREC[o].bg_alpha = a else o:bg_alpha(a) end     -- a hidden window keeps it for later
     o:pos(x, y); o:show()
 end
--- measuring slab text, once: a line of 100 characters, and 11 stacked lines (for the spacing between lines)
+-- measuring slab text, once: lines of 100 and 700 characters (Windower adds a little at the ends, whatever the length, so one
+-- length alone gives a character that's too wide), and 101 stacked lines (for the spacing between lines)
 local function probe_make(keep)
-    local a, b = keep(slab()), keep(slab())
-    a:pad(0); a:text(('.'):rep(100)); a:bg_alpha(0); a:pos(0, 0); a:show()
-    b:pad(0); b:text(('.\n'):rep(10) .. '.'); b:bg_alpha(0); b:pos(0, 0); b:show()
-    return {a = a, b = b}
+    local pr = {}
+    for i, t in ipairs({('.'):rep(100), ('.'):rep(700), ('.\n'):rep(100) .. '.'}) do
+        local o = keep(slab())
+        o:pad(0); o:text(t); o:bg_alpha(0); o:pos(0, 0); o:show()
+        pr[i] = o
+    end
+    return pr
 end
 local function probe_read(pr)
     if slab_m or not pr then return false end
-    local wa, ha = pr.a:extents()
-    local _, hb = pr.b:extents()
-    if wa and wa > 0 and ha and ha > 0 and hb and hb > ha then
-        slab_m = {cw = wa / 100, lh = ha, step = (hb - ha) / 10}
-        pr.a:hide(); pr.b:hide()
+    local wa, ha = pr[1]:extents()
+    local wb = pr[2]:extents()
+    local _, hb = pr[3]:extents()
+    if wa and wa > 0 and ha and ha > 0 and wb and wb > wa * 5 and wb < wa * 7.5 and hb and hb > ha * 10 then
+        local cw = (wb - wa) / 600
+        slab_m = {cw = cw, wb = math.max(0, wa - 100 * cw), lh = ha, step = (hb - ha) / 100}
+        for _, o in ipairs(pr) do o:hide() end
         return true
     end
     return false
@@ -3077,6 +3091,17 @@ local pv = {};
     end
     local LIST_LABEL = {junk = 'Junk list', protect = 'Protected', sell = 'Sell list (sold as it comes out of coffers)'}
     local function plain(str) return (str:gsub('\\cs%b()', ''):gsub('\\cr', '')) end
+    -- a line cut to n letters, colors and all
+    function pv.cut(str, n)
+        if #plain(str) <= n then return str end
+        local out, left, i = {}, math.max(1, n - 2), 1
+        while i <= #str and left > 0 do
+            local code = str:match('^\\cs%b()', i) or str:match('^\\cr', i)
+            if code then out[#out + 1] = code; i = i + #code
+            else out[#out + 1] = str:sub(i, i); i, left = i + 1, left - 1 end
+        end
+        return table.concat(out) .. '..\\cr'
+    end
     local function row_text(r)                          -- a marked row shows by its red bar (and the status line)
         if r.it.add and w.view == 'slips' then
             local sl = w.slips
@@ -3204,7 +3229,9 @@ local pv = {};
         z.fs = math.max(7, math.floor(ms * 0.47 + 0.5))
         z.p = math.floor(6 * k + 0.5) + 2
         z.bw = st.border.on and math.max(1, math.floor(st.border.width * k + 0.5)) or 1
-        z.cb = math.max(1, math.floor(k + 0.5))               -- each list's border
+        local thin = slab_m and math.ceil(slab_m.lh - 0.25) or 2      -- a line can't be flatter than this: the upright ones are made alike
+        z.bw = math.max(thin, z.bw)
+        z.cb = math.max(thin, math.floor(k + 0.5))            -- each list's border
         return z
     end
     -- put text at its place: by its measured height when known, else by an estimate (no jump at the corner)
@@ -3302,9 +3329,17 @@ local pv = {};
         -- every list the same width, room for a long line ("Chrono Bullet x97 (equipped) Ex"), so the
         -- window keeps one size from bag to bag and only its text changes when you switch (Windower is
         -- slow to redraw resized backgrounds). Only a longer line than that widens it, and it stays wide.
+        -- The junk, sell, protect and find lists have long lines: two wide lists there, as wide together as a bag's four, and
+        -- that width isn't kept for the bags. Never wider than the screen: what's longer then ends in ".."
+        local ws = windower.get_windower_settings()
+        local extra = cb * 2 + icw + tpad * 2
         local text_w = math.ceil(LINE_CHARS * (text_cw[fs] or fs * 0.6))
+        U.text_ws = U.text_ws or {}
+        if ncols < 4 then text_w = math.floor((4 * (extra + math.max(text_w, U.text_ws[4] or 0)) + p * 2 * (4 - ncols)) / ncols) - extra end
         for c = 1, ncols do text_w = math.max(text_w, cw_seen[c] or 0, est[c] or 0) end
-        U.text_w = math.max(U.text_w or 0, text_w)
+        text_w = math.max(U.text_ws[ncols] or 0, text_w)
+        U.text_ws[ncols] = math.min(text_w, math.floor((ws.ui_x_res - bw * 2 - p * 2 - p * 2 * (ncols - 1)) / ncols) - extra)
+        U.text_w = U.text_ws[ncols]
         local colw, grid_w = {}, 0
         for c = 1, ncols do
             colw[c] = cb * 2 + icw + tpad * 2 + U.text_w
@@ -3320,7 +3355,7 @@ local pv = {};
         local hw = help_w[hfs] or (text_cw[hfs] and math.ceil(#plain(U.help:text()) * text_cw[hfs])) or 0
         local ntabs = 0
         for _, tb in ipairs(U.tabs) do if not tb.off and not tb.foot then ntabs = ntabs + (tb.wide and 1.7 or 1) end end
-        local width = math.max(bw * 2 + p * 2 + grid_w, math.floor(z.ms * 26), bw * 2 + p * 4 + hw)
+        local width = math.min(ws.ui_x_res, math.max(bw * 2 + p * 2 + grid_w, math.floor(z.ms * 26), bw * 2 + p * 4 + hw))
         -- the tabs, each as wide as its name and count plus a gap; onto a second line if they don't fit
         local tcw = text_cw[fs] or fs * 0.62
         local tavail = width - bw * 2 - p * 2
@@ -3339,7 +3374,6 @@ local pv = {};
         tabs_h = mh * trows + (w.view == 'slips' and mh or 0)   -- the Slips page: a line under the tabs for the slip shown
         local height = bw * 2 + th + p + tabs_h + p + grid_h + p + foot_h + p
 
-        local ws = windower.get_windower_settings()
         local x, y
         if st.peerwin.x >= 0 then x, y = st.peerwin.x, st.peerwin.y
         else
@@ -3364,35 +3398,35 @@ local pv = {};
         -- the window's border and background. The background is pieces around the lists, not one sheet,
         -- so the icon strips (pictures) aren't covered.
         local ix, iy, iw, ih = x + bw, y + bw, width - bw * 2, height - bw * 2
-        slab_put(U.edge[1], x, y, width, bw, bcol, 255)
-        slab_put(U.edge[2], x, y + height - bw, width, bw, bcol, 255)
-        slab_put(U.edge[3], x, y + bw, bw, height - bw * 2, bcol, 255)
-        slab_put(U.edge[4], x + width - bw, y + bw, bw, height - bw * 2, bcol, 255)
+        slab_put(U.edge[1], x, y, width, bw, bcol, 255, true)
+        slab_put(U.edge[2], x, y + height - bw, width, bw, bcol, 255, true)
+        slab_put(U.edge[3], x, y, bw, height, bcol, 255, true)      -- (the upright ones close the corners)
+        slab_put(U.edge[4], x + width - bw, y, bw, height, bcol, 255, true)
         local gx0, gy0 = ix + p, iy + th + p + tabs_h + p
-        slab_put(U.top, ix, iy, iw, gy0 - iy, bgc, 245)
+        slab_put(U.top, ix, iy, iw, gy0 - iy + cb, bgc, 245)
         slab_put(U.bar, ix, iy, iw, th, {math.floor(b.red * 0.35), math.floor(b.green * 0.35), math.floor(b.blue * 0.35)}, 255)
         do                                              -- the status line's row is a picture, so icons can sit on it
             local fy0 = y + height - bw - p - foot_h
             local sy = fy0 + mh * 2
             if U.fresh then
-                slab_put(U.bottom, ix, gy0 + grid_h, iw, iy + ih - (gy0 + grid_h), bgc, 245); U.bottom2:hide(); U.drop_back:hide()
+                slab_put(U.bottom, ix, gy0 + grid_h - cb, iw, iy + ih - (gy0 + grid_h) + cb, bgc, 245); U.bottom2:hide(); U.drop_back:hide()
             else
-                slab_put(U.bottom, ix, gy0 + grid_h, iw, sy - (gy0 + grid_h), bgc, 245)
+                slab_put(U.bottom, ix, gy0 + grid_h - cb, iw, sy - (gy0 + grid_h) + cb, bgc, 245)      -- (these reach under the frames' lines)
                 slab_put(U.bottom2, ix, sy + mh, iw, iy + ih - (sy + mh), bgc, 245)
                 U.drop_back:pos(ix, sy); U.drop_back:size(iw, mh); U.drop_back:show()
             end
         end
-        slab_put(U.left, ix, gy0, p, grid_h, bgc, 245)
-        slab_put(U.right, gx0 + grid_w, gy0, ix + iw - (gx0 + grid_w), grid_h, bgc, 245)
+        slab_put(U.left, ix, gy0, p + cb, grid_h, bgc, 245)
+        slab_put(U.right, gx0 + grid_w - cb, gy0, ix + iw - (gx0 + grid_w) + cb, grid_h, bgc, 245)
 
         -- each list: a bordered box, an icon strip on the left, the names on the right
         local cx = gx0
         for c, col in ipairs(U.cols) do
             local cw = colw[c]
-            slab_put(col.edge[1], cx, gy0, cw, cb, bcol, 230)
-            slab_put(col.edge[2], cx, gy0 + grid_h - cb, cw, cb, bcol, 230)
-            slab_put(col.edge[3], cx, gy0 + cb, cb, grid_h - cb * 2, bcol, 230)
-            slab_put(col.edge[4], cx + cw - cb, gy0 + cb, cb, grid_h - cb * 2, bcol, 230)
+            slab_put(col.edge[1], cx, gy0, cw, cb, bcol, 255, true)
+            slab_put(col.edge[2], cx, gy0 + grid_h - cb, cw, cb, bcol, 255, true)
+            slab_put(col.edge[3], cx, gy0, cb, grid_h, bcol, 255, true)
+            slab_put(col.edge[4], cx + cw - cb, gy0, cb, grid_h, bcol, 255, true)
             local ax, ay, aw, ah = cx + cb + icw, gy0 + cb, cw - cb * 2 - icw, grid_h - cb * 2
             local pf = w.poof
             if pf and pf.col == c and U.poof_back then        -- a gap around the dropped line, for the poof
@@ -3412,7 +3446,7 @@ local pv = {};
             end
             col.strip:pos(cx + cb, gy0 + cb); col.strip:size(icw, grid_h - cb * 2)
             if U.fresh then col.strip:hide() else col.strip:show() end
-            if c < ncols then slab_put(col.gap, cx + cw, gy0, cgap, grid_h, bgc, 245) else col.gap:hide() end
+            if c < ncols then slab_put(col.gap, cx + cw - cb, gy0, cgap + cb * 2, grid_h, bgc, 245) else col.gap:hide() end
             col.x, col.w, col.tx = cx, cw, cx + cb + icw + tpad
             col.right = cx + cw - cb - tpad                    -- where a line's text may end
             cx = cx + cw + cgap
@@ -3562,6 +3596,7 @@ local pv = {};
         U.x:text(cs(w.hover_x and RED or GREY) .. 'X' .. '\\cr')
         local hr, mr = nil, nil
         local mrs = {}
+        local cw1 = text_cw[sizes().fs]
         for _, r in ipairs(U.rows) do
             if w.hover == r.it.slot then hr = r end
             if is_marked(r.it) then
@@ -3569,6 +3604,7 @@ local pv = {};
                 if not mr or mark_key(r.it) == w.marked_last then mr = r end
             end
             local t = is_gone(r.it) and '' or row_text(r)
+            if cw1 then t = pv.cut(t, math.floor((U.text_w + 1) / cw1)) end
             if t ~= r.last then r.t:text(t); r.last = t; r.changed = pv.frame or 0 end
         end
         if mr then slab_put(U.mark, mr.x + mh_icon(mr), mr.y, mr.w - mh_icon(mr), mr.h, BLUE, 95) else U.mark:hide() end
@@ -3755,7 +3791,6 @@ local pv = {};
         U = {all = {}, rows = {}, tabs = {}, cols = {}, pool_rows = {}, pool_cols = {}, cap = cap, align_left = 300}
         local function k(o) U.all[#U.all + 1] = o; return o end
         if not slab_m then U.probe = probe_make(k) end  -- measure slab text once (shared with the menu)
-        U.edge = {k(slab()), k(slab()), k(slab()), k(slab())}
         U.top, U.bottom, U.left, U.right = k(slab()), k(slab()), k(slab()), k(slab())
         U.bottom2 = k(slab())                            -- below the status line (the line itself is a picture, for icons)
         U.drop_back = k(rect(st.bg.red, st.bg.green, st.bg.blue, 245))
@@ -3763,9 +3798,11 @@ local pv = {};
         for i = 1, 14 do U.dicons[i] = k(picture()) end
         U.bar = k(slab())
         for c = 1, math.ceil(cap / ROWS) do
-            U.pool_cols[c] = {edge = {k(slab()), k(slab()), k(slab()), k(slab())}, area = k(slab()), area2 = k(slab()), gap = k(slab()),
+            U.pool_cols[c] = {area = k(slab()), area2 = k(slab()), gap = k(slab()),
                 strip = k(rect(math.floor(st.bg.red * 0.6), math.floor(st.bg.green * 0.6), math.floor(st.bg.blue * 0.6), 245))}
+            U.pool_cols[c].edge = {k(slab()), k(slab()), k(slab()), k(slab())}
         end
+        U.edge = {k(slab()), k(slab()), k(slab()), k(slab())}      -- (the frames after the backgrounds, so they lie over their ends)
         U.mark = k(slab())
         U.hover = k(slab())
         U.title = k(label())
@@ -3837,9 +3874,11 @@ local pv = {};
             for _, it in ipairs(items) do if not is_gone(it) then kept[#kept + 1] = it end end
             items = kept
         end
-        -- a list longer than the window (all the wardrobes at once, a long junk list): 80 at a time, laid out
-        -- row by row (4 across), and the mouse wheel scrolls it down and up a row at a time
-        local SHOW, ACROSS = ROWS * 4, 4
+        -- a list longer than the window (all the wardrobes at once, a long junk list): as many as fit, laid out
+        -- row by row, and the mouse wheel scrolls it down and up a row at a time
+        local ACROSS = (listing and w.view ~= 'slips') and 2 or 4
+        local SHOW = ROWS * ACROSS
+        w.across = ACROSS
         w.scroll_total = #items
         if #items > SHOW then
             local top = math.ceil((#items - SHOW) / ACROSS) * ACROSS
@@ -3858,7 +3897,14 @@ local pv = {};
         end
         U.anon = st.anon == true
         cw_seen = {}                                    -- a new list: measured again (the estimate sizes it meanwhile)
-        U.cols = U.pool_cols                            -- all lists shown, empty or not: the window keeps its size
+        U.cols = {}                                     -- all of this page's lists shown, empty or not: the window keeps its size
+        for c, col in ipairs(U.pool_cols) do
+            if c <= ACROSS then U.cols[c] = col
+            else
+                for _, o in ipairs(col.edge) do o:hide() end
+                col.area:hide(); col.area2:hide(); col.gap:hide(); col.strip:hide()
+            end
+        end
         if w.view == 'slips' then
             U.title:text(cs(GOLD) .. shown_name(w.target) .. '\\cr' .. cs(GREY) .. ('  Storage Slips%s'):format(w.slips and w.slips.got
                 and ('  (%d)'):format(#w.slips.have) or '') .. '\\cr')
@@ -3902,7 +3948,7 @@ local pv = {};
             local it = items[i]
             r.last, r.has_icon = nil, false
             if it then
-                if by_rows then r.it, r.col, r.row = it, (i - 1) % 4 + 1, math.floor((i - 1) / 4) + 1
+                if by_rows then r.it, r.col, r.row = it, (i - 1) % ACROSS + 1, math.floor((i - 1) / ACROSS) + 1
                 else r.it, r.col, r.row = it, math.floor((i - 1) / ROWS) + 1, (i - 1) % ROWS + 1 end
                 local ip = not it.add and not it.toggle and icon_path(it.id)
                 if ip then r.icon:path(ip); r.has_icon = true
@@ -4019,7 +4065,7 @@ local pv = {};
         P.side = {}
         local function k(o) P.side[#P.side + 1] = o; return o end
         -- the lines: a header, then per character its name and its items
-        local lines, who_now = {{head = 'Will Be Tossed'}}, nil
+        local lines, who_now = {{head = en.detail_head or 'Will Be Tossed'}}, nil
         local MAX = 30
         local shown = 0
         for _, e in ipairs(list) do
@@ -5220,7 +5266,10 @@ local pv = {};
     local sell_job, shop_at = nil, -999
     local ADOULIN = {[256] = true, [257] = true}
     windower.register_event('incoming chunk', function(id, data)
-        if id == 0x03C then shop_at = os.clock(); if sell_job then sell_job.shop = true end
+        if id == 0x03C then shop_at = os.clock(); if sell_job then sell_job.shop = true end; pv.menu_learn()
+        elseif (id == 0x032 or id == 0x034) and pv.menu_wait and data:byte(5) + data:byte(6) * 256 + data:byte(7) * 65536 + data:byte(8) * 16777216 == pv.menu_wait.npc then
+            pv.menu_wait.event = {id = id, data = data}
+            return true                                 -- (answered by the addon: no menu on screen)
         elseif id == 0x00B and sell_job then sell_job.halt = 'You zoned.'
         elseif (id == 0x032 or id == 0x034) and sell_job and sell_job.talked and not sell_job.shop then
             sell_job.event = {id = id, data = data}     -- a menu, not a shop: closed again below
@@ -5228,6 +5277,81 @@ local pv = {};
     end)
     local function le(v, n) local t = {}; for i = 1, n do t[i] = string.char(v % 256); v = math.floor(v / 256) end; return table.concat(t) end
     local function num(sd, at, n) local v = 0; for i = n, 1, -1 do v = v * 256 + (sd:byte(at + i) or 0) end; return v end
+    -- Some NPCs open a menu first and their shop from it. The Curio Vendor Moogle asks for a kind of goods (1: medicine);
+    -- any of them opens the same shop window to sell in. For other NPCs the answers you give by hand are remembered: open
+    -- the shop once yourself (nothing bought on the way: the gil has to be the same), and it can be sold to from then on.
+    local MENUS = {['Curio Vendor Moogle'] = '1,0'}
+    function pv.menu_steps(name)
+        local v = name and (st.shop_menus[name] or MENUS[name])
+        if not v then return nil end
+        local o = {}
+        for a, b in v:gmatch('(%d+),(%d+)') do o[#o + 1] = {tonumber(a), tonumber(b)} end
+        return #o > 0 and o or nil
+    end
+    local seen_menu = nil
+    local function gil_now() return (windower.ffxi.get_items() or {}).gil end
+    windower.register_event('incoming chunk', function(id, data)
+        if (id == 0x032 or id == 0x034) and not sell_job and not pv.menu_wait then
+            local m = windower.ffxi.get_mob_by_id and windower.ffxi.get_mob_by_id(num(data, 0x04, 4))
+            seen_menu = m and m.name and {name = m.name, npc = m.id, steps = {}, gil = gil_now(), at = os.clock()} or nil
+        elseif id == 0x00B then seen_menu = nil end
+    end)
+    windower.register_event('outgoing chunk', function(id, data, modified, injected)
+        if id ~= 0x05B or not seen_menu then return end
+        if injected or num(data, 0x04, 4) ~= seen_menu.npc then seen_menu = nil; return end
+        seen_menu.steps[#seen_menu.steps + 1] = num(data, 0x08, 4) .. ',' .. num(data, 0x0E, 2)
+        seen_menu.at = os.clock()
+    end)
+    function pv.menu_learn()                            -- a shop opened: from a menu you answered?
+        local m = seen_menu
+        seen_menu = nil
+        if not m or #m.steps == 0 or #m.steps > 4 or os.clock() - m.at > 5 or m.gil ~= gil_now() then return end
+        local v = table.concat(m.steps, ';')
+        if (st.shop_menus[m.name] or MENUS[m.name]) == v then return end
+        st.shop_menus[m.name] = v
+        save()
+        msg(('Learned how %s opens its shop: it can be sold to from the bag window now.'):format(m.name))
+        windower.send_ipc_message(('isp smenu %s %s'):format(m.name:gsub(' ', '_'), v))
+    end
+    function pv.menu_ipc(m)                             -- learned by another character
+        local name, v = m:match('^isp smenu (%S+) ([%d,;]+)$')
+        if not name then return false end
+        name = name:gsub('_', ' ')
+        if st and st.shop_menus[name] ~= v then st.shop_menus[name] = v; save() end
+        return true
+    end
+    local function answer(e, opt, mode)
+        local d, idx, zone, mid = e.data, nil, nil, nil
+        if e.id == 0x034 then idx, zone, mid = num(d, 0x28, 2), num(d, 0x2A, 2), num(d, 0x2C, 2)
+        else idx, zone, mid = num(d, 0x08, 2), num(d, 0x0A, 2), num(d, 0x0C, 2) end
+        windower.packets.inject_outgoing(0x05B, le(0, 4) .. le(num(d, 0x04, 4), 4) .. le(opt, 4) .. le(idx, 2) .. le(mode, 2) .. le(zone, 2) .. le(mid, 2))
+    end
+    -- talks to the NPC; true once its shop is open, through its menu where the answers are known (nil: they aren't).
+    -- Otherwise false and what happened. waitf(job, cond, secs) is the job's own waiting.
+    function pv.menu_drop()                             -- done with it; a talk left open is ended, so the character isn't stuck in it
+        local w2 = pv.menu_wait
+        pv.menu_wait = nil
+        if w2 and w2.event and not w2.open then answer(w2.event, 0x40000000, 0) end
+    end
+    function pv.talk_shop(job, npc, waitf, opened)
+        local steps = pv.menu_steps(npc.name)
+        local mw = steps and {npc = npc.id, till = os.clock() + 10 + #steps} or nil
+        pv.menu_wait = mw
+        packets.inject(packets.new('outgoing', 0x01A, {['Target'] = npc.id, ['Target Index'] = npc.index, ['Category'] = 0, ['Param'] = 0}))
+        if not steps then return nil end
+        waitf(job, function() return opened() or mw.event end, 5)
+        if mw.event and not opened() then
+            for _, sp in ipairs(steps) do
+                waitf(job, function() return false end, 0.6)
+                answer(mw.event, sp[1], sp[2])
+            end
+            waitf(job, opened, 4)
+        end
+        mw.open = opened() and true or false
+        pv.menu_drop()
+        if mw.open then return true end
+        return false, mw.event and 'didn\'t open its shop from its menu. Open the shop by hand once and I\'ll remember how' or 'didn\'t answer'
+    end
     local function shop_npc()                           -- the NPC targeted, else the nearest one within 6 yalms
         local t = windower.ffxi.get_mob_by_target('t')
         if t and t.is_npc and t.spawn_type ~= 16 and t.valid_target ~= false and t.distance and math.sqrt(t.distance) <= 6 then return t end
@@ -5243,7 +5367,7 @@ local pv = {};
     local function cwait(job, cond, secs)               -- inside the job: until cond() or the time is up
         local till = os.clock() + secs
         while true do
-            if job.halt then error({say = job.halt}, 0) end
+            if job.halt then raise({say = job.halt}, 0) end
             local v = cond()
             if v then return v end
             if os.clock() > till then return nil end
@@ -5261,13 +5385,19 @@ local pv = {};
             if not seen[key] and it and it.id == id and it.status == 0 and can_sell(id) then
                 seen[key] = true
                 if listed(st.protect, id) then prot[#prot + 1] = id
-                else list[#list + 1] = {b = BAG_ID[bk], slot = slot, id = id, n = it.count or 1} end
+                else list[#list + 1] = {b = BAG_ID[bk], slot = slot, id = id, n = it.count or 1, ext = it.extdata} end
             end
         end
         if #list == 0 then
             if #prot == 1 then return reply(to, false, item_name(prot[1]) .. ' is protected: it won\'t be sold.') end
             if #prot > 1 then return reply(to, false, ('Those are protected (%d): they won\'t be sold.'):format(#prot)) end
             return reply(to, false, 'None of those can be sold to an NPC.')
+        end
+        do                                              -- the inventory's own first: that makes room for what comes from the other bags
+            local first, rest = {}, {}
+            for _, e in ipairs(list) do if e.b == 0 then first[#first + 1] = e else rest[#rest + 1] = e end end
+            for _, e in ipairs(rest) do first[#first + 1] = e end
+            list = first
         end
         local ids = {}
         for _, e in ipairs(list) do ids[#ids + 1] = e.id end
@@ -5295,11 +5425,12 @@ local pv = {};
             end
             if not job.shop then                        -- no shop open: talk to the shop's NPC
                 local npc = shop_npc()
-                if not npc then error({say = 'No NPC within 6 yalms of ' .. me .. ' (target the shop\'s NPC and try again).'}, 0) end
+                if not npc then raise({say = 'No NPC within 6 yalms of ' .. me .. ' (target the shop\'s NPC and try again).'}, 0) end
                 job.talked = true
                 tell('now', 'Talking to ' .. (npc.name or 'the NPC'))
-                packets.inject(packets.new('outgoing', 0x01A, {['Target'] = npc.id, ['Target Index'] = npc.index, ['Category'] = 0, ['Param'] = 0}))
-                local got = cwait(job, function() return job.shop or job.event end, 5)
+                local via, what = pv.talk_shop(job, npc, cwait, function() return job.shop end)
+                if via == false then raise({say = npc.name .. ' ' .. what .. '.'}, 0) end
+                local got = via or cwait(job, function() return job.shop or job.event end, 5)
                 if job.event and not job.shop then      -- a menu instead: closed, as Escape would
                     local e, d = job.event, job.event.data
                     local npcid = num(d, 0x04, 4)
@@ -5307,56 +5438,78 @@ local pv = {};
                     if e.id == 0x034 then idx, zone, mid = num(d, 0x28, 2), num(d, 0x2A, 2), num(d, 0x2C, 2)
                     else idx, zone, mid = num(d, 0x08, 2), num(d, 0x0A, 2), num(d, 0x0C, 2) end
                     windower.packets.inject_outgoing(0x05B, le(0, 4) .. le(npcid, 4) .. le(0x40000000, 4) .. le(idx, 2) .. le(0, 2) .. le(zone, 2) .. le(mid, 2))
-                    error({say = (npc.name or 'That NPC') .. ' opened a menu, not a shop (menu closed). Target a shop\'s NPC and try again.'}, 0)
+                    raise({say = (npc.name or 'That NPC') .. ' opened a menu, not a shop (menu closed). If it has a shop behind that menu, open it by hand once and I\'ll remember how; or target another shop\'s NPC.'}, 0)
                 end
-                if not got then error({say = (npc.name or 'That NPC') .. ' didn\'t open a shop. Target a shop\'s NPC and try again.'}, 0) end
+                if not got then raise({say = (npc.name or 'That NPC') .. ' didn\'t open a shop. Target a shop\'s NPC and try again.'}, 0) end
             end
             cpause(job, 0.5)
-            local function one(e)
-                local slot = e.slot
+            -- where it is now: its slot, or if the game sorted the bag meanwhile the slot it went to (the same item exactly:
+            -- same count and same augments)
+            local function find(bag, e)
+                local function same(it) return type(it) == 'table' and it.id == e.id and it.status == 0 and (it.count or 1) == e.n and it.extdata == e.ext end
+                if bag == e.b and same(windower.ffxi.get_items(bag, e.slot)) then return e.slot end
+                for s2, it in ipairs(windower.ffxi.get_items(bag) or {}) do if same(it) then return s2 end end
+            end
+            local NOROOM, GONE, REFUSED = 'no room in the inventory', 'not there any more', 'the shop didn\'t take them'
+            local function one(e)                       -- nil: sold; else why not
+                local slot = find(e.b, e)
+                if not slot then return GONE end
                 if e.b ~= 0 then                        -- into the inventory first
                     local inv = windower.ffxi.get_bag_info(0)
-                    if not inv or inv.max - inv.count < 1 then return tell('no', e.id) end
+                    if not inv or inv.max - inv.count < 1 then return NOROOM end
                     tell('now', ('Bringing %s into the inventory'):format(item_name(e.id)))
-                    windower.ffxi.get_item(e.b, e.slot, e.n)
-                    slot = cwait(job, function()
-                        for s2, it in ipairs(windower.ffxi.get_items(0) or {}) do
-                            if type(it) == 'table' and it.id == e.id and it.status == 0 and not job.sold[s2] and (it.count or 1) == e.n then return s2 end
-                        end
-                    end, 4)
-                    if not slot then return tell('no', e.id) end
+                    windower.ffxi.get_item(e.b, slot, e.n)
+                    slot = cwait(job, function() return find(0, e) end, 4)
+                    if not slot then return NOROOM end
+                    e.b, e.slot = 0, slot               -- (it's in the inventory from here on)
                     cpause(job, 0.25)
+                    slot = find(0, e)
+                    if not slot then return GONE end
                 end
-                do
-                    local it = windower.ffxi.get_items(0, slot)
-                    if not it or it.id ~= e.id or it.status ~= 0 then return tell('no', e.id) end
-                    local n = it.count or 1
-                    tell('now', ('Selling %s%s'):format(item_name(e.id), n > 1 and (' x' .. n) or ''))
-                    windower.packets.inject_outgoing(0x084, string.char(0x84, 0x06, 0, 0, n % 256, math.floor(n / 256) % 256, 0, 0,
-                        e.id % 256, math.floor(e.id / 256) % 256, slot, 0))
-                    windower.packets.inject_outgoing(0x085, string.char(0x85, 0x04, 0, 0, 1, 0, 0, 0))
-                    local gone = cwait(job, function()
-                        local x = windower.ffxi.get_items(0, slot)
-                        return not x or x.id ~= e.id
-                    end, 3)
-                    if gone then
-                        job.sold[slot] = true
-                        job.gil = job.gil + (sell_price(e.id) or 0) * n
-                        tell('ok', e.id)
-                    else tell('no', e.id) end
-                    cpause(job, 0.3)
-                end
+                tell('now', ('Selling %s%s'):format(item_name(e.id), e.n > 1 and (' x' .. e.n) or ''))
+                windower.packets.inject_outgoing(0x084, string.char(0x84, 0x06, 0, 0, e.n % 256, math.floor(e.n / 256) % 256, 0, 0,
+                    e.id % 256, math.floor(e.id / 256) % 256, slot, 0))
+                windower.packets.inject_outgoing(0x085, string.char(0x85, 0x04, 0, 0, 1, 0, 0, 0))
+                local gone = cwait(job, function()
+                    local x = windower.ffxi.get_items(0, slot)
+                    return not x or x.id ~= e.id or (x.count or 1) ~= e.n or x.extdata ~= e.ext
+                end, 3)
+                if not gone then return REFUSED end
+                job.sold[#job.sold + 1] = true; e.gone = true
+                job.gil = job.gil + (sell_price(e.id) or 0) * e.n
+                tell('ok', e.id)
+                cpause(job, 0.3)
             end
-            for _, e in ipairs(job.list) do if not (job.skip and job.skip[e.id]) then one(e) end end
+            local todo = job.list
+            for try = 1, 2 do                           -- what didn't go is tried once more at the end
+                local left, row = {}, 0
+                job.left = left
+                for k, e in ipairs(todo) do
+                    if job.skip and job.skip[e.id] then e.why = nil
+                    elseif row >= 4 then left[#left + 1] = e; e.why = REFUSED      -- four in a row refused: no use going through all the rest
+                    else
+                        job.doing = {todo, k}
+                        e.why = one(e)
+                        if e.why then left[#left + 1] = e end
+                        row = e.why == REFUSED and row + 1 or 0
+                    end
+                end
+                job.doing = nil
+                if #left == 0 then break end
+                todo = left
+                if try == 1 then cpause(job, 1.5) end
+            end
         end)
         sell_job = job
     end
     function pv.sell_tick()
+        if pv.menu_wait and os.clock() > pv.menu_wait.till then pv.menu_drop() end      -- (a job that ended in the middle of the talk)
         local j = sell_job
         if not j then return end
         local ok, e = coroutine.resume(j.co)
         if ok and coroutine.status(j.co) ~= 'dead' then return end
         if not ok then j.err = type(e) == 'table' and e.say or tostring(e) end
+        if pv.menu_wait then if j.halt == 'You zoned.' then pv.menu_wait = nil else pv.menu_drop() end end
         if j.shop then                                  -- the shop it opened is closed, with Escape as you would by hand
             coroutine.schedule(function()
                 local function key(k)
@@ -5379,9 +5532,20 @@ local pv = {};
         sell_job, busy = nil, false
         local n = 0
         for _ in pairs(j.sold) do n = n + 1 end
+        local why, total = {}, #j.list
+        local function no(e) why[e.why] = (why[e.why] or 0) + 1; j.tell('no', e.id) end
+        if j.doing then                                 -- it ended in the middle: this one and the ones after it too
+            for k = j.doing[2], #j.doing[1] do local e = j.doing[1][k]; if not e.gone and not (j.skip and j.skip[e.id]) then e.why = 'not tried'; no(e) end end
+        elseif not j.left then for _, e in ipairs(j.list) do j.tell('no', e.id) end end
+        for _, e in ipairs(j.left or {}) do if e.why and e.why ~= 'not tried' then no(e) end end
         j.tell('end')
-        reply(j.to, n > 0, n > 0 and ('Sold %d to the NPC (~%sg).%s'):format(n, comma(j.gil), j.err and (' ' .. j.err) or '')
-            or ('Nothing was sold.' .. (j.err and (' ' .. j.err) or '')))
+        local t = {}
+        for w2, c in pairs(why) do t[#t + 1] = c .. ' ' .. w2 end
+        table.sort(t)
+        local not_sold = #t > 0 and ('  Not sold: ' .. table.concat(t, ', ') .. '.') or ''
+        local err = j.err and (' ' .. j.err) or ''
+        reply(j.to, n > 0, n > 0 and ('Sold %d%s to the NPC (~%sg).%s%s'):format(n, n < total and (' of ' .. total) or '', comma(j.gil), err, not_sold)
+            or ('Nothing was sold.' .. err .. not_sold))
     end
     function pv.job_drop(id)                            -- the viewer took it off the list: left alone
         if slip_job and slip_job.set then slip_job.set[id] = nil; slip_job.off = slip_job.off or {}; slip_job.off[id] = true end
@@ -5451,8 +5615,8 @@ local pv = {};
         if os.clock() - shop_at > 20 then
             local t0 = os.clock()
             if job.tell then job.tell('now', 'Talking to ' .. (npc.name or 'the NPC') .. ' to sell') end
-            packets.inject(packets.new('outgoing', 0x01A, {['Target'] = npc.id, ['Target Index'] = npc.index, ['Category'] = 0, ['Param'] = 0}))
-            if not waitf(job, function() return shop_at > t0 end, 5) then close(); return nil, (npc.name or 'That NPC') .. ' didn\'t open a shop' end
+            local via = pv.talk_shop(job, npc, waitf, function() return shop_at > t0 end)
+            if via == false or not via and not waitf(job, function() return shop_at > t0 end, 5) then close(); return nil, (npc.name or 'That NPC') .. ' didn\'t open a shop' end
             waitf(job, function() return false end, 0.5)
         end
         local sold, gil = {}, 0
@@ -5526,7 +5690,7 @@ local pv = {};
     local function lwait(job, cond, secs)
         local till = os.clock() + secs
         while true do
-            if job.halt then error({say = job.halt}, 0) end
+            if job.halt then raise({say = job.halt}, 0) end
             local v = cond()
             if v then return v end
             if os.clock() > till then return nil end
@@ -5541,7 +5705,7 @@ local pv = {};
             return p and ((what == 'main' and p.main_job_id == jid) or (what == 'sub' and p.sub_job_id == jid))
         end, 6)
         lwait(job, function() return false end, 1.5)
-        if not ok then error({say = 'The job change to ' .. job_ens(jid) .. ' didn\'t go through.'}, 0) end
+        if not ok then raise({say = 'The job change to ' .. job_ens(jid) .. ' didn\'t go through.'}, 0) end
         job.changed = true
     end
     local function set_jobs(job, tm, ts)               -- main tm, support ts (either may stay as it is)
@@ -5731,7 +5895,7 @@ local pv = {};
     local function owait(job, cond, secs)
         local till = os.clock() + secs
         while true do
-            if job.halt then error({say = job.halt}, 0) end
+            if job.halt then raise({say = job.halt}, 0) end
             local v = cond()
             if v then return v end
             if os.clock() > till then return nil end
@@ -6239,6 +6403,68 @@ local pv = {};
         end
         pv.decorate()
     end
+    -- what's marked on each character that an NPC buys: name -> entries {bag, slot, id, count}; how many, on how many characters, and the gil
+    function pv.sell_marks()
+        local by, n, who_n, gil = {}, 0, 0, 0
+        local function add(who, m)
+            local l = {}
+            for _, e in pairs(m or {}) do
+                if not has_flag(e.id, 'No NPC Sale') and BAG_ID[e.bag] and not WARD_BAG[e.bag] then
+                    l[#l + 1] = {bag = e.bag, slot = e.slot, id = e.id, count = e.count or 1}
+                    gil = gil + (sell_price(e.id) or 0) * (e.count or 1)
+                end
+            end
+            table.sort(l, function(a, b2) if a.bag ~= b2.bag then return a.bag < b2.bag end return a.slot < b2.slot end)
+            if #l > 0 then by[who] = l; n = n + #l; who_n = who_n + 1 end
+        end
+        add(w.target, w.marked)
+        for who, m in pairs(w.marks_by or {}) do if who ~= w.target then add(who, m) end end
+        return by, n, who_n, gil
+    end
+    -- each character is sent its own list and sells it at the shop NPC it's standing by, all at the same time; one box
+    -- shows every item under its character, and it isn't done until every character has answered
+    function pv.sell_everywhere()
+        if demo then set_status(true, 'Demo: nothing is sold.'); return pv.decorate() end
+        if w.sp and not w.sp.done then set_status(false, 'A job is still going: wait for it, or press Stop.'); return pv.decorate() end
+        local by, n, who_n = pv.sell_marks()
+        if n == 0 then set_status(false, 'None of those can be sold to an NPC.'); return pv.decorate() end
+        pv.ui_sound(true)
+        w.marked, w.marked_last, w.marks_by = nil, nil, nil
+        pv.sp_begin('Selling On Every Character', '*', {}, 'sold')
+        local j = w.sp
+        j.remote, j.sell, j.many, j.whose, j.counts = true, true, {}, {}, {}
+        local names = {}
+        for who in pairs(by) do names[#names + 1] = who end
+        table.sort(names)
+        for _, who in ipairs(names) do
+            j.many[who] = {}
+            for _, e in ipairs(by[who]) do j.ids[#j.ids + 1] = e.id; j.whose[#j.ids] = who; j.counts[#j.ids] = e.count > 1 and e.count or nil end
+        end
+        set_status(true, ('Asking %d character%s to sell %d items...'):format(who_n, who_n == 1 and '' or 's', n))
+        for _, who in ipairs(names) do
+            local spec = {}
+            for _, e in ipairs(by[who]) do spec[#spec + 1] = ('%s:%d:%d:%d'):format(e.bag, e.slot, e.id, e.count) end
+            local parts = math.ceil(#spec / 30)
+            for p2 = 1, parts do send(who, ('isp sell %s %s %d %d %s'):format(who, me, p2, parts, table.concat(spec, ',', (p2 - 1) * 30 + 1, math.min(#spec, p2 * 30)))) end
+        end
+        coroutine.schedule(function()                   -- a window that never answers doesn't keep it open
+            for who, q in pairs(j.many) do if not q.heard and not q.over then pv.many_over(j, who, false, 'No answer.') end end
+        end, 8)
+        if w.open then pv.sp_draw() end
+        pv.decorate()
+    end
+    function pv.many_over(j, who, ok, text)             -- one character is finished; the last one ends the job
+        local q = j.many[who]
+        if q.over then return end
+        q.over = true
+        for i2 = 1, #j.ids do if j.whose[i2] == who and not j.state[i2] then j.state[i2] = 'no' end end
+        j.now = nil
+        local going = false
+        for _, q2 in pairs(j.many) do if not q2.over then going = true end end
+        if not going then j.done = true end
+        if text == 'No answer.' then windower.add_to_chat(167, ('[InvSpacePlus] %s: No answer.'):format(shown_name(who))) end
+        if w.open and w.sp == j then pv.sp_draw() end
+    end
     function pv.ask_slip(ids)                           -- these item ids onto their Storage Slips (on w.target)
         if demo then set_status(true, 'Demo: nothing is stored.'); return pv.decorate() end
         w.ask_id = ids[1]
@@ -6617,7 +6843,20 @@ local pv = {};
                     end
                 end
                 if #list == 0 then return {text = cs(GREY) .. 'Sell to an NPC (none of these can be)' .. '\\cr', note = true} end
-                return {text = ('Sell %d to an NPC%s'):format(#list, gil > 0 and ('  (~%sg)'):format(comma(gil)) or ''), act = function() pv.ask_sell(list) end}
+                local _, all_n, all_who = pv.sell_marks()
+                return {text = ('Sell %d to an NPC%s'):format(#list, gil > 0 and ('  (~%sg)'):format(comma(gil)) or '') .. (all_n > #list and ('  (Only %s)'):format(shown_name(w.target)) or ''),
+                    act = function() pv.ask_sell(list) end}
+            end)(),
+            (function()                                 -- and what's marked on the other characters
+                local by, n2, who_n, gil = pv.sell_marks()
+                if who_n < 1 or (who_n == 1 and by[w.target]) then return false end
+                return {text = cs({90, 150, 255}) .. ('Sell all marked on every character (%d on %d%s)'):format(n2, who_n, gil > 0 and (', ~' .. comma(gil) .. 'g') or '') .. '\\cr',
+                    act = function() pv.sell_everywhere() end, detail_col = {90, 150, 255}, detail_head = 'Will Be Sold, Each At Its Own Shop NPC', detail = function()
+                        local list = {}
+                        for who, l in pairs(by) do for _, e in ipairs(l) do list[#list + 1] = {who = who, id = e.id, n = e.count} end end
+                        table.sort(list, function(a, b2) if a.who ~= b2.who then return a.who < b2.who end return item_name(a.id) < item_name(b2.id) end)
+                        return list
+                    end}
             end)(),
             (function()                                 -- the marked spell scrolls
                 local list = {}
@@ -6906,7 +7145,7 @@ local pv = {};
                     or e.s == 'off' and (cs(GREY) .. '  taken off the list' .. '\\cr')
                     or (cs(e.cur and GOLD or GREY) .. (e.cur and '  now...' or '  ...') .. '\\cr')
                 local slip = j.slips and slip_of(e.id)
-                local nm = item_name(e.id) .. (j.counts and j.counts[e.i] and (' x' .. j.counts[e.i]) or '')
+                local nm = (j.whose and e.i and (shown_name(j.whose[e.i]) .. ': ') or '') .. item_name(e.id) .. (j.counts and j.counts[e.i] and (' x' .. j.counts[e.i]) or '')
                 local tail = #plain(mark) + (slip and 5 or 0)
                 if #nm + tail > rroom2 then nm = nm:sub(1, math.max(6, rroom2 - tail - 1)) .. '.' end
                 put(row.t, rx + mh, ry, (e.s and e.s ~= 'ok' and (cs(GREY) .. nm .. '\\cr') or nm)
@@ -6945,6 +7184,7 @@ local pv = {};
     end
     function pv.sp_reply(from, ok, text)                -- an owner's answer: ticks off a job run from this window
         local j = w.sp
+        if j and j.many and j.many[from] and not j.done then return pv.many_over(j, from, ok, text) end
         if not j or j.done or j.remote then return end
         if j.owner ~= '*' and j.owner ~= from then return end
         if #j.ids > 0 then
@@ -6983,6 +7223,16 @@ local pv = {};
         if w.open then pv.sp_draw() end
     end
     function pv.sp_msg(from, what, rest)                -- the owner's news while it stores on slips
+        local mj = w.sp and w.sp.many and w.sp
+        if mj and mj.many[from] and not mj.many[from].over then             -- selling on every character: onto that one's lines
+            mj.many[from].heard = true
+            local id = tonumber(rest)
+            if what == 'ok' or what == 'no' then
+                for i2, id2 in ipairs(mj.ids) do if id2 == id and mj.whose[i2] == from and not mj.state[i2] then mj.state[i2] = what; break end end
+            elseif what == 'now' then mj.now = shown_name(from) .. ': ' .. rest end
+            if w.open then pv.sp_draw() end
+            return
+        end
         if what == 'plan' then
             local p2, parts, ids, kind = rest:match('^(%d+) (%d+) (%S+) ?(%a*)$')
             if not p2 then return end
@@ -7043,7 +7293,8 @@ local pv = {};
             elseif j.done then w.sp = nil; sp_destroy()
             elseif j.remote and not j.stopping then
                 j.stopping = true
-                send(j.owner, ('isp sx %s %s'):format(j.owner, me))
+                if j.many then for who, q in pairs(j.many) do if not q.over then send(who, ('isp sx %s %s'):format(who, me)) end end
+                else send(j.owner, ('isp sx %s %s'):format(j.owner, me)) end
                 pv.sp_draw()
             elseif j.stop then                          -- a job from this window: nothing more is asked for
                 j.stop()
@@ -7060,7 +7311,8 @@ local pv = {};
         if not j or j.done or j.state[i2] or j.cur == i2 then return end
         local id = j.ids[i2]
         if j.remote then
-            send(j.owner, ('isp sq %s %s %d'):format(j.owner, me, id))
+            local to = j.whose and j.whose[i2] or j.owner
+            send(to, ('isp sq %s %s %d'):format(to, me, id))
         else
             for _, q in ipairs({w.move_queue, w.drop_queue, w.collect_queue}) do
                 if q and q.list then
@@ -7497,7 +7749,7 @@ local pv = {};
             if e and w.view == 'bag' and is_marked(e.r.it) then pv.marked_pop(x, y)   -- a marked item: act on all the marked
             elseif e and w.view == 'bag' then item_pop(e.r.it, x, y) end
         elseif t == 10 and not ctrl and w.scroll_top then  -- the wheel: a long list up or down a row
-            local n = math.max(0, math.min(w.scroll_top, (w.scroll or 0) + (delta > 0 and -4 or 4)))
+            local n = math.max(0, math.min(w.scroll_top, (w.scroll or 0) + (w.across or 4) * (delta > 0 and -1 or 1)))
             if n ~= w.scroll then w.scroll = n; pv.render() end
         elseif t == 10 and ctrl then
             local n = math.max(0.6, math.min(1.8, st.peerwin.scale + (delta > 0 and 0.05 or -0.05)))
@@ -8681,6 +8933,7 @@ end)
 
 windower.register_event('ipc message', function(m)
     if not st then return end
+    if pv.menu_ipc(m) then return end
     if pv_box.ipc(m) then return end                            -- the Item Box: how many everyone has (itembox.lua)
     if pv.ipc(m) then return end                                -- bag window requests and answers
     if HV.ipc(m) then return end                                -- who has the item under the game's cursor
