@@ -29,7 +29,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 | TimersPlus | 1.13.1 | 2026-12-29 | New | [Zip](downloads/TimersPlus.zip) |
 | TreasurePool | 3.5.2 | 2026-12-28 | New | [Zip](downloads/TreasurePool.zip) |
 | Vanish | 1.6.1 | 2026-12-28 | New + Fixes | [Zip](downloads/Vanish.zip) |
-| WyvHUD | 2.1.0 | 2026-12-29 | New + Fixes | [Zip](downloads/WyvHUD.zip) |
+| WyvHUD | 2.3.2 | 2026-12-29 | New | [Zip](downloads/WyvHUD.zip) |
 | XivParty | 2.1.0-draylo.17 | 2026-12-28 | New + Fixes | [Zip](downloads/XivParty.zip) |
 
 ## Day By Day
@@ -37,6 +37,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 ### 2026-12-29
 
 - **TimersPlus 1.13.1** (New): New: Shared timers can show in one place only: //tmr share Random Deal sortie, or odyssey, or both. Scholar's stratagems can be shared by name: //tmr share Accession shows the charges left and the time to the next one.
+- **WyvHUD 2.3.2** (New): New: Buttons beside the HP with recasts: Steady Wing, Spirit Link, Restoring Breath, Spirit Surge (asks Sure first). At low HP, a big Spirit Link button over the name and a red line in the game to your wyvern. //wyv buttons under or off, //wyv lowbutton off and //wyv line off change it.
 - **WyvHUD 2.1.0** (New + Fixes): Fixed: Low HP no longer puts a red box over the picture. The wyvern itself pulses red, with a soft glow round its shape. Fixed: //wyv warn, //wyv size and //wyv color now do what they say. New: //wyv warnlook box brings the old red square back.
 
 ### 2026-12-28

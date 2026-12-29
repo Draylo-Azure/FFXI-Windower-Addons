@@ -67,7 +67,11 @@ Commands: `//adm` · `find <text>` · `add|remove <addon> [who]` · `load` · `r
 |---|---|---|
 | ![WyvHUD](previews/wyvhud.png) | ![WyvHUD with TP bar](previews/wyvhud_tp.png) | ![WyvHUD low HP](previews/wyvhud_low.png) |
 
-A big picture of your wyvern with its HP bar (plus an optional TP bar). When HP runs low, the wyvern switches to a resting pose and pulses red with a soft glow, under a "LOW HP!". It only shows while you're DRG with a wyvern out.
+A big picture of your wyvern with its HP bar (plus an optional TP bar). When HP runs low, the wyvern switches to a resting pose and pulses red with a soft glow, under a "LOW HP!", and a red line in the game leads from you to him. It only shows while you're DRG with a wyvern out.
+
+![WyvHUD's buttons](previews/wyvhud_buttons.png)
+
+**Buttons**, beside the HP, each with its recast: **SW** Steady Wing, **SL** Spirit Link, **HP+** Restoring Breath, **SS** Spirit Surge (it asks "Sure?" and goes on the second click). At low HP a big Spirit Link button comes up over his name (Steady Wing while Spirit Link isn't ready), and clicking his picture uses Spirit Link too. One click is one ability; nothing is used by itself.
 
 The wyvern pictures are included and work straight away. To use your own, replace `images/wyvern.png` and `images/wyvern_low.png` (the resting pose), and delete `images/wyvern_glow.png` (it has the shape of the included one).
 
@@ -76,9 +80,12 @@ The wyvern pictures are included and work straight away. To use your own, replac
 - `//wyv size <n>` scale it (1 = default, 1.5 = 50% bigger)
 - `//wyv warn <n>` LOW HP warning at or below n% (default 25, 0 = off)
 - `//wyv warnlook glow|box` the red glow, or a plain red square
+- `//wyv buttons right|under|off` beside the HP, in a row with their names under the HUD, or none
+- `//wyv lowbutton on|off` the big button at low HP · `//wyv line on|off` the red line
+- `//wyv steady | link | breath | surge` the same as a click, for a macro or key (surge: twice)
 - `//wyv color r g b` · `//wyv reset`
 
-*Based on SMN-HUD by Nalfey (BSD 3-Clause).* [Download](downloads/WyvHUD.zip)
+*Based on SMN-HUD by Nalfey (BSD 3-Clause). The in-game line uses the TargetLines renderer by MogSafe, bundled (MIT).* [Download](downloads/WyvHUD.zip)
 
 ## AvatarHUD — your avatar, moving, with its timers and favorite pacts
 ![AvatarHUD](previews/avatarhud_panels.png)

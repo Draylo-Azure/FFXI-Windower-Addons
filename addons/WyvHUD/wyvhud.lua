@@ -27,8 +27,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 _addon.name     = 'WyvHUD'
 _addon.author   = 'Draylo (based on SMN-HUD by Nalfey)'
-_addon.version  = '2.1.0'
+_addon.version  = '2.3.2'
 _addon.commands = {'wyvhud', 'wyv'}
+local BUTTONS = require('wyvbuttons')      -- (first: it sees a click before the libraries start a drag)
 pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off wyvhud: Windower draws them)
 require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
 
@@ -54,6 +55,11 @@ require('updatecheck')                          -- says when a newer version is 
     //wyv learn        remember the pet that's out now as your wyvern (normally automatic)
     //wyv warn <n>     flash a red LOW HP warning at or below n% (default 25, 0 = off)
     //wyv warnlook glow|box   how it looks: the wyvern glows red (default), or the old red square
+    //wyv line on|off  while HP is low, a red line in the game from you to your wyvern (default on)
+    //wyv buttons right|under|off   Steady Wing, Spirit Link, Restoring Breath, Spirit Surge: small, to the right of the HP % (default),
+                              or a row with their names under the HUD
+    //wyv lowbutton on|off    at low HP, a big button above the wyvern's name (a click on the picture does the same)
+    //wyv steady | link | breath | surge     the same as clicking one, for a macro or a key (surge: twice)
     //wyv save         save the position now (also saved on logout/unload)
     //wyv reset        move it back to the default position
 ]]
@@ -62,7 +68,22 @@ local config  = require('config')
 local texts   = require('texts')
 local images  = require('images')
 local packets = require('packets')
+
+-- (Dec 26) Every server message is handed to every addon that listens for them, and each one costs a little time.
+-- Gear swaps bring 150-230 messages per cast, so this addon only listens while it has something to do.
+local LISTEN = {fns = {}, ids = nil}
+local function listen_add(f) LISTEN.fns[#LISTEN.fns + 1] = f end
+local function listen(on)
+    if on and not LISTEN.ids then
+        LISTEN.ids = {}
+        for _, f in ipairs(LISTEN.fns) do LISTEN.ids[#LISTEN.ids + 1] = windower.register_event('incoming chunk', f) end
+    elseif not on and LISTEN.ids then
+        for _, id in ipairs(LISTEN.ids) do windower.unregister_event(id) end
+        LISTEN.ids = nil
+    end
+end
 local res     = require('resources')
+local LINE    = require('wyvline')        -- the in-game line (renderer from TargetLines, credited there)
 
 local defaults = {
     pos   = {x = 300, y = 300},
@@ -70,6 +91,10 @@ local defaults = {
     show_tp = true,
     warn_at = 25,
     warn_look = 'glow',   -- or 'box'
+    line = true,          -- low HP: a red line in the game from you to the wyvern
+    buttons = true,
+    buttons_at = 'right', -- of the HP %, or 'under' the HUD
+    low_button = true,    -- low HP: the big one above the name
     wyvern_name = '',     -- learned from Call Wyvern; HUD only shows for this pet
     name_color = {red = 150, green = 200, blue = 255},   -- light blue, like pet names in game
 }
@@ -96,6 +121,9 @@ local BASE = {
     font     = 16,
     name_font= 18,
 }
+
+-- the bars are a little longer with the buttons beside the HP %, so those have room to breathe
+local function bar_width() return BASE.bar_w + (settings.buttons ~= false and settings.buttons_at ~= 'under' and 44 or 0) end
 
 ---------------------------------------------------------------- UI objects
 local function S(v) return math.floor(v * settings.scale + 0.5) end
@@ -168,7 +196,7 @@ local anchor = images.new({
 local function hud_size()
     local img = has_image and S(BASE.img) or 0
     local gap = has_image and S(BASE.gap) or 0
-    local w = img + gap + S(BASE.bar_w)
+    local w = img + gap + S(bar_width())
     local rows_h = S(BASE.name_h) + S(18) + (settings.show_tp and S(BASE.row_h) or 0) + S(BASE.bar_h)
     local h = math.max(img, rows_h)
     return w, h
@@ -176,6 +204,7 @@ end
 
 ---------------------------------------------------------------- state
 local hpp, tp, wyv_name = 0, 0, 'Wyvern'
+local wyv_id                  -- the wyvern that's out
 local shown, testing = false, false
 
 local function hp_color(p)
@@ -206,11 +235,13 @@ local function swap_picture(low)
     portrait:path(low and LOW_PATH or IMAGE_PATH)
 end
 
+BUTTONS.start({settings = function() return settings end, S = function(v) return S(v) end, shown = function() return shown end, testing = function() return testing end,
+    out = function() return wyv_id ~= nil end, msg = function(t) windower.add_to_chat(207, '[WyvHUD] ' .. t) end})
 local last_key = nil          -- what the HUD showed last frame (see prerender)
 local function set_visible(v)
     shown = v
     last_key = nil
-    if not v then warning_off(); swap_picture(false) end
+    if not v then warning_off(); swap_picture(false); BUTTONS.hide() end
     if v then anchor:show() else anchor:hide() end
     local tpv = v and settings.show_tp
     name_text:visible(v); hp_label:visible(v); tp_label:visible(tpv)
@@ -220,6 +251,7 @@ local function set_visible(v)
     for _, m in ipairs(tp_marks) do m:visible(tpv) end
 end
 
+local BGEO                  -- where the buttons go
 -- Lay everything out relative to the (draggable) name text.
 local function layout()
     local ax, ay = anchor:pos()
@@ -233,7 +265,7 @@ local function layout()
         portrait:size(img, img)
     end
     local x0, y0 = ax + img + gap, ay      -- name and bars to the right of the picture
-    local bw, bh = S(BASE.bar_w), S(BASE.bar_h)
+    local bw, bh = S(bar_width()), S(BASE.bar_h)
     local hp_y = y0 + S(BASE.name_h) + S(18)
     if not settings.show_tp and has_image then
         -- TP bar hidden: drop the HP bar to the bottom edge of the picture,
@@ -250,6 +282,8 @@ local function layout()
         r.bar.bg:pos(x0, r.y);  r.bar.bg:size(bw, bh)
         r.bar.fg:pos(x0, r.y);  r.bar.fg:size(math.floor(bw * r.bar.cur + 0.5), bh)
     end
+    local w2, h2 = hud_size()
+    BGEO = {x = ax, y = ay + h2 + S(10), w = w2, top = ay, right = {x = x0, w = bw}, name_y = hp_y - S(BASE.name_h) - S(18), hp_y = hp_y, name_w = #tostring(wyv_name) * S(BASE.name_font) * 0.88, text_w = 8 * S(BASE.font) * 0.88, pic = has_image and {x = ax, y = ay, w = img, h = img} or nil}
     -- markers at 1000 and 2000 TP
     for i, m in ipairs(tp_marks) do
         m:pos(x0 + math.floor(bw * i / 3), rows[2].y)
@@ -329,10 +363,10 @@ local function poll()
     if pet and not is_my_wyvern(pet) then pet = nil end
     if not pet or (pet.hpp or 0) == 0 then
         if shown then set_visible(false) end
-        hpp, tp = 0, 0
+        hpp, tp, wyv_id = 0, 0, nil
         return
     end
-    wyv_name = pet.name or 'Wyvern'
+    wyv_name, wyv_id = pet.name or 'Wyvern', pet.id
     hpp = pet.hpp or hpp
     if pet.tp and pet.tp > 0 then tp = pet.tp end   -- packets below are the main TP source
     if not shown then
@@ -342,7 +376,7 @@ local function poll()
 end
 
 -- Pet status packets (same approach as SMN-HUD): carry the pet's HP% and TP.
-windower.register_event('incoming chunk', function(id, data)
+listen_add(function(id, data)
     if testing or (id ~= 0x067 and id ~= 0x068) then return end
     local pk = packets.parse('incoming', data)
     if not pk or pk['Message Type'] ~= 0x04 then return end
@@ -403,6 +437,7 @@ end
 
 local frame = 0
 local last_ax, last_ay, moved_at = nil, nil, nil
+local last_bkey, settle_till = nil, 0
 windower.register_event('prerender', function()
     frame = frame + 1
     if shown then
@@ -415,7 +450,15 @@ windower.register_event('prerender', function()
             save()                              -- auto-save 1s after you stop dragging
         end
     end
-    if frame % 6 == 0 then poll() end
+    if frame % 6 == 0 then
+        poll()
+        if testing then                         -- the sample HP, but a real wyvern if one is out
+            local pet = is_drg() and windower.ffxi.get_mob_by_target('pet')
+            wyv_id = pet and is_my_wyvern(pet) and pet.id or nil
+        end
+    end
+    LINE.set(settings.line ~= false and wyv_id and settings.warn_at > 0 and hpp > 0 and hpp <= settings.warn_at and wyv_id or nil)
+    LINE.tick()
     if testing then hpp = 100 - math.floor((os.clock() * 10) % 92) end   -- sweep 100% -> 9%
     if not shown then return end
 
@@ -430,10 +473,18 @@ windower.register_event('prerender', function()
     local ax, ay = anchor:pos()
     local nc = settings.name_color
     local key = table.concat({tostring(wyv_name), hpp, tp, bars.hp.cur, bars.tp.cur, ax or 0, ay or 0,
-        settings.scale, tostring(settings.show_tp), tostring(testing), nc.red, nc.green, nc.blue}, ',')
+        settings.scale, bar_width(), tostring(settings.show_tp), tostring(testing), nc.red, nc.green, nc.blue}, ',')
     local changed = key ~= last_key
     if changed then last_key = key; refresh_text(); layout() end
-    if changed or (settings.warn_at > 0 and hpp > 0 and hpp <= settings.warn_at) then update_warning() end
+    local low = settings.warn_at > 0 and hpp > 0 and hpp <= settings.warn_at
+    if changed or low then update_warning() end
+    local now = os.clock()
+    local bkey = BUTTONS.key(now)
+    if changed or low or bkey ~= last_bkey or now < settle_till then
+        if changed or bkey ~= last_bkey then settle_till = now + 0.5 end       -- (a few more, for the words' real widths)
+        last_bkey = bkey
+        BUTTONS.draw(BGEO, low, now)
+    end
 end)
 
 ---------------------------------------------------------------- events/commands
@@ -449,7 +500,7 @@ windower.register_event('mouse', function(type, x, y, delta, blocked)
     if blocked or type ~= 10 or not ctrl_down or not anchor:visible() then return end
     local ax, ay = anchor:pos()
     local w, h = hud_size()
-    if x < ax or y < ay or x > ax + w or y > ay + h then return end
+    if (x < ax or y < ay or x > ax + w or y > ay + h) and not BUTTONS.over(x, y) then return end
     local n = settings.scale + (delta > 0 and 0.05 or -0.05)
     n = math.floor(math.max(0.5, math.min(3, n)) * 100 + 0.5) / 100
     if n ~= settings.scale then settings.scale = n; save(); layout() end
@@ -461,7 +512,14 @@ windower.register_event('load', function()
         msg('No picture found - put a PNG at ' .. IMAGE_PATH .. ' and //lua reload wyvhud.')
     end
 end)
-windower.register_event('job change', 'zone change', function() coroutine.schedule(poll, 2) end)
+-- (2.0.3) only a DRG has a wyvern: listen to the server only then
+local function listen_job()
+    local p = windower.ffxi.get_player()
+    listen(p ~= nil and p.main_job == 'DRG')
+end
+windower.register_event('job change', 'zone change', function() coroutine.schedule(poll, 2); coroutine.schedule(listen_job, 2) end)
+windower.register_event('login', function() coroutine.schedule(listen_job, 3) end)
+windower.register_event('load', function() if windower.ffxi.get_info().logged_in then listen_job() end end)
 windower.register_event('logout', function() save(); own.release() end)
 -- another character's settings were loaded: move the HUD to where that character has it
 settings_changed = function()
@@ -469,7 +527,8 @@ settings_changed = function()
     last_ax, last_ay, moved_at = settings.pos.x, settings.pos.y, nil
     set_visible(shown)
 end
-windower.register_event('unload', save)
+windower.register_event('unload', function() save(); LINE.stop() end)
+windower.register_event('zone change', 'logout', function() wyv_id = nil; LINE.set(nil) end)
 
 windower.register_event('addon command', function(cmd, word, ...)      -- (not called arg: with a ... after it, Lua 5.1 empties a name like that)
     if require('updatecheck').command(cmd, word) then return end
@@ -521,6 +580,25 @@ windower.register_event('addon command', function(cmd, word, ...)      -- (not c
         settings.warn_look = how
         save()
         msg(how == 'box' and 'Low HP: the red square.' or 'Low HP: the wyvern glows red.')
+    elseif cmd == 'line' then
+        local how = (word or ''):lower()
+        if how == 'on' or how == 'off' then settings.line = how == 'on' else settings.line = settings.line == false end
+        save()
+        if settings.line and not LINE.available() then msg('The in-game line can\'t be drawn: ' .. tostring(LINE.error()))
+        else msg('Low HP: the red line to your wyvern is ' .. (settings.line and 'on.' or 'off.')) end
+    elseif cmd == 'buttons' or cmd == 'lowbutton' then
+        local k = cmd == 'buttons' and 'buttons' or 'low_button'
+        local how = (word or ''):lower()
+        if k == 'buttons' and (how == 'right' or how == 'under') then
+            settings.buttons, settings.buttons_at = true, how
+            save(); last_key = nil
+            return msg('The buttons are ' .. (how == 'right' and 'to the right of the HP.' or 'under the HUD.'))
+        end
+        if how == 'on' or how == 'off' then settings[k] = how == 'on' else settings[k] = settings[k] == false end
+        save(); last_key = nil
+        msg((k == 'buttons' and 'The buttons are ' or 'The big button at low HP is ') .. (settings[k] and 'on.' or 'off.'))
+    elseif cmd == 'steady' or cmd == 'link' or cmd == 'breath' or cmd == 'surge' then
+        if BUTTONS.use(cmd) then msg('Spirit Surge: sure? The same again within 5 seconds uses it.') end
     elseif cmd == 'size' then
         local n = tonumber(word)
         if not n or n < 0.5 or n > 3 then return msg('Usage: //wyv size <0.5-3>, or hold Ctrl and scroll the wheel over the HUD  (now ' .. settings.scale .. ')') end
@@ -533,6 +611,6 @@ windower.register_event('addon command', function(cmd, word, ...)      -- (not c
         anchor:pos(defaults.pos.x, defaults.pos.y)
         save(); msg('Position reset.')
     else
-        msg('//wyv test | tp | learn | warn <n> | warnlook glow/box | size <n> | color <r> <g> <b> | save | reset')
+        msg('//wyv test | tp | learn | warn <n> | warnlook glow/box | line on/off | buttons right/under/off | lowbutton on/off | steady | link | breath | surge | size <n> | color <r> <g> <b> | save | reset')
     end
 end)

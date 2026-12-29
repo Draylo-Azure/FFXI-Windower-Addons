@@ -171,6 +171,7 @@
 3.5.1 | Tells you in chat when a newer version is out and what changed. //tpool updates off turns that off.
 
 [WyvHUD]
+2.3.2 | New: Buttons beside the HP with recasts: Steady Wing, Spirit Link, Restoring Breath, Spirit Surge (asks Sure first). At low HP, a big Spirit Link button over the name and a red line in the game to your wyvern. //wyv buttons under or off, //wyv lowbutton off and //wyv line off change it.
 2.1.0 | Fixed: Low HP no longer puts a red box over the picture. The wyvern itself pulses red, with a soft glow round its shape. Fixed: //wyv warn, //wyv size and //wyv color now do what they say. New: //wyv warnlook box brings the old red square back.
 2.0.3 | New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off wyvhud goes back to the old way.
 2.0.2 | Fixed: Each character now has its own settings file, so with several game windows open one can no longer undo another's position or settings. Your settings carry over. Hold Ctrl and roll the wheel over it to resize. Redraws only on changes, for better FPS.
