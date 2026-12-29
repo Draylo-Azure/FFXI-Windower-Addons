@@ -25,7 +25,7 @@
       * //tmr demo shows made-up timers and names, for testing and screenshots
 ]]
 _addon.name = 'TimersPlus'
-_addon.version = '1.12.1'
+_addon.version = '1.13.1'
 _addon.author = 'Draylo'
 _addon.commands = {'timersplus', 'tmr'}
 
@@ -181,7 +181,7 @@ local defaults = {
     want_word = true,               -- the word "missing" beside them
     ready = {},                     -- recast name (lower case) -> true: a READY line when it comes back
     ready_chat = false,             -- and a chat line
-    share = {},                     -- timer name (lower case) -> true: sent to your other characters
+    share = {},                     -- timer name (lower case) -> true: sent to your other characters; or where it's sent: 'sortie', 'odyssey', 'sortie odyssey' (1.13.1)
     show_others = true,             -- show what the other characters share
     menu_hover = true,              -- menu box: the spell under the magic menu cursor, with its MP cost and recast / READY
     menu_only_keys = false,         -- menu recasts: only for menus opened with Ctrl+M / Ctrl+J / Ctrl+W / Ctrl+B (off: any menu)
@@ -842,7 +842,7 @@ function D.strat(v)
     if v > most * unit + 2 then unit = v / most end  -- (longer than the table allows: whatever it is, spread over the charges)
     local used = math.min(most, math.max(1, math.ceil(v / unit - 0.02)))
     local left = v - (used - 1) * unit
-    return {name = ('Stratagems: %d Used, %d Left'):format(used, most - used), left = left, unit = unit}
+    return {name = ('Stratagems: %d Used, %d Left'):format(used, most - used), left = left, unit = unit, have = most - used}
 end
 function D.poll_recasts()
     local now = os.clock()
@@ -867,8 +867,8 @@ function D.poll_recasts()
             local name = ability_recast_name(id)
             local icon = (id == 0 or id == 254) and ability_icon(name) or R.recast_status(id)
             local sg = id == 231 and D.strat(v)            -- (1.8.1) Stratagems: charges used, and the time to the next one
-            if sg then list[#list + 1] = {key = key, name = sg.name, left = sg.left, icon = icon, unit = sg.unit}
-            else list[#list + 1] = {key = key, name = name, left = v, icon = icon} end
+            if sg then list[#list + 1] = {key = key, name = sg.name, left = sg.left, icon = icon, unit = sg.unit, strat = true, have = sg.have}
+            else list[#list + 1] = {key = key, name = name, left = v, icon = icon, strat = id == 231} end
         end
     end
     for _, e in ipairs(list) do
@@ -2783,12 +2783,48 @@ function D.mount_check(have, now)
     D.mounted = on
 end
 -- sharing: every 2s, the timers you chose are sent to your other game windows (no files involved)
+D.SHARE_IN = {sortie = {[133] = true, [189] = true, [275] = true},      -- Outer Ra'Kaznar [U1], [U2], [U3]
+    odyssey = {[279] = true, [298] = true}}                            -- Walk of Echoes [P1], [P2]: Sheol and Sheol: Gaol
+function D.share_on(name)                                -- is this one sent right now?
+    local v = st.share[name]
+    if type(v) ~= 'string' then return v and true or false end
+    local zone = (windower.ffxi.get_info() or {}).zone
+    for w in v:gmatch('%a+') do if D.SHARE_IN[w] and D.SHARE_IN[w][zone] then return true end end
+    return false
+end
+function D.share_where(v)                                -- 'sortie odyssey' -> 'Sortie And Odyssey'; nil: everywhere
+    if type(v) ~= 'string' then return nil end
+    return (v:gsub('%a+', function(w) return w:sub(1, 1):upper() .. w:sub(2) end):gsub(' ', ' And '))
+end
+-- (1.13.1) Stratagems: the row's name changes with every charge, and Accession and the others all spend the same
+-- charges. So Stratagems, or any one of them by name, is sent as "Accession (3 Left)" with the time to the next charge.
+function D.share_strats(e)
+    local out = {}
+    for low in pairs(st.share) do
+        if D.share_on(low) then
+            local name, icon = low == 'stratagems' and 'Stratagems' or nil, e.icon
+            for _, ja in pairs(res.job_abilities) do
+                if not name and ja.recast_id == 231 and ja.en:lower() == low then name = ja.en end
+            end
+            if name then
+                for id, b in pairs(res.buffs) do if b.en == name then icon = id; break end end
+                out[#out + 1] = {name = name .. (e.have and (' (%d Left)'):format(e.have) or ''), icon = icon}
+            end
+        end
+    end
+    table.sort(out, function(a, b) return a.name < b.name end)
+    return out
+end
 function D.share_send(now)
     if not next(st.share) and not D.shared_last then return end
     local parts = {}
     for _, g in ipairs({'buffs', 'debuffs', 'party', 'recasts'}) do
         for _, e in ipairs(D.list(g, now)) do
-            if st.share[(e.base or ''):lower()] and not e.missing then
+            if e.strat then
+                for _, x in ipairs(D.share_strats(e)) do
+                    parts[#parts + 1] = ('%s|%.1f|%s|%s'):format(x.name, e.left or 0, e.total and math.floor(e.total) or '', x.icon or '')
+                end
+            elseif D.share_on((e.base or ''):lower()) and not e.missing then
                 parts[#parts + 1] = ('%s|%s|%s|%s'):format(e.base:gsub('[|;]', ''), e.left and ('%.1f'):format(e.left) or '',
                     e.total and math.floor(e.total) or '', e.icon or '')
             end
@@ -2929,7 +2965,7 @@ function D.list(g, now)
         end
         for i, e in ipairs(D.recasts) do
             if not hidden(e.name) then
-                out[#out + 1] = {name = e.name, base = e.name, icon = e.icon, left = e.end_c - now, total = e.total, order = i}
+                out[#out + 1] = {name = e.name, base = e.name, icon = e.icon, left = e.end_c - now, total = e.total, order = i, strat = e.strat, have = e.have}
             end
         end
         for name, till in pairs(D.ready_show) do          -- just came back: READY for a few seconds
@@ -4294,7 +4330,7 @@ do
             local x, y = 24 + at % 4 * 149, 198 + math.floor(at / 4) * 25
             local name = 'n_' .. k
             p.fill(x, y, cw, 21, p.hover == name and C.RED or p.edge); p.fill(x, y, cw, 21, p.hover == name and p.hov or p.tile, 1)
-            p.lab(x + 8, y + 10.5, V.cut(select(2, U.buff_known(k)), 8.5, cw - 30), 8.5, C.WHITE)
+            p.lab(x + 8, y + 10.5, V.cut(select(2, U.buff_known(k)) .. (k and A.list == 'share' and D.share_where(cur[3][k]) and ' (' .. D.share_where(cur[3][k]) .. ')' or ''), 8.5, cw - 30), 8.5, C.WHITE)
             p.lab(x + cw - 11, y + 10, 'x', 8, p.hover == name and C.RED or C.GREY, 'c')
             p.hit(x, y, cw, 21, name, function() cur[3][k] = nil; WILD = {}; A.changed() end)
         end
@@ -4434,6 +4470,7 @@ windower.register_event('mouse', require('ontop').wrap(function(t, x, y, delta, 
             local e, k = row.e, row.e.base:lower()
             local g = row.g
             if M.ctrl then                              -- Ctrl: send it to your other characters (or stop)
+                if e.strat then k = 'stratagems' end
                 st.share[k] = not st.share[k] or nil
                 msg(st.share[k] and ('Sharing "' .. e.base .. '" with your other characters.') or ('Stopped sharing "' .. e.base .. '".'))
             elseif g == 'recasts' then                  -- Shift on a recast: READY when it comes back (or stop)
@@ -4774,7 +4811,7 @@ local function help()
         '//tmr show | hide | demo | reset | sync (copy this setup to your other characters)',
         '//tmr want|unwant <buff>  missing reminder (Shift + right-click a buff)  |  //tmr missing on|off  the word "missing" beside them',
         '//tmr ready|unready <recast>  READY alert (Shift + right-click a recast)',
-        '//tmr share|unshare <timer>  send to your other characters (Ctrl + right-click a timer)',
+        '//tmr share|unshare <timer> [sortie] [odyssey]  send to your other characters (Ctrl + right-click a timer); with a place: only there',
         '//tmr immune [clear [mob]] | opacity <10-100> [bg 0-100] | clutter on|off | lines on|off (buff values on a 2nd line) | hover on|off (details box) | skill (your magic skills, with merits and gifts)',
         '//tmr ss [watch]   Stoneskin strength  |  //tmr sh [watch]   shadows left, Phalanx/Aquaveil/Barspell/Refresh/Regen strength',
         '//tmr atma [clear]   the Atma you have on, with what each does (Abyssea). Learnt from the Atma Infusionist.',
@@ -5015,11 +5052,20 @@ windower.register_event('addon command', function(cmd, ...)
         st.ready[name:lower()] = cmd == 'ready' or nil
         msg(name .. ': READY alert ' .. (cmd == 'ready' and 'on.' or 'off.'))
     elseif cmd == 'share' or cmd == 'unshare' then
-        if rest == '' then local l = {} for k in pairs(st.share) do l[#l + 1] = U.nice(k) end
-            return msg('Shared with your other characters: ' .. (#l > 0 and table.concat(l, ', ') or 'none') .. '   (//tmr share <name>)') end
-        local name = find_name(rest)
-        st.share[name:lower()] = cmd == 'share' or nil
-        msg(name .. (cmd == 'share' and ': sent to your other characters.' or ': no longer shared.'))
+        if rest == '' then local l = {} for k in pairs(st.share) do l[#l + 1] = U.nice(k) .. (D.share_where(st.share[k]) and ' (only in ' .. D.share_where(st.share[k]) .. ')' or '') end
+            return msg('Shared with your other characters: ' .. (#l > 0 and table.concat(l, ', ') or 'none') .. '   (//tmr share <name> [sortie] [odyssey])') end
+        local name, where = rest, {}                       -- (1.13.1) //tmr share Random Deal sortie odyssey
+        while true do
+            local head, w = name:match('^(.-)%s+(%a+)$')
+            if not w or head == '' or not D.SHARE_IN[w:lower()] then break end
+            name, where[w:lower()] = head, true
+        end
+        st.share[rest:lower()] = nil                       -- (what 1.12 made of "random deal sortie")
+        name = find_name(name)
+        local v = (where.sortie and 'sortie' or '') .. (where.sortie and where.odyssey and ' ' or '') .. (where.odyssey and 'odyssey' or '')
+        if v == '' then v = true end
+        st.share[name:lower()] = cmd == 'share' and v or nil
+        msg(name .. (cmd == 'share' and ': sent to your other characters' .. (D.share_where(v) and ', only in ' .. D.share_where(v) .. '.' or '.') or ': no longer shared.'))
     elseif cmd == 'immune' then
         if (args[1] or '') == 'clear' then
             local who = table.concat(args, ' ', 2)
