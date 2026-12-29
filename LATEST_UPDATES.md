@@ -19,7 +19,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 | InvSpacePlus | 1.79.0 | 2026-12-28 | New | [Zip](downloads/InvSpacePlus.zip) |
 | Libra | 1.99.2 | 2026-12-28 | New + Fixes | [Zip](downloads/Libra.zip) |
 | LimbusScout | 1.31.1 | 2026-12-28 | New + Fixes | [Zip](downloads/LimbusScout.zip) |
-| MiniMap | 5.39.4 | 2026-12-28 | New + Fixes | [Zip](downloads/MiniMap.zip) |
+| MiniMap | 5.40.0 | 2026-12-29 | New | [Zip](downloads/MiniMap.zip) |
 | PeculiarFoes | 1.0.3.2 | 2026-12-28 | New | [Zip](downloads/PeculiarFoes.zip) |
 | PhantomGemPlus | 2.3.2 | 2026-12-28 | New + Fixes | [Zip](downloads/PhantomGemPlus.zip) |
 | RandomMountPlus | 2.2.4 | 2026-12-28 | New + Fixes | [Zip](downloads/RandomMountPlus.zip) |
@@ -39,6 +39,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 - **TimersPlus 1.13.1** (New): New: Shared timers can show in one place only: //tmr share Random Deal sortie, or odyssey, or both. Scholar's stratagems can be shared by name: //tmr share Accession shows the charges left and the time to the next one.
 - **WyvHUD 2.3.2** (New): New: Buttons beside the HP with recasts: Steady Wing, Spirit Link, Restoring Breath, Spirit Surge (asks Sure first). At low HP, a big Spirit Link button over the name and a red line in the game to your wyvern. //wyv buttons under or off, //wyv lowbutton off and //wyv line off change it.
 - **WyvHUD 2.1.0** (New + Fixes): Fixed: Low HP no longer puts a red box over the picture. The wyvern itself pulses red, with a soft glow round its shape. Fixed: //wyv warn, //wyv size and //wyv color now do what they say. New: //wyv warnlook box brings the old red square back.
+- **MiniMap 5.40.0** (New): New: Sortie's whole map at once, both floors, each sector in its own color, with the gates, which key opens them, dead ends and what's in each room. Right-click the map, Sortie Map, for one floor or the game's own pieces. //mmp sortie colors and //mmp rooms turn those off.
 
 ### 2026-12-28
 

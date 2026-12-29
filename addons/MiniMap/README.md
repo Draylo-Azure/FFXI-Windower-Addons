@@ -48,6 +48,12 @@ On a mount, you're drawn as the mount, running (on a chocobo, the chocobo badge 
 **Abyssea NMs:** in every Abyssea zone, each NM shows as a small picture where it usually is (from the spawn list), under a small silver crown;
 point at one for its name and a circle of how far around it can spawn (5.36). When the real one is in sight (or one of your windows has seen it), it takes over. `//mmp nmspots` turns them on or off.
 
+**Sortie (5.40).** The whole of Outer Ra'Kaznar [U] at once, both floors, in place of the game's little pieces: every sector in its own colour, the gates and which key
+opens them, the basement gates that never open (Dead End; routes keep away from them), the ground floor's Bitzers and a small picture of what lives in each room (point at it for how many).
+- `//mmp sortie both|floor|game`: both floors, the whole floor you're on, or the game's own pieces. Also: right-click the map > Sortie Map.
+- `//mmp sortie colours`: the sector colours on or off. `//mmp rooms`: what's in each room, on or off.
+- It doesn't track anything: it's a drawn map, and asks the game for nothing. Drawn from LandSandBoat's navmesh; Sortie's gates, keys and rooms from players' maps (Remapster, Cerberus.Kylos on FFXIAH, bg-wiki.com).
+
 **Quests and missions (5.33).** The game's own !! marks the NPCs with something for you: green for a quest you can start, blue for a part in one you're on, red for a part in your mission. Point at one for its name, what to bring and the reward. It fills in the first time you change areas. `//mmp quests` and `//mmp missions` turn them on or off (also in the right-click menu), `//mmp quests start` shows only the ones you can start, `//mmp quests size 150` makes them bigger. Quest and mission data from LandSandBoat; not every quest is in it. Right-click a !! for Route To (5.39).
 
 **Key items (5.30).** A line under the map in two towns (right-click the map > Turn Off Key Item Line):

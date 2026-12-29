@@ -434,6 +434,7 @@ A map of the zone you're in, in the spirit of Windower's FFXIDB minimap, with ne
 - Double-click a spot on the big map for the shortest walk there (confluxes, portals and waypoints when quicker)
 - Abyssea: NMs where they usually pop, the time left, buttons to hide chests
 - Maps for places the game has none of: every floor of Temenos and Apollyon (picked by itself), and the Mog Garden, drawn as you walk it
+- Sortie: the whole map at once, both floors, every sector in its colour, with gates, dead ends and what's in each room
 - Quest and mission !! over the NPCs with something for you: point at one for what to bring and the reward, right-click it for a route there
 - Mhaura shows which Ambuscade primers you have, Rabao when your next Moglophone is ready
 - Zoom Per Zone: click the magnifier under the small map and each zone keeps its own zoom
@@ -441,11 +442,13 @@ A map of the zone you're in, in the spirit of Windower's FFXIDB minimap, with ne
 
 **Two downloads** (GitHub takes no file over 100 MB): unzip both into `Windower/addons/`, they fill the same MiniMap folder. Without part 2, monsters stay still.
 
+![Sortie's whole map](https://raw.githubusercontent.com/Draylo-Azure/FFXI-Windower-Addons/main/previews/minimap_sortie.png)
+
 **Optional: painted maps.** 331 maps redrawn with grass, water and cliffs, for maps the Remapster pack doesn't cover. Four zips (about 310 MB), unzipped into `Windower/addons/` the same way: [1](https://github.com/Draylo-Azure/FFXI-Windower-Addons/raw/minimap-painted/MiniMap_painted_1.zip) · [2](https://github.com/Draylo-Azure/FFXI-Windower-Addons/raw/minimap-painted/MiniMap_painted_2.zip) · [3](https://github.com/Draylo-Azure/FFXI-Windower-Addons/raw/minimap-painted/MiniMap_painted_3.zip) · [4](https://github.com/Draylo-Azure/FFXI-Windower-Addons/raw/minimap-painted/MiniMap_painted_4.zip). Right-click the map > Map Style swaps between Painted and Original, zone by zone or everywhere.
 
 ![A painted map](https://raw.githubusercontent.com/Draylo-Azure/FFXI-Windower-Addons/minimap-painted/painted_preview.jpg)
 
-*Navmeshes, places, drops and quest data from LandSandBoat; map details from ffxidb-minimap-patches; avatar pictures from SMN-HUD by Nalfey; zone scenery from Bryenne's Tourist; Temenos and Apollyon maps drawn from LandSandBoat's navmeshes. By Draylo.* [Download](downloads/MiniMap.zip) · [Download part 2](downloads/MiniMap_part2.zip)
+*Navmeshes, places, drops and quest data from LandSandBoat; map details from ffxidb-minimap-patches; avatar pictures from SMN-HUD by Nalfey; zone scenery from Bryenne's Tourist; Temenos, Apollyon and Sortie maps drawn from LandSandBoat's navmeshes; Sortie's gates, keys and rooms from players' maps (Remapster, Cerberus.Kylos on FFXIAH, bg-wiki.com). By Draylo.* [Download](downloads/MiniMap.zip) · [Download part 2](downloads/MiniMap_part2.zip)
 
 ## RandomMountPlus — your mounts in a window, random mounts for everyone
 ![RandomMountPlus](previews/randommountplus/rmp_mounts.gif)

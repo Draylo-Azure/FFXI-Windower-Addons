@@ -194,6 +194,7 @@
 2.1.0-draylo.2.1 | Sharper trust pictures, in full color from the front. Tells you in chat when a newer version is out and what changed. //xp updates off turns that off.
 
 [MiniMap]
+5.40.0 | New: Sortie's whole map at once, both floors, each sector in its own color, with the gates, which key opens them, dead ends and what's in each room. Right-click the map, Sortie Map, for one floor or the game's own pieces. //mmp sortie colors and //mmp rooms turn those off.
 5.39.4 | New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off minimap goes back to the old way. Fixed: Words beside another addon's window no longer disappear.
 5.39.3 | Fixed: in zones the game has no map for (Odyssey's Sheol, battlefields, Dynamis [D]), many maps were drawn at the wrong size, so you stood off the ground, and small ones didn't show. 143 redrawn. Sheol C Floor 2 now has both conflux alcoves.
 5.39.2 | Painted maps, as an optional extra download: 331 maps redrawn with grass, water and cliffs. See MiniMap on the GitHub page for the four zips. Right-click the map, Map Style, to swap between Painted and Original for one zone or all of them.

@@ -24,6 +24,9 @@
     //mmp paths            Abyssea - Attohwa's map with the ground you can walk on lit, the rest darkened (on/off)
     //mmp route clear      drop the route (double-click a spot on the big map for one, or right-click someone: Route To)
     //mmp maps             the next version of this map (Remapster, Map Pack, the game's own)
+    //mmp sortie <view>  Sortie's map: both (both floors at once), floor (the whole floor you're on) or game (its little pieces);
+                         colours: every sector in its own colour, on or off
+    //mmp rooms          Sortie: what's in each room, on or off
     //mmp painted on|off   painted maps (a separate download) or the original ones, in every zone; //mmp painted here on|off: only in this zone,
                            remembered. Also in the right-click menu: Map Style
     //mmp mobs|npcs|players|party|pets|places|names|line|scan    turn one of these on or off
@@ -69,7 +72,7 @@
 ]]
 _addon.name = 'MiniMap'
 _addon.author = 'Draylo'
-_addon.version = '5.39.4'
+_addon.version = '5.40.0'
 _addon.commands = {'minimap', 'mmp'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
 -- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
@@ -148,7 +151,7 @@ local DEFAULT = {show = true, x = -1, y = -1, size = 280, big = 0, theme = 'slat
     mobs = true, npcs = true, players = true, party = true, pets = true, places = true, names = true, line = true, scan = true,
     range = 0, dots = 100,
     i_mob = 'itself', i_aggro = 'itself', i_nm = 'itself', looks = 2, models = 100, bigmodels = 100, legend = true, moving = true, tidy = true, paths = true, painted = true, paintin = '|', nmspots = true, chips = false, edges = true, mine = true, abystyle = 'duo', hide = '', wear = true, wear_on = true, pulse = true, loot = true, special = true, gather = true, doors = true, shops = true, trusts = true, seen = true, banner = true, figure = true, i_npc = 'square', i_pet = 'itself', i_avatar = 'itself', i_places = 'itself', i_player = 'pointer', i_party = 'pointer',
-    z1 = 11, z2 = 11, z4 = 11, zb = 1, zone_zoom = true, zz = '|', zz_v = 0, kiline = true, quests = true, missions = true, questclick = true, queststart = false, questsize = 100, mog_at = 0, primers = 'both'}      -- zoom step of the small map (kept the same for the game's three map scales, so it stays as set when you zone)
+    z1 = 11, z2 = 11, z4 = 11, zb = 1, zone_zoom = true, zz = '|', zz_v = 0, kiline = true, quests = true, missions = true, questclick = true, queststart = false, questsize = 100, mog_at = 0, primers = 'both', sortie = 'both', sortieplain = false}      -- zoom step of the small map (kept the same for the game's three map scales, so it stays as set when you zone)
 local set, who = {}, nil
 for k, v in pairs(DEFAULT) do set[k] = v end
 local save_at = nil
@@ -387,6 +390,7 @@ local ZOOM = {}
 for _, U in ipairs({64, 32, 16, 8}) do for n = 8, 5, -1 do ZOOM[#ZOOM + 1] = {U, n} end end
 ZOOM[#ZOOM + 1] = {8, 4}
 local V = {zone = nil, rec = nil, src = {}, si = 1, cx = 256, cy = 256, manual = false, tx = 0, ty = 0, n = 8, U = 64}
+V.SORTIE = require('sortie')                         -- Sortie's whole map at once
 V.loaded = {}                                      -- pictures already shown once: when (the game takes a moment to load one; shown before that, it's a white box)
 function V.ready(p, now) return V.loaded[p] ~= nil and now - V.loaded[p] > 0.3 end
 local big, demo, hover, in_focus = false, false, false, true
@@ -522,7 +526,7 @@ function V.load_marks(zone)
         end
     end
 end
-V.MARK = {dead = {'places', 15}, tp = {'places', 17}, door = {'doors', 12}, lever = {'doors', 15}, lift = {'doors', 14}, port = {'places', 17}, clam = {'places', 18}, qm = {'places', 21}, shop = {'shops', 19}, guild = {'shops', 21}, mail = {'shops', 18}, choc = {'shops', 22}}       -- what turns it off, size
+V.MARK = {lock = {'doors', 15}, dead = {'places', 15}, tp = {'places', 17}, door = {'doors', 12}, lever = {'doors', 15}, lift = {'doors', 14}, port = {'places', 17}, clam = {'places', 18}, qm = {'places', 21}, shop = {'shops', 19}, guild = {'shops', 21}, mail = {'shops', 18}, choc = {'shops', 22}}       -- what turns it off, size
 -- Remapster's maps of these zones have every portal printed on them already
 function V.portals_printed() return (V.zone == 288 or V.zone == 289 or V.zone == 291) and V.S and V.S.name:find('Remapster') and true or false end
 function V.mark_at(name, x, y)                     -- the one this is, if it's on the list
@@ -2923,6 +2927,10 @@ end
 local function visible() return set.show and (demo or (who and zone_id() and me_mob())) and true or false end
 local function follow()                            -- the zone and floor you're in (or the zone Go To is showing you)
     local z = V.peek or zone_id()
+    if V.SORTIE.now ~= set.sortie or V.SORTIE.plain ~= set.sortieplain then               -- another view of Sortie was picked (or came with a sync)
+        V.SORTIE.apply(TABLE, MARKS, set.sortie, set.sortieplain); set.sortie = V.SORTIE.now
+        if V.SORTIE.zones[z] then V.zone = nil end
+    end
     if z ~= V.zone then
         V.zone, V.manual, V.floor = z, false, nil
         around, scans, track = {}, {}, nil
@@ -3204,6 +3212,17 @@ local function toggle_big()
     destroy(true)                                  -- made again, so it's drawn over every other addon's pictures
     if big then set.show = true; require('ontop').focus() end
 end
+function V.sortie_colours(on)                     -- every sector in its own colour, or all alike
+    set.sortieplain = not on; save(); dirty = true
+    pcall(windower.play_sound, windower.addon_path .. (on and 'sounds/click.wav' or 'sounds/remove.wav'))
+    chat('Sortie sector colours: ' .. (on and 'on.' or 'off.'))
+end
+function V.sortie_view(how)                        -- both floors at once, the whole floor you're on, or the game's little pieces
+    set.sortie = how; save()
+    V.manual, V.floor, t_floor = false, nil, 0; dirty = true
+    pcall(windower.play_sound, windower.addon_path .. 'sounds/click.wav')
+    chat('Sortie map: ' .. V.SORTIE.names[how] .. '.')
+end
 function V.paint(on, here)                         -- painted maps or the original ones: in this zone (it's remembered), or in every zone
     if here and V.zone then V.paint_in(V.zone, on) else set.painted, set.paintin = on, '|' end
     save()
@@ -3362,7 +3381,7 @@ function open_menu(x, y, list, on)             -- list: which one is dropped dow
     items[#items + 1] = {'Wide Scan Now', function() ask_game(0x0F4, {Flags = 1}); V.scanning = not demo and os.clock() or nil end}
     for _, f in ipairs(V.menu_more) do f(items, best, list, function(l) open_menu(x, y, l, best) end) end
     local function head(name, text)                -- opens its list, or folds it up again
-        local open = list == name or name == 'icons' and list and list ~= 'shape' and list ~= 'models' and list ~= 'find' and list ~= 'abystyle' and list ~= 'primers' and list ~= 'mapstyle'
+        local open = list == name or name == 'icons' and list and list ~= 'shape' and list ~= 'models' and list ~= 'find' and list ~= 'abystyle' and list ~= 'primers' and list ~= 'mapstyle' and list ~= 'sortie'
         items[#items + 1] = {(open and 'v ' or '> ') .. text, function() open_menu(x, y, not open and name or false, best) end}
         return open
     end
@@ -3391,6 +3410,14 @@ function open_menu(x, y, list, on)             -- list: which one is dropped dow
     if big then items[#items + 1] = {set.legend and 'Hide the List' or 'Show the List', function() set.legend = not set.legend; save(); dirty = true end} end
     items[#items + 1] = {set.wear and 'Show Party As Arrows' or 'Show Party In Lockstyle', function() set.wear = not set.wear; save() end}
     items[#items + 1] = {set.tidy and 'Show Every Model' or 'Tidy Crowds', function() set.tidy = not set.tidy; save() end}
+    if V.SORTIE.zones[V.zone or 0] and head('sortie', 'Sortie Map: ' .. V.SORTIE.names[V.SORTIE.now]) then
+        for _, q in ipairs(V.SORTIE.order) do
+            local on = V.SORTIE.now == q
+            items[#items + 1] = {(on and '  * ' or '    ') .. V.SORTIE.names[q], function()
+                if not on then V.sortie_view(q) end; open_menu(x, y, list, best) end, on}
+        end
+        if V.SORTIE.now ~= 'game' then items[#items + 1] = {set.sortieplain and '    Turn On Sector Colours' or '    Turn Off Sector Colours', function() V.sortie_colours(set.sortieplain); open_menu(x, y, list, best) end} end
+    end
     if V.has_painted == nil then V.has_painted = windower.dir_exists(windower.addon_path .. 'painted') and true or false end
     if V.has_painted then                          -- (5.37) in every zone, so it can be picked before you get to one with a painted map
         local has = V.src and V.src[1] and V.src[1].painted and V.zone      -- (this zone has one)
@@ -3856,6 +3883,7 @@ local api = {set = set, chat = chat, MONSTERS = MONSTERS, TABLE = TABLE, DAT = D
 require('find')(V, api)
 require('route')(V, api)
 require('questmap')(V, api)
+require('sortieinfo')(V, api)
 require('ownmap')(V, api)
 local extras = loadfile(windower.addon_path .. 'mine.lua')       -- (only in the author's own copy)
 if extras then extras()(V, api) end
@@ -3874,6 +3902,10 @@ windower.register_event('addon command', function(cmd, a, b, ...)
     elseif cmd == 'maps' or cmd == 'map' then next_pack()
     elseif cmd == 'walk' and a == 'stop' and V.walk_stop then V.walk_stop('Stopped walking.')
     elseif cmd == 'questclick' and not (V.chron_opens and V.chron_opens()) then chat('That needs a copy of the Chronicle addon (by Jintawk) that can open a page when asked.')
+    elseif cmd == 'sortie' then
+        if V.SORTIE.names[a or ''] then V.sortie_view(a)
+        elseif a == 'colours' or a == 'colors' or a == 'colour' or a == 'color' then V.sortie_colours(set.sortieplain)
+        else chat('Sortie map: ' .. V.SORTIE.names[V.SORTIE.now] .. '. Change it with //mmp sortie both, floor or game; //mmp sortie colours turns the sector colours on or off') end
     elseif cmd == 'painted' and not windower.dir_exists(windower.addon_path .. 'painted') then chat('The painted maps are a separate download: see MiniMap on github.com/Draylo-Azure/FFXI-Windower-Addons.')
     elseif cmd == 'painted' then
         b = b and b:lower()

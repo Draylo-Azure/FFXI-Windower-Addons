@@ -30,6 +30,8 @@ local function ground(zone)
         local h = io.open(f, 'rb')
         if h then h:close() end
         open_why = not h and 'there\'s no walking map for this zone' or lib.open(f)
+        -- (Sortie) the basement's gates that never open: no way through there
+        if not open_why and lib.avoid and V.SORTIE and V.SORTIE.zones[zone] then for _, p in ipairs(V.SORTIE.sealed) do lib.avoid(p[1], p[2], p[3], 8) end end
     end
     if open_why then return nil, open_why end
     return lib
