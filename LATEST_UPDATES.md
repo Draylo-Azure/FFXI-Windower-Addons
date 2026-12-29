@@ -29,10 +29,14 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 | TimersPlus | 1.12.1 | 2026-12-28 | New + Fixes | [Zip](downloads/TimersPlus.zip) |
 | TreasurePool | 3.5.2 | 2026-12-28 | New | [Zip](downloads/TreasurePool.zip) |
 | Vanish | 1.6.1 | 2026-12-28 | New + Fixes | [Zip](downloads/Vanish.zip) |
-| WyvHUD | 2.0.3 | 2026-12-28 | New | [Zip](downloads/WyvHUD.zip) |
+| WyvHUD | 2.1.0 | 2026-12-29 | New + Fixes | [Zip](downloads/WyvHUD.zip) |
 | XivParty | 2.1.0-draylo.17 | 2026-12-28 | New + Fixes | [Zip](downloads/XivParty.zip) |
 
 ## Day By Day
+
+### 2026-12-29
+
+- **WyvHUD 2.1.0** (New + Fixes): Fixed: Low HP no longer puts a red box over the picture. The wyvern itself pulses red, with a soft glow round its shape. Fixed: //wyv warn, //wyv size and //wyv color now do what they say. New: //wyv warnlook box brings the old red square back.
 
 ### 2026-12-28
 

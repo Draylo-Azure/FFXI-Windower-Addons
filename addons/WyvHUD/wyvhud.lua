@@ -27,7 +27,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 _addon.name     = 'WyvHUD'
 _addon.author   = 'Draylo (based on SMN-HUD by Nalfey)'
-_addon.version  = '2.0.3'
+_addon.version  = '2.1.0'
 _addon.commands = {'wyvhud', 'wyv'}
 pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off wyvhud: Windower draws them)
 require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
@@ -38,7 +38,8 @@ require('updatecheck')                          -- says when a newer version is 
 
   Put a picture of the wyvern at  addons/wyvhud/images/wyvern.png
   (any square PNG; it is scaled to the image size setting).
-  Optional: images/wyvern_low.png is shown instead while HP is low.
+  Optional: images/wyvern_low.png is shown instead while HP is low, and images/wyvern_glow.png
+  is the glow around it (the shape in white, blurred, with a quarter of its size to spare on each side).
 
   Each character has its own settings file (data/<character>.xml), so six boxes never
   overwrite each other.
@@ -52,6 +53,7 @@ require('updatecheck')                          -- says when a newer version is 
     //wyv color r g b  change the name colour (default 150 200 255)
     //wyv learn        remember the pet that's out now as your wyvern (normally automatic)
     //wyv warn <n>     flash a red LOW HP warning at or below n% (default 25, 0 = off)
+    //wyv warnlook glow|box   how it looks: the wyvern glows red (default), or the old red square
     //wyv save         save the position now (also saved on logout/unload)
     //wyv reset        move it back to the default position
 ]]
@@ -67,6 +69,7 @@ local defaults = {
     scale = 1,
     show_tp = true,
     warn_at = 25,
+    warn_look = 'glow',   -- or 'box'
     wyvern_name = '',     -- learned from Call Wyvern; HUD only shows for this pet
     name_color = {red = 150, green = 200, blue = 255},   -- light blue, like pet names in game
 }
@@ -113,6 +116,15 @@ local function new_label()
     })
 end
 local hp_label, tp_label = new_label(), new_label()
+
+-- Low HP: a soft red glow behind the picture, in the wyvern's own shape
+local GLOW_PATH = windower.addon_path .. 'images/wyvern_glow.png'
+local glow = has_low and windower.file_exists(GLOW_PATH) and images.new({
+    texture = {path = GLOW_PATH, fit = false},
+    size = {width = BASE.img * 1.5, height = BASE.img * 1.5},
+    draggable = false,
+}) or nil
+if glow then glow:color(255, 40, 30); glow:hide() end
 
 local portrait = has_image and images.new({
     texture = {path = IMAGE_PATH, fit = false},
@@ -181,6 +193,13 @@ end
 
 local all_objects = {name_text, hp_label, tp_label}
 
+local reddened = false
+local function warning_off()
+    warn_tint:hide(); warn_text:hide()
+    if glow then glow:hide() end
+    if reddened then reddened = false; portrait:color(255, 255, 255) end
+end
+
 local function swap_picture(low)
     if not has_low or low == showing_low then return end
     showing_low = low
@@ -191,7 +210,7 @@ local last_key = nil          -- what the HUD showed last frame (see prerender)
 local function set_visible(v)
     shown = v
     last_key = nil
-    if not v then warn_tint:hide(); warn_text:hide(); swap_picture(false) end
+    if not v then warning_off(); swap_picture(false) end
     if v then anchor:show() else anchor:hide() end
     local tpv = v and settings.show_tp
     name_text:visible(v); hp_label:visible(v); tp_label:visible(tpv)
@@ -340,7 +359,7 @@ local function update_warning()
     local low = settings.warn_at > 0 and hpp > 0 and hpp <= settings.warn_at
     swap_picture(low)
     if not low then
-        warn_tint:hide(); warn_text:hide()
+        warning_off()
         if hpp > settings.warn_at + 10 then warned = false end
         return
     end
@@ -354,10 +373,26 @@ local function update_warning()
     local fs  = S(20)
     warn_text:size(fs)
     local tw = math.floor(7 * fs * 0.62)                       -- approx width of "LOW HP!"
+    local real = warn_text.extents and warn_text:extents()      -- the real width, once it has been drawn
+    if real and real > 0 then tw = real end
     if has_image then
-        warn_tint:pos(ax, ay); warn_tint:size(img, img)
-        warn_tint:alpha(math.floor(30 + 70 * pulse)); warn_tint:show()
-        warn_text:pos(ax + math.floor((img - tw) / 2), ay + math.floor((img - fs) / 2))
+        if settings.warn_look == 'box' then
+            if glow then glow:hide() end
+            if reddened then reddened = false; portrait:color(255, 255, 255) end
+            warn_tint:pos(ax, ay); warn_tint:size(img, img)
+            warn_tint:alpha(math.floor(30 + 70 * pulse)); warn_tint:show()
+        else                                                   -- the wyvern itself turns red, with a glow around it
+            warn_tint:hide()
+            local k = math.floor(255 - 130 * pulse)
+            portrait:color(255, k, k); reddened = true
+            if glow then
+                glow:pos(ax - math.floor(img / 4), ay - math.floor(img / 4)); glow:size(math.floor(img * 1.5), math.floor(img * 1.5))
+                glow:alpha(math.floor(60 + 170 * pulse)); glow:show()
+            end
+        end
+        -- the resting picture is empty at the top: the words go there, not over the wyvern
+        local ty = has_low and math.floor(img * 0.13 - fs * 0.5) or math.floor((img - fs) / 2)
+        warn_text:pos(ax + math.floor((img - tw) / 2), ay + ty)
     else
         warn_tint:hide()
         warn_text:pos(ax, ay - fs - S(10))                     -- no picture: above the HUD
@@ -436,8 +471,8 @@ settings_changed = function()
 end
 windower.register_event('unload', save)
 
-windower.register_event('addon command', function(cmd, arg, ...)
-    if require('updatecheck').command(cmd, arg) then return end
+windower.register_event('addon command', function(cmd, word, ...)      -- (not called arg: with a ... after it, Lua 5.1 empties a name like that)
+    if require('updatecheck').command(cmd, word) then return end
     cmd = (cmd or 'help'):lower()
     if cmd == 'test' then
         testing = not testing
@@ -460,7 +495,7 @@ windower.register_event('addon command', function(cmd, arg, ...)
         msg('TP bar ' .. (settings.show_tp and 'shown.' or 'hidden.'))
     elseif cmd == 'color' or cmd == 'colour' then
         local g, b = ...
-        local r = tonumber(arg); g = tonumber(g); b = tonumber(b)
+        local r = tonumber(word); g = tonumber(g); b = tonumber(b)
         if not (r and g and b) then
             local nc = settings.name_color
             return msg(('Usage: //wyv color <r> <g> <b>  (0-255, now %d %d %d)'):format(nc.red, nc.green, nc.blue))
@@ -473,15 +508,21 @@ windower.register_event('addon command', function(cmd, arg, ...)
         if not is_drg() then return msg('Switch to DRG with your wyvern out first.') end
         learn_wyvern(false)
     elseif cmd == 'warn' then
-        local n = tonumber(arg)
+        local n = tonumber(word)
         if not n or n < 0 or n > 99 then
             return msg('Usage: //wyv warn <0-99>  (now ' .. settings.warn_at .. '%, 0 = off)')
         end
         settings.warn_at = math.floor(n)
         save()
         msg(settings.warn_at == 0 and 'Low HP warning off.' or ('Low HP warning at ' .. settings.warn_at .. '% or below.'))
+    elseif cmd == 'warnlook' then
+        local how = (word or ''):lower()
+        if how ~= 'glow' and how ~= 'box' then return msg('Usage: //wyv warnlook glow|box  (now ' .. settings.warn_look .. ')') end
+        settings.warn_look = how
+        save()
+        msg(how == 'box' and 'Low HP: the red square.' or 'Low HP: the wyvern glows red.')
     elseif cmd == 'size' then
-        local n = tonumber(arg)
+        local n = tonumber(word)
         if not n or n < 0.5 or n > 3 then return msg('Usage: //wyv size <0.5-3>, or hold Ctrl and scroll the wheel over the HUD  (now ' .. settings.scale .. ')') end
         settings.scale = n
         save()
@@ -492,6 +533,6 @@ windower.register_event('addon command', function(cmd, arg, ...)
         anchor:pos(defaults.pos.x, defaults.pos.y)
         save(); msg('Position reset.')
     else
-        msg('//wyv test | tp | learn | warn <n> | size <n> | color <r> <g> <b> | save | reset')
+        msg('//wyv test | tp | learn | warn <n> | warnlook glow/box | size <n> | color <r> <g> <b> | save | reset')
     end
 end)

@@ -67,14 +67,15 @@ Commands: `//adm` · `find <text>` · `add|remove <addon> [who]` · `load` · `r
 |---|---|---|
 | ![WyvHUD](previews/wyvhud.png) | ![WyvHUD with TP bar](previews/wyvhud_tp.png) | ![WyvHUD low HP](previews/wyvhud_low.png) |
 
-A big picture of your wyvern with its HP bar (plus an optional TP bar). When HP runs low, the panel turns red, shows "LOW HP!" and switches to a resting pose. It only shows while you're DRG with a wyvern out.
+A big picture of your wyvern with its HP bar (plus an optional TP bar). When HP runs low, the wyvern switches to a resting pose and pulses red with a soft glow, under a "LOW HP!". It only shows while you're DRG with a wyvern out.
 
-The wyvern pictures are included and work straight away. To use your own, replace `images/wyvern.png` and `images/wyvern_low.png` (the resting pose).
+The wyvern pictures are included and work straight away. To use your own, replace `images/wyvern.png` and `images/wyvern_low.png` (the resting pose), and delete `images/wyvern_glow.png` (it has the shape of the included one).
 
 - `//wyv test` show it with sample values so you can drag it into place
 - `//wyv tp` show or hide the TP bar
 - `//wyv size <n>` scale it (1 = default, 1.5 = 50% bigger)
 - `//wyv warn <n>` LOW HP warning at or below n% (default 25, 0 = off)
+- `//wyv warnlook glow|box` the red glow, or a plain red square
 - `//wyv color r g b` · `//wyv reset`
 
 *Based on SMN-HUD by Nalfey (BSD 3-Clause).* [Download](downloads/WyvHUD.zip)
