@@ -226,6 +226,7 @@
 1.6.0 | First public version: hide players, NPCs, other people's trusts and pets, dead or idle monsters, Geomancer circles and others' effects; //van <name>, //van <t>, //van only for lottery NMs, entrances, focus and peek.
 
 [Anon]
+1.6.25 | Fixed: With a chosen name longer than your real one, your own name in the party list kept switching between the whole name and a cut one ("Johnsmith", "Johnsmi"). Other programs that read that name could take you for a new character each time and make you stop attacking.
 1.6.24 | New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off anon goes back to the old way. Fixed: Words beside another addon's window no longer disappear.
 1.6.23 | Fixed: turning Anon on near someone knocked out showed them alive with old HP, and a raise could fail to take. Spells and Shortcuts (//raise <name>) now work on shown names. Names cut short by the game ("Johnsmit") are recognised for your own characters, also after turning it off.
 1.6.19 | Fixed: Turning Anon off (or reloading it) now puts back every name it changed in the game, also a shown name the game had cut short (like "Johnsmit"): before, one could stay over a head and in battle lines until you zoned.

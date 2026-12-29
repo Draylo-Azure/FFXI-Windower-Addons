@@ -9,7 +9,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 | Addon | Version | Updated | What Kind | Download |
 |---|---|---|---|---|
 | AddonManager | 3.0.6 | 2026-12-28 | New | [Zip](downloads/AddonManager.zip) |
-| Anon | 1.6.24 | 2026-12-28 | New + Fixes | [Zip](downloads/Anon.zip) |
+| Anon | 1.6.25 | 2026-12-29 | Fixes | [Zip](downloads/Anon.zip) |
 | AutoTargetPlus | 3.7.4 | 2026-12-28 | New + Fixes | [Zip](downloads/AutoTargetPlus.zip) |
 | AvatarHUD | 1.26.2 | 2026-12-28 | New + Fixes | [Zip](downloads/AvatarHUD.zip) |
 | BuffBar | 1.12.10 | 2026-12-28 | New + Fixes | [Zip](downloads/BuffBar.zip) |
@@ -40,6 +40,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 - **WyvHUD 2.3.2** (New): New: Buttons beside the HP with recasts: Steady Wing, Spirit Link, Restoring Breath, Spirit Surge (asks Sure first). At low HP, a big Spirit Link button over the name and a red line in the game to your wyvern. //wyv buttons under or off, //wyv lowbutton off and //wyv line off change it.
 - **WyvHUD 2.1.0** (New + Fixes): Fixed: Low HP no longer puts a red box over the picture. The wyvern itself pulses red, with a soft glow round its shape. Fixed: //wyv warn, //wyv size and //wyv color now do what they say. New: //wyv warnlook box brings the old red square back.
 - **MiniMap 5.40.0** (New): New: Sortie's whole map at once, both floors, each sector in its own color, with the gates, which key opens them, dead ends and what's in each room. Right-click the map, Sortie Map, for one floor or the game's own pieces. //mmp sortie colors and //mmp rooms turn those off.
+- **Anon 1.6.25** (Fixes): Fixed: With a chosen name longer than your real one, your own name in the party list kept switching between the whole name and a cut one ("Johnsmith", "Johnsmi"). Other programs that read that name could take you for a new character each time and make you stop attacking.
 
 ### 2026-12-28
 

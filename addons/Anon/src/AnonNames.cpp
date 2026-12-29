@@ -66,6 +66,8 @@ std::unordered_map<std::string, int> g_pause;               // (7) real names le
 std::vector<std::uintptr_t> g_places;                        // where party names were found in the game's own memory
 std::size_t g_sweep_at = 0;
 volatile LONG g_mode = Off;
+unsigned long g_self_over = 0;                               // (9) how often the game wrote another name over yours in the party list
+std::string g_self_last;                                     // and what it wrote last
 int g_quiet = 0;                                             // frames since Anon was last heard from
 unsigned long g_frames = 0, g_changed = 0;
 bool g_hooked = false;
@@ -128,6 +130,16 @@ bool still_there(Put const& p) {                             // the same spot, w
         && std::memcmp(reinterpret_cast<void const*>(p.at), p.fake, static_cast<std::size_t>(p.bytes)) == 0;
 }
 void restore(Put const& p) { if (still_there(p)) std::memcpy(reinterpret_cast<void*>(p.at), p.real, static_cast<std::size_t>(p.bytes)); }
+void own_over(Put const& p) {                                // (9) counted for //anon status
+    if (p.index || g_self.empty() || g_self != reinterpret_cast<char const*>(p.real) || !can_read(p.at, kName + 6)) return;
+    auto const own = g_names.find(g_self);
+    if (own == g_names.end() || !own->second.id || word(p.at + kPartyId) != own->second.id) return;
+    auto const* b = reinterpret_cast<unsigned char const*>(p.at);
+    int const n = name_length(b);
+    if (!n) return;
+    ++g_self_over;
+    g_self_last.assign(reinterpret_cast<char const*>(b), static_cast<std::size_t>(n));
+}
 void put_back() { for (Put const& p : g_put) restore(p); g_put.clear(); }
 bool changed(std::uintptr_t at) { for (Put const& p : g_put) if (p.at == at) return true; return false; }
 void put_back_brief() {
@@ -260,6 +272,11 @@ void sweep() {
     }
     g_sweep_at = 0;                                          // all of it done: from the top
 }
+bool empty_after(std::uintptr_t at, int n) {                 // nothing but zeros from the end of the name to the end of its place
+    auto const* b = reinterpret_cast<unsigned char const*>(at);
+    for (int i = n; i < kName; ++i) if (b[i]) return false;
+    return true;
+}
 void change_fixed() {
     for (std::uintptr_t const at : g_places) {
         if (changed(at) || !can_write(at, kName + 6)) continue;
@@ -278,7 +295,12 @@ void change_fixed() {
         // (4) your own name is yours wherever it is: held there too, not only while drawing (the party list read your own
         // name from such a place, in between, and it flickered), but still never past the end of the real name
         bool const self = !g_self.empty() && it->first == g_self;
-        put_at(at, 0, n, party ? kName - 1 : n, it->second.shown, !party && !self);   // elsewhere, never past the end of the real name
+        // (9) and in full where there's room: the game copies your name from such a place into the party list. Cut there, it kept
+        // putting "Johnsmi" over "Johnsmith", and programs that go by the name in the party list took each change for
+        // another character and set you idle: you stopped fighting. A place for a name always has room for 15 letters and the
+        // zero, so the rest of it is empty; if it isn't, it's something else and stays cut.
+        bool const whole = party || (self && empty_after(at, n));
+        put_at(at, 0, n, whole ? kName - 1 : n, it->second.shown, !party && !self);   // elsewhere, never past the end of the real name
     }
 }
 
@@ -328,7 +350,7 @@ void before_frame() {
             else {                                           // held: forget the ones that changed or left
                 put_back_brief();
                 std::size_t k = 0;
-                for (std::size_t i = 0; i < g_put.size(); ++i) if (still_there(g_put[i])) g_put[k++] = g_put[i];
+                for (std::size_t i = 0; i < g_put.size(); ++i) { if (still_there(g_put[i])) g_put[k++] = g_put[i]; else own_over(g_put[i]); }
                 g_put.resize(k);
             }
             sweep();
@@ -485,8 +507,8 @@ int SCENEHOOK_ALIGN_STACK __cdecl lua_peek(lua_State* L) {
     return 1;
 }
 int SCENEHOOK_ALIGN_STACK __cdecl lua_status(lua_State* L) {
-    char s[320];
-    { Lock lock; std::snprintf(s, sizeof(s), "%s, %lu frames, %lu changed in the last one, %u fixed places", g_status, g_frames, g_changed, static_cast<unsigned>(g_places.size())); }
+    char s[420];
+    { Lock lock; std::snprintf(s, sizeof(s), "%s, %lu frames, %lu changed in the last one, %u fixed places. Your name in the party list was written over %lu times%s%s", g_status, g_frames, g_changed, static_cast<unsigned>(g_places.size()), g_self_over, g_self_over ? ", last with " : "", g_self_last.c_str()); }
     L_.pushstring(L, s);
     return 1;
 }
@@ -507,7 +529,7 @@ bool bind_lua() {
 
 static int open_names(lua_State* L) {
     if (!bind_lua()) return 0;
-    { Lock lock; put_back(); g_mode = Off; g_names.clear(); g_fakes.clear(); g_unknown.clear(); g_places.clear(); g_sweep_at = 0; g_back_old = true; }
+    { Lock lock; put_back(); g_mode = Off; g_names.clear(); g_fakes.clear(); g_unknown.clear(); g_places.clear(); g_sweep_at = 0; g_back_old = true; g_self_over = 0; }
     L_.createtable(L, 0, 11);
     struct { char const* name; lua_CFunction f; } const all[] = {{"mode", lua_mode}, {"out", lua_out}, {"set", lua_set},
         {"clear", lua_clear}, {"apply", lua_apply}, {"mend", lua_mend}, {"unknown", lua_unknown}, {"peek", lua_peek}, {"status", lua_status}, {"self", lua_self}, {"release", lua_release}};
@@ -516,7 +538,7 @@ static int open_names(lua_State* L) {
 }
 
 // (a helper stays loaded until the game closes, so each new one needs a name of its own)
-extern "C" __declspec(dllexport) int SCENEHOOK_ALIGN_STACK __cdecl luaopen__AnonNames8(lua_State* L) { return open_names(L); }
+extern "C" __declspec(dllexport) int SCENEHOOK_ALIGN_STACK __cdecl luaopen__AnonNames9(lua_State* L) { return open_names(L); }
 
 BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) InitializeCriticalSection(&g_lock);
