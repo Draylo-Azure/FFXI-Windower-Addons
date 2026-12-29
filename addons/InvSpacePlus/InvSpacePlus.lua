@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.80.1'   -- 1.80.1: a sale or shop trip that can't go on really stops and says why; the junk, sell, protect and find lists fit the screen, and the bags no longer keep their width; no gaps between the bag window's frames and backgrounds. 1.80.0: sell what's marked on every character at once; a big sale sells the inventory first, follows items the game sorts, tries what failed again and says what didn't go. 1.79.1: sells to NPCs that open a menu before their shop (Curio Vendor Moogle), and learns others from you. 1.79.0: the panel can leave out the bags' names, the colors by how full a bag is, and every frame and padding; the Item Box counts item types too (Food, Reraise Items...). 1.78.0: Item Box: the items you choose, in a box of their own: icon, how many, and which bags; its own settings for each job if you like. 1.64.7: no red "InvSpace is not loaded" line once the old InvSpace folder is renamed. 1.62.0: hidden spare texts made at load, so the menu and the bag window don't flash the screen the first time they open
+_addon.version = '1.81.0'   -- 1.81.0: Sell This List When I Open A Shop, a switch on the Sell List page (off until you turn it on); the page says how to sell the list. 1.80.1: a sale or shop trip that can't go on really stops and says why; the junk, sell, protect and find lists fit the screen, and the bags no longer keep their width; no gaps between the bag window's frames and backgrounds. 1.80.0: sell what's marked on every character at once; a big sale sells the inventory first, follows items the game sorts, tries what failed again and says what didn't go. 1.79.1: sells to NPCs that open a menu before their shop (Curio Vendor Moogle), and learns others from you. 1.79.0: the panel can leave out the bags' names, the colors by how full a bag is, and every frame and padding; the Item Box counts item types too (Food, Reraise Items...). 1.78.0: Item Box: the items you choose, in a box of their own: icon, how many, and which bags; its own settings for each job if you like. 1.64.7: no red "InvSpace is not loaded" line once the old InvSpace folder is renamed. 1.62.0: hidden spare texts made at load, so the menu and the bag window don't flash the screen the first time they open
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 raise = error          -- Lua's own: the logger library (through luau) puts one in its place that only prints a line and goes on
@@ -241,6 +241,7 @@ local defaults = {
     peerwin = {x = -1, y = -1, scale = 1},  -- the window showing another character's bag: where it was left, its size
     junk = {},                  -- item ids "Toss junk" drops
     sell = {},                  -- item ids sold to a shop NPC as they come out of coffers (the Sell list)
+    sell_open = false,          -- ...and whenever you open a shop, from the bags you carry
     open_watch = {},            -- item ids that stop opening when they come out
     open_auto = {},             -- item ids opened by themselves when they arrive (with that option on)
     protect = {},               -- item ids never dropped from the bag window
@@ -1389,6 +1390,7 @@ local function menu_entries()
         add(2, {kind = 'act', text = 'Move effect: ' .. FX_NAME[st.move_fx or 'combo'] .. '  (click to change)', keep_panel = true, restructure = true,
             act = function() st.move_fx = FX_NEXT[st.move_fx or 'combo'] or 'combo'; save() end})
     end
+    opt(2, 'Sell my Sell List when I open a shop', 'sell_open')
     add(2, {kind = 'check', text = 'Auto-toss junk when it arrives', on = function() return st.autotoss == true end,
         act = function() st.autotoss = not st.autotoss; if st.autotoss and hooks.treasury_check then hooks.treasury_check() end end})
     opt(2, '  ...from every carried bag, not just the inventory', 'autotoss_all')
@@ -3089,7 +3091,7 @@ local pv = {};
         local nb = 0; for _ in pairs(bags) do nb = nb + 1 end
         return n, nb
     end
-    local LIST_LABEL = {junk = 'Junk list', protect = 'Protected', sell = 'Sell list (sold as it comes out of coffers)'}
+    local LIST_LABEL = {junk = 'Junk list', protect = 'Protected', sell = 'Sell list'}
     local function plain(str) return (str:gsub('\\cs%b()', ''):gsub('\\cr', '')) end
     -- a line cut to n letters, colors and all
     function pv.cut(str, n)
@@ -3125,6 +3127,9 @@ local pv = {};
         if r.it.toggle == 'share_lists' then
             return cs(st.share_lists and GREEN or GREY) .. (st.share_lists and '[x]' or '[ ]') .. '\\cr'
                 .. ' Same junk, sell and protect lists on all my characters'
+        end
+        if r.it.toggle == 'sell_open' then
+            return cs(st.sell_open and GREEN or GREY) .. (st.sell_open and '[x]' or '[ ]') .. '\\cr' .. ' Sell This List When I Open A Shop'
         end
         if r.it.toggle == 'autotoss' then
             return cs(st.autotoss and GREEN or GREY) .. (st.autotoss and '[x]' or '[ ]') .. '\\cr' .. ' Auto-toss junk when it arrives'
@@ -3182,6 +3187,7 @@ local pv = {};
         if which == 'junk' or which == 'protect' or which == 'sell' then    -- share the lists with every character
             rows[#rows + 1] = {slot = -22, id = 0, count = 1, status = 0, toggle = 'share_lists'}
         end
+        if which == 'sell' then rows[#rows + 1] = {slot = -23, id = 0, count = 1, status = 0, toggle = 'sell_open'} end
         if which == 'junk' then                                              -- the auto-toss switches
             rows[#rows + 1] = {slot = -20, id = 0, count = 1, status = 0, toggle = 'autotoss'}
             rows[#rows + 1] = {slot = -21, id = 0, count = 1, status = 0, toggle = 'autotoss_all'}
@@ -3965,6 +3971,7 @@ local pv = {};
             or w.view == 'find'
             and 'Click "Find", type part of a name, press Enter: every character searches all its bags.  Click a result to open that bag.'
             or (w.bag == 'recycle' and not listing) and 'Double-click an item (or right-click: Take out) to put it back in the inventory.  The Recycle Bin empties when you zone or log out.'
+            or w.view == 'sell' and 'To sell these: stand by a shop NPC, open a bag page, click Sell Here (bottom right).  Double-click an item to take it off the list.'
             or listing and 'Double-click an item to take it off the list.  "+ Add item...": click it, type a name, press Enter.  A bag tab goes back.'
             or 'Double-click items to mark them (any bags), then right-click a marked one: Toss or Move.  Double-click empty space: unmark all.') .. '\\cr')
         U.age, U.ready, U.align_left = 0, nil, 300
@@ -5267,6 +5274,9 @@ local pv = {};
     local ADOULIN = {[256] = true, [257] = true}
     windower.register_event('incoming chunk', function(id, data)
         if id == 0x03C then shop_at = os.clock(); if sell_job then sell_job.shop = true end; pv.menu_learn()
+            -- a shop you opened (not one the addon opened for a sale of its own): the sell list goes, once all of it has come in
+            pv.list_due = st and st.sell_open and not demo and not sell_job and not busy and not slip_job and not pv.inline_open and not (pv.shop_closing and pv.shop_closing())
+                and os.clock() + 1 or nil
         elseif (id == 0x032 or id == 0x034) and pv.menu_wait and data:byte(5) + data:byte(6) * 256 + data:byte(7) * 65536 + data:byte(8) * 16777216 == pv.menu_wait.npc then
             pv.menu_wait.event = {id = id, data = data}
             return true                                 -- (answered by the addon: no menu on screen)
@@ -5503,6 +5513,12 @@ local pv = {};
         sell_job = job
     end
     function pv.sell_tick()
+        if pv.list_due and os.clock() >= pv.list_due then
+            pv.list_due = nil
+            if st.sell_open and not sell_job and not busy and not slip_job and not (pv.shop_closing and pv.shop_closing()) and os.clock() - shop_at < 5 then
+                pv.handle_sellist(me, true)
+            end
+        end
         if pv.menu_wait and os.clock() > pv.menu_wait.till then pv.menu_drop() end      -- (a job that ended in the middle of the talk)
         local j = sell_job
         if not j then return end
@@ -5510,7 +5526,7 @@ local pv = {};
         if ok and coroutine.status(j.co) ~= 'dead' then return end
         if not ok then j.err = type(e) == 'table' and e.say or tostring(e) end
         if pv.menu_wait then if j.halt == 'You zoned.' then pv.menu_wait = nil else pv.menu_drop() end end
-        if j.shop then                                  -- the shop it opened is closed, with Escape as you would by hand
+        if j.shop and not j.keep then                   -- the shop it opened is closed, with Escape as you would by hand (keep: one you opened stays)
             coroutine.schedule(function()
                 local function key(k)
                     windower.send_command('setkey ' .. k .. ' down'); coroutine.sleep(0.07)
@@ -5556,7 +5572,14 @@ local pv = {};
     pv.shop_npc, pv.can_sell = shop_npc, can_sell
     -- Sell Here: everything on the sell list this character can reach (inventory, satchel, sack, case, and the
     -- Mog House bags where they're open; never protected things) goes to the shop NPC it's standing by
-    function pv.handle_sellist(to)
+    function pv.sell_how()
+        return st.sell_open and 'Sold when you open a shop.' or 'By a shop NPC, Sell Here (bottom right of a bag page) sells the list.'
+    end
+    function pv.sell_open_text()
+        return st.sell_open and 'On: open any shop and your sell list is sold there (never protected items). The shop stays open.'
+            or 'Off: the sell list goes when you click Sell Here, or as things come out of coffers.'
+    end
+    function pv.handle_sellist(to, by_shop)             -- by_shop: you opened a shop with that switch on
         local spec = {}
         local bags = {'inventory', 'satchel', 'sack', 'case'}
         for bk, ok in pairs(mh_here()) do if ok and BAG_ID[bk] then bags[#bags + 1] = bk end end
@@ -5567,8 +5590,9 @@ local pv = {};
                 end
             end
         end
-        if #spec == 0 then return reply(to, false, me .. ' has nothing from the sell list to sell.') end
+        if #spec == 0 then return not by_shop and reply(to, false, me .. ' has nothing from the sell list to sell.') or nil end
         handle_sell(to, table.concat(spec, ','))
+        if by_shop and sell_job then sell_job.keep = true end
     end
     function pv.sellhere_text()                         -- Sell Here (N, ~gil): the sell-list items in this bag
         if not (U and U.sellhere) then return end
@@ -6542,7 +6566,7 @@ local pv = {};
             table.insert(pop.entries, 3, {text = sl and 'Remove From Sell List' or 'Add To Sell List', act = function()
                 st.sell = st.sell or {}
                 if sl then table.remove(st.sell, sl) else st.sell[#st.sell + 1] = it.id end
-                save(); set_status(true, name .. (sl and ' taken off the sell list.' or ' added to the sell list: sold to a shop NPC when it comes out of coffers.'),
+                save(); set_status(true, name .. (sl and ' taken off the sell list.' or ' added to the sell list. ' .. pv.sell_how()),
                     sl and {list = 'sell', id = it.id, at = sl} or nil)
             end})
             pop.entries[#pop.entries + 1] = {text = wl and 'Stop Watching For It' or 'Watch For It (Stop Opening Coffers)', act = function()
@@ -6697,7 +6721,7 @@ local pv = {};
             end
         end
         save()
-        set_status(true, ('%d added to the sell list%s.'):format(added, prot > 0 and (' (%d protected, left off)'):format(prot) or ''))
+        set_status(true, ('%d added to the sell list%s. %s'):format(added, prot > 0 and (' (%d protected, left off)'):format(prot) or '', pv.sell_how()))
         pv.decorate()
     end
     -- the marked items, every one not on the protect list, go on the junk list (1.60)
@@ -7543,6 +7567,10 @@ local pv = {};
         end
         if r.it.toggle then                             -- the auto-toss switches in the junk list
             st[r.it.toggle] = not st[r.it.toggle]
+            if r.it.toggle == 'sell_open' then
+                if pv.ui_sound then pv.ui_sound(st.sell_open) end
+                save(); set_status(true, pv.sell_open_text()); return pv.render()
+            end
             if r.it.toggle == 'autotoss_all' and st.autotoss_all then st.autotoss = true end
             save()
             if st.autotoss and hooks.treasury_check then hooks.treasury_check() end
@@ -9200,6 +9228,13 @@ windower.register_event('addon command', function(cmd, ...)
         local on = (v == 'on') or (v ~= 'off' and not st.share_lists)
         pv.share_set(on)
         if pv.is_open() then pv.render() end
+        return
+
+    elseif cmd == 'sellopen' then                       -- //isp sellopen [on|off]: the sell list goes whenever you open a shop
+        st.sell_open = toggle(st.sell_open, v)
+        save()
+        if pv.is_open() then pv.render() end
+        msg('Sell the Sell List when you open a shop. ' .. pv.sell_open_text())
         return
 
     elseif cmd == 'autotoss' then

@@ -88,7 +88,7 @@ Click a box in the other-characters strip (e.g. `Ty`) to open that character's *
 
 ![Opening coffers, then selling what came out](../../previews/invspaceplus_open_coffers.gif)
 
-- **Sell List** (bottom row, beside the Junk list): items sold to a shop NPC when they come out of coffers, instead of tossed. Add or remove them from an item's right-click list. Shared between characters with the junk and protect lists.
+- **Sell List** (bottom row, beside the Junk list): items you want to sell to shops. Talking to an NPC doesn't sell them by itself. Three ways: **Sell Here** (bottom right of a bag page, beside the Recycle Bin; shown once something is on the list) sells everything on it from the inventory, satchel, sack and case to the shop NPC within 6 yalms; tick **Sell This List When I Open A Shop** (on the Sell List page or in the right-click menu, or `//isp sellopen on`; off by default) and it goes whenever you open a shop yourself, which then stays open for you; and what comes out of coffers and pouches is sold as you open them by a shop NPC, instead of tossed. Protected items are never sold. Add or remove them from an item's right-click list. Shared between characters with the junk and protect lists.
 - **Marks on every character**: each character keeps its own marks. Right-click a marked item: **Toss All Marked On Every Character** (hover it first to see what goes, under each character's name, with icons) or **Add N To The Junk List**.
 - **Buying a missing slip**: when storing needs a slip the character doesn't have, it buys it from the Porter Moogle first (1,000 gil; it needs the gil and two free inventory slots). If the moogle ever hands over a different slip than asked, buying stops until the addon is reloaded.
 - **Where the slips go**: when a store job ends, every Storage Slip it can reach (inventory, satchel, sack, case, and the Mog House bags where they're open) goes into the sack. To pick another bag, right-click a bag tab and click "Storage Slips go to: ..." (each click picks the next one), or type `//isp slipbag satchel` (also case, inventory, safe, safe2, storage, locker, or off to leave them where they are). The choice of the window that asks is the one used.
@@ -143,6 +143,7 @@ The game only sends currency totals when you open its Currencies menu. InvSpaceP
 | `junk add\|remove\|list <item>` / `protect add\|remove\|list <item>` | The junk and protect lists (item name or ID) |
 | `find <part of a name>` | Search every character's bags for an item |
 | `autotoss [on\|off\|inventory\|all]` | Drop junk as it arrives (inventory only, or every carried bag) |
+| `sellopen [on\|off]` | Sell the Sell List whenever you open a shop (off by default) |
 | `sharelists [on\|off]` | The same junk and protect lists on all your characters |
 | `wardrobes [on\|off]` | The Wardrobes tab in the bag window |
 | `others [on\|off\|free\|used]` / `others all [on\|off]` | Your other characters' inventory above the panel, as free slots or used/max |
