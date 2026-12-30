@@ -1,4 +1,5 @@
-libs/_LibraEyes.dll is built from src/LibraEyes.cpp, which uses code from TargetRing and its SceneHook header:
+libs/_LibraEyes6.dll, _LibraPlate13.dll, _LibraShade54.dll and _LibraMe.dll are built from src/LibraEyes.cpp, LibraPlate.cpp, LibraShade.cpp and
+LibraMe.cpp, which use code from TargetRing and its SceneHook header:
 
 BSD 3-Clause License
 
@@ -65,3 +66,37 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 More level ranges in moblevels.txt come from BG Wiki (bg-wiki.com). The monsters' jobs (mobinfo_jobs.txt) come from
 BG Wiki, FFXIclopedia (ffxiclopedia.fandom.com) and the same InfoBar monster list. Thanks to everyone who wrote them down.
+
+------------------------------------------------------------------------------------------------------------------------
+
+Where the game keeps its own camera (in src/LibraPlate.cpp) is from ffxi_world_draw (https://github.com/genoxd/ffxi_world_draw):
+
+Copyright (c) 2026 Genoxd
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY
+SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION
+OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
+CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+------------------------------------------------------------------------------------------------------------------------
+
+libs/_LibraSound.dll (src/LibraSound.cpp) is Copyright (c) 2026, Draylo, under the GNU General Public License, version 3 (LICENSE_GPL3.txt). In it:
+  * the ATRAC3 decoder in src/atrac3 is FFmpeg's (Copyright (c) 2006-2008 Maxim Poliakovski, Benjamin Larsson and others), by way of PPSSPP, under
+    the GNU Lesser General Public License, version 2.1 or later (src/atrac3/COPYING.LGPLv2.1)
+  * dr_mp3 (src/dr_mp3.h) by David Reid is in the public domain
+
+These data files are made from LandSandBoat (https://github.com/LandSandBoat/server), under the GNU General Public License, version 3
+(LICENSE_GPL3.txt): nms.txt (which monsters are notorious), mobbuffs.txt and mobready.txt (monsters' own buffs and moves) and doors.txt (where
+the doors are). Which way those doors face and how wide they are was measured from the zone walls in https://github.com/InoUno/ximeshes.
+
+Where the game keeps its target arrow is known from Ashita's hideparty addon by atom0s, and the meaning of the flags before a name from his
+XiPackets. No code of either is here.
+
+The pictures, models and effects of FINAL FANTASY XI are Square Enix's. The sounds in sounds/mine are short clips from the FINAL FANTASY series,
+Square Enix's too. Libra is a fan's work and has nothing to do with Square Enix.

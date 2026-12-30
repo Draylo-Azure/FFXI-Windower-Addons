@@ -1,0 +1,122 @@
+# Buffs monsters give themselves with their moves: move|effect:seconds (0: not known). *: the game doesn't say so, so the move itself is the sign.
+# From LandSandBoat (GPL-3.0), whose times are its own best knowledge; Libra learns the real ones as they wear off.
+Aerial Armor|36:180
+Airy Shield|151:60
+Amber Scutum|93:120
+Amplification|190:120*;191:120
+Animating Wail|33:90
+Arcane Stomp|152:300
+Arm Block|93:600
+Aura of Persistence|93:30
+Azure Lore|163:45*
+Barrage|73:60*
+Barrier Tusk|93:90;191:90*
+Bastion of Twilight|152:0*
+Battery Charge|43:198
+Berserk|56:120
+Blood Weapon|51:30*
+Boiling Blood|33:180*;56:180*
+Bubble Armor|41:180
+Bubble Curtain|41:180
+Chainspell|48:60*
+Cimicine Discharge|33:120
+Cocoon|93:180
+Counterstance|61:300*
+Crystal Shield|40:300
+Diamondhide|37:300
+Discharger|38:90*;152:60
+Dream Shroud|190:180*;191:180*
+Earth Blade|97:1800
+Earthen Ward|37:180
+Energy Screen|150:60
+Erratic Flutter|33:180*
+Evasion|92:180
+Fantod|45:180
+Feather Barrier|92:180
+Fire Blade|94:1800
+Flame Armor|34:180
+Fluorescence|45:180
+Fortifying Wail|40:120
+Frenzied Rage|91:120
+Frenzy Pollen|46:20
+Frog Cheer|190:300
+Frost Armor|35:180
+Frost Blade|95:1800
+Frozen Mist|37:180*
+Granite Skin|93:60
+Hard Membrane|92:180
+Harden Shell|93:120
+Healing Stomp|42:180
+Heat Barrier|34:180;94:300*
+Heavy Armature|33:180*;36:120;40:180*
+Hexagon Belt|93:180
+Howl|68:180
+Hundred Fists|46:45*
+Hydro Wave|37:180*
+Hysteroanima|152:10*
+Invincible|50:30*
+Jittering Jig|91:60
+Lightning Armor|38:180
+Lightning Blade|98:1800
+Magic Barrier|152:60
+Magma Hoplon|34:180*;37:300
+Mana Screen|152:60
+Manafont|47:60*
+Material Fend|92:180
+Meikyo Shisui|54:30*
+Memento Mori|190:300
+Metallic Body|37:300
+Mighty Strikes|44:45*
+Mind Wall|152:30
+Mirage|92:180
+Molluscous Mutation|93:60
+Noctoshield|116:120
+Occultation|66:300
+Orcish Counterstance|61:60
+Parry|93:600
+Particle Shield|93:300
+Perfect Defense|283:10*
+Perfect Dodge|49:30*
+Plasma Charge|38:60
+Polar Bulwark|150:45*
+Promyvion Barrier|93:180
+Psychoanima|150:10*
+Pyric Bulwark|152:45*
+Quake Stomp|45:30
+Rabid Dance|92:60
+Rage|56:120
+Rapid Molt|42:30
+Reactive Armor|38:180
+Reactive Shield|38:180
+Reactor Cool|35:120;93:120*
+Refueling|33:180
+Regeneration|42:300
+Rhino Guard|92:180
+Rinpyotosha|68:180
+Royal Savior|40:300;93:60
+Saline Coat|191:60
+Sand Shield|93:90
+Sand Veil|92:120
+Scissor Guard|93:60
+Scutum|93:180
+Secretion|92:60
+Sharp Strike|91:180
+Shell Guard|93:600
+Shiko no Mitate|93:300
+Sigh|92:15
+Soul Voice|52:180*
+Spectral Barrier|152:45
+Summer Breeze|170:60
+Thornsong|153:30
+Transmogrification|150:30
+Triumphant Roar|91:90
+Warcry|68:30
+Warm-Up|90:60;92:60
+Water Blade|99:1800
+Water Shield|92:90
+Water Wall|93:90
+Wheel of Impregnability|150:0*
+Whistle|83:210
+Wild Ginseng|33:180*;36:180;40:180*;41:180*;42:180*
+Wind Wall|92:15
+Zephyr Mantle|36:180

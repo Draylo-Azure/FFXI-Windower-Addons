@@ -280,7 +280,22 @@ Full command list in the addon's [README](addons/SkillchainsPlus/README.md). The
 *By Ivaar (BSD 3-Clause), additional features by Nsane; UI and effects by Draylo.* [Download](downloads/SkillchainsPlus.zip)
 
 ## Libra — your target, big and clear
-![Libra](previews/libra_moments_ingame.gif)
+![Libra](previews/libra2_diamond_dust.gif)
+
+**New in 2.0 (a work in progress):** names, HP bars, rings, shields, holograms and how monsters die, drawn right in the game's world. Type `//libra`: Basics, the first page, has what most people change.
+
+- **Names and HP bars** in the world in place of the game's own, with debuffs, about 60 living backgrounds and 28 target arrows made from the game's models
+- **Rings,** over 400 of them, from the game's own spell effects, for your target, you, your party, doors and things
+- **Shields** for buffs, ailments, abilities, two-hours, any spell and hits taken, each one yours to change
+- **Kills:** over 50 ways for a monster to go, with sounds, and something to watch over the fallen
+- **Holograms:** where a move will land and whether you're safe, magic bursts, your TP, low HP
+- **12 ready-made sets** to try with one click (`//libra set list`), your own, and sets that change by themselves
+
+![Names and HP bars](previews/libra2_names_in_world.gif) ![Rings](previews/libra2_rings.gif)
+
+![Danger](previews/libra2_danger.gif) ![Shields](previews/libra2_asylum.gif)
+
+![Kills](previews/libra2_kills.gif) ![Settings](previews/libra2_settings.png)
 
 A target display with FocusTarget's clean look and claim colours and the target parts of Bars: the monster's name big and centred with its HP, what it's casting or readying and on whom, and every debuff on it with a timer. Every hit also gets its own effect on the bar, matched to the attack.
 
@@ -301,11 +316,11 @@ A target display with FocusTarget's clean look and claim colours and the target 
 
 ![Hit effects](previews/libra_hit_effects.gif) ![Over-head bars](previews/libra_overhead_chunks.gif)
 
-Commands: `//libra` (settings window) · `theme <name>` · `size <n>` · `self` · `sub` · `overhead` · `aggro` · `jobs` · `chunknames` · `dur <debuff> <seconds>` · `demo` · `anon` · `sync`. The full list is in the addon's [README](addons/Libra/README.md). Drag it anywhere, Ctrl + mouse wheel resizes it, settings are per character.
+Commands: `//libra` (settings window) · `set <name>` · `name` · `ring` · `shield` · `sound` · `focus` · `lite` · `theme <name>` · `size <n>` · `self` · `sub` · `overhead` · `aggro` · `jobs` · `chunknames` · `dur <debuff> <seconds>` · `demo` · `anon` · `sync`. The full list is in the addon's [README](addons/Libra/README.md). Drag it anywhere, Ctrl + mouse wheel resizes it, settings are per character.
 
-The effects were rendered from FFXI's own effect files and come packed in two files that Libra unpacks the first time it loads, so the download is about 50 MB. The bars over heads need a small helper (`libs/_LibraEyes6.dll`, source in `src/`); delete it if it ever gives you trouble and the rest keeps working.
+The effects were rendered from FFXI's own effect files and come packed in two files that Libra unpacks the first time it loads, so the download is about 93 MB. What's drawn in the world needs small helpers (`libs/`, source in `src/`); each looks before it reads and stops by itself if the game isn't as it expects.
 
-*Look and element icons from FocusTarget by Xurion; target and aggro ideas and the Dynamis job list from Bars by Keylesta; monsters' levels and jobs from Kenshi's InfoBar, BG Wiki and FFXIclopedia; helper built on Broguypal's SceneHook (BSD 3-Clause); everything else by Draylo.* [Download](downloads/Libra.zip)
+*Look and element icons from FocusTarget by Xurion; target and aggro ideas and the Dynamis job list from Bars by Keylesta; monsters' levels and jobs from Kenshi's InfoBar, BG Wiki and FFXIclopedia; helpers built on Broguypal's TargetRing and SceneHook (BSD 3-Clause), the camera from Genoxd's ffxi_world_draw; notorious monsters and doors from LandSandBoat; everything else by Draylo.* [Download](downloads/Libra.zip)
 
 ---
 

@@ -17,7 +17,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 | EquipViewerPlus | 1.4.3 | 2026-12-30 | Fixes | [Zip](downloads/EquipViewerPlus.zip) |
 | Hoxne | 1.9.1 | 2026-12-22 | Fixes | [Zip](downloads/Hoxne.zip) |
 | InvSpacePlus | 1.81.1 | 2026-12-30 | Fixes | [Zip](downloads/InvSpacePlus.zip) |
-| Libra | 1.99.4 | 2026-12-30 | Fixes | [Zip](downloads/Libra.zip) |
+| Libra | 2.0.0 | 2026-12-30 | New | [Zip](downloads/Libra.zip) |
 | LimbusScout | 1.31.2 | 2026-12-30 | Fixes | [Zip](downloads/LimbusScout.zip) |
 | MiniMap | 5.41.0 | 2026-12-30 | New | [Zip](downloads/MiniMap.zip) |
 | PeculiarFoes | 1.0.3.2 | 2026-12-28 | New | [Zip](downloads/PeculiarFoes.zip) |
@@ -44,6 +44,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 - **DressUpPlus 0.83.7** (Fixes): Fixed: The mouse pointer no longer disappears while it rests on one of its windows. Typing in one of its boxes no longer moves your character.
 - **EquipViewerPlus 1.4.3** (Fixes): Fixed: The mouse pointer no longer disappears while it rests on one of its windows.
 - **InvSpacePlus 1.81.1** (Fixes): Fixed: The mouse pointer no longer disappears while it rests on one of its windows. Typing in one of its boxes no longer moves your character.
+- **Libra 2.0.0** (New): New: Names, HP bars, rings, shields, holograms and how monsters die, drawn right in the game's world. Ready-made sets to try (//libra set list), and a Basics page. Your settings stay. Too much? //libra set names and bars only. A work in progress: tell me what looks off.
 - **Libra 1.99.4** (Fixes): Fixed: The mouse pointer no longer disappears while it rests on one of its windows.
 - **Libra 1.99.3** (Fixes): Fixed: Jump and High Jump no longer show as the weapon skills Gale Axe and Avalanche Axe. Spirit Jump and Soul Jump show their names, and Weapon Bash no longer shows as Ruinator.
 - **LimbusScout 1.31.2** (Fixes): Fixed: The mouse pointer no longer disappears while it rests on one of its windows.

@@ -1,0 +1,862 @@
+# what can have a shield: every status, and every ability that leaves none. status or ability | group | ids | name | its look to start from: shape, made of, color, how it moves, how it ends, when
+bf|ail|1|Weakness|ghost,hex,white,round,fade,ends,gray
+rule|ail|sleep
+rule|ail|poison
+rule|ail|paralyze
+rule|ail|blind
+rule|ail|silence
+rule|ail|petrify
+rule|ail|disease
+rule|ail|curse
+rule|ail|stun
+rule|ail|bind
+rule|ail|gravity
+rule|ail|slow
+rule|ail|charm
+rule|ail|doom
+rule|ail|amnesia
+rule|ail|addle
+bf|ail|22|Intimidate|tonberry,hex,green,round,fade,stay,none
+rule|ail|kaustra
+rule|ail|terror
+bf|jobs|32|Flee|rabbit,feather,green,up,blink,stay,none
+rule|magic|haste
+rule|magic|spikes
+rule|magic|shadows
+rule|magic|stoneskin
+rule|magic|aquaveil
+rule|magic|protect
+rule|magic|shell
+bf|magic|42|Regen|leaves,vines,green,up,rise,stay,none
+bf|magic|43|Refresh|orbs,hex,blue,up,rise,stay,none
+rule|jobs|mightystrikes
+bf|jobs|45|Boost|spire,flame,orange,up,burst,faint,glow
+rule|jobs|hundredfists
+rule|jobs|manafont
+rule|jobs|chainspell
+rule|jobs|perfectdodge
+rule|jobs|invincible
+rule|jobs|bloodweapon
+rule|jobs|soulvoice
+bf|jobs|53|Eagle Eye Shot|spire,runes,white,beat,rise,faint
+rule|jobs|meikyo
+rule|jobs|astralflow
+bf|jobs|56|Berserk|swords,flame,red,flicker,burst,faint,fire
+rule|jobs|defender
+bf|jobs|58|Aggressor|shooting,stars,orange,up,burst,stay,none
+bf|jobs|59|Focus|orbs,hex,cyan,round,burst,stay,none
+bf|jobs|60|Dodge|tornado,feather,cyan,round,blink,faint,none
+rule|jobs|counterstance
+rule|jobs|sentinel
+bf|jobs|63|Souleater|skulls,hex,red,up,melt,stay,blood
+bf|jobs|64|Last Resort|swords,nebula,purple,flicker,melt,faint,shadow
+bf|jobs|65|Sneak Attack|bat,hex,purple,up,blink,stay,shadow
+rule|jobs|thirdeye
+bf|jobs|68|Warcry|rings,flame,orange,up,burst,faint,none
+bf|magic|69|Invisible|bubbles,water,cyan,up,melt,stay,holo
+bf|magic|70|Deodorize|leaves,vines,green,up,fade,stay,none
+bf|magic|71|Sneak|snow,hex,white,still,fade,stay,none
+bf|jobs|72|Sharpshot|shooting,stars,gold,up,burst,stay,none
+bf|jobs|73|Barrage|shooting,stars,ember,up,burst,stay,none
+bf|jobs|74|Holy Circle|rings,rose,white,round,burst,faint,none
+bf|jobs|75|Arcane Circle|rings,nebula,purple,round,burst,faint,none
+bf|jobs|76|Hide|bubbles,hex,white,up,blink,stay,holo
+bf|jobs|77|Camouflage|leaves,vines,green,up,fade,stay,scales
+bf|jobs|78|Divine Seal|halo,rose,white,round,rise,stay,holy
+bf|jobs|79|Elemental Seal|orbs,hex,elem,round,burst,stay,none
+bf|boost|80,119|STR Boost|star,vines,gold,up,rise,faint
+bf|boost|81,120|DEX Boost|star,vines,gold,up,rise,faint
+bf|boost|82,121|VIT Boost|star,vines,pink,up,rise,faint
+bf|boost|83,122|AGI Boost|star,vines,gold,up,rise,faint
+bf|boost|84,123|INT Boost|star,vines,pink,up,rise,faint
+bf|boost|85,124|MND Boost|star,vines,blue,up,rise,faint
+bf|boost|86,125|CHR Boost|star,vines,purple,up,rise,faint
+bf|jobs|87|Trick Attack|monkey,hex,gold,up,blink,stay,none
+bf|boost|88|Max HP Boost|spire,vines,orange,up,rise,faint
+bf|boost|89|Max MP Boost|star,vines,pink,up,rise,faint
+bf|boost|90|Accuracy Boost|star,vines,pink,up,rise,faint
+bf|boost|91|Attack Boost|spire,vines,white,up,rise,faint
+bf|boost|92|Evasion Boost|star,vines,purple,up,rise,faint
+bf|boost|93|Defense Boost|spire,vines,cyan,up,rise,faint
+bf|magic|94|Enfire|swords,flame,ember,flicker,burst,faint
+bf|magic|95|Enblizzard|swords,frost,cyan,flicker,burst,faint
+bf|magic|96|Enaero|swords,feather,green,flicker,burst,faint
+bf|magic|97|Enstone|swords,stone,amber,flicker,burst,faint
+bf|magic|98|Enthunder|swords,lightning,purple,flicker,burst,faint
+bf|magic|99|Enwater|swords,water,ocean,flicker,burst,faint
+rule|magic|barspell
+rule|magic|barstatus
+rule|magic|reraise
+bf|jobs|114|Cover|plates,rose,white,up,shatter,faint,silver
+bf|jobs|115|Unlimited Shot|gem,diamond,cyan,beat,spin,faint
+rule|magic|phalanx
+bf|jobs|117|Warding Circle|petals,feather,blue,round,shatter,faint
+bf|jobs|118|Ancient Circle|wyvern,scales,blue,round,rise,stay,none
+rule|jobs|spiritsurge
+bf|ail|127|Costume|cactuar,hex,green,up,blink,stay,none
+rule|ail|burn
+rule|ail|frost
+rule|ail|choke
+rule|ail|rasp
+rule|ail|shock
+rule|ail|drown
+rule|ail|dia
+rule|ail|bio
+bf|ail|136|STR Down|column,crack,red,up,sink,faint
+bf|ail|137|DEX Down|column,crack,red,up,sink,faint
+bf|ail|138|VIT Down|column,crack,red,up,sink,faint
+bf|ail|139|AGI Down|column,crack,red,up,sink,faint
+bf|ail|140|INT Down|column,crack,red,up,sink,faint
+bf|ail|141|MND Down|column,crack,red,up,sink,faint
+bf|ail|142|CHR Down|column,crack,red,up,sink,faint
+bf|ail|144|Max HP Down|column,crack,red,up,sink,faint
+bf|ail|145|Max MP Down|column,crack,red,up,sink,faint
+rule|ail|accdown
+rule|ail|atkdown
+rule|ail|evadown
+rule|ail|defdown
+bf|magic|150|Physical Shield|egg,scales,blue,up,fade,faint
+bf|magic|151|Arrow Shield|lotus,petals,purple,up,fade,faint
+rule|magic|magicshield
+bf|magic|153|Damage Spikes|egg,scales,blue,up,fade,faint
+bf|magic|154|Shining Ruby|gem,diamond,red,round,burst,faint,crystal
+rule|ail|flash
+bf|ail|158|Provoke|bomb,hex,red,round,burst
+bf|other|161|Sprint|crown,stars,gold,round,fade,faint
+rule|jobs|azurelore
+bf|jobs|164|Chain Affinity|helix,water,blue,up,spin,faint,none
+bf|jobs|165|Burst Affinity|orbs,hex,blue,round,burst,stay,water
+rule|jobs|overdrive
+rule|ail|mdefdown
+bf|ail|168|Inhibit TP|column,crack,red,up,sink,faint
+bf|boost|169|Potency|star,vines,pink,up,rise,faint
+bf|boost|170|Regain|star,vines,blue,up,rise,faint
+bf|magic|171|Pax|gem,diamond,cyan,up,fade,faint
+bf|boost|172|Intension|spire,vines,white,up,rise,faint
+bf|ail|174|Magic Acc. Down|column,crack,red,up,sink,faint
+bf|ail|175|Magic Atk. Down|column,crack,red,up,sink,faint
+bf|ail|177,259|Encumbrance|cage,chain,white,still,shatter,faint
+bf|elem|178,589|Firestorm|tornado,flame,ember,round,rise,faint
+bf|elem|179,590|Hailstorm|tornado,frost,cyan,round,rise,faint
+bf|elem|180,591|Windstorm|tornado,feather,green,round,rise,faint
+bf|elem|181,592|Sandstorm|tornado,stone,amber,round,rise,faint
+bf|elem|182,593|Thunderstorm|tornado,lightning,purple,round,rise,faint
+bf|elem|183,594|Rainstorm|tornado,water,ocean,round,rise,faint
+bf|elem|184,595|Aurorastorm|tornado,stars,white,round,rise,faint
+bf|elem|185,596|Voidstorm|tornado,nebula,purple,round,rise,faint
+rule|ail|helix
+bf|jobs|187|Sublimation: Activated|orbs,hex,purple,round,burst,stay,none
+bf|jobs|188|Sublimation: Complete|orbs,hex,gold,round,burst,stay,none
+bf|ail|189|Max TP Down|column,crack,red,up,sink,faint
+bf|boost|190|Magic Atk. Boost|star,vines,blue,up,rise,faint
+bf|boost|191|Magic Def. Boost|spire,vines,orange,up,rise,faint
+rule|ail|requiem
+rule|ail|elegy
+bf|songs|195|Paeon|notes,rose,gold,up,rise,stay
+bf|songs|196|Ballad|notes,rose,pink,up,rise,stay
+bf|songs|197|Minne|notes,rose,purple,up,rise,stay
+bf|songs|198|Minuet|notes,rose,cyan,up,rise,stay
+bf|songs|199|Madrigal|notes,rose,aurora,up,rise,stay
+bf|songs|200|Prelude|notes,rose,gold,up,rise,stay
+bf|songs|201|Mambo|notes,rose,pink,up,rise,stay
+bf|songs|202|Aubade|notes,rose,cyan,up,rise,stay
+bf|songs|203|Pastoral|notes,rose,sunset,up,rise,stay
+bf|songs|204|Hum|notes,rose,sunset,up,rise,stay
+bf|songs|205|Fantasia|notes,rose,aurora,up,rise,stay
+bf|songs|206|Operetta|notes,rose,cyan,up,rise,stay
+bf|songs|207|Capriccio|notes,rose,aurora,up,rise,stay
+bf|songs|208|Serenade|notes,rose,aurora,up,rise,stay
+bf|songs|209|Round|notes,rose,sunset,up,rise,stay
+bf|songs|210|Gavotte|notes,rose,sunset,up,rise,stay
+bf|songs|211|Fugue|notes,rose,sunset,up,rise,stay
+bf|songs|212|Rhapsody|notes,rose,cyan,up,rise,stay
+bf|songs|213|Aria|notes,rose,aurora,up,rise,stay
+bf|songs|214|March|notes,rose,purple,up,rise,stay
+bf|songs|215|Etude|notes,rose,purple,up,rise,stay
+bf|songs|216|Carol|notes,rose,purple,up,rise,stay
+rule|ail|threnody
+bf|songs|218|Hymnus|notes,rose,cyan,up,rise,stay
+rule|songs|mazurka
+bf|songs|220|Sirvente|notes,rose,cyan,up,rise,stay
+bf|songs|221|Dirge|notes,rose,purple,up,rise,stay
+rule|songs|scherzo
+rule|ail|nocturne
+bf|boost|227|Store TP|spire,vines,cyan,up,rise,faint
+bf|magic|228|Embrava|leaves,vines,aurora,up,rise,stay,holy
+bf|jobs|229|Manawell|orbs,hex,blue,round,burst,stay,bolt
+bf|jobs|230|Spontaneity|shooting,stars,white,up,burst,stay,glitter
+bf|jobs|231|Marcato|notes,hex,aurora,up,burst,stay,none
+bf|boost|233|Auto-Regen|spire,vines,white,up,rise,faint
+bf|boost|234|Auto-Refresh|spire,vines,orange,up,rise,faint
+bf|other|235|Fishing Imagery|crown,stars,blue,round,fade,faint
+bf|other|236|Woodworking Imagery|crown,stars,gold,round,fade,faint
+bf|other|237|Smithing Imagery|planet,stars,cyan,round,fade,faint
+bf|other|238|Goldsmithing Imagery|planet,stars,white,round,fade,faint
+bf|other|239|Clothcraft Imagery|crown,stars,gold,round,fade,faint
+bf|other|240|Leathercraft Imagery|planet,stars,green,round,fade,faint
+bf|other|241|Bonecraft Imagery|crown,stars,pink,round,fade,faint
+bf|other|242|Alchemy Imagery|planet,stars,cyan,round,fade,faint
+bf|other|243|Cooking Imagery|crown,stars,gold,round,fade,faint
+bf|other|249|Dedication|pixie,hex,gold,round,rise,ends,none
+bf|other|251|Food|mandragora,hex,green,up,spin,ends,none
+bf|other|252|Mounted|chick,hex,gold,up,spin,stay,none
+bf|other|253|Signet|moogle,hex,gold,up,spin,ends,none
+bf|other|256|Sanction|moogle,hex,blue,up,spin,ends,none
+bf|other|260|Obliviscence|crown,stars,blue,round,fade,faint
+bf|other|262|Omerta|crown,stars,gold,round,fade,faint
+bf|other|264|Pathos|planet,stars,white,round,fade,faint
+bf|boost|265|Flurry|star,vines,purple,up,rise,faint
+bf|boost|266|Concentration|spire,vines,white,up,rise,faint
+bf|other|267|Allied Tags|crown,stars,pink,round,fade,faint
+bf|other|268|Sigil|moogle,hex,purple,up,spin,ends,none
+bf|other|269|Level Sync|planet,stars,orange,round,fade,faint
+bf|other|270|Aftermath: Lv.1|spire,stars,blue,up,burst,faint,none
+bf|other|271|Aftermath: Lv.2|spire,stars,purple,up,burst,faint,none
+bf|other|272|Aftermath: Lv.3|spire,stars,aurora,up,burst,faint,night
+bf|other|273|Aftermath|crown,stars,purple,round,fade,faint
+bf|magic|274|Enlight|swords,rose,white,flicker,burst,faint,none
+bf|magic|275|Auspice|egg,scales,cyan,up,fade,faint
+bf|magic|277|Enfire II|swords,flame,ember,flicker,burst,faint
+bf|magic|278|Enblizzard II|swords,frost,cyan,flicker,burst,faint
+bf|magic|279|Enaero II|swords,feather,green,flicker,burst,faint
+bf|magic|280|Enstone II|swords,stone,amber,flicker,burst,faint
+bf|magic|281|Enthunder II|swords,lightning,purple,flicker,burst,faint
+bf|magic|282|Enwater II|swords,water,ocean,flicker,burst,faint
+bf|magic|283|Perfect Defense|tower,hex,gold,up,shatter,stay,gold
+bf|other|284|Egg|planet,stars,green,round,fade,faint
+bf|other|285|Visitant|crown,stars,pink,round,fade,faint
+bf|other|287|Atma|planet,stars,green,round,fade,faint
+bf|magic|288|Endark|swords,nebula,purple,flicker,burst,faint,none
+bf|boost|289|Enmity Boost|spire,vines,orange,up,rise,faint
+bf|boost|290|Subtle Blow Plus|spire,vines,white,up,rise,faint
+bf|boost|291|Enmity Down|star,vines,blue,up,rise,faint
+bf|other|292|Pennant|crown,stars,purple,round,fade,faint
+bf|other|293|Negate Petrify|planet,stars,white,round,fade,faint
+bf|other|294|Negate Terror|crown,stars,pink,round,fade,faint
+bf|other|295|Negate Amnesia|crown,stars,pink,round,fade,faint
+bf|other|296|Negate Doom|planet,stars,green,round,fade,faint
+bf|other|297|Negate Poison|crown,stars,purple,round,fade,faint
+bf|ail|298|Critical Hit Evasion Down|column,crack,red,up,sink,faint
+bf|ail|299|Overload|cage,lightning,red,flicker,blink,faint,machine
+bf|elem|300|Fire Maneuver|orbs,hex,ember,round,burst,stay,none
+bf|elem|301|Ice Maneuver|orbs,hex,cyan,round,burst,stay
+bf|elem|302|Wind Maneuver|orbs,hex,green,round,burst,stay
+bf|elem|303|Earth Maneuver|orbs,hex,amber,round,burst,stay
+bf|elem|304|Thunder Maneuver|orbs,hex,purple,round,burst,stay
+bf|elem|305|Water Maneuver|orbs,hex,ocean,round,burst,stay
+bf|elem|306|Light Maneuver|orbs,hex,white,round,burst,stay
+bf|elem|307|Dark Maneuver|orbs,hex,purple,round,burst,stay
+bf|rolls|308|Double-Up Chance|dice,hex,gold,round,blink,stay,none
+bf|ail|309|Bust|skulls,hex,red,up,melt,stay,none
+bf|rolls|310|Fighter's Roll|dice,hex,purple,up,spin,stay
+bf|rolls|311|Monk's Roll|dice,hex,gold,up,spin,stay
+bf|rolls|312|Healer's Roll|dice,hex,purple,up,spin,stay
+bf|rolls|313|Wizard's Roll|dice,hex,purple,up,spin,stay
+bf|rolls|314|Warlock's Roll|dice,hex,blue,up,spin,stay
+bf|rolls|315|Rogue's Roll|cards,hex,orange,up,spin,stay
+bf|rolls|316|Gallant's Roll|dice,hex,blue,up,spin,stay
+bf|rolls|317|Chaos Roll|cards,hex,white,up,spin,stay
+bf|rolls|318|Beast Roll|dice,hex,gold,up,spin,stay
+bf|rolls|319|Choral Roll|dice,hex,pink,up,spin,stay
+bf|rolls|320|Hunter's Roll|cards,hex,cyan,up,spin,stay
+bf|rolls|321|Samurai Roll|cards,hex,green,up,spin,stay
+bf|rolls|322|Ninja Roll|cards,hex,cyan,up,spin,stay
+bf|rolls|323|Drachen Roll|dice,hex,blue,up,spin,stay
+bf|rolls|324|Evoker's Roll|cards,hex,white,up,spin,stay
+bf|rolls|325|Magus's Roll|dice,hex,gold,up,spin,stay
+bf|rolls|326|Corsair's Roll|dice,hex,blue,up,spin,stay
+bf|rolls|327|Puppet Roll|cards,hex,white,up,spin,stay
+bf|rolls|328|Dancer's Roll|dice,hex,gold,up,spin,stay
+bf|rolls|329|Scholar's Roll|cards,hex,white,up,spin,stay
+bf|rolls|330|Bolter's Roll|cards,hex,green,up,spin,stay
+bf|rolls|331|Caster's Roll|cards,hex,orange,up,spin,stay
+bf|rolls|332|Courser's Roll|dice,hex,blue,up,spin,stay
+bf|rolls|333|Blitzer's Roll|cards,hex,white,up,spin,stay
+bf|rolls|334|Tactician's Roll|cards,hex,green,up,spin,stay
+bf|rolls|335|Allies' Roll|dice,hex,pink,up,spin,stay
+bf|rolls|336|Miser's Roll|cards,hex,green,up,spin,stay
+bf|rolls|337|Companion's Roll|cards,hex,white,up,spin,stay
+bf|rolls|338|Avenger's Roll|cards,hex,green,up,spin,stay
+bf|rolls|339|Naturalist's Roll|dice,hex,pink,up,spin,stay
+bf|jobs|340|Warrior's Charge|lotus,petals,pink,beat,shatter,faint
+bf|jobs|341|Formless Strikes|orbs,hex,white,round,burst,stay,holo
+bf|jobs|342|Assassin's Charge|gem,diamond,cyan,round,spin,faint
+bf|jobs|343|Feint|petals,feather,blue,round,shatter,faint
+rule|jobs|fealty
+bf|jobs|345|Dark Seal|skulls,hex,purple,round,melt,stay,none
+bf|jobs|346|Diabolic Eye|orbs,hex,red,round,melt,stay,none
+bf|jobs|347|Nightingale|notes,hex,blue,up,rise,stay,night
+bf|jobs|348|Troubadour|notes,hex,gold,up,rise,stay,glitter
+bf|jobs|349|Killer Instinct|monkey,hex,red,up,spin,stay,none
+bf|jobs|350|Stealth Shot|shooting,stars,green,round,rise,stay
+bf|jobs|351|Flashy Shot|swords,flame,orange,beat,spin,faint
+bf|jobs|352|Sange|petals,petals,red,round,spin,faint,none
+bf|jobs|353|Hasso|petals,petals,pink,round,spin,faint,none
+bf|jobs|354|Seigan|cage,petals,cyan,round,burst,faint,none
+bf|jobs|355|Convergence|orbs,hex,ocean,round,fall,stay,none
+bf|jobs|356|Diffusion|rings,water,ocean,round,burst,faint,none
+bf|jobs|357|Snake Eye|dice,hex,red,round,burst,stay,none
+bf|jobs|358|Light Arts|halo,rose,white,round,rise,stay,none
+bf|jobs|359|Dark Arts|halo,nebula,purple,round,fall,stay,none
+bf|jobs|360|Penury|shooting,stars,green,round,rise,stay
+bf|jobs|361|Parsimony|lotus,petals,pink,beat,shatter,faint
+bf|jobs|362|Celerity|gem,diamond,cyan,beat,spin,faint
+bf|jobs|363|Alacrity|gem,diamond,cyan,up,spin,faint
+bf|jobs|364|Rapture|shooting,stars,green,round,rise,stay
+bf|jobs|365|Ebullience|star,glass,gold,beat,burst,faint
+bf|jobs|366|Accession|star,glass,gold,beat,burst,faint
+bf|jobs|367|Manifestation|lotus,petals,pink,up,shatter,faint
+bf|jobs|368|Drain Samba|lotus,petals,pink,beat,shatter,faint
+bf|jobs|369|Aspir Samba|shooting,stars,green,round,rise,stay
+bf|jobs|370|Haste Samba|petals,feather,cyan,round,spin,faint,none
+bf|jobs|371|Velocity Shot|shooting,stars,cyan,up,burst,stay,none
+bf|jobs|375|Building Flourish|lotus,petals,pink,round,shatter,faint
+rule|jobs|trance
+rule|jobs|tabularasa
+bf|ail|378|Drain Daze|rings,rose,pink,round,fade,faint
+bf|ail|379|Aspir Daze|rings,rose,pink,round,fade,faint
+bf|ail|380|Haste Daze|rings,rose,pink,round,fade,faint
+bf|jobs|381,382,383,384,385,588|Finishing Move|petals,feather,blue,round,shatter,faint
+rule|ail|dazes
+bf|jobs|401|Addendum: White|runes,hex,white,round,rise,stay,none
+bf|jobs|402|Addendum: Black|runes,hex,purple,round,fall,stay,none
+rule|magic|reprisal
+rule|ail|mevadown
+bf|jobs|405|Retaliation|cage,flame,orange,flicker,burst,faint,none
+bf|jobs|406|Footwork|rabbit,hex,orange,up,blink,stay,none
+bf|magic|407|Klimaform|tornado,nebula,aurora,round,rise,faint,none
+bf|jobs|408|Sekkanoki|petals,petals,gold,round,spin,faint,glitter
+bf|jobs|409|Pianissimo|notes,hex,pink,up,fade,stay,none
+bf|jobs|410|Saber Dance|swords,petals,pink,round,spin,faint,none
+rule|jobs|fandance
+bf|jobs|412|Altruism|gem,diamond,cyan,up,spin,faint
+bf|jobs|413|Focalization|shooting,stars,green,up,rise,stay
+bf|jobs|414|Tranquility|petals,feather,blue,beat,shatter,faint
+bf|jobs|415|Equanimity|petals,feather,blue,up,shatter,faint
+bf|jobs|416|Enlightenment|lotus,petals,pink,up,shatter,faint
+bf|jobs|417|Afflatus Solace|crown,rose,white,round,fade,faint,none
+bf|jobs|418|Afflatus Misery|crown,crack,purple,round,fade,faint,none
+bf|jobs|419|Composure|lotus,petals,gold,round,burst,faint,gold
+bf|jobs|420|Yonin|bat,hex,purple,round,fade,stay,shadow
+bf|jobs|421|Innin|bat,hex,red,round,fade,stay,shadow
+bf|favor|422|Carbuncle's Favor|crown,rose,white,round,rise,faint
+bf|favor|423|Ifrit's Favor|crown,rose,ember,round,rise,faint
+bf|favor|424|Shiva's Favor|crown,rose,cyan,round,rise,faint
+bf|favor|425|Garuda's Favor|crown,rose,green,round,rise,faint
+bf|favor|426|Titan's Favor|crown,rose,amber,round,rise,faint
+bf|favor|427|Ramuh's Favor|crown,rose,purple,round,rise,faint
+bf|favor|428|Leviathan's Favor|crown,rose,ocean,round,rise,faint
+bf|favor|429|Fenrir's Favor|crown,rose,purple,round,rise,faint
+bf|favor|430|Diabolos's Favor|crown,rose,purple,round,rise,faint
+bf|favor|431|Avatar's Favor|crown,nebula,aurora,round,rise,stay,none
+bf|boost|432|Multi Strikes|star,vines,gold,up,rise,faint
+bf|jobs|433|Double Shot|gem,diamond,cyan,beat,spin,faint
+bf|other|434|Transcendency|planet,stars,cyan,round,fade,faint
+bf|jobs|435|Restraint|cage,chain,orange,still,shatter,faint,none
+bf|jobs|436|Perfect Counter|gem,diamond,cyan,beat,spin,faint
+rule|jobs|manawall
+bf|jobs|438|Divine Emblem|halo,rose,gold,round,rise,stay,holy
+bf|jobs|439|Nether Void|orbs,hex,purple,round,fall,stay,shadow
+bf|jobs|440|Sengikori|swords,petals,pink,up,shatter,faint,none
+bf|jobs|441|Futae|orbs,hex,ember,round,burst,stay,none
+bf|jobs|442|Presto|petals,petals,gold,round,spin,faint,none
+bf|jobs|443|Climactic Flourish|swords,flame,orange,beat,spin,faint
+bf|boost|447|Multi Shots|star,vines,purple,up,rise,faint
+bf|jobs|453,459|Divine Caress|petals,feather,white,round,rise,faint,holy
+bf|jobs|454|Saboteur|gem,rose,red,round,shatter,faint,blood
+bf|jobs|455|Tenuto|spire,runes,white,up,rise,faint
+bf|jobs|456|Spur|rabbit,hex,orange,up,spin,stay,none
+bf|jobs|457|Efflux|fountain,water,blue,up,sink,faint,none
+bf|magic|458|Earthen Armor|shell,stone,amber,still,shatter,faint,stone
+bf|jobs|460|Blood Rage|skulls,hex,red,up,burst,stay,blood
+bf|jobs|461|Impetus|spire,flame,ember,up,burst,faint,magma
+bf|jobs|462|Conspirator|bat,hex,purple,round,blink
+bf|jobs|463|Sepulcher|shooting,stars,green,up,rise,stay
+bf|jobs|464|Arcane Crest|shooting,stars,green,up,rise,stay
+bf|jobs|465|Hamanoha|swords,flame,orange,beat,spin,faint
+bf|jobs|466|Dragon Breaker|wyvern,scales,red,round,rise,stay,scales
+bf|jobs|467|Triple Shot|cards,hex,red,round,burst,stay,none
+bf|jobs|468|Striking Flourish|spire,runes,white,up,rise,faint
+bf|jobs|469|Perpetuance|cage,lightning,purple,beat,burst,faint
+bf|jobs|470|Immanence|swords,flame,orange,up,spin,faint
+rule|magic|migawari
+bf|jobs|472|Ternary Flourish|gem,diamond,cyan,up,spin,faint
+bf|ail|473|Muddle|tornado,nebula,purple,round,melt,faint
+bf|boost|474|Prowess|spire,vines,green,up,rise,faint
+bf|magic|476|Ensphere|egg,scales,pink,up,fade,faint
+bf|jobs|477|Sacrosanctity|spire,runes,white,up,rise,faint
+rule|jobs|palisade
+bf|jobs|479,480|Scarlet Delirium|petals,rose,red,round,melt,faint,blood
+bf|jobs|482|Decoy Shot|mandragora,hex,green,up,spin,stay,none
+bf|jobs|483|Hagakure|petals,petals,red,round,spin,faint,none
+bf|jobs|484|Issekigan|swords,glass,cyan,up,shatter,faint,none
+bf|jobs|485|Unbridled Learning|discs,runes,ocean,round,burst,faint,runes
+bf|boost|486|Counter Boost|spire,vines,white,up,rise,faint
+bf|magic|487|Endrain|swords,water,ocean,flicker,burst,faint
+bf|magic|488|Enaspir|egg,scales,pink,up,fade,faint
+bf|other|489|Afterglow|planet,stars,green,round,fade,faint
+rule|jobs|brazenrush
+rule|jobs|innerstrength
+rule|jobs|asylum
+rule|jobs|subtlesorcery
+rule|jobs|stymie
+rule|jobs|intervene
+rule|jobs|soulenslave
+rule|jobs|unleash
+rule|jobs|clarioncall
+rule|jobs|overkill
+rule|jobs|yaegasumi
+rule|jobs|mikage
+rule|jobs|flyhigh
+rule|jobs|astralconduit
+rule|jobs|unbridledwisdom
+bf|other|506|Grace|crown,stars,pink,round,fade,faint
+rule|jobs|grandpas
+rule|jobs|widenedcompass
+rule|ail|subterfuge
+bf|other|510|Ergon Might|crown,stars,purple,round,fade,faint
+bf|other|511|Reive Mark|crown,stars,blue,round,fade,faint
+bf|other|512|Ionis|crown,stars,pink,round,fade,faint
+rule|jobs|bolster
+bf|geo|515|Lasting Emanation|rings,runes,aurora,round,fade,faint
+bf|geo|516|Ecliptic Attrition|rings,runes,cyan,round,fade,faint
+bf|jobs|517|Collimated Fervor|lotus,petals,pink,beat,shatter,faint
+bf|other|518|Dematerialize|planet,runes,cyan,round,fade,faint,holo
+bf|jobs|519|Theurgic Focus|shooting,stars,green,up,rise,stay
+rule|jobs|sforzo
+bf|elem|523|Ignis|runes,hex,ember,round,burst,stay
+bf|elem|524|Gelus|runes,hex,cyan,round,burst,stay
+bf|elem|525|Flabra|runes,hex,green,round,burst,stay
+bf|elem|526|Tellus|runes,hex,amber,round,burst,stay
+bf|elem|527|Sulpor|runes,hex,purple,round,burst,stay
+bf|elem|528|Unda|runes,hex,ocean,round,burst,stay
+bf|elem|529|Lux|runes,hex,white,round,burst,stay
+bf|elem|530|Tenebrae|runes,hex,purple,round,burst,stay
+rule|jobs|vallation
+bf|jobs|532|Swordplay|swords,runes,cyan,round,burst,faint,none
+rule|jobs|pflug
+rule|jobs|embolden
+rule|ail|gambit
+rule|jobs|liement
+rule|jobs|oneforall
+bf|geo|539|Regen|leaves,vines,green,up,rise,stay,none
+rule|geo|poison
+bf|geo|541|Refresh|orbs,hex,blue,up,rise,stay,none
+bf|geo|542|STR Boost|rings,runes,green,round,fade,faint
+bf|geo|543|DEX Boost|rings,runes,green,round,fade,faint
+bf|geo|544|VIT Boost|rings,runes,aurora,round,fade,faint
+bf|geo|545|AGI Boost|rings,runes,green,round,fade,faint
+bf|geo|546|INT Boost|rings,runes,aurora,round,fade,faint
+bf|geo|547|MND Boost|rings,runes,aurora,round,fade,faint
+bf|geo|548|CHR Boost|rings,runes,green,round,fade,faint
+bf|geo|549|Attack Boost|rings,runes,cyan,round,fade,faint
+bf|geo|550|Defense Boost|rings,runes,gold,round,fade,faint
+bf|geo|551|Magic Atk. Boost|rings,runes,aurora,round,fade,faint
+bf|geo|552|Magic Def. Boost|rings,runes,gold,round,fade,faint
+bf|geo|553|Accuracy Boost|rings,runes,aurora,round,fade,faint
+bf|geo|554|Evasion Boost|rings,runes,green,round,fade,faint
+bf|geo|555|Magic Acc. Boost|rings,runes,gold,round,fade,faint
+bf|geo|556|Magic Evasion Boost|rings,runes,gold,round,fade,faint
+rule|geo|atkdown
+rule|geo|defdown
+bf|geo|559|Magic Atk. Down|rings,runes,cyan,round,fade,faint
+rule|geo|mdefdown
+rule|geo|accdown
+rule|geo|evadown
+bf|geo|563|Magic Acc. Down|rings,runes,aurora,round,fade,faint
+rule|geo|mevadown
+rule|geo|slow
+rule|geo|paralyze
+rule|geo|gravity
+rule|magic|foil
+bf|jobs|569|Blaze of Glory|star,glass,gold,up,burst,faint
+rule|jobs|battuta
+bf|ail|572|Avoidance Down|column,crack,red,up,sink,faint
+bf|magic|573|Deluge Spikes|swords,water,ocean,flicker,burst,faint
+bf|boost|574|Fast Cast|spire,vines,cyan,up,rise,faint
+bf|ail|576|Doubt|column,crack,red,up,sink,faint
+bf|favor|577|Cait Sith's Favor|crown,rose,aurora,round,rise,faint
+bf|other|578|Fishy Intuition|bubbles,water,blue,up,melt,stay,none
+bf|other|579|Commitment|pixie,hex,aurora,round,rise,ends,none
+bf|magic|581|Flurry|lotus,petals,purple,up,fade,faint
+bf|jobs|582|Contradance|lotus,petals,pink,round,spin,faint,none
+bf|jobs|583|Apogee|planet,nebula,purple,round,burst,faint,night
+bf|jobs|584|Entrust|rings,runes,gold,round,burst,faint,none
+bf|magic|586|Curing Conduit|egg,scales,blue,up,fade,faint
+bf|boost|587|TP Bonus|spire,vines,green,up,rise,faint
+rule|ail|inundation
+bf|jobs|598|Cascade|orbs,hex,purple,round,burst,stay,night
+bf|jobs|599|Consume Mana|spire,runes,white,up,rise,faint
+bf|rolls|600|Runeist's Roll|cards,hex,orange,up,spin,stay
+bf|jobs|601|Crooked Cards|cards,hex,purple,round,burst,stay,none
+bf|other|602|Vorseal|crown,stars,purple,round,fade,faint
+bf|other|603|Elvorseal|planet,stars,orange,round,fade,faint
+rule|magic|mightyguard
+bf|magic|605|Gale Spikes|swords,feather,green,flicker,burst,faint
+bf|magic|606|Clod Spikes|swords,stone,amber,flicker,burst,faint
+bf|magic|607|Glint Spikes|swords,stars,white,flicker,burst,faint
+bf|other|608|Negate Virus|planet,stars,orange,round,fade,faint
+bf|other|609|Negate Curse|crown,stars,blue,round,fade,faint
+bf|other|610|Negate Charm|planet,stars,white,round,fade,faint
+bf|boost|611|Magic Evasion Boost|spire,vines,orange,up,rise,faint
+bf|geo|612|Colure Active|rings,runes,green,round,fade,faint,none
+bf|other|613|Mumor's Radiance|star,rose,pink,round,burst,faint,glitter
+bf|other|614|Ullegore's Gloom|star,nebula,purple,round,melt,faint,shadow
+bf|other|615|Boost|spire,flame,orange,up,burst,faint,glow
+bf|other|616|Artisanal Knowledge|planet,stars,white,round,fade,faint
+bf|other|617|Sacrifice|planet,stars,cyan,round,fade,faint
+bf|other|618|Emporox's Gift|crown,stars,blue,round,fade,faint
+bf|jobs|619|Spirit Bond|wyvern,scales,cyan,round,rise,stay,none
+bf|other|620|Awaken|planet,stars,white,round,fade,faint
+bf|jobs|621|Majesty|crown,rose,gold,round,rise,stay,gold
+bf|boost|622|Guarding Rate Boost|star,vines,purple,up,rise,faint
+rule|jobs|rampart
+bf|magic|624|Wind's Blessing|fountain,water,green,up,fade,faint
+bf|favor|625|Siren's Favor|crown,rose,aurora,round,rise,faint
+bf|other|626|Negate Sleep|planet,stars,orange,round,fade,faint
+bf|other|627|Mobilization|planet,stars,cyan,round,fade,faint
+bf|jobs|628|Hover Shot|pixie,feather,green,round,rise,stay,none
+bf|other|629|Moogle Amplifier|moogle,hex,pink,up,spin,stay,none
+bf|ail|630|Taint|bubbles,hex,green,still,melt,stay
+bf|ail|631|Haunt|ghost,hex,purple,round,fade,stay,shadow
+bf|other|632|Black Sanctus|halo,nebula,purple,round,fall,stay,shadow
+bf|other|633|Animated|planet,stars,green,round,fade,faint
+bf|other|634|Serpent's Guile|planet,stars,cyan,round,fade,faint
+bf|other|635|Resolved|crown,stars,purple,round,fade,faint
+rule|WAR|bf:58
+rule|WAR|bf:56
+rule|WAR|bf:460
+rule|WAR|brazenrush
+rule|WAR|defender
+rule|WAR|mightystrikes
+ja|WAR|35|Provoke|bomb,hex,red,round,burst
+rule|WAR|bf:435
+rule|WAR|bf:405
+ja|WAR|150|Tomahawk|swords,stone,orange,round,shatter
+rule|WAR|bf:68
+rule|WAR|bf:340
+rule|MNK|bf:615
+ja|MNK|38|Chakra|lotus,petals,gold,up,rise,once,holy
+ja|MNK|82|Chi Blast|orbs,hex,gold,round,burst,once,glow
+rule|MNK|counterstance
+rule|MNK|bf:60
+rule|MNK|bf:59
+rule|MNK|bf:406
+rule|MNK|bf:341
+rule|MNK|hundredfists
+rule|MNK|bf:461
+rule|MNK|innerstrength
+ja|MNK|151|Mantra|rings,flame,green,up,burst
+rule|MNK|bf:436
+rule|WHM|bf:418
+rule|WHM|bf:417
+rule|WHM|asylum
+rule|WHM|benediction
+ja|WHM|154|Devotion|petals,rose,blue,up,rise,once,holy
+rule|WHM|bf:453
+rule|WHM|bf:78
+ja|WHM|153|Martyr|petals,rose,red,up,rise,once,blood
+rule|WHM|bf:477
+rule|BLM|bf:598
+rule|BLM|bf:79
+ja|BLM|272|Enmity Douse|fountain,water,blue,up,sink
+rule|BLM|manawall
+rule|BLM|manafont
+rule|BLM|bf:229
+rule|BLM|subtlesorcery
+rule|RDM|chainspell
+rule|RDM|bf:419
+ja|RDM|83|Convert|hourglass,nebula,pink,round,spin,once,rainbow
+rule|RDM|bf:454
+rule|RDM|bf:230
+rule|RDM|stymie
+ja|THF|84|Accomplice|bat,hex,gold,round,blink
+rule|THF|bf:342
+ja|THF|321|Bully|bomb,hex,red,round,burst
+ja|THF|236|Collaborator|tornado,feather,green,round,blink
+rule|THF|bf:462
+ja|THF|228|Despoil|monkey,hex,purple,up,blink
+rule|THF|bf:343
+rule|THF|bf:32
+rule|THF|bf:76
+rule|THF|larceny
+ja|THF|45|Mug|monkey,hex,green,up,blink
+rule|THF|perfectdodge
+rule|THF|bf:65
+ja|THF|41|Steal|monkey,hex,gold,up,blink
+rule|THF|bf:87
+ja|PLD|158|Chivalry|halo,rose,gold,round,rise,once,holy
+rule|PLD|bf:114
+rule|PLD|bf:438
+rule|PLD|fealty
+rule|PLD|bf:74
+rule|PLD|intervene
+rule|PLD|invincible
+rule|PLD|bf:621
+rule|PLD|palisade
+rule|PLD|rampart
+rule|PLD|sentinel
+rule|PLD|bf:463
+ja|PLD|46|Shield Bash|plates,rose,gold,up,shatter,once,silver
+rule|DRK|bf:75
+rule|DRK|bf:464
+rule|DRK|bloodweapon
+rule|DRK|bf:599
+rule|DRK|bf:345
+rule|DRK|bf:346
+rule|DRK|bf:64
+rule|DRK|bf:439
+rule|DRK|bf:479
+rule|DRK|soulenslave
+rule|DRK|bf:63
+ja|DRK|77|Weapon Bash|swords,crack,purple,up,shatter
+ja|BST|387|Bestial Loyalty|monkey,hex,green,up,spin
+ja|BST|85|Call Beast|sheep,hex,green,up,spin
+ja|BST|52|Charm|hearts,hex,pink,up,rise,once,hearts
+rule|BST|familiar
+ja|BST|161|Feral Howl|rings,nebula,purple,up,burst
+ja|BST|53|Gauge|leaves,vines,green,round,spin
+rule|BST|bf:349
+ja|BST|251|Ready|leaves,vines,green,round,spin
+ja|BST|78|Reward|hearts,hex,pink,up,rise
+ja|BST|282|Run Wild|leaves,vines,green,round,spin
+ja|BST|225|Snarl|leaves,vines,green,round,spin
+rule|BST|bf:456
+ja|BST|54|Tame|sheep,hex,green,up,spin
+rule|BST|unleash
+rule|BRD|clarioncall
+rule|BRD|bf:231
+rule|BRD|bf:347
+rule|BRD|bf:409
+rule|BRD|soulvoice
+rule|BRD|bf:455
+rule|BRD|bf:348
+rule|RNG|bf:73
+ja|RNG|285|Bounty Shot|shooting,stars,gold,up,burst
+rule|RNG|bf:77
+rule|RNG|bf:482
+rule|RNG|bf:433
+rule|RNG|eagleeye
+rule|RNG|bf:351
+rule|RNG|bf:628
+rule|RNG|overkill
+ja|RNG|56|Scavenge|mandragora,hex,green,up,spin
+ja|RNG|57|Shadowbind|shooting,stars,gold,up,burst
+rule|RNG|bf:72
+rule|RNG|bf:350
+rule|RNG|bf:115
+rule|RNG|bf:371
+ja|SAM|168|Blade Bash|petals,petals,pink,up,spin
+rule|SAM|bf:483
+rule|SAM|bf:465
+rule|SAM|bf:353
+ja|SAM|320|Konzen-ittai|petals,petals,pink,up,spin
+ja|SAM|63|Meditate|orbs,hex,cyan,round,rise,once,glow
+rule|SAM|meikyo
+rule|SAM|bf:354
+rule|SAM|bf:408
+rule|SAM|bf:440
+ja|SAM|167|Shikikoyo|petals,petals,pink,up,spin
+rule|SAM|thirdeye
+rule|SAM|bf:117
+rule|SAM|yaegasumi
+rule|NIN|bf:441
+rule|NIN|bf:421
+rule|NIN|bf:484
+rule|NIN|mijin
+rule|NIN|mikage
+rule|NIN|bf:352
+rule|NIN|bf:420
+rule|DRG|bf:118
+ja|DRG|170|Angon|swords,lightning,blue,up,shatter
+ja|DRG|61|Call Wyvern|wyvern,scales,blue,round,rise
+ja|DRG|169|Deep Breathing|dragon,scales,blue,still,rise
+rule|DRG|bf:466
+rule|DRG|flyhigh
+ja|DRG|67|High Jump|shooting,stars,cyan,up,burst
+ja|DRG|66|Jump|shooting,stars,cyan,up,burst
+ja|DRG|319|Restoring Breath|dragon,scales,blue,still,rise
+ja|DRG|318|Smiting Breath|dragon,scales,blue,still,rise
+ja|DRG|293|Soul Jump|shooting,stars,cyan,up,burst
+rule|DRG|bf:619
+ja|DRG|260|Spirit Jump|shooting,stars,cyan,up,burst
+ja|DRG|80|Spirit Link|dragon,scales,blue,still,rise
+rule|DRG|spiritsurge
+ja|DRG|295|Steady Wing|dragon,scales,blue,still,rise
+ja|DRG|68|Super Jump|shooting,stars,cyan,up,burst
+rule|SMN|bf:583
+rule|SMN|astralconduit
+rule|SMN|astralflow
+rule|SMN|bf:431
+ja|SMN|232|Elemental Siphon|orbs,hex,aurora,round,fall
+ja|SMN|296|Mana Cede|orbs,hex,blue,round,rise
+rule|BLU|azurelore
+rule|BLU|bf:165
+rule|BLU|bf:164
+rule|BLU|bf:355
+rule|BLU|bf:356
+rule|BLU|bf:457
+rule|BLU|bf:485
+rule|BLU|unbridledwisdom
+rule|COR|bf:601
+rule|COR|cuttingcards
+ja|COR|132|Dark Shot|cards,hex,purple,round,burst
+ja|COR|123|Double-Up|dice,hex,blue,round,spin
+ja|COR|128|Earth Shot|cards,hex,amber,round,burst
+ja|COR|125|Fire Shot|cards,hex,ember,round,burst
+ja|COR|178|Fold|cards,hex,white,round,fall
+ja|COR|126|Ice Shot|cards,hex,cyan,round,burst
+ja|COR|131|Light Shot|cards,hex,white,round,burst
+ja|COR|97|Phantom Roll|dice,hex,gold,round,spin
+ja|COR|124|Quick Draw|cards,hex,gold,round,burst
+ja|COR|133|Random Deal|cards,hex,aurora,round,burst
+rule|COR|bf:357
+ja|COR|129|Thunder Shot|cards,hex,purple,round,burst
+rule|COR|bf:467
+ja|COR|130|Water Shot|cards,hex,ocean,round,burst
+rule|COR|wildcard
+ja|COR|127|Wind Shot|cards,hex,green,round,burst
+rule|COR|bf:310
+rule|COR|bf:311
+rule|COR|bf:312
+rule|COR|bf:313
+rule|COR|bf:314
+rule|COR|bf:315
+rule|COR|bf:316
+rule|COR|bf:317
+rule|COR|bf:318
+rule|COR|bf:319
+rule|COR|bf:320
+rule|COR|bf:321
+rule|COR|bf:322
+rule|COR|bf:323
+rule|COR|bf:324
+rule|COR|bf:325
+rule|COR|bf:326
+rule|COR|bf:327
+rule|COR|bf:328
+rule|COR|bf:329
+rule|COR|bf:330
+rule|COR|bf:331
+rule|COR|bf:332
+rule|COR|bf:333
+rule|COR|bf:334
+rule|COR|bf:335
+rule|COR|bf:336
+rule|COR|bf:337
+rule|COR|bf:338
+rule|COR|bf:339
+rule|COR|bf:600
+ja|PUP|136|Activate|cube,gears,orange,round,blink
+ja|PUP|309|Cooldown|cube,gears,orange,round,blink
+rule|PUP|bf:307
+ja|PUP|139|Deactivate|cube,gears,orange,round,blink
+ja|PUP|138|Deploy|cube,gears,orange,round,blink
+ja|PUP|310|Deus Ex Automata|cube,gears,orange,round,blink
+rule|PUP|bf:303
+rule|PUP|bf:300
+rule|PUP|heady
+rule|PUP|bf:301
+rule|PUP|bf:306
+ja|PUP|322|Maintenance|cube,gears,orange,round,blink
+rule|PUP|overdrive
+ja|PUP|137|Repair|cube,gears,orange,round,blink,once,machine
+ja|PUP|140|Retrieve|cube,gears,orange,round,blink
+ja|PUP|179|Role Reversal|cube,gears,orange,round,blink
+ja|PUP|266|Tactical Switch|cube,gears,orange,round,blink
+rule|PUP|bf:304
+ja|PUP|180|Ventriloquy|cube,gears,orange,round,blink
+rule|PUP|bf:305
+rule|PUP|bf:302
+ja|DNC|204|Animated Flourish|petals,feather,pink,round,spin
+rule|DNC|bf:369
+ja|DNC|202|Box Step|gem,diamond,orange,up,burst
+rule|DNC|bf:375
+ja|DNC|197|Chocobo Jig|chick,hex,gold,up,spin
+ja|DNC|381|Chocobo Jig II|chick,hex,gold,up,spin
+rule|DNC|bf:443
+rule|DNC|bf:582
+ja|DNC|190|Curing Waltz|petals,petals,green,up,rise
+ja|DNC|191|Curing Waltz II|petals,petals,green,up,rise
+ja|DNC|192|Curing Waltz III|petals,petals,green,up,rise
+ja|DNC|193|Curing Waltz IV|petals,petals,green,up,rise
+ja|DNC|311|Curing Waltz V|petals,petals,green,up,rise
+ja|DNC|205|Desperate Flourish|petals,feather,pink,round,spin
+ja|DNC|195|Divine Waltz|petals,petals,green,up,rise
+ja|DNC|262|Divine Waltz II|petals,petals,green,up,rise
+rule|DNC|bf:368
+rule|DNC|fandance
+ja|DNC|312|Feather Step|rings,flame,green,up,burst
+rule|DNC|grandpas
+rule|DNC|bf:370
+ja|DNC|194|Healing Waltz|petals,petals,green,up,rise
+ja|DNC|239|No Foot Rise|star,glass,gold,up,burst
+rule|DNC|bf:442
+ja|DNC|201|Quickstep|gem,diamond,cyan,up,burst
+ja|DNC|206|Reverse Flourish|petals,feather,pink,round,spin
+rule|DNC|bf:410
+ja|DNC|196|Spectral Jig|ghost,hex,white,round,fade
+rule|DNC|bf:468
+ja|DNC|203|Stutter Step|rings,flame,white,up,burst
+rule|DNC|bf:472
+rule|DNC|trance
+ja|DNC|207|Violent Flourish|petals,feather,pink,round,spin
+ja|DNC|209|Wild Flourish|petals,feather,pink,round,spin
+rule|SCH|bf:366
+rule|SCH|bf:402
+rule|SCH|bf:401
+rule|SCH|bf:363
+rule|SCH|bf:412
+rule|SCH|caper
+rule|SCH|bf:362
+rule|SCH|bf:359
+rule|SCH|bf:365
+rule|SCH|bf:416
+rule|SCH|bf:415
+rule|SCH|bf:413
+rule|SCH|bf:470
+ja|SCH|265|Libra|planet,rose,gold,round,burst
+rule|SCH|bf:358
+rule|SCH|bf:367
+ja|SCH|214|Modus Veritas|spire,lightning,blue,up,burst
+rule|SCH|bf:361
+rule|SCH|bf:360
+rule|SCH|bf:469
+rule|SCH|bf:364
+rule|SCH|bf:187
+rule|SCH|tabularasa
+rule|SCH|bf:414
+rule|GEO|bf:569
+rule|GEO|bolster
+rule|GEO|bf:517
+ja|GEO|353|Concentric Pulse|rings,runes,green,round,burst
+rule|GEO|bf:518
+rule|GEO|bf:516
+rule|GEO|bf:584
+ja|GEO|345|Full Circle|rings,runes,green,round,fall
+rule|GEO|bf:515
+ja|GEO|349|Life Cycle|leaves,vines,green,up,rise,once,holy
+ja|GEO|354|Mending Halation|rings,runes,green,round,burst
+ja|GEO|355|Radial Arcana|rings,runes,green,round,burst
+rule|GEO|bf:519
+rule|GEO|widenedcompass
+rule|RUN|battuta
+rule|RUN|sforzo
+rule|RUN|embolden
+rule|RUN|bf:525
+rule|RUN|gambit
+rule|RUN|bf:524
+rule|RUN|bf:523
+rule|RUN|liement
+ja|RUN|368|Lunge|swords,runes,elem,up,burst
+rule|RUN|bf:529
+rule|RUN|subterfuge
+rule|RUN|oneforall
+rule|RUN|pflug
+rule|RUN|bf:527
+rule|RUN|bf:532
+rule|RUN|bf:526
+rule|RUN|bf:530
+rule|RUN|bf:528
+rule|RUN|vallation
+ja|RUN|383|Vivacious Pulse|lotus,petals,aurora,up,rise,once,rainbow

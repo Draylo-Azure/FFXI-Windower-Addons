@@ -1,0 +1,250 @@
+# Missions: who has a part in each one. For the red marks over NPCs (questmarks.lua).
+# Facts taken from the mission scripts of LandSandBoat (github.com/LandSandBoat/server), December 2026. Not every step is in it.
+# log | number, as the game counts them | name | who (zone:name)
+10|4|Curses! A Horrifically Harrowing Hex|239:Shantotto
+10|5|An Errand! The Professor's Price|239:Shantotto
+10|7|Lender Beware! Read the Fine Print|176:Shady Sconce;176:Waterfall Basin
+10|8|Rescue! A Moogle's Labor of Love|168:Shimmering Circle;208:Goblin Geologist
+10|9|Roar! A Cat Burglar Bares Her Fangs|176:Shady Sconce;176:Waterfall Basin
+10|12|A Challenge! You Could Be a Winner|111:Goblin Grenadier;111:Lonely Evergreen;161:Flame of Fate;161:Shadowy Pillar;162:Craggy Pillar;162:Ominous Pillar
+11|2|That Which Curdles Blood|126:Trodden Snow;230:Faulpie;234:Abd-al-Raziq;240:Kuroido-Moido
+11|3|Sugar-coated Directive|126:Trodden Snow
+11|4|Enemy of the Empire (I)|212:Outcropping;252:Andrause
+11|5|Enemy of the Empire (II)|212:Outcropping
+11|6|Sugar-coated Subterfuge|245:Aldo
+11|8|Fountain of Trouble|170:MS Entrance
+11|10|Romancing the Clone|245:Aldo
+1|0|The Zeruhn Report|172:Makarim;172:Rasmus;237:Naji
+1|1|A Geological Survey|237:Cid
+1|2|Fetichism|234:Rashid;235:Cleades;236:Argus;237:Malduc
+1|3|The Crystal Line|237:Ayame;237:Cid;237:Naji
+1|4|Wading Beasts|237:Alois
+1|5|The Emissary|231:Baraka;231:Helaku;237:Naji;240:Melek
+1|6|The Emissary (San d'Oria)|140:Warchief Vatgit;231:Baraka;231:Helaku;231:Shakir;233:Halver
+1|7|The Emissary (Windurst)|145:Uu Zhoumo;240:Gold Skull;240:Melek;242:Kupipi
+1|8|The Emissary (San d'Oria)|231:Helaku;233:Halver
+1|9|The Emissary (Windurst)|240:Ada;240:Gold Skull;240:Josef;240:Melek;242:Kupipi
+1|10|The Four Musketeers|147:Copper Quadav;234:Rashid;235:Cleades;236:Argus;237:Iron Eater;237:Malduc
+1|11|To the Forsaken Mines|234:Davyad;234:Rashid;235:Cleades;236:Argus;237:Malduc
+1|12|Jeuno|234:Rashid;235:Cleades;236:Argus;237:Lucius;237:Malduc;243:Goggehn
+1|13|Magicite|148:Magicite;150:Magicite;152:Magicite;243:Goggehn;244:Paya-Sabya;245:Aldo;245:Muckvix
+1|14|Darkness Rising|237:Naji
+1|15|Xarcabard, Land of Truths|237:Karst
+1|16|Return of the Talekeeper|172:Drake Fang;234:Medicine Eagle;234:Tall Mountain
+1|17|The Pirates' Cove|237:Naji;252:Gilgamesh
+1|18|The Final Image|237:Cid
+1|19|On My Way|234:Gumbah;234:Rashid;235:Cleades;236:Argus;236:Hilda;237:Franziska;237:Karst;237:Malduc
+1|20|The Chains That Bind Us|208:Centurio IV-VII;208:Princeps IV-XLV;208:Triarius IV-XIV;237:Iron Eater
+1|21|Enter the Talekeeper|172:Drake Fang;174:Dervos Ghost;174:Gizerls Ghost;174:Gordovs Ghost
+1|22|The Salt of the Earth|212:Nanoplasm;237:Alois;247:Dancing Wolf
+1|23|Where Two Paths Converge|237:Iron Eater
+6|110|The Rites of Life|244:Monberaux
+6|118|Below the Arks|243:Pherimociel
+6|218|The Lost City|26:Despachiaire
+6|228|Distant Beliefs|26:Justinius
+6|258|The Call of the Wyrmking|237:Cid
+6|318|A Vessel Without a Captain|237:Cid
+6|325|The Road Forks|230:Hinaree;231:Arnau;231:Chasalvige;237:Cid;238:Honoi-Gomoi;238:Kyume-Romeh;238:Ohbiru-Dohbiru;238:Tosuka-Porika;239:Yoran-Oran;240:Yujuju;2:Guilloud;7:Cradle of Rebirth
+6|350|Tending Aged Wounds|237:Cid
+6|358|Darkness Named|244:Monberaux;245:Ghebi Damomohe
+6|368|Sheltering Doubt|26:Despachiaire
+6|418|The Savage|26:Justinius
+6|448|The Enduring Tumult of War|237:Cid
+6|518|Desires of Emptiness|237:Cid
+6|530|Three Paths|230:Hinaree;231:Chasalvige;237:Cid;238:Kerutoto;239:Yoran-Oran;243:Pherimociel;244:Monberaux;4:Warmachine
+6|578|For Whom the Verse Is Sung|243:Pherimociel
+6|628|More Questions Than Answers|243:Pherimociel;248:Mathilde
+6|638|One to Be Feared|237:Cid
+6|718|Flames in the Darkness|32:Sueleen
+6|728|Fire in the Eyes of Men|237:Cid
+6|738|Calm Before the Storm|237:Cid;32:Sueleen
+6|840|Dawn|230:Hinaree;237:Cid;240:Chipmy-Popmy;36:TR Entrance;4:Warmachine
+3|0|The New Frontier|252:Tales Beginning
+3|6|Kazham's Chieftainess|250:Jakoh Wahcondalo
+3|10|Headstone Pilgrimage|102:Cermet Headstone;113:Cermet Headstone;121:Cermet Headstone;123:Cermet Headstone;125:Cermet Headstone;127:Cermet Headstone;203:Cermet Headstone
+3|16|Return to Delkfutt's Tower|245:Aldo
+3|18|Ro'Maeve|245:Aldo
+3|23|The Mithra and the Crystal|245:Aldo;247:Maryoh Comyujah;251:Shimmering Circle
+3|27|The Sealed Shrine|245:Aldo
+13|111|Emissary from the Seas|248:Naillina;249:Numi Adaligo
+13|112|Set Free|248:Abelard;249:Ekokoko
+13|114|The Beginning|248:Pacomart;249:Tonasav;252:Heillal
+13|144|The Lost Avatar|123:Siren
+13|164|Ever Forward|50:Imperial Whitegate
+13|170|Aphmau's Light|50:Imperial Whitegate
+13|172|Reunited|50:Nadeey
+13|178|From the Ruins|50:Imperial Whitegate
+0|0|Smash the Orcish Scouts|230:Ambrotien;230:Endracion;231:Grilau
+0|1|Bat Hunt|190:Tombstone Upper;230:Ambrotien;230:Endracion;231:Grilau
+0|2|Save the Children|230:Ambrotien;230:Endracion;231:Arnau;231:Grilau
+0|3|The Rescue Drill|102:Augevinne;102:Deaufrain;102:Equesobillot;102:Galaihaurat;102:Laurisse;102:Narvecaint;102:Vicorpasse;102:Yaucevouchat;193:Ruillont;230:Ambrotien;230:Endracion;231:Grilau
+0|4|The Davoi Report|149:!;149:Zantaviat;230:Ambrotien;230:Endracion;231:Grilau
+0|5|Journey Abroad|233:Halver;237:Chantain;237:Lutia;237:Riault;237:Savae E Paleade;241:Catalia;241:Erpolant;241:Forine;241:Mourices
+0|6|Journey to Bastok|237:Grohm;237:Pius;237:Savae E Paleade
+0|7|Journey to Windurst|145:Uu Zhoumo;241:Catalia;241:Erpolant;241:Forine;241:Mourices;242:Kupipi
+0|8|Journey to Bastok|237:Grohm;237:Lutia;237:Pius;237:Savae E Paleade
+0|9|Journey to Windurst|241:Mourices;242:Kupipi
+0|10|Infiltrate Davoi|149:!;149:Quemaricond;149:Zantaviat;230:Ambrotien;230:Endracion;231:Grilau
+0|11|The Crystal Spring|230:Ambrotien;230:Endracion;231:Grilau;233:Chalvatot
+0|12|Appointment to Jeuno|233:Arsha;233:Chupaile;233:Halver;243:Nelcabrit
+0|13|Magicite|148:Magicite;150:Magicite;152:Magicite;243:Nelcabrit;244:Paya-Sabya;245:Aldo;245:Muckvix
+0|14|The Ruins of Fei'Yin|233:Halver
+0|15|The Shadow Lord|233:Halver
+0|16|Leaute's Last Wishes|125:Dreamrose;233:Arsha;233:Chupaile;233:Halver
+0|17|Ranperre's Final Rest|190:Corrupted Soffeil;190:Corrupted Ulbrig;190:Corrupted Yorgos;190:Tombstone Lower;230:Ambrotien;230:Endracion;231:Grilau;233:Perfaumand
+0|19|The Secret Weapon|230:Ambrotien;230:Endracion;231:Grilau
+0|20|Coming of Age|208:Honor;208:Valor;233:Halver
+0|21|Lightbringer|233:Aramaviont;233:Curilla;233:Milchupain;233:Rahal
+0|22|Breaking Barriers|233:Halver
+0|23|The Heir to the Light|233:Aramaviont;233:Curilla;233:Halver;233:Milchupain;233:Nachou;233:Perfaumand;233:Rahal
+12|110|Rumors from the West|245:Darcia
+12|112|The Geomagnetron|245:Darcia
+12|116|Onward to Adoulin|245:Waypoint
+12|122|Pioneer Registration|256:Brenton
+12|124|Life on the Frontier|256:Brenton
+12|126|Meeting of the Minds|257:Ploh Trishbahk
+12|128|Arciela Appears Again|256:Levil
+12|132|Budding Prospects|256:Masad
+12|134|The Light Shining in Your Eyes|256:Levil
+12|142|In the Presence of Royalty|263:Pellucid Afflusion
+12|148|The Watergarden Coliseum|258:Yeggha Dolashi
+12|150|Friction and Fissures|256:Levil
+12|152|The Celennia Memorial Library|256:Levil;284:History;284:Yefafa
+12|156|For Whom Do We Toil?|257:Wegellion
+12|162|Aiming for Ygnas|257:Ploh Trishbahk
+12|164|Calamity in the Kitchen|258:Chalvava
+12|168|Arciela's Promise|257:Ploh Trishbahk
+12|180|Yggdrasil|256:Levil
+12|188|A Curse from the Past|256:Fontis Xanira;256:Sunrise Beacon;257:Erminold;257:Ploh Trishbahk;257:Rigobertine
+12|192|The Key|256:Levil
+12|196|Dark Clouds Ahead|256:Levil
+12|202|Evil Entities|261:Elmric
+12|210|Clear Skies|256:Levil
+12|212|The Man in Black|256:Masad
+12|214|To the Victor...|256:Masad
+12|216|An Extraordinary Gentleman|256:Levil
+12|222|August's Heirloom|257:Ploh Trishbahk
+12|224|Beauty and the Beast|261:Signs of a Struggle
+12|228|In Search of Arciela|256:Levil;257:Ploh Trishbahk
+12|236|Kumhau, the Flashfrost Naakual|256:Levil;267:Crawling Cave
+12|242|Soul Siphon|267:Hollowed Pathway
+12|248|Salvation|267:Crawling Cave
+12|250|Glimmer of Portent|256:Levil
+12|252|...Into the Fire|256:Kipligg
+12|254|Melvien de Malecroix|256:Kipligg;256:Port Storage
+12|256|Courier Catastrophe|256:Kipligg;256:Port Storage
+12|258|Done and Delivered|256:Kipligg
+12|260|Ministerial Whispers|256:Levil
+12|262|A Day in the Life of a Pioneer|256:Levil
+12|264|Lighting the Way|267:Alpine Trail
+12|268|Studying Up|267:Alpine Trail
+12|272|Darrcuiln|273:Darkened Crevice
+12|278|Morimar|267:Alpine Trail
+12|280|A New Force Arises|267:Alpine Trail;274:Effigy of Sealing 1;274:Effigy of Sealing 2
+12|282|The Sacred Sapling|257:Ploh Trishbahk
+12|284|Tree Grafting|256:Levil;257:Ploh Trishbahk
+12|286|A Shrouded Canopy|256:Levil
+12|288|Leafallia|256:Levil;281:Aged Stump
+12|290|Rosulatia's Promise|256:Levil;281:Heroic Footprints
+12|292|The Lightsland|256:Levil;257:Ploh Trishbahk;281:Heroic Footprints
+12|294|The Light of Dawn Comes...|256:Levil
+12|298|Seeds of Doubt|257:Ploh Trishbahk;258:Chalvava
+12|300|The Tomatoes of Wrath|257:Ploh Trishbahk;258:Chalvava
+12|302|A Grave Mistake|257:Ploh Trishbahk;258:Sainene;258:Stout Weir
+12|306|An Emergency Convocation|257:Ploh Trishbahk
+12|308|Balamor, the Deathborne Xol|257:Ploh Trishbahk
+12|310|Anagnorisis|257:Ploh Trishbahk
+12|312|Just the Thing|284:Andreine
+12|314|Sugarcoated Salvation|257:Ploh Trishbahk
+12|316|Arciela's Resolve|257:Ploh Trishbahk;258:Royal Sepulcher
+12|320|The Charlatan|257:Ploh Trishbahk
+12|324|Royal Blessings|256:Levil
+12|326|Arboreal Rumors|257:Ploh Trishbahk
+12|328|Arciela's Missive|256:Sunrise Beacon;257:Ploh Trishbahk
+12|330|Heroes, Unite!|267:Alpine Trail
+12|332|A Portent Most Ominous|281:Aged Stump
+12|334|Yggdrasil Beckons|263:Wavering Flux;270:Wavering Flux
+12|338|The Key to the Turris|277:Ominous Postern
+12|342|Teodor's Summons|267:Alpine Trail
+12|344|The Seventh Guardian|258:Yeggha Dolashi
+12|350|Blood for Blood|277:Ominous Postern
+12|360|Undying Light|257:Ploh Trishbahk
+12|368|The Light Within|257:Ploh Trishbahk
+4|1|Immortal Sentries|50:Naja Salaheem;52:Daswil;54:Meyaada;61:Waudeen;79:Nahshib;79:Nareema
+4|2|President Salaheem|50:Naja Salaheem
+4|3|Knight of Gold|50:Cacaroon
+4|4|Confessions of Royalty|231:Guilerme;233:Halver
+4|6|Westerly Winds|50:Naja Salaheem
+4|9|Astral Waves|50:Naja Salaheem
+4|11|Royal Puppeteer|53:Pyopyoroon
+4|12|Lost Kingdom|79:Jazaraat;79:Jazaraats Headstone
+4|13|The Dolphin Crest|50:Naja Salaheem
+4|15|Ghosts of the Past|50:Naja Salaheem
+4|16|Guests of the Empire|50:Imperial Whitegate;50:Naja Salaheem
+4|17|Passing Glory|50:Naja Salaheem
+4|18|Sweets for the Soul|50:Abquhbah
+4|24|Playing the Part|50:Naja Salaheem
+4|25|Seal of the Serpent|50:Imperial Whitegate
+4|30|Shades of Vengeance|79:Nahshib
+4|31|In the Blood|50:Naja Salaheem
+4|39|Unraveling Reason|243:Pherimociel
+4|40|Light of Judgment|50:Rodin-Comidin
+4|41|Path of Darkness|50:Rodin-Comidin
+4|43|Nashmeira's Plea|50:Naja Salaheem
+4|45|Imperial Coronation|50:Imperial Whitegate
+2|0|The Horutoto Ruins Experiment|240:Hakkuru-Rinkuru
+2|1|The Heart of the Matter|116:Pore-Ohre;241:Apururu
+2|2|The Price of Peace|145:Ghoo Pakya;145:Laa Mozi;238:Leepe-Hoppe;238:Mokyokyo;239:Zokima-Rokima;240:Janshura-Rashura;241:Rakoh Buuma
+2|3|Lost for Words|238:Tosuka-Porika;241:Nanaa Mihgo;241:Tih Pikeh
+2|4|A Testing Time|238:Moreno-Toeno
+2|5|The Three Kingdoms|231:Heruze-Moruze;231:Kasaroro;237:Patt-Pott;238:Mokyokyo;239:Zokima-Rokima;240:Janshura-Rashura;241:Rakoh Buuma;242:Kupipi
+2|6|The Three Kingdoms (San d'Oria)|140:Warchief Vatgit;231:Kasaroro;233:Halver
+2|7|The Three Kingdoms (Bastok)|237:Grohm;237:Patt-Pott;237:Pius
+2|8|The Three Kingdoms (San d'Oria)|231:Kasaroro;233:Halver
+2|9|The Three Kingdoms (Bastok)|237:Grohm;237:Patt-Pott;237:Pius
+2|10|To Each His Own Right|240:Hakkuru-Rinkuru;242:Kupipi;242:Rhy Epocan
+2|11|Written in the Stars|242:Zubaba
+2|12|A New Journey|243:Pakh Jatalfih
+2|13|Magicite|148:Magicite;150:Magicite;152:Magicite;243:Pakh Jatalfih;244:Paya-Sabya;245:Aldo;245:Muckvix
+2|16|Full Moon Fountain|240:Hakkuru-Rinkuru
+2|17|Saintly Invitation|151:Kaa Toru the Just
+2|18|The Sixth Ministry|169:Tome of Magic;238:Tosuka-Porika
+2|19|Awakening of the Gods|238:Kerutoto;238:Leepe-Hoppe;250:Romaa Mihgo;250:Vanono
+2|20|Vain|122:QuHau Spring;149:Sedal-Godjal;238:Moreno-Toeno
+2|21|The Jester Who'd Be King|149:Sedal-Godjal;194:Queen of Coins;194:Queen of Swords;238:Tosuka-Porika;239:Shantotto;241:Apururu;242:Kupipi
+2|22|Doll of the Dead|153:Mandragora Warden;239:Yoran-Oran;241:Apururu
+2|23|Moon Reading|122:QuHau Spring;242:Kupipi
+5|3|The Queen of the Dance|244:Turlough;80:Lion Springs
+5|7|In the Name of the Father|80:Lion Springs
+5|8|Dancers in Distress|80:Raustigne;82:Elegant Footprints
+5|9|Daughter of a Knight|104:Humus-rich Earth;230:Amaura;82:Humus-rich Earth
+5|10|A Spoonful of Sugar|80:Raustigne
+5|11|Affairs of State|87:Radford;94:Velda-Galda
+5|13|A Nation on the Brink|84:Underpass Hatch
+5|15|Sandswept Memories|80:Lion Springs
+5|17|Traitor in the Midst|136:Regal Pawprints 1
+5|18|Betrayal at Beaucedine|136:Regal Pawprints 2
+5|19|On Thin Ice|80:Raustigne
+5|20|Proof of Valor|80:Aissaville;80:Andagge;80:Aurfet;80:Corseihaut;80:Coucheutand;80:Daigraffeaux;80:Elnonde;80:Eumielle;80:Farouel;80:Hauberliond;80:Illeuse;80:Loillie;80:Louxiard;80:Machionage;80:Mailleronce;80:Raustigne;80:Remiotte;80:Rongelouts N Distaud;80:Sabiliont;80:Vichauxdat
+5|22|Dungeons and Dancers|136:Regal Pawprints 1;136:Regal Pawprints 8
+5|23|Distorter of Time|136:Regal Pawprints 1
+5|24|The Will of the World|80:Raustigne
+5|25|Fate in Haze|80:Lion Springs
+5|27|Another World|233:Halver
+5|28|A Hawk in Repose|105:Weathered Gravestone
+5|29|The Battle of Xarcabard|137:Rally Point Red
+5|30|Prelude to a Storm|137:Rally Point Green
+5|31|Storm's Crescendo|137:Rally Point Blue;137:Rally Point Red
+5|32|Into the Beast's Maw|138:Peculiar Glint
+5|33|The Hunter Ensnared|137:Rally Point Red
+5|37|Adieu, Lilisette|80:Lion Springs
+5|38|By the Fading Light|137:Rally Point Red
+5|42|Pillar of Hope|89:Veridical Conflux
+5|43|Glimmer of Life|89:Veridical Conflux
+5|44|Time Slips Away|89:Veridical Conflux
+5|45|When Wills Collide|89:Veridical Conflux
+5|46|Whispers of Dawn|89:Veridical Conflux
+5|47|A Dreamy Interlude|89:Veridical Conflux
+5|50|Maiden of the Dusk|89:Veridical Conflux
+5|51|Where It All Began|80:Lion Springs
+5|53|Lest We Forget|89:Veridical Conflux

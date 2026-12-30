@@ -316,6 +316,22 @@ function W.extract_next(who)
     end
     if windower.file_exists(p) then have[id] = p; W.dirty = true end
 end
+-- closed: the words and backgrounds take a frame longer to go than pictures do, so the pictures wait one, or the window is
+-- there for a frame with holes where its icons were
+local drawing = false                            -- (closed by a click: that's before the next frame, not in it)
+local function pics_later() W.later, W.going = nil, drawing and 1 or 2 end
+windower.register_event('postrender', function() drawing = false end)
+windower.register_event('prerender', function()
+    drawing = true
+    if not W.going then return end
+    W.going = W.going - 1
+    if W.going > 0 then return end
+    W.going = nil
+    if W.revealed then return end
+    if W.cover then W.cover(true) end
+    for _, o in ipairs(W.pics or {}) do for k = 1, 3 do o[k]:hide() end end
+    for _, o in ipairs(W.unders or {}) do o:hide() end
+end)
 local function pics_off() if W.cover then W.cover(true) end for _, o in ipairs(W.pics or {}) do for k = 1, 3 do o[k]:hide() end end for _, o in ipairs(W.unders or {}) do o:hide() end W.later = nil end
 -- which of the two it is, for //synp flash
 function W.flash_test(say)
@@ -333,7 +349,7 @@ end
 function W.park()                                -- closed: everything is hidden and kept for next time
     W.unstage()
     for _, o in ipairs(W.objs or {}) do o:hide() end
-    pics_off()
+    pics_later()
     for _, o in ipairs(W.labels or {}) do rawset(o, 'was', nil) end
     W.hits, W.geo, W.placed = nil, nil, nil
     W.revealed, W.drag, W.press, W.hover, W.ghosting = false, nil, nil, nil, false
@@ -509,11 +525,11 @@ function W.layout()
         for i = #icons, 1, -1 do local q = icons[i]; if q.x < x + ww and q.x + q.w > x and q.y < y + hh and q.y + q.h > y then table.remove(icons, i) end end
     end
     -- an item's picture; back: the colour behind it, dim: one you don't have
-    -- cell: {w, h, colour}: a framed box around it
+    -- cell: {w, h, colour, around, x, y}: a framed box around it (without x, y the picture is in its middle)
     function p.icon(x, y, sz, id, back, dim, cell)
         if #icons >= PICS then return end
         local ic = {x = x, y = y, w = sz, h = sz, id = id, back = back or bg, dim = dim}
-        if cell then ic.frame, ic.around, ic.pic, ic.x, ic.y, ic.w, ic.h = cell[3], cell[4], {x = x, y = y, w = sz, h = sz}, x - (cell[1] - sz) / 2, y - (cell[2] - sz) / 2, cell[1], cell[2] end
+        if cell then ic.frame, ic.around, ic.pic, ic.x, ic.y, ic.w, ic.h = cell[3], cell[4], {x = x, y = y, w = sz, h = sz}, cell[5] or x - (cell[1] - sz) / 2, cell[6] or y - (cell[2] - sz) / 2, cell[1], cell[2] end
         icons[#icons + 1] = ic
     end
     h = W.content(p, W.mini) or h

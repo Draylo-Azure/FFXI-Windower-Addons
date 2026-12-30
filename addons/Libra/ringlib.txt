@@ -1,0 +1,622 @@
+# Libra: more rings: key|name|page|1 flat, 2 standing|turning|strength|how high|left,top,right,bottom. Read as words and numbers only
+sp:Absorb_ACC|Absorb-ACC|dark|1|0.35|1.48|0|0.168,0,0.804,1
+sp:Absorb_AGI|Absorb-AGI|dark|1|0.35|1.85|0|0.148,0,0.784,0.987
+sp:Absorb_Attri|Absorb-Attri|dark|2|0.25|2.2|0.45|0.068,0.134,0.756,0.866
+sp:Absorb_CHR|Absorb-CHR|dark|1|0.35|1.67|0|0.162,0,0.798,0.996
+sp:Absorb_DEX|Absorb-DEX|dark|1|0.35|2.2|0|0.085,0,0.722,0.987
+sp:Absorb_INT|Absorb-INT|dark|1|0.35|1.71|0|0.156,0,0.793,0.996
+sp:Absorb_MND|Absorb-MND|dark|1|0.35|1.69|0|0.165,0,0.801,0.996
+sp:Absorb_STR|Absorb-STR|dark|1|0.35|1.72|0|0.153,0,0.79,0.987
+sp:Absorb_TP|Absorb-TP|dark|1|0.35|2.18|0|0.201,0,0.827,0.952
+sp:Absorb_VIT|Absorb-VIT|dark|1|0.35|1.56|0|0.159,0,0.795,0.996
+sp:Addle|Addle|dark|1|0.35|1.16|0|0.247,0.146,0.708,0.871
+sp:Adloquium|Adloquium|enh|1|0.35|0.96|0|0.211,0.042,0.772,0.922
+sp:Advancing_March|Advancing March|song|2|0.25|2.2|0.45|0.091,0.286,0.83,0.705
+sp:Adventurer_s_Dirge|Adventurer's Dirge|song|2|0.25|1.21|0.45|0.176,0.214,0.744,0.839
+sp:Aero|Aero|elem|2|0.25|1.5|0.45|0.148,0.134,0.795,0.839
+sp:Aero_II|Aero II|elem|2|0.25|1.54|0.45|0.17,0.196,0.818,0.875
+sp:Aero_III|Aero III|elem|1|0.35|1.44|0|0.266,0.043,0.774,0.841
+sp:Aero_IV|Aero IV|elem|2|0.25|1.14|0.45|0.267,0.143,0.818,0.732
+sp:Aero_V|Aero V|elem|1|0.35|1.09|0|0.253,0,0.889,0.933
+sp:Aero_VI|Aero VI|elem|1|0.35|1.26|0|0.295,0,0.932,0.978
+sp:Aeroga|Aeroga|elem|1|0.35|1.66|0|0.182,0,0.818,0.938
+sp:Aeroga_II|Aeroga II|elem|2|0.25|1.63|0.45|0.295,0.143,0.807,0.714
+sp:Aeroga_III|Aeroga III|elem|2|0.25|1.42|0.45|0.307,0.179,0.886,0.723
+sp:Aeroga_IV|Aeroga IV|elem|2|0.25|1.37|0.45|0.295,0.134,0.869,0.732
+sp:Aeroga_V|Aeroga V|elem|2|0.25|1.12|0.45|0.301,0.071,0.898,0.732
+sp:Aisha_Ichi|Aisha: Ichi|nin|1|0.35|1.24|0|0.216,0.045,0.79,0.946
+sp:Anemohelix|Anemohelix|elem|1|0.35|1.39|0|0.23,0.014,0.843,0.977
+sp:Anemohelix_II|Anemohelix II|elem|1|0.35|1.23|0|0.263,0.029,0.823,0.909
+sp:Animus_Augeo|Animus Augeo|enh|1|0.35|1.14|0|0.195,0,0.822,0.974
+sp:Animus_Minuo|Animus Minuo|enh|1|0.35|1.17|0|0.211,0.06,0.772,0.94
+sp:Aquaveil|Aquaveil|enh|2|0.25|1.07|0.45|0.347,0.036,0.653,0.795
+sp:Archer_s_Prelude|Archer's Prelude|song|1|0.35|1.44|0|0.237,0.19,0.751,0.998
+sp:Army_s_Paeon|Army's Paeon|song|2|0.25|2.2|0.45|0.108,0.223,0.824,0.679
+sp:Army_s_Paeon_II|Army's Paeon II|song|2|0.25|2.19|0.45|0.142,0.098,0.847,0.75
+sp:Army_s_Paeon_III|Army's Paeon III|song|2|0.25|1.78|0.45|0.199,0.107,0.847,0.759
+sp:Army_s_Paeon_IV|Army's Paeon IV|song|1|0.35|2.06|0|0.186,0.096,0.786,1
+sp:Army_s_Paeon_V|Army's Paeon V|song|1|0.35|1.73|0|0.173,0.027,0.81,1
+sp:Army_s_Paeon_VI|Army's Paeon VI|song|1|0.35|1.6|0|0.202,0.036,0.838,1
+sp:Army_s_Paeon_VII|Army's Paeon VII|song|1|0.35|1.63|0|0.213,0.014,0.826,0.977
+sp:Aspir|Aspir|dark|1|0.35|1.45|0|0.165,0,0.801,0.987
+sp:Aspir_II|Aspir II|dark|1|0.35|1.87|0|0.201,0.057,0.748,0.916
+sp:Aurorastorm|Aurorastorm|enh|1|0.35|1.26|0|0.26,0.065,0.734,0.81
+sp:Aurorastorm_II|Aurorastorm II|enh|1|0.35|1.23|0|0.258,0.008,0.799,0.858
+sp:Auspice|Auspice|enh|1|0.35|1.21|0|0.29,0.162,0.693,0.794
+sp:Banish|Banish|light|1|0.35|1.75|0|0.264,0.129,0.719,0.844
+sp:Banish_II|Banish II|light|1|0.35|1.55|0|0.212,0.087,0.765,0.957
+sp:Banish_III|Banish III|light|1|0.35|1.54|0|0.182,0,0.818,0.982
+sp:Banish_IV|Banish IV|light|1|0.35|1.59|0|0.199,0.004,0.835,1
+sp:Banish_V|Banish V|light|1|0.35|1.43|0|0.252,0,0.878,0.943
+sp:Banishga|Banishga|light|1|0.35|2.2|0|0.228,0.023,0.755,0.852
+sp:Banishga_II|Banishga II|light|1|0.35|1.89|0|0.194,0,0.794,0.94
+sp:Banishga_III|Banishga III|light|1|0.35|2.02|0|0.228,0,0.789,0.873
+sp:Banishga_IV|Banishga IV|light|1|0.35|1.54|0|0.194,0,0.8,0.923
+sp:Banishga_V|Banishga V|light|1|0.35|1.3|0|0.213,0,0.832,0.924
+sp:Baraera|Baraera|enh|1|0.35|1.13|0|0.239,0.103,0.727,0.87
+sp:Baraero|Baraero|enh|1|0.35|1.65|0|0.197,0.033,0.797,0.976
+sp:Baramnesia|Baramnesia|enh|1|0.35|1.46|0|0.206,0.073,0.766,0.954
+sp:Barblind|Barblind|enh|1|0.35|1.59|0|0.192,0.021,0.785,0.953
+sp:Barblindra|Barblindra|enh|1|0.35|2.02|0|0.184,0,0.816,0.97
+sp:Barblizzara|Barblizzara|enh|1|0.35|1.99|0|0.197,0,0.797,0.922
+sp:Barblizzard|Barblizzard|enh|1|0.35|1.38|0|0.211,0.038,0.772,0.918
+sp:Barfira|Barfira|enh|1|0.35|1.73|0|0.192,0,0.791,0.94
+sp:Barfire|Barfire|enh|1|0.35|1.49|0|0.185,0.028,0.792,0.981
+sp:Barparalyze|Barparalyze|enh|1|0.35|1.46|0|0.199,0.044,0.779,0.956
+sp:Barpetrify|Barpetrify|enh|1|0.35|1.42|0|0.193,0.035,0.779,0.956
+sp:Barpoison|Barpoison|enh|1|0.35|1.64|0|0.192,0.007,0.785,0.939
+sp:Barpoisonra|Barpoisonra|enh|1|0.35|2.2|0|0.185,0,0.821,0.978
+sp:Barsilence|Barsilence|enh|1|0.35|1.46|0|0.193,0.026,0.779,0.948
+sp:Barsleep|Barsleep|enh|1|0.35|1.65|0|0.179,0.014,0.792,0.977
+sp:Barsleepra|Barsleepra|enh|1|0.35|2.2|0|0.185,0,0.821,0.978
+sp:Barstone|Barstone|enh|1|0.35|1.57|0|0.179,0,0.815,0.991
+sp:Barthunder|Barthunder|enh|1|0.35|1.62|0|0.283,0.218,0.705,0.881
+sp:Barvirus|Barvirus|enh|1|0.35|1.43|0|0.199,0.035,0.779,0.947
+sp:Barwater|Barwater|enh|1|0.35|1.02|0|0.251,0.158,0.732,0.914
+sp:Barwatera|Barwatera|enh|1|0.35|1.56|0|0.208,0,0.781,0.892
+sp:Battlefield_Elegy|Battlefield Elegy|song|2|0.25|2.2|0.45|0.045,0.241,0.835,0.732
+sp:Bind|Bind|dark|1|0.35|1.34|0|0.156,0,0.793,0.987
+sp:Bindga|Bindga|dark|1|0.35|1.53|0|0.116,0,0.753,0.996
+sp:Bio|Bio|dark|2|0.25|2.2|0.45|0.011,0.268,0.568,0.75
+sp:Bio_II|Bio II|dark|1|0.35|1.35|0|0.298,0.241,0.667,0.821
+sp:Bio_III|Bio III|dark|1|0.35|1.14|0|0.261,0.285,0.682,0.948
+sp:Bio_IV|Bio IV|dark|1|0.35|1.37|0|0.222,0.112,0.716,0.888
+sp:Bio_V|Bio V|dark|1|0.35|1.47|0|0.229,0.061,0.776,0.921
+sp:Blade_Madrigal|Blade Madrigal|song|1|0.35|1.31|0|0.248,0.099,0.775,0.928
+sp:Blaze_Spikes|Blaze Spikes|enh|1|0.35|1.2|0|0.164,0.092,0.717,0.962
+sp:Blind|Blind|dark|2|0.25|2.2|0.45|0.216,0.241,0.602,0.679
+sp:Blind_II|Blind II|dark|1|0.35|1.51|0|0.228,0.077,0.715,0.843
+sp:Blindga|Blindga|dark|1|0.35|2.2|0|0.173,0.116,0.628,0.831
+sp:Blink|Blink|enh|1|0.35|1.25|0|0.234,0.113,0.755,0.931
+sp:Blizzaga|Blizzaga|elem|1|0.35|2.2|0|0.182,0,0.818,0.915
+sp:Blizzaga_II|Blizzaga II|elem|1|0.35|1.87|0|0.197,0,0.803,0.95
+sp:Blizzaga_III|Blizzaga III|elem|1|0.35|1.72|0|0.228,0,0.801,0.884
+sp:Blizzaga_IV|Blizzaga IV|elem|1|0.35|1.44|0|0.199,0,0.812,0.941
+sp:Blizzaga_V|Blizzaga V|elem|1|0.35|1.46|0|0.245,0.02,0.806,0.9
+sp:Blizzaja|Blizzaja|elem|1|0.35|0.97|0|0.278,0.018,0.915,1
+sp:Blizzard|Blizzard|elem|2|0.25|2.2|0.45|0.199,0.321,0.682,0.821
+sp:Blizzard_II|Blizzard II|elem|1|0.35|2.2|0|0.195,0.029,0.748,0.899
+sp:Blizzard_III|Blizzard III|elem|1|0.35|1.71|0|0.263,0.078,0.777,0.886
+sp:Blizzard_IV|Blizzard IV|elem|1|0.35|1.28|0|0.267,0.031,0.847,0.942
+sp:Blizzard_V|Blizzard V|elem|1|0.35|1.1|0|0.265,0.032,0.792,0.861
+sp:Blizzard_VI|Blizzard VI|elem|1|0.35|0.88|0|0.267,0,0.903,1
+sp:Boost_AGI|Boost-AGI|enh|1|0.35|1.39|0|0.197,0,0.797,0.931
+sp:Boost_DEX|Boost-DEX|enh|1|0.35|1.27|0|0.207,0,0.787,0.902
+sp:Boost_INT|Boost-INT|enh|1|0.35|1.5|0|0.207,0,0.787,0.902
+sp:Boost_MND|Boost-MND|enh|1|0.35|1.32|0|0.204,0,0.79,0.903
+sp:Boost_STR|Boost-STR|enh|1|0.35|1.36|0|0.207,0,0.787,0.902
+sp:Boost_VIT|Boost-VIT|enh|2|0.25|1.21|0.45|0.324,0.027,0.67,0.884
+sp:Break|Break|dark|1|0.35|0.89|0|0.213,0.067,0.747,0.906
+sp:Breakga|Breakga|dark|1|0.35|0.96|0|0.207,0.062,0.748,0.911
+sp:Burn|Burn|elem|1|0.35|1.37|0|0.233,0.124,0.733,0.911
+sp:Burst|Burst|elem|1|0.35|1.39|0|0.253,0,0.889,0.92
+sp:Burst_II|Burst II|elem|1|0.35|1.17|0|0.278,0,0.915,0.946
+sp:Cactuar_Fugue|Cactuar Fugue|song|1|0.35|1.15|0|0.139,0.084,0.765,1
+sp:Carnage_Elegy|Carnage Elegy|song|2|0.25|2.2|0.45|0.057,0.17,0.847,0.804
+sp:Chocobo_Hum|Chocobo Hum|song|1|0.35|1.1|0|0.111,0.08,0.747,1
+sp:Chocobo_Mazurka|Chocobo Mazurka|song|2|0.25|1.34|0.45|0.176,0.25,0.824,0.777
+sp:Choke|Choke|elem|1|0.35|1.45|0|0.26,0.256,0.695,0.94
+sp:Comet|Comet|elem|1|0.35|1.06|0|0.304,0.018,0.94,1
+sp:Cryohelix|Cryohelix|elem|1|0.35|0.95|0|0.263,0.064,0.823,0.945
+sp:Cryohelix_II|Cryohelix II|elem|1|0.35|0.93|0|0.251,0.028,0.818,0.919
+sp:Cura|Cura|light|1|0.35|1.52|0|0.273,0.179,0.682,0.821
+sp:Cura_II|Cura II|light|1|0.35|1.69|0|0.223,0.047,0.777,0.917
+sp:Cura_III|Cura III|light|1|0.35|1.45|0|0.163,0.024,0.763,0.967
+sp:Curaga|Curaga|light|2|0.25|1.24|0.45|0.347,0.062,0.636,0.884
+sp:Curaga_II|Curaga II|light|2|0.25|1.14|0.45|0.335,0.054,0.653,0.848
+sp:Curaga_III|Curaga III|light|1|0.35|1.12|0|0.196,0.009,0.776,0.92
+sp:Curaga_IV|Curaga IV|light|1|0.35|1.18|0|0.223,0,0.777,0.855
+sp:Cure|Cure|light|1|0.35|1.59|0|0.258,0.013,0.878,0.987
+sp:Cure_II|Cure II|light|1|0.35|1.27|0|0.245,0.109,0.726,0.865
+sp:Cure_III|Cure III|light|1|0.35|1.4|0|0.238,0.115,0.745,0.912
+sp:Cure_IV|Cure IV|light|1|0.35|1.37|0|0.21,0.039,0.796,0.961
+sp:Cure_V|Cure V|light|1|0.35|1.61|0|0.266,0.034,0.78,0.841
+sp:Cure_VI|Cure VI|light|1|0.35|1.4|0|0.252,0.003,0.799,0.863
+sp:Curse|Curse|dark|1|0.35|1.56|0|0.207,0.101,0.754,0.961
+sp:Dark_Carol|Dark Carol|song|2|0.25|2.2|0.45|0.08,0.098,0.79,0.714
+sp:Dark_Carol_II|Dark Carol II|song|1|0.35|2.16|0|0.111,0.022,0.73,0.996
+sp:Dark_Threnody|Dark Threnody|song|1|0.35|2.2|0|0.057,0,0.693,0.978
+sp:Dark_Threnody_II|Dark Threnody II|song|1|0.35|2.2|0|0.239,0.099,0.727,0.865
+sp:Death|Death|dark|1|0.35|1.04|0|0.271,0.172,0.706,0.855
+sp:Deodorize|Deodorize|enh|1|0.35|2.05|0|0.159,0,0.795,0.996
+sp:Devotee_Serenade|Devotee Serenade|song|1|0.35|1.29|0|0.14,0.126,0.752,1
+sp:Dia|Dia|dark|1|0.35|1.82|0|0.205,0.046,0.772,0.936
+sp:Dia_II|Dia II|dark|1|0.35|1.65|0|0.258,0.132,0.725,0.868
+sp:Dia_III|Dia III|dark|1|0.35|1.73|0|0.276,0.104,0.718,0.798
+sp:Dia_IV|Dia IV|dark|1|0.35|1.89|0|0.253,0.054,0.781,0.883
+sp:Dia_V|Dia V|dark|1|0.35|1.16|0|0.25,0.018,0.824,0.919
+sp:Diaga|Diaga|dark|1|0.35|2.2|0|0.216,0,0.79,0.875
+sp:Diaga_II|Diaga II|dark|1|0.35|2.03|0|0.205,0,0.812,0.932
+sp:Diaga_III|Diaga III|dark|1|0.35|2.04|0|0.223,0,0.783,0.864
+sp:Diaga_IV|Diaga IV|dark|1|0.35|1.71|0|0.226,0.021,0.774,0.881
+sp:Diaga_V|Diaga V|dark|1|0.35|1.75|0|0.272,0,0.779,0.742
+sp:Dispel|Dispel|dark|1|0.35|1.14|0|0.206,0.069,0.766,0.949
+sp:Dispelga|Dispelga|dark|1|0.35|1.36|0|0.186,0.038,0.78,0.971
+sp:Dokumori_Ichi|Dokumori: Ichi|nin|1|0.35|0.9|0|0.213,0.116,0.707,0.893
+sp:Dokumori_Ni|Dokumori: Ni|nin|1|0.35|0.83|0|0.231,0.1,0.712,0.856
+sp:Dokumori_San|Dokumori: San|nin|1|0.35|0.82|0|0.238,0.111,0.699,0.836
+sp:Doton_Ichi|Doton: Ichi|nin|2|0.25|1.99|0.45|0.119,0.152,0.693,0.795
+sp:Doton_Ni|Doton: Ni|nin|1|0.35|1.22|0|0.19,0,0.81,0.951
+sp:Doton_San|Doton: San|nin|1|0.35|1.23|0|0.229,0.008,0.816,0.93
+sp:Dragonfoe_Mambo|Dragonfoe Mambo|song|1|0.35|1.41|0|0.244,0.201,0.739,0.978
+sp:Drain|Drain|dark|1|0.35|1.25|0|0.17,0,0.807,0.991
+sp:Drain_II|Drain II|dark|1|0.35|1.72|0|0.258,0.138,0.713,0.853
+sp:Dread_Spikes|Dread Spikes|dark|1|0.35|1.25|0|0.246,0.083,0.72,0.828
+sp:Drown|Drown|elem|1|0.35|1.37|0|0.214,0.09,0.741,0.919
+sp:Earth_Carol|Earth Carol|song|1|0.35|1.28|0|0.098,0.074,0.731,1
+sp:Earth_Carol_II|Earth Carol II|song|1|0.35|1.1|0|0.156,0.174,0.696,1
+sp:Earth_Threnody|Earth Threnody|song|1|0.35|1.45|0|0.303,0.244,0.685,0.845
+sp:Earth_Threnody_II|Earth Threnody II|song|1|0.35|1.7|0|0.257,0.118,0.732,0.864
+sp:Embrava|Embrava|enh|1|0.35|0.99|0|0.243,0.133,0.751,0.93
+sp:Enaero|Enaero|enh|1|0.35|1.51|0|0.31,0.237,0.679,0.817
+sp:Enaero_II|Enaero II|enh|1|0.35|1.25|0|0.276,0.255,0.724,0.959
+sp:Enblizzard|Enblizzard|enh|1|0.35|1.09|0|0.276,0.158,0.718,0.851
+sp:Enblizzard_II|Enblizzard II|enh|1|0.35|1.06|0|0.256,0.108,0.744,0.874
+sp:Endark|Endark|dark|1|0.35|1.51|0|0.273,0.156,0.688,0.808
+sp:Endark_II|Endark II|dark|1|0.35|1.22|0|0.294,0.208,0.683,0.819
+sp:Enfire|Enfire|enh|1|0.35|1.49|0|0.234,0.078,0.749,0.886
+sp:Enfire_II|Enfire II|enh|1|0.35|1.14|0|0.256,0.188,0.744,0.955
+sp:Enlight|Enlight|light|1|0.35|1.19|0|0.319,0.301,0.675,0.86
+sp:Enlight_II|Enlight II|light|1|0.35|1.08|0|0.286,0.204,0.714,0.877
+sp:Enstone|Enstone|enh|1|0.35|1.45|0|0.238,0.089,0.739,0.876
+sp:Enstone_II|Enstone II|enh|1|0.35|1.24|0|0.329,0.222,0.671,0.76
+sp:Enthunder_II|Enthunder II|enh|1|0.35|1.28|0|0.216,0.062,0.796,0.974
+sp:Enwater|Enwater|enh|1|0.35|1.43|0|0.251,0.083,0.726,0.828
+sp:Enwater_II|Enwater II|enh|1|0.35|1.14|0|0.249,0.115,0.757,0.912
+sp:Firaga|Firaga|elem|1|0.35|1.54|0|0.273,0.076,0.767,0.853
+sp:Firaga_II|Firaga II|elem|1|0.35|1.24|0|0.239,0,0.812,0.875
+sp:Firaga_III|Firaga III|elem|2|0.25|1.38|0.45|0.284,0.33,0.807,0.83
+sp:Firaga_IV|Firaga IV|elem|1|0.35|0.92|0|0.286,0,0.833,0.76
+sp:Firaga_V|Firaga V|elem|1|0.35|0.89|0|0.264,0.009,0.798,0.848
+sp:Fire|Fire|elem|2|0.25|1.09|0.45|0.369,0.268,0.602,0.848
+sp:Fire_Carol|Fire Carol|song|1|0.35|1.15|0|0.091,0.058,0.727,1
+sp:Fire_Carol_II|Fire Carol II|song|1|0.35|0.93|0|0.168,0.174,0.702,1
+sp:Fire_II|Fire II|elem|1|0.35|1.23|0|0.32,0.301,0.669,0.85
+sp:Fire_III|Fire III|elem|1|0.35|1.21|0|0.264,0,0.901,0.982
+sp:Fire_IV|Fire IV|elem|1|0.35|1.36|0|0.286,0.092,0.839,0.962
+sp:Fire_Threnody|Fire Threnody|song|1|0.35|1.16|0|0.316,0.256,0.672,0.815
+sp:Fire_Threnody_II|Fire Threnody II|song|1|0.35|1.32|0|0.25,0.103,0.744,0.879
+sp:Fire_V|Fire V|elem|1|0.35|0.97|0|0.265,0.02,0.865,0.962
+sp:Fire_VI|Fire VI|elem|1|0.35|0.97|0|0.264,0,0.901,0.982
+sp:Firestorm|Firestorm|enh|1|0.35|1.14|0|0.257,0.135,0.738,0.891
+sp:Firestorm_II|Firestorm II|enh|1|0.35|1.1|0|0.251,0.042,0.811,0.922
+sp:Flare|Flare|elem|1|0.35|0.85|0|0.281,0.187,0.742,0.912
+sp:Flare_II|Flare II|elem|1|0.35|1.5|0|0.261,0,0.898,0.955
+sp:Flash|Flash|light|1|0.35|1.43|0|0.196,0.084,0.736,0.934
+sp:Flood|Flood|elem|1|0.35|1.04|0|0.23,0,0.81,0.911
+sp:Foe_Requiem|Foe Requiem|song|1|0.35|1.72|0|0.208,0,0.741,0.821
+sp:Foe_Requiem_II|Foe Requiem II|song|1|0.35|1.7|0|0.214,0.001,0.741,0.829
+sp:Foe_Requiem_III|Foe Requiem III|song|1|0.35|1.64|0|0.219,0,0.747,0.825
+sp:Foe_Requiem_IV|Foe Requiem IV|song|1|0.35|1.68|0|0.232,0.007,0.746,0.815
+sp:Foe_Requiem_V|Foe Requiem V|song|1|0.35|1.8|0|0.252,0.088,0.72,0.823
+sp:Foe_Requiem_VI|Foe Requiem VI|song|1|0.35|1.8|0|0.252,0.088,0.72,0.823
+sp:Foe_Requiem_VII|Foe Requiem VII|song|1|0.35|2.04|0|0.258,0.111,0.713,0.826
+sp:Foe_Requiem_VIII|Foe Requiem VIII|song|1|0.35|2.05|0|0.265,0.134,0.713,0.839
+sp:Foe_Sirvente|Foe Sirvente|song|2|0.25|1.18|0.45|0.182,0.232,0.744,0.821
+sp:Fowl_Aubade|Fowl Aubade|song|1|0.35|1.11|0|0.098,0.065,0.731,1
+sp:Freeze|Freeze|elem|1|0.35|1.33|0|0.263,0.038,0.737,0.784
+sp:Freeze_II|Freeze II|elem|1|0.35|1.43|0|0.267,0,0.903,0.964
+sp:Frost|Frost|elem|1|0.35|1.16|0|0.213,0.063,0.747,0.902
+sp:Gain_AGI|Gain-AGI|enh|1|0.35|1.28|0|0.25,0.098,0.75,0.885
+sp:Gain_CHR|Gain-CHR|enh|1|0.35|1.37|0|0.245,0.103,0.732,0.87
+sp:Gain_DEX|Gain-DEX|enh|1|0.35|1.12|0|0.218,0.058,0.759,0.907
+sp:Gain_INT|Gain-INT|enh|1|0.35|1.4|0|0.218,0.062,0.759,0.911
+sp:Gain_MND|Gain-MND|enh|1|0.35|1.26|0|0.25,0.102,0.75,0.889
+sp:Gain_STR|Gain-STR|enh|1|0.35|1.26|0|0.231,0.068,0.758,0.896
+sp:Gain_VIT|Gain-VIT|enh|1|0.35|1.14|0|0.258,0.141,0.725,0.877
+sp:Geohelix|Geohelix|elem|1|0.35|1.24|0|0.265,0.001,0.792,0.829
+sp:Geohelix_II|Geohelix II|elem|1|0.35|1.29|0|0.258,0.012,0.805,0.872
+sp:Goblin_Gavotte|Goblin Gavotte|song|1|0.35|1.15|0|0.094,0.054,0.73,1
+sp:Goddess_s_Hymnus|Goddess's Hymnus|song|1|0.35|1.83|0|0.215,0.075,0.762,0.934
+sp:Gold_Capriccio|Gold Capriccio|song|1|0.35|1.26|0|0.114,0.076,0.75,1
+sp:Gravity|Gravity|dark|1|0.35|1.9|0|0.26,0.079,0.768,0.876
+sp:Gravity_II|Gravity II|dark|1|0.35|1.2|0|0.253,0,0.866,0.937
+sp:Hailstorm|Hailstorm|enh|1|0.35|1.23|0|0.253,0.125,0.747,0.902
+sp:Hailstorm_II|Hailstorm II|enh|1|0.35|1.11|0|0.264,0.054,0.798,0.893
+sp:Haste|Haste|enh|2|0.25|1.39|0.45|0.29,0.304,0.705,0.786
+sp:Herb_Pastoral|Herb Pastoral|song|1|0.35|1.12|0|0.119,0.076,0.756,1
+sp:Herculean_Etude|Herculean Etude|song|1|0.35|1.43|0|0.245,0.117,0.732,0.883
+sp:Hojo_Ichi|Hojo: Ichi|nin|1|0.35|2.2|0|0.125,0.027,0.761,1
+sp:Hojo_Ni|Hojo: Ni|nin|1|0.35|1.95|0|0.176,0,0.812,1
+sp:Hojo_San|Hojo: San|nin|1|0.35|1.55|0|0.213,0.022,0.849,1
+sp:Holy|Holy|light|1|0.35|1.28|0|0.276,0.112,0.81,0.951
+sp:Holy_II|Holy II|light|1|0.35|1.05|0|0.258,0,0.89,0.921
+sp:Horde_Lullaby|Horde Lullaby|song|1|0.35|1.52|0|0.217,0.163,0.692,0.909
+sp:Horde_Lullaby_II|Horde Lullaby II|song|1|0.35|1.26|0|0.291,0.216,0.686,0.838
+sp:Hunter_s_Prelude|Hunter's Prelude|song|2|0.25|1.2|0.45|0.239,0.25,0.705,0.759
+sp:Huton_Ichi|Huton: Ichi|nin|2|0.25|1.72|0.45|0.057,0.161,0.773,0.83
+sp:Huton_Ni|Huton: Ni|nin|2|0.25|1.26|0.45|0.176,0.134,0.824,0.786
+sp:Huton_San|Huton: San|nin|2|0.25|1.02|0.45|0.278,0.161,0.818,0.696
+sp:Hydrohelix|Hydrohelix|elem|1|0.35|1.24|0|0.267,0.044,0.767,0.831
+sp:Hydrohelix_II|Hydrohelix II|elem|1|0.35|1.16|0|0.257,0.043,0.811,0.913
+sp:Hyoton_Ichi|Hyoton: Ichi|nin|1|0.35|1.31|0|0.095,0.087,0.695,1
+sp:Hyoton_Ni|Hyoton: Ni|nin|2|0.25|1.04|0.45|0.341,0.116,0.631,0.866
+sp:Hyoton_San|Hyoton: San|nin|1|0.35|0.97|0|0.221,0.003,0.768,0.863
+sp:Ice_Carol|Ice Carol|song|1|0.35|1.37|0|0.094,0.062,0.73,1
+sp:Ice_Carol_II|Ice Carol II|song|1|0.35|1.04|0|0.13,0.12,0.71,1
+sp:Ice_Spikes|Ice Spikes|enh|1|0.35|0.96|0|0.209,0.145,0.723,0.953
+sp:Ice_Threnody|Ice Threnody|song|1|0.35|1.16|0|0.297,0.194,0.692,0.815
+sp:Ice_Threnody_II|Ice Threnody II|song|1|0.35|1.5|0|0.25,0.108,0.738,0.874
+sp:Invisible|Invisible|enh|1|0.35|2.2|0|0.18,0.024,0.78,0.967
+sp:Ionohelix|Ionohelix|elem|1|0.35|1.08|0|0.257,0.029,0.811,0.899
+sp:Ionohelix_II|Ionohelix II|elem|1|0.35|1.29|0|0.262,0,0.829,0.887
+sp:Jester_s_Operetta|Jester's Operetta|song|1|0.35|1.1|0|0.205,0.216,0.687,0.972
+sp:Jubaku_Ichi|Jubaku: Ichi|nin|2|0.25|1.93|0.45|0.028,0.125,0.739,0.884
+sp:Jubaku_Ni|Jubaku: Ni|nin|1|0.35|1.7|0|0.127,0.008,0.753,0.992
+sp:Jubaku_San|Jubaku: San|nin|1|0.35|1.09|0|0.24,0.047,0.794,0.917
+sp:Kakka_Ichi|Kakka: Ichi|nin|1|0.35|1.25|0|0.128,0.044,0.747,1
+sp:Katon_Ichi|Katon: Ichi|nin|1|0.35|1.55|0|0.028,0,0.665,0.996
+sp:Katon_Ni|Katon: Ni|nin|1|0.35|1.08|0|0.153,0.045,0.79,1
+sp:Katon_San|Katon: San|nin|1|0.35|1.07|0|0.296,0.107,0.704,0.75
+sp:Kaustra|Kaustra|dark|1|0.35|1.08|0|0.287,0,0.923,0.96
+sp:Klimaform|Klimaform|dark|1|0.35|1.22|0|0.252,0.119,0.72,0.854
+sp:Knight_s_Minne|Knight's Minne|song|2|0.25|2.2|0.45|0.068,0.304,0.864,0.75
+sp:Knight_s_Minne_II|Knight's Minne II|song|2|0.25|2.05|0.45|0.108,0.196,0.83,0.777
+sp:Knight_s_Minne_III|Knight's Minne III|song|2|0.25|1.68|0.45|0.148,0.161,0.795,0.795
+sp:Knight_s_Minne_IV|Knight's Minne IV|song|1|0.35|1.5|0|0.168,0,0.804,0.987
+sp:Knight_s_Minne_V|Knight's Minne V|song|1|0.35|1.48|0|0.198,0.038,0.791,0.971
+sp:Kurayami_Ichi|Kurayami: Ichi|nin|1|0.35|1.58|0|0.057,0.084,0.637,0.996
+sp:Kurayami_Ni|Kurayami: Ni|nin|1|0.35|1.53|0|0.099,0.076,0.719,1
+sp:Kurayami_San|Kurayami: San|nin|1|0.35|1.16|0|0.233,0.124,0.733,0.911
+sp:Light_Carol|Light Carol|song|1|0.35|1.36|0|0.094,0.062,0.73,1
+sp:Light_Carol_II|Light Carol II|song|1|0.35|1.09|0|0.118,0.096,0.711,1
+sp:Light_Threnody|Light Threnody|song|1|0.35|1.2|0|0.316,0.278,0.672,0.838
+sp:Light_Threnody_II|Light Threnody II|song|1|0.35|1.75|0|0.263,0.141,0.731,0.877
+sp:Lightning_Carol|Lightning Carol|song|1|0.35|1.49|0|0.108,0.067,0.744,1
+sp:Lightning_Carol_II|Lightning Carol II|song|1|0.35|1.22|0|0.149,0.136,0.709,1
+sp:Logical_Etude|Logical Etude|song|1|0.35|1.37|0|0.257,0.132,0.732,0.877
+sp:Ltng_Threnody_II|Ltng. Threnody II|song|1|0.35|1.42|0|0.283,0.23,0.711,0.904
+sp:Luminohelix|Luminohelix|elem|1|0.35|1.24|0|0.262,0,0.835,0.897
+sp:Luminohelix_II|Luminohelix II|elem|1|0.35|1.15|0|0.264,0.013,0.804,0.862
+sp:Mage_s_Ballad|Mage's Ballad|song|2|0.25|2.2|0.45|0.119,0.107,0.83,0.741
+sp:Mage_s_Ballad_II|Mage's Ballad II|song|1|0.35|2.2|0|0.241,0.07,0.788,0.93
+sp:Magic_Finale|Magic Finale|song|1|0.35|1.44|0|0.23,0.152,0.764,0.991
+sp:Maiden_s_Virelai|Maiden's Virelai|song|1|0.35|1.77|0|0.186,0.011,0.786,0.953
+sp:Massacre_Elegy|Massacre Elegy|song|2|0.25|2.2|0.45|0.068,0.134,0.875,0.848
+sp:Migawari_Ichi|Migawari: Ichi|nin|1|0.35|1.9|0|0.091,0,0.727,0.982
+sp:Monomi_Ichi|Monomi: Ichi|nin|1|0.35|1.86|0|0.134,0.049,0.77,1
+sp:Myoshu_Ichi|Myoshu: Ichi|nin|1|0.35|0.93|0|0.209,0.118,0.723,0.926
+sp:Noctohelix|Noctohelix|elem|1|0.35|1.45|0|0.239,0.058,0.812,0.959
+sp:Noctohelix_II|Noctohelix II|elem|1|0.35|1.34|0|0.249,0.03,0.836,0.952
+sp:Paralyga|Paralyga|dark|1|0.35|2.2|0|0.191,0.014,0.804,0.977
+sp:Paralyze|Paralyze|dark|1|0.35|2.2|0|0.185,0.018,0.798,0.982
+sp:Paralyze_II|Paralyze II|dark|1|0.35|2.12|0|0.215,0.029,0.808,0.962
+sp:Phalanx|Phalanx|enh|1|0.35|1.7|0|0.085,0.022,0.722,1
+sp:Phalanx_II|Phalanx II|enh|1|0.35|1.23|0|0.304,0.013,0.94,1
+sp:Pining_Nocturne|Pining Nocturne|song|1|0.35|1.04|0|0.241,0.142,0.782,0.992
+sp:Poison|Poison|dark|1|0.35|1.4|0|0.171,0.131,0.692,0.949
+sp:Poison_II|Poison II|dark|1|0.35|1.66|0|0.32,0.194,0.629,0.681
+sp:Poison_III|Poison III|dark|1|0.35|1.57|0|0.216,0.035,0.796,0.947
+sp:Poison_IV|Poison IV|dark|1|0.35|1.38|0|0.227,0,0.864,0.996
+sp:Poison_V|Poison V|dark|1|0.35|1.34|0|0.263,0,0.823,0.869
+sp:Poisonga|Poisonga|dark|1|0.35|2.09|0|0.18,0,0.74,0.873
+sp:Poisonga_II|Poisonga II|dark|1|0.35|1.92|0|0.195,0,0.782,0.912
+sp:Poisonga_III|Poisonga III|dark|1|0.35|1.74|0|0.202,0.009,0.775,0.91
+sp:Poisonga_IV|Poisonga IV|dark|1|0.35|1.58|0|0.215,0,0.802,0.881
+sp:Poisonga_V|Poisonga V|dark|1|0.35|1.43|0|0.256,0,0.79,0.835
+sp:Protect|Protect|enh|1|0.35|1.09|0|0.239,0.126,0.727,0.892
+sp:Protect_II|Protect II|enh|1|0.35|1.58|0|0.219,0.089,0.753,0.928
+sp:Protect_III|Protect III|enh|1|0.35|1.51|0|0.218,0.111,0.759,0.96
+sp:Protect_IV|Protect IV|enh|1|0.35|1.54|0|0.23,0.085,0.764,0.924
+sp:Protectra|Protectra|enh|2|0.25|1.52|0.45|0.341,0.071,0.642,0.884
+sp:Protectra_II|Protectra II|enh|1|0.35|1.71|0|0.202,0.018,0.775,0.919
+sp:Protectra_III|Protectra III|enh|1|0.35|1.79|0|0.185,0,0.792,0.95
+sp:Protectra_IV|Protectra IV|enh|1|0.35|1.58|0|0.204,0,0.784,0.911
+sp:Protectra_V|Protectra V|enh|1|0.35|0.99|0|0.224,0.04,0.765,0.889
+sp:Puppet_s_Operetta|Puppet's Operetta|song|1|0.35|1.17|0|0.122,0.076,0.759,1
+sp:Pyrohelix|Pyrohelix|elem|1|0.35|1.18|0|0.28,0.051,0.754,0.797
+sp:Pyrohelix_II|Pyrohelix II|elem|1|0.35|1.06|0|0.278,0.043,0.785,0.841
+sp:Quake|Quake|elem|1|0.35|0.99|0|0.264,0.115,0.89,1
+sp:Quake_II|Quake II|elem|1|0.35|1.15|0|0.287,0,0.923,0.996
+sp:Rainstorm|Rainstorm|enh|1|0.35|1.03|0|0.247,0.098,0.741,0.875
+sp:Rainstorm_II|Rainstorm II|enh|1|0.35|1.15|0|0.258,0.035,0.799,0.884
+sp:Raiton_Ichi|Raiton: Ichi|nin|2|0.25|1.69|0.45|0.216,0.25,0.636,0.732
+sp:Raiton_Ni|Raiton: Ni|nin|1|0.35|1.55|0|0.278,0.08,0.693,0.732
+sp:Raiton_San|Raiton: San|nin|1|0.35|1.46|0|0.228,0.063,0.801,0.964
+sp:Raptor_Mazurka|Raptor Mazurka|song|2|0.25|1.26|0.45|0.188,0.223,0.801,0.804
+sp:Rasp|Rasp|elem|1|0.35|1.49|0|0.233,0.093,0.733,0.88
+sp:Refresh|Refresh|enh|1|0.35|1.15|0|0.173,0,0.799,0.956
+sp:Refresh_II|Refresh II|enh|1|0.35|1.05|0|0.199,0.023,0.772,0.924
+sp:Regen|Regen|enh|1|0.35|1.06|0|0.205,0.041,0.772,0.932
+sp:Regen_II|Regen II|enh|1|0.35|1.11|0|0.219,0.072,0.753,0.911
+sp:Regen_III|Regen III|enh|1|0.35|1.2|0|0.249,0.097,0.757,0.894
+sp:Regen_IV|Regen IV|enh|1|0.35|1.4|0|0.248,0.055,0.769,0.873
+sp:Regen_V|Regen V|enh|1|0.35|1.02|0|0.246,0.074,0.8,0.944
+sp:Repose|Repose|light|1|0.35|1.15|0|0.258,0.156,0.713,0.871
+sp:Reprisal|Reprisal|enh|2|0.25|0.93|0.45|0.227,0.098,0.494,0.857
+sp:Sandstorm|Sandstorm|enh|1|0.35|1.18|0|0.241,0.022,0.782,0.871
+sp:Sandstorm_II|Sandstorm II|enh|1|0.35|1.26|0|0.271,0.051,0.785,0.859
+sp:Scop_s_Operetta|Scop's Operetta|song|2|0.25|1.33|0.45|0.136,0.232,0.756,0.92
+sp:Sentinel_s_Scherzo|Sentinel's Scherzo|song|1|0.35|1.28|0|0.185,0.004,0.804,0.978
+sp:Sheepfoe_Mambo|Sheepfoe Mambo|song|1|0.35|1.3|0|0.208,0.13,0.735,0.959
+sp:Shell|Shell|enh|1|0.35|0.96|0|0.226,0.096,0.74,0.904
+sp:Shell_II|Shell II|enh|1|0.35|1.04|0|0.252,0.16,0.714,0.885
+sp:Shell_III|Shell III|enh|1|0.35|1.06|0|0.239,0.126,0.727,0.892
+sp:Shell_IV|Shell IV|enh|1|0.35|1.14|0|0.245,0.113,0.726,0.869
+sp:Shellra|Shellra|enh|2|0.25|1.42|0.45|0.341,0.125,0.636,0.902
+sp:Shellra_II|Shellra II|enh|2|0.25|1.31|0.45|0.335,0.098,0.642,0.848
+sp:Shellra_III|Shellra III|enh|1|0.35|1.19|0|0.232,0.097,0.74,0.894
+sp:Shellra_IV|Shellra IV|enh|1|0.35|1.18|0|0.238,0.061,0.745,0.859
+sp:Shellra_V|Shellra V|enh|1|0.35|1.2|0|0.211,0.046,0.772,0.927
+sp:Shining_Fantasia|Shining Fantasia|song|2|0.25|2.2|0.45|0.119,0.295,0.801,0.777
+sp:Shock|Shock|elem|1|0.35|1.38|0|0.311,0.269,0.667,0.829
+sp:Shock_Spikes|Shock Spikes|enh|1|0.35|1.21|0|0.24,0.173,0.708,0.908
+sp:Silence|Silence|dark|1|0.35|1.85|0|0.211,0.103,0.698,0.87
+sp:Silencega|Silencega|dark|1|0.35|1.71|0|0.216,0.098,0.71,0.875
+sp:Sinewy_Etude|Sinewy Etude|song|2|0.25|1.98|0.45|0.125,0.295,0.807,0.795
+sp:Sleep|Sleep|dark|1|0.35|2.2|0|0.051,0,0.688,0.991
+sp:Sleep_II|Sleep II|dark|1|0.35|1.82|0|0.139,0,0.759,0.942
+sp:Sleepga|Sleepga|dark|1|0.35|2.2|0|0.101,0.025,0.694,0.957
+sp:Sleepga_II|Sleepga II|dark|1|0.35|1.92|0|0.145,0,0.781,0.991
+sp:Slow|Slow|dark|2|0.25|1.56|0.45|0.142,0.152,0.824,0.857
+sp:Slow_II|Slow II|dark|1|0.35|1.74|0|0.184,0,0.816,0.988
+sp:Slowga|Slowga|dark|2|0.25|1.68|0.45|0.091,0.089,0.858,0.866
+sp:Sneak|Sneak|enh|1|0.35|1.86|0|0.215,0.057,0.762,0.916
+sp:Stone|Stone|elem|1|0.35|1.44|0|0.218,0.128,0.765,0.988
+sp:Stone_II|Stone II|elem|1|0.35|1.34|0|0.321,0.161,0.69,0.741
+sp:Stone_III|Stone III|elem|1|0.35|1.5|0|0.27,0.086,0.798,0.914
+sp:Stone_IV|Stone IV|elem|1|0.35|1.27|0|0.288,0.104,0.729,0.798
+sp:Stone_V|Stone V|elem|1|0.35|1.25|0|0.264,0.004,0.884,0.978
+sp:Stone_VI|Stone VI|elem|1|0.35|1.27|0|0.267,0.013,0.903,1
+sp:Stonega|Stonega|elem|1|0.35|2.2|0|0.277,0.162,0.797,0.981
+sp:Stonega_II|Stonega II|elem|2|0.25|2.2|0.45|0.278,0.196,0.818,0.812
+sp:Stonega_III|Stonega III|elem|1|0.35|1.82|0|0.283,0.173,0.751,0.908
+sp:Stonega_IV|Stonega IV|elem|1|0.35|1.76|0|0.253,0.032,0.866,0.995
+sp:Stonega_V|Stonega V|elem|1|0.35|1.55|0|0.272,0.128,0.779,0.926
+sp:Stoneja|Stoneja|elem|1|0.35|1.4|0|0.284,0.031,0.92,1
+sp:Stoneskin|Stoneskin|enh|1|0.35|1.29|0|0.248,0.153,0.775,0.981
+sp:Stun|Stun|dark|1|0.35|2.2|0|0.188,0.009,0.824,1
+sp:Suiton_Ichi|Suiton: Ichi|nin|1|0.35|1.98|0|0.245,0.148,0.653,0.79
+sp:Suiton_Ni|Suiton: Ni|nin|2|0.25|1.41|0.45|0.301,0.179,0.705,0.643
+sp:Suiton_San|Suiton: San|nin|1|0.35|1.24|0|0.266,0.043,0.78,0.85
+sp:Sword_Madrigal|Sword Madrigal|song|1|0.35|1.16|0|0.22,0.123,0.734,0.931
+sp:Temper|Temper|enh|1|0.35|1.01|0|0.247,0.16,0.748,0.947
+sp:Thundaga|Thundaga|elem|1|0.35|2.2|0|0.211,0,0.772,0.855
+sp:Thundaga_II|Thundaga II|elem|1|0.35|2.1|0|0.294,0,0.729,0.672
+sp:Thundaga_III|Thundaga III|elem|1|0.35|1.83|0|0.272,0.013,0.734,0.737
+sp:Thundaga_IV|Thundaga IV|elem|1|0.35|2.2|0|0.278,0,0.773,0.746
+sp:Thundaga_V|Thundaga V|elem|1|0.35|1.88|0|0.283,0,0.791,0.778
+sp:Thunder|Thunder|elem|1|0.35|1.33|0|0.28,0.176,0.675,0.797
+sp:Thunder_II|Thunder II|elem|1|0.35|1.61|0|0.283,0.111,0.705,0.773
+sp:Thunder_III|Thunder III|elem|1|0.35|1.39|0|0.289,0.124,0.711,0.787
+sp:Thunder_IV|Thunder IV|elem|1|0.35|1.53|0|0.283,0.096,0.718,0.779
+sp:Thunder_V|Thunder V|elem|1|0.35|1.57|0|0.23,0.009,0.843,0.973
+sp:Thunder_VI|Thunder VI|elem|1|0.35|1.21|0|0.276,0,0.912,0.973
+sp:Thunderstorm|Thunderstorm|enh|1|0.35|1.12|0|0.27,0.152,0.718,0.857
+sp:Thunderstorm_II|Thunderstorm II|enh|1|0.35|1.22|0|0.271,0.034,0.785,0.841
+sp:Tonko_Ichi|Tonko: Ichi|nin|1|0.35|1.79|0|0.054,0,0.69,0.978
+sp:Tonko_Ni|Tonko: Ni|nin|2|0.25|1.52|0.45|0.114,0.134,0.761,0.839
+sp:Tornado|Tornado|elem|1|0.35|1.01|0|0.276,0.027,0.81,0.866
+sp:Uncanny_Etude|Uncanny Etude|song|1|0.35|1.16|0|0.25,0.108,0.738,0.874
+sp:Utsusemi_Ichi|Utsusemi: Ichi|nin|2|0.25|1.31|0.45|0.119,0.17,0.716,0.812
+sp:Utsusemi_Ni|Utsusemi: Ni|nin|1|0.35|2.2|0|0.145,0.009,0.781,1
+sp:Utsusemi_San|Utsusemi: San|nin|1|0.35|1.19|0|0.255,0.075,0.756,0.862
+sp:Valor_Minuet_II|Valor Minuet II|song|2|0.25|2.2|0.45|0.108,0.179,0.824,0.777
+sp:Valor_Minuet_III|Valor Minuet III|song|2|0.25|1.92|0.45|0.176,0.25,0.767,0.857
+sp:Valor_Minuet_IV|Valor Minuet IV|song|1|0.35|1.61|0|0.233,0.187,0.733,0.974
+sp:Virus|Virus|dark|1|0.35|1.15|0|0.215,0.069,0.729,0.877
+sp:Voidstorm|Voidstorm|enh|1|0.35|1.05|0|0.244,0.129,0.745,0.916
+sp:Voidstorm_II|Voidstorm II|enh|1|0.35|1.24|0|0.27,0.031,0.804,0.87
+sp:Warding_Round|Warding Round|song|1|0.35|1.28|0|0.117,0.122,0.724,1
+sp:Water|Water|elem|1|0.35|1.74|0|0.194,0.038,0.755,0.918
+sp:Water_Carol|Water Carol|song|1|0.35|1.2|0|0.099,0.097,0.725,1
+sp:Water_Carol_II|Water Carol II|song|1|0.35|1.06|0|0.155,0.155,0.702,1
+sp:Water_II|Water II|elem|1|0.35|1.35|0|0.245,0.113,0.726,0.869
+sp:Water_III|Water III|elem|1|0.35|1.39|0|0.274,0.073,0.755,0.829
+sp:Water_IV|Water IV|elem|1|0.35|1.69|0|0.259,0.04,0.792,0.879
+sp:Water_Threnody|Water Threnody|song|1|0.35|1.16|0|0.31,0.206,0.679,0.786
+sp:Water_Threnody_II|Water Threnody II|song|1|0.35|1.36|0|0.257,0.118,0.732,0.864
+sp:Water_V|Water V|elem|1|0.35|1.16|0|0.253,0,0.889,0.946
+sp:Water_VI|Water VI|elem|1|0.35|1.12|0|0.259,0,0.866,0.95
+sp:Waterga|Waterga|elem|2|0.25|1.16|0.45|0.312,0.036,0.659,0.875
+sp:Waterga_II|Waterga II|elem|1|0.35|1.26|0|0.288,0.144,0.69,0.776
+sp:Waterga_III|Waterga III|elem|1|0.35|1.37|0|0.22,0,0.82,0.913
+sp:Waterga_IV|Waterga IV|elem|1|0.35|1.33|0|0.271,0.038,0.785,0.846
+sp:Waterga_V|Waterga V|elem|1|0.35|0.92|0|0.281,0.027,0.918,1
+sp:Wind_Carol|Wind Carol|song|1|0.35|1.28|0|0.097,0.067,0.733,1
+sp:Wind_Carol_II|Wind Carol II|song|1|0.35|1.1|0|0.149,0.145,0.703,1
+sp:Wind_Threnody|Wind Threnody|song|1|0.35|1.24|0|0.323,0.289,0.666,0.827
+sp:Wind_Threnody_II|Wind Threnody II|song|1|0.35|1.66|0|0.263,0.128,0.731,0.863
+sp:Windstorm|Windstorm|enh|1|0.35|1.18|0|0.243,0.109,0.757,0.917
+sp:Windstorm_II|Windstorm II|enh|1|0.35|1.15|0|0.236,0,0.855,0.973
+sp:Yurin_Ichi|Yurin: Ichi|nin|1|0.35|1.1|0|0.217,0.099,0.783,0.99
+mv:1000needles|1000 Needles|blue|2|0.25|2.2|0.45|0.192,0.229,0.596,0.74
+mv:absoluteterror|Absolute Terror|blue|2|0.25|1.89|0.45|0.298,0.125,0.697,0.865
+mv:acridstream|Acrid Stream|blue|1|0.35|0.9|0|0.305,0,0.762,0.985
+mv:actinicburst|Actinic Burst|blue|2|0.25|0.9|0.45|0.25,0.125,0.755,0.875
+mv:amorphicspikes|Amorphic Spikes|blue|2|0.25|1.9|0.45|0.481,0.219,0.798,0.729
+mv:amplification|Amplification|blue|1|0.35|1.04|0|0.277,0.011,0.723,0.978
+mv:animatingwail|Animating Wail|blue|1|0.35|0.9|0|0.347,0.366,0.615,0.946
+mv:anvillightning|Anvil Lightning|blue|2|0.25|1.73|0.45|0.452,0.344,0.702,0.76
+mv:asuranclaws|Asuran Claws|blue|2|0.25|1.16|0.45|0.322,0.406,0.692,0.833
+mv:atralibations|Atra. Libations|blue|2|0.25|0.9|0.45|0.207,0.333,0.822,0.74
+mv:auroraldrape|Auroral Drape|blue|2|0.25|0.9|0.45|0.245,0.104,0.76,0.896
+mv:awfuleye|Awful Eye|blue|2|0.25|0.9|0.45|0.784,0.5,0.865,0.75
+mv:badbreath|Bad Breath|blue|2|0.25|0.9|0.45|0.188,0.146,0.702,0.865
+mv:barbedcrescent|Barbed Crescent|blue|2|0.25|1.24|0.45|0.399,0.281,0.712,0.802
+mv:barriertusk|Barrier Tusk|blue|1|0.35|0.9|0|0.409,0.148,0.677,0.728
+mv:batterycharge|Battery Charge|blue|1|0.35|0.9|0|0.277,0.023,0.718,0.977
+mv:battledance|Battle Dance|blue|2|0.25|1.6|0.45|0.394,0.094,0.841,0.844
+mv:benthictyphoon|Benthic Typhoon|blue|2|0.25|0.93|0.45|0.236,0.167,0.707,0.802
+mv:bilgestorm|Bilgestorm|blue|1|0.35|1.15|0|0.381,0.18,0.638,0.736
+mv:blankgaze|Blank Gaze|blue|2|0.25|1.46|0.45|0.558,0.448,0.764,0.875
+mv:blazingbound|Blazing Bound|blue|1|0.35|0.9|0|0.344,0.183,0.651,0.848
+mv:blindingfulgor|Blinding Fulgor|blue|2|0.25|0.9|0.45|0.288,0.125,0.712,0.812
+mv:blisteringroar|Blistering Roar|blue|1|0.35|0.9|0|0.362,0.253,0.624,0.82
+mv:blitzstrahl|Blitzstrahl|blue|1|0.35|0.9|0|0.443,0.262,0.711,0.842
+mv:blooddrain|Blood Drain|blue|2|0.25|1.73|0.45|0.221,0.104,0.601,0.823
+mv:bloodrake|Bloodrake|blue|1|0.35|1.11|0|0.29,0.108,0.614,0.809
+mv:bloodsaber|Blood Saber|blue|2|0.25|1.6|0.45|0.212,0.312,0.692,0.865
+mv:bludgeon|Bludgeon|blue|2|0.25|2.2|0.45|0.298,0.208,0.736,0.781
+mv:bodyslam|Body Slam|blue|2|0.25|0.9|0.45|0.149,0.344,0.837,0.667
+mv:bombtoss|Bomb Toss|blue|2|0.25|1.15|0.45|0.24,0.135,0.774,0.865
+mv:cannonball|Cannonball|blue|2|0.25|1.63|0.45|0.385,0.115,0.784,0.865
+mv:carcharianverve|Carcharian Verve|blue|1|0.35|0.9|0|0.284,0,0.745,1
+mv:cesspool|Cesspool|blue|2|0.25|1.04|0.45|0.245,0.177,0.755,0.792
+mv:chaoticeye|Chaotic Eye|blue|1|0.35|0.9|0|0.384,0.067,0.808,0.985
+mv:chargedwhisker|Charged Whisker|blue|1|0.35|0.9|0|0.328,0.106,0.663,0.831
+mv:cimicinedischarge|Cimicine Discharge|blue|2|0.25|0.9|0.45|0.24,0.135,0.745,0.885
+mv:clawcyclone|Claw Cyclone|blue|2|0.25|1.53|0.45|0.212,0.177,0.837,0.885
+mv:cocoon|Cocoon|blue|1|0.35|1.07|0|0.267,0,0.728,1
+mv:coldwave|Cold Wave|blue|2|0.25|2.2|0.45|0.303,0.115,0.827,0.885
+mv:corrosiveooze|Corrosive Ooze|blue|1|0.35|0.9|0|0.526,0.379,0.637,0.621
+mv:crashingthunder|Crashing Thunder|blue|1|0.35|1.06|0|0.272,0,0.733,0.964
+mv:crueljoke|Cruel Joke|blue|2|0.25|1.25|0.45|0.293,0.125,0.702,0.76
+mv:cursedsphere|Cursed Sphere|blue|2|0.25|1.81|0.45|0.327,0.208,0.688,0.917
+mv:darkorb|Dark Orb|blue|1|0.35|1.11|0|0.405,0.377,0.672,0.957
+mv:deathray|Death Ray|blue|2|0.25|1.72|0.45|0.207,0.354,0.74,0.865
+mv:deathscissors|Death Scissors|blue|2|0.25|1.24|0.45|0.462,0.302,0.707,0.802
+mv:deltathrust|Delta Thrust|blue|1|0.35|0.99|0|0.349,0.136,0.656,0.801
+mv:demoralizingroar|Demoralizing Roar|blue|1|0.35|1.03|0|0.294,0.054,0.701,0.936
+mv:diamondhide|Diamondhide|blue|2|0.25|1.52|0.45|0.293,0.104,0.716,0.875
+mv:diffusionray|Diffusion Ray|blue|2|0.25|0.9|0.45|0.173,0.208,0.817,0.865
+mv:digest|Digest|blue|2|0.25|1.16|0.45|0.317,0.115,0.692,0.823
+mv:dimensionaldeath|Dimensional Death|blue|2|0.25|2.2|0.45|0.332,0.531,0.702,0.938
+mv:disseverment|Disseverment|blue|1|0.35|1.01|0|0.288,0.047,0.707,0.953
+mv:droningwhirlwind|Droning Whirlwind|blue|2|0.25|1.06|0.45|0.231,0.115,0.832,0.854
+mv:embalmingearth|Embalming Earth|blue|2|0.25|1.26|0.45|0.154,0.292,0.87,0.698
+mv:emptythrash|Empty Thrash|blue|2|0.25|1.17|0.45|0.178,0.167,0.808,0.812
+mv:enervation|Enervation|blue|2|0.25|1.51|0.45|0.476,0.521,0.615,0.854
+mv:entomb|Entomb|blue|2|0.25|1.3|0.45|0.245,0.104,0.745,0.802
+mv:erraticflutter|Erratic Flutter|blue|1|0.35|0.9|0|0.316,0.111,0.689,0.92
+mv:exuviation|Exuviation|blue|1|0.35|0.9|0|0.311,0.1,0.684,0.91
+mv:fantod|Fantod|blue|2|0.25|0.9|0.45|0.24,0.125,0.76,0.875
+mv:featherbarrier|Feather Barrier|blue|2|0.25|0.9|0.45|0.264,0.198,0.731,0.698
+mv:featherstorm|Feather Storm|blue|2|0.25|1.43|0.45|0.452,0.302,0.601,0.635
+mv:feathertickle|Feather Tickle|blue|2|0.25|1.02|0.45|0.226,0.146,0.784,0.667
+mv:filamentedhold|Filamented Hold|blue|1|0.35|0.9|0|0.296,0,0.757,0.984
+mv:finalsting|Final Sting|blue|2|0.25|1.31|0.45|0.332,0.146,0.668,0.844
+mv:firespit|Firespit|blue|2|0.25|0.9|0.45|0.308,0.208,0.788,0.854
+mv:flyinghippress|Flying Hip Press|blue|2|0.25|1.04|0.45|0.149,0.177,0.837,0.802
+mv:footkick|Foot Kick|blue|1|0.35|1.01|0|0.357,0.268,0.653,0.909
+mv:foulwaters|Foul Waters|blue|1|0.35|0.9|0|0.326,0.093,0.683,0.866
+mv:freneticrip|Frenetic Rip|blue|1|0.35|0.9|0|0.333,0.127,0.667,0.852
+mv:frightfulroar|Frightful Roar|blue|2|0.25|2.2|0.45|0.264,0.198,0.75,0.792
+mv:frostbreath|Frost Breath|blue|2|0.25|0.9|0.45|0.13,0.219,0.553,0.823
+mv:frypan|Frypan|blue|1|0.35|0.9|0|0.505,0.178,0.706,0.613
+mv:geistwall|Geist Wall|blue|2|0.25|1.9|0.45|0.322,0.094,0.712,0.896
+mv:glutinousdart|Glutinous Dart|blue|1|0.35|0.91|0|0.276,0.005,0.733,0.995
+mv:goblinrush|Goblin Rush|blue|1|0.35|0.9|0|0.294,0.053,0.706,0.947
+mv:grandslam|Grand Slam|blue|2|0.25|1.49|0.45|0.168,0.125,0.817,0.833
+mv:hardenshell|Harden Shell|blue|1|0.35|0.9|0|0.278,0.034,0.713,0.976
+mv:headbutt|Head Butt|blue|2|0.25|1.39|0.45|0.26,0.167,0.745,0.865
+mv:healingbreeze|Healing Breeze|blue|1|0.35|0.9|0|0.288,0.03,0.712,0.949
+mv:heatbreath|Heat Breath|blue|2|0.25|0.9|0.45|0.346,0.135,0.841,0.802
+mv:heavystrike|Heavy Strike|blue|1|0.35|1.14|0|0.288,0,0.707,0.901
+mv:hecatombwave|Hecatomb Wave|blue|2|0.25|2.2|0.45|0.337,0.198,0.812,0.896
+mv:helldive|Helldive|blue|2|0.25|2.01|0.45|0.279,0.125,0.76,0.875
+mv:hydroshot|Hydro Shot|blue|2|0.25|0.98|0.45|0.284,0.156,0.726,0.844
+mv:hystericbarrage|Hysteric Barrage|blue|1|0.35|0.96|0|0.408,0.279,0.631,0.763
+mv:icebreak|Ice Break|blue|2|0.25|1.29|0.45|0.457,0.146,0.572,0.75
+mv:infrasonics|Infrasonics|blue|2|0.25|1.46|0.45|0.221,0.188,0.779,0.844
+mv:jetstream|Jet Stream|blue|1|0.35|0.98|0|0.293,0.031,0.712,0.938
+mv:jettatura|Jettatura|blue|2|0.25|2.2|0.45|0.255,0.125,0.74,0.885
+mv:lightofpenance|Light of Penance|blue|2|0.25|1.43|0.45|0.365,0.135,0.712,0.802
+mv:lowing|Lowing|blue|2|0.25|2.2|0.45|0.298,0.167,0.774,0.802
+mv:magicbarrier|Magic Barrier|blue|1|0.35|0.94|0|0.282,0.017,0.728,0.983
+mv:magicfruit|Magic Fruit|blue|1|0.35|0.93|0|0.303,0.037,0.716,0.931
+mv:magichammer|Magic Hammer|blue|2|0.25|1.0|0.45|0.332,0.146,0.726,0.792
+mv:magnetitecloud|Magnetite Cloud|blue|2|0.25|1.25|0.45|0.197,0.167,0.822,0.802
+mv:mandibularbite|Mandibular Bite|blue|2|0.25|1.12|0.45|0.25,0.156,0.856,0.75
+mv:mementomori|Memento Mori|blue|1|0.35|1.05|0|0.272,0,0.733,1
+mv:metallicbody|Metallic Body|blue|2|0.25|1.15|0.45|0.327,0.146,0.683,0.823
+mv:mightyguard|Mighty Guard|blue|1|0.35|0.9|0|0.267,0.011,0.719,0.989
+mv:mindblast|Mind Blast|blue|1|0.35|0.9|0|0.336,0.17,0.659,0.871
+mv:moltingplumage|Molting Plumage|blue|2|0.25|0.9|0.45|0.149,0.188,0.822,0.823
+mv:mortalray|Mortal Ray|blue|2|0.25|0.9|0.45|0.716,0.49,0.812,0.833
+mv:mpdrainkiss|MP Drainkiss|blue|1|0.35|1.07|0|0.356,0.189,0.557,0.624
+mv:natmeditation|Nat. Meditation|blue|2|0.25|0.9|0.45|0.25,0.146,0.76,0.885
+mv:nectarousdeluge|Nectarous Deluge|blue|1|0.35|1.04|0|0.332,0.126,0.672,0.863
+mv:occultation|Occultation|blue|1|0.35|1.0|0|0.288,0.042,0.707,0.948
+mv:ocounterstance|O. Counterstance|blue|2|0.25|0.9|0.45|0.212,0.094,0.769,0.875
+mv:osmosis|Osmosis|blue|1|0.35|1.12|0|0.255,0.114,0.606,0.875
+mv:pallingsalvo|Palling Salvo|blue|2|0.25|0.9|0.45|0.245,0.146,0.745,0.802
+mv:paralyzingtriad|Paralyzing Triad|blue|2|0.25|0.9|0.45|0.337,0.25,0.635,0.74
+mv:pineconebomb|Pinecone Bomb|blue|1|0.35|1.09|0|0.513,0.596,0.669,0.935
+mv:plasmacharge|Plasma Charge|blue|1|0.35|0.9|0|0.322,0.114,0.673,0.875
+mv:pleniluneembrace|Plenilune Embrace|blue|1|0.35|0.9|0|0.269,0,0.731,0.995
+mv:poisonbreath|Poison Breath|blue|2|0.25|1.27|0.45|0.245,0.156,0.731,0.875
+mv:polarroar|Polar Roar|blue|2|0.25|0.9|0.45|0.159,0.188,0.841,0.781
+mv:pollen|Pollen|blue|1|0.35|1.0|0|0.331,0.092,0.693,0.877
+mv:powerattack|Power Attack|blue|2|0.25|1.64|0.45|0.293,0.229,0.683,0.844
+mv:pyricbulwark|Pyric Bulwark|blue|1|0.35|0.95|0|0.298,0.053,0.711,0.947
+mv:quadcontinuum|Quad. Continuum|blue|1|0.35|0.9|0|0.315,0.094,0.7,0.927
+mv:quadrastrike|Quadrastrike|blue|1|0.35|0.9|0|0.316,0.097,0.679,0.882
+mv:queasyshroom|Queasyshroom|blue|2|0.25|0.9|0.45|0.245,0.188,0.788,0.844
+mv:radiantbreath|Radiant Breath|blue|2|0.25|0.9|0.45|0.154,0.177,0.591,0.75
+mv:railcannon|Rail Cannon|blue|2|0.25|1.4|0.45|0.207,0.146,0.707,0.844
+mv:ramcharge|Ram Charge|blue|2|0.25|1.21|0.45|0.154,0.167,0.822,0.865
+mv:reactorcool|Reactor Cool|blue|1|0.35|1.03|0|0.277,0.011,0.723,0.978
+mv:reavingwind|Reaving Wind|blue|2|0.25|1.02|0.45|0.202,0.302,0.63,0.885
+mv:refueling|Refueling|blue|1|0.35|0.9|0|0.283,0.035,0.712,0.965
+mv:regeneration|Regeneration|blue|2|0.25|1.32|0.45|0.303,0.135,0.702,0.844
+mv:regurgitation|Regurgitation|blue|1|0.35|0.9|0|0.447,0.415,0.664,0.887
+mv:restoral|Restoral|blue|2|0.25|1.05|0.45|0.183,0.281,0.793,0.677
+mv:retinalglare|Retinal Glare|blue|2|0.25|1.61|0.45|0.298,0.156,0.769,0.875
+mv:salinecoat|Saline Coat|blue|1|0.35|1.0|0|0.299,0.06,0.701,0.93
+mv:sandspin|Sandspin|blue|2|0.25|0.95|0.45|0.221,0.198,0.784,0.875
+mv:sandspray|Sandspray|blue|2|0.25|1.77|0.45|0.399,0.292,0.558,0.854
+mv:saurianslide|Saurian Slide|blue|2|0.25|1.05|0.45|0.25,0.208,0.745,0.854
+mv:scouringspate|Scouring Spate|blue|1|0.35|0.9|0|0.225,0.014,0.582,0.788
+mv:screwdriver|Screwdriver|blue|1|0.35|0.9|0|0.243,0.147,0.584,0.884
+mv:seedspray|Seedspray|blue|1|0.35|0.9|0|0.328,0.121,0.668,0.858
+mv:selfdestruct|Self-Destruct|blue|1|0.35|0.9|0|0.516,0.451,0.633,0.705
+mv:sheepsong|Sheep Song|blue|2|0.25|2.2|0.45|0.24,0.115,0.755,0.906
+mv:sickleslash|Sickle Slash|blue|2|0.25|1.41|0.45|0.317,0.198,0.688,0.802
+mv:sinkerdrill|Sinker Drill|blue|1|0.35|0.9|0|0.318,0.126,0.658,0.863
+mv:smiteofrage|Smite of Rage|blue|2|0.25|1.33|0.45|0.332,0.156,0.673,0.854
+mv:soporific|Soporific|blue|2|0.25|0.9|0.45|0.245,0.125,0.779,0.812
+mv:soundblast|Sound Blast|blue|2|0.25|1.28|0.45|0.288,0.156,0.731,0.854
+mv:spinalcleave|Spinal Cleave|blue|2|0.25|1.3|0.45|0.26,0.208,0.745,0.802
+mv:spiralspin|Spiral Spin|blue|1|0.35|1.27|0|0.258,0,0.693,0.935
+mv:sproutsmack|Sprout Smack|blue|2|0.25|0.96|0.45|0.351,0.219,0.736,0.708
+mv:stinkinggas|Stinking Gas|blue|2|0.25|0.9|0.45|0.183,0.167,0.817,0.823
+mv:subduction|Subduction|blue|2|0.25|1.17|0.45|0.341,0.177,0.663,0.812
+mv:subzerosmash|Sub-zero Smash|blue|1|0.35|0.92|0|0.327,0.077,0.75,0.996
+mv:suddenlunge|Sudden Lunge|blue|1|0.35|1.37|0|0.3,0.071,0.696,0.929
+mv:sweepinggouge|Sweeping Gouge|blue|2|0.25|1.25|0.45|0.264,0.26,0.755,0.792
+mv:tailslap|Tail Slap|blue|2|0.25|1.73|0.45|0.269,0.115,0.736,0.885
+mv:tearinggust|Tearing Gust|blue|2|0.25|1.24|0.45|0.303,0.302,0.784,0.656
+mv:temporalshift|Temporal Shift|blue|1|0.35|1.2|0|0.277,0.016,0.728,0.995
+mv:temupheaval|Tem. Upheaval|blue|2|0.25|0.96|0.45|0.192,0.302,0.812,0.854
+mv:tenebralcrush|Tenebral Crush|blue|2|0.25|2.1|0.45|0.317,0.115,0.625,0.781
+mv:terrortouch|Terror Touch|blue|2|0.25|1.21|0.45|0.375,0.479,0.63,0.698
+mv:thrashingassault|Thrashing Assault|blue|1|0.35|0.9|0|0.354,0.085,0.728,0.894
+mv:thunderbreath|Thunder Breath|blue|2|0.25|0.9|0.45|0.13,0.198,0.596,0.792
+mv:tourbillion|Tourbillion|blue|2|0.25|1.54|0.45|0.394,0.156,0.587,0.896
+mv:triumphantroar|Triumphant Roar|blue|2|0.25|2.2|0.45|0.365,0.156,0.793,0.635
+mv:uppercut|Uppercut|blue|1|0.35|1.08|0|0.286,0.03,0.676,0.876
+mv:vanitydive|Vanity Dive|blue|2|0.25|1.35|0.45|0.351,0.167,0.654,0.823
+mv:vaporspray|Vapor Spray|blue|2|0.25|0.9|0.45|0.269,0.24,0.721,0.854
+mv:venomshell|Venom Shell|blue|2|0.25|0.91|0.45|0.159,0.271,0.861,0.719
+mv:verticalcleave|Vertical Cleave|blue|2|0.25|1.27|0.45|0.274,0.177,0.692,0.802
+mv:voracioustrunk|Voracious Trunk|blue|1|0.35|0.91|0|0.362,0.175,0.691,0.888
+mv:warmup|Warm-Up|blue|1|0.35|1.08|0|0.311,0.106,0.684,0.915
+mv:waterbomb|Water Bomb|blue|1|0.35|0.9|0|0.306,0.084,0.685,0.906
+mv:whirlofrage|Whirl of Rage|blue|2|0.25|1.19|0.45|0.274,0.156,0.731,0.833
+mv:wildcarrot|Wild Carrot|blue|2|0.25|1.78|0.45|0.351,0.292,0.635,0.885
+mv:wildoats|Wild Oats|blue|1|0.35|0.9|0|0.441,0.221,0.564,0.487
+mv:windbreath|Wind Breath|blue|1|0.35|0.9|0|0.268,0.055,0.703,0.997
+mv:windsofpromy|Winds of Promy.|blue|1|0.35|1.24|0|0.283,0.03,0.712,0.96
+mv:yawn|Yawn|blue|2|0.25|1.33|0.45|0.288,0.146,0.726,0.875
+mv:zephyrmantle|Zephyr Mantle|blue|2|0.25|1.42|0.45|0.245,0.094,0.702,0.854
