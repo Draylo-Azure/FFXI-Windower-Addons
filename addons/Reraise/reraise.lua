@@ -30,7 +30,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 _addon.name = 'Reraise'
 _addon.author = 'DTR (icon display by Draylo)'
-_addon.version = '1.1.3'   -- 1.1.0: icon display (rrhud.lua); 1.1.3: one icon only after changing character, none at character select
+_addon.version = '1.2.3'   -- 1.1.0: icon display (rrhud.lua); 1.2.0: Ctrl + wheel resizing; 1.2.1: hidden while zoning; 1.2.3: one icon only after changing character, none at character select
 _addon.commands = {'rr'}
 pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off reraise: Windower draws them)
 require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
@@ -174,8 +174,8 @@ end
 -- Update the display text
 function update_display()
     hud.set(has_reraise, reraise_source)
-    if not hud.show_text() then
-        -- the icon display replaces the old text (//rr text brings it back)
+    if not hud.show_text() or hud.is_zoning() then
+        -- the icon display replaces the old text (//rr text brings it back); nothing shows while zoning
         if display then display:hide() end
         return
     end
@@ -687,14 +687,15 @@ windower.register_event('job change', function()
     check_reraise_status()
 end)
 
+hud.on_login = function() has_reraise, reraise_source = false, nil; check_reraise_status() end
+hud.on_away = function() if display then display:hide() end end
+hud.on_back = function() update_display() end
 windower.register_event('zone change', function()
     hud.zoned()
     check_reraise_status()
 end)
 
 
-windower.register_event('logout', function() if display then display:hide() end end)      -- (the old text display too)
-hud.on_login = function() has_reraise, reraise_source = false, nil; check_reraise_status() end
 windower.register_event('unload', function()
     hud.unload()
     if display then

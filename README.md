@@ -161,6 +161,7 @@ Replaces the constant red text with the Reraise status icon:
 - **Wears off:** one chat line, a pulse and a chime.
 - **Dangerous zones:** a big warning when you enter Sortie, Odyssey, Omen or Dynamis [D] without Reraise.
 - **All your characters:** an optional row shows every character's Reraise status in one window.
+- **Out of the way:** drag it anywhere, hold Ctrl and scroll over it to resize. It hides while you change zones, in cutscenes and at character select.
 
 Commands: `//rr row` · `icon` · `sound` · `warn` · `size <n>` · `lock` · `testwarn` · `text`
 

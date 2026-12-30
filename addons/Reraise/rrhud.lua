@@ -53,6 +53,11 @@ local pulse_until = 0      -- pulse the icon until this os.clock()
 local warn_until = 0       -- big zone warning until this os.clock()
 local last_broadcast = 0
 local quiet_until = 0       -- no 'wore off' alarms while zoning / logging in
+-- zoning: everything is hidden from the moment the game says you're leaving the zone until you're
+-- standing in the new one (like the game's own windows), then it all comes back by itself
+local zoning = false
+local zone_in = nil         -- os.clock() when the new zone's data arrived (still loading after that)
+local check_after = false   -- look for Reraise once you're back (the zone-in chat line / warning)
 
 -- prims (created after settings load)
 local own = {}             -- glow, icon, x, label
@@ -233,10 +238,7 @@ function hud.set(has, src)
     broadcast()
 end
 
-function hud.zoned()
-    quiet_until = os.clock() + 12
-    -- wait for the zone to load and buffs to arrive, then check once
-    coroutine.schedule(function()
+local function zone_check()
         if not s or have then return end
         local zn = danger_zone()
         if zn and s.zone_warn then
@@ -247,10 +249,41 @@ function hud.zoned()
         else
             chat('You zoned in without Reraise.', true)
         end
-    end, 8)
 end
 
+function hud.zoned()
+    quiet_until = os.clock() + 12
+    zoning, check_after = true, true
+    zone_in = zone_in or os.clock()
+end
+function hud.is_zoning() return zoning end
 hud.on_login = nil                       -- set by reraise.lua: look for Reraise on the new character
+hud.on_away, hud.on_back = nil, nil      -- set by reraise.lua: hide / show its old text display
+
+local function hide_all()
+    if not own.icon then return end
+    hide_set(own)
+    for _, t in ipairs(row) do hide_set(t) end
+    if row_anchor then row_anchor:hide() end
+    if warn_icon then warn_icon:hide(); warn_text:hide() end
+end
+local function zone_out()
+    if not zoning then
+        zoning = true
+        hide_all()
+        if hud.on_away then hud.on_away() end
+    end
+    zone_in = nil
+    quiet_until = os.clock() + 12
+end
+-- back in the world: you're on the map again and a moment has passed for the screen to fade in
+local function back_yet(now)
+    if not zone_in then return false end
+    if now - zone_in < 1.5 then return false end
+    local me_mob = windower.ffxi.get_mob_by_target('me')
+    return me_mob ~= nil and windower.ffxi.get_player() ~= nil
+end
+
 function hud.show_text() return s and s.text end
 
 -- the source saved before the last reload (nil if none)
@@ -266,7 +299,7 @@ local function plain(t)
     return c
 end
 
--- (1.1.3) throw the pictures away: another character logged in, or this one logged out. Before, a login made a second
+-- (1.2.3) throw the pictures away: another character logged in, or this one logged out. Before, a login made a second
 -- icon and lost hold of the first, which then stayed on screen (character select too)
 local function drop_pics()
     for _, t in ipairs({own, unpack(row)}) do for _, k in ipairs({'glow', 'icon', 'x', 'label'}) do if t[k] then t[k]:hide(); t[k]:destroy() end end end
@@ -314,6 +347,31 @@ local function save_positions()
 end
 
 ---------------------------------------------------------------- drawing
+-- Ctrl + mouse wheel over the icon or the row resizes them (4 px a notch, same range as //rr size);
+-- a plain wheel still zooms the camera. Each game window only sees its own mouse and keyboard.
+local ctrl_down = false
+local row_w, row_h = 0, 0        -- the row's size on screen
+windower.register_event('keyboard', function(dik, down)
+    if dik == 29 or dik == 157 then ctrl_down = down end
+end)
+windower.register_event('mouse', function(type, x, y, delta, blocked)
+    if blocked or type ~= 10 or not ctrl_down or not s then return end
+    local over = false
+    if s.icon and own.icon and own.icon:visible() then
+        local ix, iy = own.icon:pos()
+        if x >= ix and y >= iy and x <= ix + s.size and y <= iy + s.size + 16 then over = true end
+    end
+    if not over and s.row and row_anchor and row_anchor:visible() then
+        local ax, ay = row_anchor:pos()
+        local aw, ah = row_w, row_h
+        if x >= ax and y >= ay and x <= ax + aw and y <= ay + ah then over = true end
+    end
+    if not over then return end
+    local n = math.max(16, math.min(96, s.size + (delta > 0 and 4 or -4)))
+    if n ~= s.size then s.size = n; config.save(s) end
+    return true
+end)
+
 local last_save = 0
 local next_try = 0
 windower.register_event('prerender', function()
@@ -324,6 +382,16 @@ windower.register_event('prerender', function()
         if not windower.ffxi.get_info().logged_in or not hud.init() then return end
         if hud.on_login then hud.on_login() end
     end
+    if zoning then
+        if not back_yet(now) then hide_all(); return end
+        zoning, zone_in = false, nil
+        quiet_until = math.max(quiet_until, now + 4)
+        if check_after then check_after = false; coroutine.schedule(zone_check, 3) end   -- buffs arrive first
+        if hud.on_back then hud.on_back() end
+    end
+    -- in a cutscene (or any event) the game hides its interface: so does the icon
+    local pl = windower.ffxi.get_player()
+    if pl and (pl.status == 4 or pl.status == 33) then hide_all(); return end
     if now - last_broadcast > 5 then broadcast() end
 
     local size = s.size
@@ -353,7 +421,8 @@ windower.register_event('prerender', function()
         -- wide enough for a 7-letter name; time goes on a second line
         local gap = math.max(rs + 22, math.floor(size * 1.7))
         local ax, ay = row_anchor:pos()
-        row_anchor:size(#list * gap + 8, rs + 42)
+        row_w, row_h = #list * gap + 8, rs + 42
+        row_anchor:size(row_w, row_h)
         row_anchor:show()
         for i, e in ipairs(list) do
             row[i] = row[i] or icon_set(false)
@@ -386,12 +455,16 @@ windower.register_event('prerender', function()
 end)
 
 windower.register_event('incoming chunk', function(id, data)
-    if id == 0x063 then pcall(read_buff_times, data) end
+    if id == 0x063 then pcall(read_buff_times, data)
+    elseif id == 0x00B then zone_out()                          -- leaving the zone: hide now
+    elseif id == 0x00A then zone_out(); zone_in = os.clock() end  -- the new zone's data: still loading
 end)
 windower.register_event('logout', function()
+    zone_out()
     if s then save_positions(); drop_pics(); s = nil end   -- nothing of this character's stays on the character select screen
     next_try = os.clock() + 2
 end)
+windower.register_event('login', function() zone_out(); zone_in = os.clock() end)
 
 ---------------------------------------------------------------- commands
 function hud.command(cmd, arg)
@@ -404,7 +477,7 @@ function hud.command(cmd, arg)
     elseif cmd == 'size' then
         local n = tonumber(arg)
         if n then s.size = math.max(16, math.min(96, math.floor(n))) end
-        chat('Icon size: ' .. s.size .. '  (//rr size 16-96)')
+        chat('Icon size: ' .. s.size .. '  (//rr size 16-96, or hold Ctrl and scroll the wheel over the icon)')
     elseif cmd == 'lock' or cmd == 'unlock' then
         s.locked = (cmd == 'lock')
         pcall(function() own.icon:draggable(not s.locked); row_anchor:draggable(not s.locked) end)

@@ -23,7 +23,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 | PeculiarFoes | 1.0.3.2 | 2026-12-28 | New | [Zip](downloads/PeculiarFoes.zip) |
 | PhantomGemPlus | 2.3.2 | 2026-12-28 | New + Fixes | [Zip](downloads/PhantomGemPlus.zip) |
 | RandomMountPlus | 2.2.4 | 2026-12-28 | New + Fixes | [Zip](downloads/RandomMountPlus.zip) |
-| Reraise | 1.1.3 | 2026-12-30 | Fixes | [Zip](downloads/Reraise.zip) |
+| Reraise | 1.2.3 | 2026-12-30 | New | [Zip](downloads/Reraise.zip) |
 | Segments | 5.0.1 | 2026-12-28 | New + Fixes | [Zip](downloads/Segments.zip) |
 | SkillchainsPlus | 2026.12.28 | 2026-12-28 | New | [Zip](downloads/SkillchainsPlus.zip) |
 | TimersPlus | 1.13.2 | 2026-12-30 | Fixes | [Zip](downloads/TimersPlus.zip) |
@@ -38,6 +38,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 
 - **AddonManager 3.1.0** (New + Fixes): New: //adm sync all also reaches characters that are not logged in, like others on the same account. //adm sync alts does only those, //adm sync from &lt;name&gt; takes that one's look. Fixed: //adm sync all did nothing until the window had been opened.
 - **Libra 1.99.3** (Fixes): Fixed: Jump and High Jump no longer show as the weapon skills Gale Axe and Avalanche Axe. Spirit Jump and Soul Jump show their names, and Weapon Bash no longer shows as Ruinator.
+- **Reraise 1.2.3** (New): New: Hold Ctrl and scroll over the icon or the six-character row to resize them. New: The icon and the row hide while you change zones and in cutscenes, and come back by themselves.
 - **Reraise 1.1.3** (Fixes): Fixed: Changing character on the same window made a second icon and left the first one stuck on screen, on the character select screen too. Now there is only one, and it is gone when you log out.
 - **TimersPlus 1.13.2** (Fixes): Fixed: Weapon Bash, Shield Bash and Angon could be listed as a weapon skill (Ruinator, Expiacion, Randgrith) with the wrong length. They show their own names and times: 5 seconds for the stuns, 90 for Angon.
 - **XivParty 2.1.0-draylo.18** (Fixes): Fixed: Jump and High Jump over the MP bar no longer show as the weapon skills Gale Axe and Avalanche Axe. Weapon Bash no longer shows as Ruinator.
