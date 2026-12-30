@@ -26,7 +26,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 | Reraise | 1.1.2 | 2026-12-28 | New | [Zip](downloads/Reraise.zip) |
 | Segments | 5.0.1 | 2026-12-28 | New + Fixes | [Zip](downloads/Segments.zip) |
 | SkillchainsPlus | 2026.12.28 | 2026-12-28 | New | [Zip](downloads/SkillchainsPlus.zip) |
-| TimersPlus | 1.13.1 | 2026-12-29 | New | [Zip](downloads/TimersPlus.zip) |
+| TimersPlus | 1.13.2 | 2026-12-30 | Fixes | [Zip](downloads/TimersPlus.zip) |
 | TreasurePool | 3.5.2 | 2026-12-28 | New | [Zip](downloads/TreasurePool.zip) |
 | Vanish | 1.6.1 | 2026-12-28 | New + Fixes | [Zip](downloads/Vanish.zip) |
 | WyvHUD | 2.3.2 | 2026-12-29 | New | [Zip](downloads/WyvHUD.zip) |
@@ -37,6 +37,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 ### 2026-12-30
 
 - **Libra 1.99.3** (Fixes): Fixed: Jump and High Jump no longer show as the weapon skills Gale Axe and Avalanche Axe. Spirit Jump and Soul Jump show their names, and Weapon Bash no longer shows as Ruinator.
+- **TimersPlus 1.13.2** (Fixes): Fixed: Weapon Bash, Shield Bash and Angon could be listed as a weapon skill (Ruinator, Expiacion, Randgrith) with the wrong length. They show their own names and times: 5 seconds for the stuns, 90 for Angon.
 - **XivParty 2.1.0-draylo.18** (Fixes): Fixed: Jump and High Jump over the MP bar no longer show as the weapon skills Gale Axe and Avalanche Axe. Weapon Bash no longer shows as Ruinator.
 
 ### 2026-12-29
