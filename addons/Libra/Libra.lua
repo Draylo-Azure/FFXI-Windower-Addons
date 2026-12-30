@@ -27,7 +27,7 @@
     The target's level and ID: //libra level, //libra id (off to start; InfoBarPlus can show them too).
 ]]
 _addon.name = 'Libra'
-_addon.version = '1.99.2'
+_addon.version = '1.99.3'
 _addon.author = 'Draylo'
 _addon.commands = {'libra'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
@@ -1705,7 +1705,28 @@ function D.light_shot(act)
         if type(e) == 'table' then e.shot = true end
     end
 end
+-- some abilities finish the way weapon skills do (Jump and High Jump, Shield Bash, Chi Blast ...), under their own numbers: Jump is ability 66, and
+-- weapon skill 66 is Gale Axe. What the game says with it tells which. With nothing said of either (a shadow took it): it's a weapon skill if they readied it
+D.SAYS_JA, D.SAYS_WS, D.readied = {}, {}, {}
+for n in ('100 102 108 110 115 116 117 118 119 120 121 122 123 125 126 127 129 131 133 134 136 137 138 139 140 141 143 144 146 148 150 153 156 158 306 317 318 319 320 321 322 323 324 326 364 379 414 417 420 421 422 424 425 426 427 435 437 439 441 443 444 451 452 453 519 520 521 522 525 526 527 528 529 532 560 585 591 593 594 595 596 597 598 599 602 608 644 645 646 647 657 658 663 664 667 668 670 671 672 674 730 734 736 737 738 743 746 798 799 802 803 804'):gmatch('%d+') do D.SAYS_JA[tonumber(n)] = true end
+for n in ('43 45 101 103 109 135 142 159 185 186 187 188 189 193 194 197 221 224 225 226 231 238 242 243 360 362 369 370 402 405 406 409 416 418 539 590 607 675 716 747 748 750 752 754 755 762 763 764 778 779 780 805 1023'):gmatch('%d+') do D.SAYS_WS[tonumber(n)] = true end
+D.JUMPS = {[66] = true, [67] = true, [68] = true, [260] = true, [293] = true}
+function D.true_cat(act)
+    local cat = act.category
+    if cat == 7 then
+        local a = act.targets and act.targets[1] and act.targets[1].actions and act.targets[1].actions[1]
+        D.readied[act.actor_id] = act.param == 24931 and a and {a.param, os.clock()} or nil
+    end
+    if cat ~= 3 or act.param == 28787 then return cat end
+    for _, t in ipairs(act.targets or {}) do for _, a in ipairs(t.actions or {}) do
+        if D.SAYS_JA[a.message or 0] then return 6 elseif D.SAYS_WS[a.message or 0] then return 3 end
+    end end
+    local r = D.readied[act.actor_id]
+    if r and r[1] == act.param and os.clock() - r[2] < 10 then return 3 end
+    return (D.JUMPS[act.param] or not res.weapon_skills[act.param]) and 6 or 3
+end
 function D.on_action(act)
+    if act then act.category = D.true_cat(act) end
     if not act or not D.me_id then return end
     if act.category == 4 or act.category == 13 or act.category == 11 then
         local nm = act.category == 4 and res.spells[act.param] and res.spells[act.param].en

@@ -93,6 +93,7 @@
 1.59.2 | Tells you in chat when a newer version is out and what changed. //isp updates off turns that off.
 
 [Libra]
+1.99.3 | Fixed: Jump and High Jump no longer show as the weapon skills Gale Axe and Avalanche Axe. Spirit Jump and Soul Jump show their names, and Weapon Bash no longer shows as Ruinator.
 1.99.2 | New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off libra goes back to the old way. Fixed: Words beside an open menu or another addon's window no longer disappear.
 1.99.1 | Fixed: Monsters that come down on you or up from the ground (yovras, phuabos, hpemdes) keep their HP bar and marks just over them, not way up in the sky.
 1.99.0 | Drag the HP bar on your target to move every monster's bar (//libra overhead mobbar reset puts them back); it also sits a little lower, clear of the name. New: //libra beside puts the level left of the target's name and the job and ID right of it.
@@ -181,6 +182,7 @@
 1.9.1 | Tells you in chat when a newer version is out and what changed. //wyv updates off turns that off.
 
 [XivParty]
+2.1.0-draylo.18 | Fixed: Jump and High Jump over the MP bar no longer show as the weapon skills Gale Axe and Avalanche Axe. Weapon Bash no longer shows as Ruinator.
 2.1.0-draylo.17 | New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off xivparty goes back to the old way. Fixed: Words beside another addon's window no longer disappear.
 2.1.0-draylo.16 | New: //xp showemptyrows party keeps the full box in a party but shows only your own row while solo. //xp leaderglow pulse, steady or off changes the gold border round the party leader. Both are in //xp menu too. Nothing changes unless you pick them.
 2.1.0-draylo.14 | //xp sync copies one character's whole party list look to your others. Compact mode shows each member's distance under their job picture. Quick changes in the Settings window and wheel resizing are saved in one go (steadier).

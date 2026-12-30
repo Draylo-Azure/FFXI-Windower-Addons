@@ -17,7 +17,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 | EquipViewerPlus | 1.4.2 | 2026-12-28 | New + Fixes | [Zip](downloads/EquipViewerPlus.zip) |
 | Hoxne | 1.9.1 | 2026-12-22 | Fixes | [Zip](downloads/Hoxne.zip) |
 | InvSpacePlus | 1.81.0 | 2026-12-29 | New | [Zip](downloads/InvSpacePlus.zip) |
-| Libra | 1.99.2 | 2026-12-28 | New + Fixes | [Zip](downloads/Libra.zip) |
+| Libra | 1.99.3 | 2026-12-30 | Fixes | [Zip](downloads/Libra.zip) |
 | LimbusScout | 1.31.1 | 2026-12-28 | New + Fixes | [Zip](downloads/LimbusScout.zip) |
 | MiniMap | 5.40.0 | 2026-12-29 | New | [Zip](downloads/MiniMap.zip) |
 | PeculiarFoes | 1.0.3.2 | 2026-12-28 | New | [Zip](downloads/PeculiarFoes.zip) |
@@ -30,9 +30,14 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 | TreasurePool | 3.5.2 | 2026-12-28 | New | [Zip](downloads/TreasurePool.zip) |
 | Vanish | 1.6.1 | 2026-12-28 | New + Fixes | [Zip](downloads/Vanish.zip) |
 | WyvHUD | 2.3.2 | 2026-12-29 | New | [Zip](downloads/WyvHUD.zip) |
-| XivParty | 2.1.0-draylo.17 | 2026-12-28 | New + Fixes | [Zip](downloads/XivParty.zip) |
+| XivParty | 2.1.0-draylo.18 | 2026-12-30 | Fixes | [Zip](downloads/XivParty.zip) |
 
 ## Day By Day
+
+### 2026-12-30
+
+- **Libra 1.99.3** (Fixes): Fixed: Jump and High Jump no longer show as the weapon skills Gale Axe and Avalanche Axe. Spirit Jump and Soul Jump show their names, and Weapon Bash no longer shows as Ruinator.
+- **XivParty 2.1.0-draylo.18** (Fixes): Fixed: Jump and High Jump over the MP bar no longer show as the weapon skills Gale Axe and Avalanche Axe. Weapon Bash no longer shows as Ruinator.
 
 ### 2026-12-29
 
