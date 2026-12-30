@@ -19,7 +19,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 | InvSpacePlus | 1.81.1 | 2026-12-30 | Fixes | [Zip](downloads/InvSpacePlus.zip) |
 | Libra | 1.99.4 | 2026-12-30 | Fixes | [Zip](downloads/Libra.zip) |
 | LimbusScout | 1.31.2 | 2026-12-30 | Fixes | [Zip](downloads/LimbusScout.zip) |
-| MiniMap | 5.40.1 | 2026-12-30 | Fixes | [Zip](downloads/MiniMap.zip) |
+| MiniMap | 5.41.0 | 2026-12-30 | New | [Zip](downloads/MiniMap.zip) |
 | PeculiarFoes | 1.0.3.2 | 2026-12-28 | New | [Zip](downloads/PeculiarFoes.zip) |
 | PhantomGemPlus | 2.3.3 | 2026-12-30 | Fixes | [Zip](downloads/PhantomGemPlus.zip) |
 | RandomMountPlus | 2.2.5 | 2026-12-30 | Fixes | [Zip](downloads/RandomMountPlus.zip) |
@@ -54,6 +54,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 - **TimersPlus 1.13.2** (Fixes): Fixed: Weapon Bash, Shield Bash and Angon could be listed as a weapon skill (Ruinator, Expiacion, Randgrith) with the wrong length. They show their own names and times: 5 seconds for the stuns, 90 for Angon.
 - **XivParty 2.1.0-draylo.19** (Fixes): Fixed: The mouse pointer no longer disappears while it rests on one of its windows.
 - **XivParty 2.1.0-draylo.18** (Fixes): Fixed: Jump and High Jump over the MP bar no longer show as the weapon skills Gale Axe and Avalanche Axe. Weapon Bash no longer shows as Ruinator.
+- **MiniMap 5.41.0** (New): New: A settings window: right-click the map, Settings (or //mmp settings). 18 map shapes, 7 layouts, border colours and a see-through map. The right-click menu is short now; the rest moved to that window. Settings, Layout, Short Right-Click Menu brings the long one back.
 - **MiniMap 5.40.1** (Fixes): Fixed: The mouse pointer no longer disappears while it rests on one of its windows.
 - **PhantomGemPlus 2.3.3** (Fixes): Fixed: The mouse pointer no longer disappears while it rests on one of its windows.
 - **RandomMountPlus 2.2.5** (Fixes): Fixed: The mouse pointer no longer disappears while it rests on one of its windows.

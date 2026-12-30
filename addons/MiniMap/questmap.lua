@@ -172,7 +172,7 @@ return function(V, api)
         local function add(it) n = n + 1; table.insert(items, n, it) end
         for i, o in ipairs(V.chron_opens() and each(e) or {}) do if i <= 3 then add({'Open ' .. o.title:sub(1, 30) .. ' In Chronicle', function() open(o.q) end}) end end
         add({'Route To ' .. e.name, function() if V.route_to then V.route_to(e.x, e.y, e.h, e.name) end end})
-        if V.chron_opens() then add({set.questclick and 'Stop Opening !! With A Click' or 'Open !! With A Click', function()
+        if V.chron_opens() and not set.shortmenu then add({set.questclick and 'Stop Opening !! With A Click' or 'Open !! With A Click', function()
             set.questclick = not set.questclick; api.save()
             pcall(windower.play_sound, windower.addon_path .. 'sounds/' .. (set.questclick and 'click.wav' or 'remove.wav'))
             api.chat(set.questclick and 'A click on a !! opens it in Chronicle.' or 'A click on a !! does nothing now; the right-click menu still opens it.')

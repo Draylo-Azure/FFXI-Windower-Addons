@@ -84,6 +84,7 @@ V.drawers[#V.drawers + 1] = function(now, k, pic, hit, drawn, on_map)
     V.who = nil
 end
 table.insert(V.menu_more, function(items)
+    if set.shortmenu then return end               -- (in the settings window)
     if not V.SORTIE.zones[V.zone or 0] then return end
     items[#items + 1] = {set.rooms and 'Hide What\'s In Each Room' or 'Show What\'s In Each Room', function()
         set.rooms = not set.rooms; q.save()

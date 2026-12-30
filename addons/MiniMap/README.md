@@ -80,7 +80,13 @@ map, a gold diamond marks the spot. It doesn't know about gates you need a key f
 
 **Size:** Shift + scroll over the map makes the models bigger or smaller, separately for the small and the big map. Or `//mmp models 150`, or right-click, Model Size.
 
-**Shapes:** square, rounded, circle, octagon, hexagon or diamond (`//mmp shape circle`, or right-click the map and pick Change shape).
+**Settings window (5.41):** right-click the map and pick Settings, or `//mmp settings`. Shape, colour theme, size, layout, what shows on the map, icons and events, all in one window. Drag it anywhere, Ctrl + scroll to resize it.
+
+**The right-click menu is short now:** only what you'd do on the spot (Settings, Wide Scan Now, Find a Monster, and Track or Route To on whatever you clicked). Every on/off and choice this page says is in the right-click menu is in the settings window. Want the long menu back? Settings, Layout, turn off Short Right-Click Menu.
+
+**Shapes:** 18 of them: square, rounded, soft, circle, octagon, bevel, hexagon, diamond, gem, crystal, shield, arch, plaque, stepped, scallop, wide, tall and temple (`//mmp shape shield`, or pick one in the settings window).
+
+**Layouts (5.41):** seven to pick from: the zone's banner on top, under the map or gone, and where you are at the bottom, at the top, or only while the mouse is on the map. The border can have its own colour, and the small map can be see-through.
 
 **Maps the game doesn't have (5.22, 5.23):**
 - **Temenos and Apollyon (5.26):** every floor of both, drawn from the game's own walkable ground (LandSandBoat's navmeshes), so every edge, gap and hole is where it really is, and you, your party and the monsters always stand on the map. The map switches to the floor you're on by itself, and its name shows in the title (Temenos - North Tower F2). All seven floors of each Temenos tower, the Central Tower with its basement, and both Apollyon entrances are included.

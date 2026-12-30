@@ -33,7 +33,8 @@
     //mmp range <yalms>    a circle around you (//mmp range off)
     //mmp dots <n>         dot size, 50 to 250 (100 = normal)
     //mmp models <n>       how big monsters, avatars, chests and so on are, 50 to 300 (100 = normal); on the big map it sets the big map's
-    //mmp shape <name>|next     square, rounded, circle, octagon, hexagon, diamond (the big map stays square)
+    //mmp settings       the settings window (or right-click the map > Settings): shapes, layouts, what shows and more
+    //mmp shape <name>|next     18 of them: square, rounded, soft, circle, octagon, bevel... (the big map stays square)
     //mmp icon <who> <icon>    change an icon (or right-click the map, Change icons). Who: mob, aggro, nm, npc, pet, avatar,
                            player, party. Icons: pointer, face, skull, crown, star, paw, person, dot, square, diamond, and mine:
                            your own picture, data/icons/<who>.png. mob, aggro and nm also have itself: the monster's own picture, with an
@@ -72,7 +73,7 @@
 ]]
 _addon.name = 'MiniMap'
 _addon.author = 'Draylo'
-_addon.version = '5.40.1'
+_addon.version = '5.41.0'
 _addon.commands = {'minimap', 'mmp'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
 -- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
@@ -151,7 +152,7 @@ local DEFAULT = {show = true, x = -1, y = -1, size = 280, big = 0, theme = 'slat
     mobs = true, npcs = true, players = true, party = true, pets = true, places = true, names = true, line = true, scan = true,
     range = 0, dots = 100,
     i_mob = 'itself', i_aggro = 'itself', i_nm = 'itself', looks = 2, models = 100, bigmodels = 100, legend = true, moving = true, tidy = true, paths = true, painted = true, paintin = '|', nmspots = true, chips = false, edges = true, mine = true, abystyle = 'duo', hide = '', wear = true, wear_on = true, pulse = true, loot = true, special = true, gather = true, doors = true, shops = true, trusts = true, seen = true, banner = true, figure = true, i_npc = 'square', i_pet = 'itself', i_avatar = 'itself', i_places = 'itself', i_player = 'pointer', i_party = 'pointer',
-    z1 = 11, z2 = 11, z4 = 11, zb = 1, zone_zoom = true, zz = '|', zz_v = 0, kiline = true, quests = true, missions = true, questclick = true, queststart = false, questsize = 100, mog_at = 0, primers = 'both', sortie = 'both', sortieplain = false}      -- zoom step of the small map (kept the same for the game's three map scales, so it stays as set when you zone)
+    z1 = 11, z2 = 11, z4 = 11, zb = 1, zone_zoom = true, zz = '|', zz_v = 0, kiline = true, quests = true, missions = true, questclick = true, queststart = false, questsize = 100, mog_at = 0, primers = 'both', bannerat = 'top', plate = 'always', plateat = 'bottom', zzbtn = true, menubox = 'off', shortmenu = true, edgecol = 'theme', fade = 100, wx = -1, wy = -1, wscale = 1, wsm = '', sortie = 'both', sortieplain = false}      -- zoom step of the small map (kept the same for the game's three map scales, so it stays as set when you zone)
 local set, who = {}, nil
 for k, v in pairs(DEFAULT) do set[k] = v end
 local save_at = nil
@@ -360,13 +361,14 @@ local function build()
     setmetatable(ui, {__index = {slots = {}}})     -- who has which picture (not a list of pictures itself, so out of the loops over those)
     ui.banner, ui.tag = {new_pic(IMG .. 'ban_fill.png'), new_pic(), new_pic(IMG .. 'ban_rim.png')}, {new_pic(IMG .. 'tag_fill.png'), new_pic(IMG .. 'tag_rim.png')}
     ui.zz = {new_pic(IMG .. 'dot.png'), new_pic(IMG .. 'ring.png'), new_pic(IMG .. 'zz_pin.png')}     -- the zoom-per-zone button beside the plate
+    ui.setb = {new_pic(IMG .. 'tag_fill.png'), new_pic(IMG .. 'tag_rim.png')}      -- the Settings box under the small map
     ui.fitbox, ui.fitbtn, ui.fittext = {new_pic(), new_pic(), new_pic()}, {}, {}     -- Fit This Map's box, out beside the big map (flat lists, as away() wants)
     for i = 1, 6 do ui.fitbtn[i] = new_pic() end
     for i = 1, 11 do ui.fittext[i] = new_text(i == 1 or i >= 9, i == 1 and 'Palatino Linotype' or nil) end
     ui.sheet, ui.sicons, ui.swords = {}, {}, {}    -- the loot sheet, over everything else
     for i = 1, 3 do ui.sheet[i] = new_pic() end
     for i = 1, 40 do ui.sicons[i] = new_pic() end
-    for _, k in ipairs({'title', 'foot', 'tip', 'help', 'b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8'}) do ui.texts[k] = new_text(true, k == 'title' and 'Palatino Linotype' or nil) end
+    for _, k in ipairs({'title', 'foot', 'tip', 'help', 'b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8', 'b9', 'setb'}) do ui.texts[k] = new_text(true, k == 'title' and 'Palatino Linotype' or nil) end
     pcall(function()                                                     -- (5.31.2) tips get a dark backing, so nothing shows through them
         local n = ui.texts.tip.n
         wtext.set_bg_color(n, 200, 18, 16, 14); wtext.set_bg_border_size(n, 4); wtext.set_bg_visibility(n, true)
@@ -670,7 +672,7 @@ function V.tiles_show(list, now)                   -- every loaded tile to its p
     end
     for _, t in ipairs(list) do
         local o = by[t.p]
-        if o and not nf[o] then nf[o] = true; o.pre = nil; tint(o, 255, 255, 255, 255); put(o, t.x, t.y, t.w, t.h)
+        if o and not nf[o] then nf[o] = true; o.pre = nil; tint(o, floor(255 * (big and 100 or set.fade) / 100), 255, 255, 255); put(o, t.x, t.y, t.w, t.h)
         else late[#late + 1] = t end
     end
     for i = 0, 161 do local o = T[i]; if front[o] and not nf[o] then off(o) end end
@@ -743,9 +745,75 @@ local function screen(ux, uy)                      -- map units -> screen, and w
 end
 
 ---------------------------------------------------------------- the panel
-local BTN = {{'x', '[x]'}, {'big', '[big]'}, {'zin', '[+]'}, {'zout', '[-]'}, {'me', '[o]'}, {'maps', '[map]'}, {'next', '[>]'}, {'prev', '[<]'}}
+local BTN = {{'x', '[x]'}, {'big', '[big]'}, {'zin', '[+]'}, {'zout', '[-]'}, {'me', '[o]'}, {'maps', '[map]'}, {'next', '[>]'}, {'prev', '[<]'}, {'set', '[settings]'}}
 local TIPS = {x = 'Hide the map (//mmp shows it again)', big = 'The big map, and back (or double-click the small map)', zin = 'Zoom in (or scroll)', zout = 'Zoom out (or scroll)',
-    me = 'Back on you', maps = 'Next version of this map', next = 'Next floor', prev = 'Previous floor'}
+    me = 'Back on you', maps = 'Next version of this map', next = 'Next floor', prev = 'Previous floor', set = 'Shapes, layouts, icons and everything else'}
+function V.zone_words(z) return zones[z] and zones[z].en or 'number ' .. z end
+function V.edge_col(T)                             -- the border's colour: the theme's, or your own choice
+    local b = T.border or {90, 90, 90, 160, 1}
+    local own = not big and ({white = {240, 240, 240}, gold = {232, 192, 96}, black = {24, 24, 28}, silver = {176, 184, 198}, none = {0, 0, 0}})[set.edgecol]
+    if set.edgecol == 'none' and not big then return {0, 0, 0, 0, 0} end
+    return own and {own[1], own[2], own[3], 255, b[5] or 2} or b
+end
+function V.plate_off()
+    for _, o in ipairs(ui.tag) do off(o) end
+    for _, o in ipairs(ui.zz) do off(o) end
+    for _, o in ipairs(ui.setb) do off(o) end
+    off(ui.texts.setb); V.zz_btn, V.set_btn = nil, nil
+end
+function V.below(fy, ff) return geo.under or geo.plain and fy + floor(ff * 1.7) or geo.y + geo.h + 4 end      -- where the lines under the map start
+-- the small map's plate with where you are, the zoom button beside it, and the Settings box
+function V.plate_draw(foot, ff, now, over)
+    local mouse = V.mouse
+    local T, G, Z, tip = THEMES.list[set.theme] or THEMES.list.slate, ui.tag, ui.zz, nil
+    local bd, bg = set.edgecol ~= 'none' and V.edge_col(T) or T.border or {150, 150, 150}, T.bg
+    local hh, cx = geo.hh, geo.mx + geo.ms / 2
+    if over or hover then V.near_t = now end
+    local near = now - (V.near_t or -9) < 1.5                              -- (the mouse is on the map, or just was)
+    local s = foot:match('^%u%-%d+') and ff + 4 or ff + 1
+    local top = set.plateat == 'top' and (geo.band and geo.under_ and geo.top - hh * 0.65 or geo.top + 3) or geo.low - hh * 0.35
+    local pw = 0
+    local r = floor(hh * 0.5)
+    if set.plate == 'always' or set.plate == 'hover' and near then
+        local wd = wide(ui.texts.foot, foot, s)
+        pw = max(geo.ms * 0.26, floor((wd + ff * 3) / 12 + 0.99) * 12)      -- (in steps, so it doesn't twitch as the letters change)
+        tint(G[1], 255, bg[1], bg[2], bg[3]); put(G[1], cx - pw / 2, top, pw, hh)
+        tint(G[2], 255, bd[1], bd[2], bd[3]); put(G[2], cx - pw / 2, top, pw, hh)
+        centred(ui.texts.foot, foot, cx, top + hh / 2 - s * 0.86, s, 255, 240, 200)
+    else off(G[1]); off(G[2]); off(ui.texts.foot) end
+    local bx, by = pw > 0 and cx + pw / 2 + r + 3 or cx, top + hh / 2       -- the zoom-per-zone button, just right of the plate
+    if set.zzbtn and (set.plate ~= 'hover' or pw > 0) then
+        local lit = V.zz_over(mouse.x, mouse.y)
+        tint(Z[1], 255, bg[1], bg[2], bg[3]); put(Z[1], bx - r, by - r, r * 2, r * 2)
+        tint(Z[2], 255, bd[1], bd[2], bd[3]); put(Z[2], bx - r, by - r, r * 2, r * 2)
+        local ic = set.zone_zoom and (lit and {255, 232, 150} or {255, 205, 90}) or (lit and {225, 225, 225} or {150, 150, 155})
+        tint(Z[3], 255, ic[1], ic[2], ic[3]); put(Z[3], bx - r * 0.72, by - r * 0.72, r * 1.44, r * 1.44)
+        V.zz_btn = {x = bx, y = by, r = r + 1}
+        if lit then tip = set.zone_zoom and 'Zoom Per Zone: On\nClick: One Zoom Everywhere' or 'Zoom Per Zone: Off\nClick: Keep A Zoom For Each Zone' end
+    else for _, o in ipairs(Z) do off(o) end; V.zz_btn = nil end
+    -- under all that: the Settings box
+    local plate_low = set.plateat ~= 'top' and (set.plate ~= 'off' or set.zzbtn) and top + hh or geo.low + (geo.plain and geo.ms * 0.03 or 0)
+    local base = geo.plain and max(plate_low, geo.under_ and geo.band[2] or 0) + 3 or geo.y + geo.h + 4
+    local S = ui.setb
+    if set.menubox ~= 'off' then
+        local fs2 = max(7, ff - 1)
+        local bw, bh = floor(wide(ui.texts.setb, 'Settings', fs2) + fs2 * 2.4), floor(fs2 * 2.1)
+        local q = V.set_btn
+        local lit = q and mouse.x >= q.x and mouse.x < q.x + q.w and mouse.y >= q.y and mouse.y < q.y + q.h
+        if lit then V.near_t = now end
+        if set.menubox == 'always' or near or lit or V.win_open and V.win_open() then
+            local on = lit or V.win_open and V.win_open()
+            local k = on and 60 or 0
+            tint(S[1], 255, min(255, bg[1] + k), min(255, bg[2] + k), min(255, bg[3] + k)); put(S[1], cx - bw / 2, base, bw, bh)
+            tint(S[2], 255, bd[1], bd[2], bd[3]); put(S[2], cx - bw / 2, base, bw, bh)
+            centred(ui.texts.setb, 'Settings', cx, base + bh / 2 - fs2 * 0.86, fs2, on and 255 or 225, on and 235 or 215, on and 160 or 185)
+            V.set_btn = {x = floor(cx - bw / 2), y = floor(base), w = bw, h = bh}
+        else off(S[1]); off(S[2]); off(ui.texts.setb); V.set_btn = nil end
+        base = base + bh + 3
+    else off(S[1]); off(S[2]); off(ui.texts.setb); V.set_btn = nil end
+    geo.under = floor(base)
+    return tip
+end
 local function layout()
     dirty = false
     local remade = not ui
@@ -765,31 +833,43 @@ local function layout()
         if big then bh = 46; bw = floor(bh * 4.35) else bw = min(bw, 435); bh = floor(bw / 4.35) end
         th = bh + (big and 10 or shape() == 'square' and 9 or 5)
     end
+    -- (5.41) the zone's banner under the map instead, and a shape that doesn't reach all the way up or down
+    local under = bh > 0 and not big and set.bannerat == 'bottom'
+    local ends = SHAPES.ends[shape()] or SHAPES.ends.square
+    local cut, low = floor(ms / 2 * (1 + ends[1])), floor(ms / 2 * (1 - ends[2]))
+    local hh = floor((max(7, fs - 1) + 4) * 2.05)                              -- the plate's height (draw makes it the same)
+    local has_plate = big or set.plate ~= 'off' or set.zzbtn
+    if under then th = has_plate and set.plateat == 'top' and floor(hh * 0.65) + 4 or 5 end
     local ph = big and floor(fs * 1.9) or floor(fs * 2.6) + 4                  -- and the plate with where you are
     local w = ms + pad * 2
     if not has then lh = 0 end
-    local h = has and th + ms + ph + pad + lh or th + 2
+    if not big and not (has_plate and set.plateat ~= 'top') then ph = 4 end
+    local h = has and th + ms - cut - low + ph + pad + lh + (under and bh + 4 or 0) or th + 2
     if has and shape() ~= 'square' then th = th + 4; h = h + 8 end       -- room for the border
     local was = geo
     local x, y = set.x, set.y
     if big then x, y = floor((W - w) / 2) + (V.bx or 0), floor((H - h) / 2) + (V.by or 0)
     elseif x < 0 or y < 0 then x, y = W - w - 20, 60 end
     x = max(0, min(W - 60, x)); y = max(0, min(H - 30, y))
-    geo = {x = x, y = y, w = w, h = h, pad = pad, fs = fs, th = th, mx = x + pad, my = y + th, ms = has and ms or 0, btn = {}, lh = lh, ly = y + th + ms + ph + 2, cells = {}, ph = ph, bh = bh, bw = bw}
+    geo = {x = x, y = y, w = w, h = h, pad = pad, fs = fs, th = th, mx = x + pad, my = y + th - cut, top = y + th, low = y + th + ms - cut - low, hh = hh, ms = has and ms or 0, btn = {}, lh = lh, ly = y + th + ms - cut - low + ph + 2, cells = {}, ph = ph, bh = bh, bw = bw}
     local sh = shape()
     if was and not remade and was.ms == geo.ms and was.shown == sh and V.placed then geo.shown = was.shown end       -- the same map still up: no gaps while it changes
+    if bh > 0 then                                 -- where the banner is, from top to bottom
+        local at = under and (has_plate and set.plateat ~= 'top' and geo.low + floor(hh * 0.65) + 4 or geo.low + (sh ~= 'square' and floor(ms * 0.03) or 0) + 5) or y
+        geo.band, geo.under_ = {at, at + bh}, under
+    end
     local plain = sh ~= 'square' and has           -- no panel behind it: just the map, its border, and the words
     geo.plain = plain
-    local F, bg, bd = ui.frame, T.bg, T.border or {90, 90, 90, 160, 1}
+    local F, bg, bd = ui.frame, T.bg, V.edge_col(T)
     tint(F[1], big and 255 or max(bg[4], 150), bg[1], bg[2], bg[3]); put(F[1], x, y, w, h)
     if plain then off(F[1]) end
-    if has and not plain then tint(F[2], 255, 206, 176, 122); put(F[2], geo.mx, geo.my, ms, ms) else off(F[2]) end
+    if has and not plain and (big or set.fade >= 100) then tint(F[2], 255, 206, 176, 122); put(F[2], geo.mx, geo.my, ms, ms) else off(F[2]) end
     local b = bd[5]
     for i, s in ipairs({{x, y, w, b}, {x, y + h - b, w, b}, {x, y, b, h}, {x + w - b, y, b, h}}) do
         tint(F[i + 2], bd[4], bd[1], bd[2], bd[3]); put(F[i + 2], s[1], s[2], s[3], s[4])
-        if plain then off(F[i + 2]) end
+        if plain or bd[4] == 0 then off(F[i + 2]) end
     end
-    if plain then
+    if plain and bd[4] > 0 then
         local rim, k = ui.rim[1], ms * 1.06
         skin(rim, IMG .. 'rim_' .. sh .. '.png'); tint(rim, 255, bd[1], bd[2], bd[3]); put(rim, geo.mx + ms / 2 - k / 2, geo.my + ms / 2 - k / 2, k, k)
     else off(ui.rim[1]) end
@@ -802,7 +882,7 @@ local function layout()
         local o = ui.texts['b' .. i]
         local id = d[1]
         local use = (big or hover) and (has or id == 'x') and not ((id == 'next' or id == 'prev') and (#rs < 2 or not (big or ms >= 220)))
-            and not (id == 'maps' and #V.src < 2)
+            and not (id == 'maps' and #V.src < 2) and not (id == 'set' and not big)
         if use then
             local bw = wide(o, d[2], fs)
             row[#row + 1] = {o = o, id = id, s = d[2], w = bw}
@@ -812,7 +892,7 @@ local function layout()
     local mid = x + w / 2
     local ty, B = y + 3, ui.banner
     if bh > 0 then
-        local left, top = big and x + pad + 3 or mid - bw / 2, y + (big and 5 or shape() == 'square' and 6 or 1)
+        local left, top = big and x + pad + 3 or mid - bw / 2, under and geo.band[1] or y + (big and 5 or shape() == 'square' and 6 or 1)
         if ZONEPIC.figures ~= set.figure then ZONEPIC.figures = set.figure; ZONEPIC.forget() end
         local p = ZONEPIC.path(V.zone)
         tint(B[1], 255, 30, 32, 40); put(B[1], left, top, bw, bh)
@@ -824,7 +904,7 @@ local function layout()
     for _, b in ipairs(row) do
         bx = bx - b.w
         write(b.o, b.s, bx, ty, fs, 235, 225, 190)
-        geo.btn[#geo.btn + 1] = {id = b.id, x = bx - gap / 2, y = y, w = b.w + gap, h = th}
+        geo.btn[#geo.btn + 1] = {id = b.id, x = bx - gap / 2, y = under and geo.band[1] or y, w = b.w + gap, h = under and bh or th}
         bx = bx - gap
     end
     local room = bh > 0 and not big and ZONEPIC.room(V.zone) or 1                  -- (beside the character in it)
@@ -834,7 +914,7 @@ local function layout()
     if big or not has then write(ui.texts.title, geo.name, bh > 0 and x + pad + bw + 18 or x + pad + 2, title_y, has and ts or fs + 1, 255, 245, 215)
     elseif not hover then centred(ui.texts.title, geo.name, mid - bw * (1 - room) / 2, title_y, ts, 255, 245, 215)
     else off(ui.texts.title) end
-    if not has then off(ui.texts.foot); off(ui.texts.help); off(ui.tag[1]); off(ui.tag[2]); for _, o in ipairs(ui.zz) do off(o) end; V.zz_btn = nil end
+    if not has then off(ui.texts.foot); off(ui.texts.help); off(ui.tag[1]); off(ui.tag[2]); V.plate_off() end
     if has then place('move') else for i = 0, 161 do off(ui.tiles[i]); ui.tiles[i].pre = nil end; V.front = {} end
 end
 
@@ -1178,6 +1258,7 @@ end
 ---------------------------------------------------------------- drawing everyone
 local COMPASS = {[0] = 'E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'}
 local mouse = {x = -1, y = -1}
+V.mouse = mouse
 local function turn(kind, f) return IMG .. kind .. ('_%02d.png'):format(floor((f or 0) / (2 * pi) * 36 + 0.5) % 36) end
 
 -- A moving picture: ten pictures, one showing at a time. They're all put up first, all but invisible, so each is loaded before its
@@ -2411,36 +2492,19 @@ local function draw()
     if (V.missing or 0) > 0 and not V.later and DAT.busy() and foot:match('^%u%-%d') then foot = foot .. '   drawing map...'
     elseif over and big and V.S then foot = foot .. '   map: ' .. V.S.name end
     if V.fitting and big then foot = 'Fitting This Map' end
-    local ff, fy = max(7, geo.fs - 1), geo.my + geo.ms + (geo.plain and 8 or 2)
+    local ff, fy = max(7, geo.fs - 1), geo.low + (geo.plain and 8 or 2)
+    geo.under = nil
     local G = ui.tag
     local help = over and not V.menu_open and 'Double click for full map' or nil
     if big then
         if help then foot = foot .. '   Double click for small map'; help = nil end
         if more > 0 then foot = foot .. ('   (%d more kinds of monster further away)'):format(more) end
         write(ui.texts.foot, foot, geo.x + geo.pad + 2, fy, ff + 1, 255, 240, 200)
-        off(G[1]); off(G[2]); for _, o in ipairs(ui.zz) do off(o) end; V.zz_btn = nil
+        off(G[1]); off(G[2]); V.plate_off()
     else                                           -- a plate on the map's lower edge, bigger and in a border
-        local s = foot:match('^%u%-%d+') and ff + 4 or ff + 1
-        local wd = wide(ui.texts.foot, foot, s)
-        local T = THEMES.list[set.theme] or THEMES.list.slate
-        local bd, bg = T.border or {150, 150, 150}, T.bg
-        local pw, hh = max(geo.ms * 0.26, floor((wd + ff * 3) / 12 + 0.99) * 12), floor((ff + 4) * 2.05)       -- (in steps, so it doesn't twitch as the letters change)
-        local cx, top = geo.mx + geo.ms / 2, geo.my + geo.ms - hh * 0.35
-        tint(G[1], 255, bg[1], bg[2], bg[3]); put(G[1], cx - pw / 2, top, pw, hh)
-        tint(G[2], 255, bd[1], bd[2], bd[3]); put(G[2], cx - pw / 2, top, pw, hh)
-        centred(ui.texts.foot, foot, cx, top + hh / 2 - s * 0.86, s, 255, 240, 200)
-        fy = top + hh - ff * 1.5
-        local Z, r = ui.zz, floor(hh * 0.5)          -- the zoom-per-zone button, just right of the plate
-        local bx, by = cx + pw / 2 + r + 3, top + hh / 2
-        local lit = V.zz_over(mouse.x, mouse.y)
-        tint(Z[1], 255, bg[1], bg[2], bg[3]); put(Z[1], bx - r, by - r, r * 2, r * 2)
-        tint(Z[2], 255, bd[1], bd[2], bd[3]); put(Z[2], bx - r, by - r, r * 2, r * 2)
-        local ic = set.zone_zoom and (lit and {255, 232, 150} or {255, 205, 90}) or (lit and {225, 225, 225} or {150, 150, 155})
-        tint(Z[3], 255, ic[1], ic[2], ic[3]); put(Z[3], bx - r * 0.72, by - r * 0.72, r * 1.44, r * 1.44)
-        V.zz_btn = {x = bx, y = by, r = r + 1}
-        if lit then tip = set.zone_zoom and 'Zoom Per Zone: On\nClick: One Zoom Everywhere' or 'Zoom Per Zone: Off\nClick: Keep A Zoom For Each Zone' end
+        tip = V.plate_draw(foot, ff, now, over) or tip
     end
-    if help then centred(ui.texts.help, help, geo.mx + geo.ms / 2, geo.plain and fy + floor(ff * 1.7) or geo.y + geo.h + 4, ff, 255, 235, 170)
+    if help then centred(ui.texts.help, help, geo.mx + geo.ms / 2, V.below(fy, ff), ff, 255, 235, 170)
     else off(ui.texts.help) end
     V.draw_aby(now, ff, fy, help)
     tip = V.draw_ki(now, ff, fy, help) or tip
@@ -2593,7 +2657,7 @@ function V.draw_aby(now, ff, fy, help)
     end
     local size = ff + (big and 4 or 6)
     local cx = geo.mx + geo.ms / 2
-    local y = geo.plain and fy + floor(ff * 1.7) or geo.y + geo.h + 4
+    local y = V.below(fy, ff)
     if help then y = y + floor(ff * 1.8) end
     local label = str
     local tw = #label * size * 0.62
@@ -2786,7 +2850,7 @@ function V.draw_ki(now, ff, fy, help)
     V.ki_scan(now)
     local size = ff + (big and 3 or 4)
     local is = floor(size * 2.9)                                         -- icon size
-    local y = geo.plain and fy + floor(ff * 1.7) or geo.y + geo.h + 4 + floor(size * 0.5)
+    local y = V.below(fy, ff) + floor(size * 0.5)
     if help then y = y + floor(ff * 1.8) end
     if big then y = fy + floor(ff * 1.8) end
     y = y + floor(size * 0.9)                                            -- (5.30.1) room for the bigger pictures
@@ -3251,9 +3315,11 @@ local function press(id)
     elseif id == 'big' then toggle_big()
     elseif id == 'zin' then zoom_by(1) elseif id == 'zout' then zoom_by(-1)
     elseif id == 'me' then center() elseif id == 'maps' then next_pack()
+    elseif id == 'set' then V.win_toggle()
     elseif id == 'next' then step_floor(1) elseif id == 'prev' then step_floor(-1) end
 end
 
+local function cap(s) return s == 'mine' and 'My Picture' or s:sub(1, 1):upper() .. s:sub(2) end
 -- A bigger outline also zooms out to match, so every shape shows as much map at the same size. Worked out from how things
 -- were before you started trying shapes, so going round them all brings you back exactly where you were.
 local function set_shape(name)
@@ -3282,7 +3348,7 @@ function V.next_shape(n, quiet)
     if n ~= 0 then set_shape(SHAPES.names[(at - 1 + n) % #SHAPES.names + 1]) end
     V.later, V.placed, V.free = nil, nil, nil
     save(); dirty = true
-    if not quiet then chat('Shape: ' .. set.shape .. '.' .. (big and ' (The big map stays square.)' or '')) end
+    if not quiet then chat('Shape: ' .. (SHAPES.title[set.shape] or cap(set.shape)) .. '.' .. (big and ' (The big map stays square.)' or '')) end
 end
 
 ---------------------------------------------------------------- the right-click menu
@@ -3299,7 +3365,6 @@ local function ask_game(id, fields)
     local packets = require('packets')             -- (a big file, so only read when it's first needed)
     packets.inject(packets.new('outgoing', id, fields))
 end
-local function cap(s) return s == 'mine' and 'My Picture' or s:sub(1, 1):upper() .. s:sub(2) end
 local PAD = 7
 -- the panel behind the menu and its border, sized to the words once Windower has drawn them
 local function fit_menu()
@@ -3378,6 +3443,7 @@ function open_menu(x, y, list, on)             -- list: which one is dropped dow
     if track then
         items[#items + 1] = {'Stop Tracking ' .. (track.name or ''), function() ask_game(0x0F6, {}); track = nil; V.asked = nil end}
     end
+    items[#items + 1] = {'Settings', function() V.win_show() end}
     items[#items + 1] = {'Wide Scan Now', function() ask_game(0x0F4, {Flags = 1}); V.scanning = not demo and os.clock() or nil end}
     for _, f in ipairs(V.menu_more) do f(items, best, list, function(l) open_menu(x, y, l, best) end) end
     local function head(name, text)                -- opens its list, or folds it up again
@@ -3385,41 +3451,43 @@ function open_menu(x, y, list, on)             -- list: which one is dropped dow
         items[#items + 1] = {(open and 'v ' or '> ') .. text, function() open_menu(x, y, not open and name or false, best) end}
         return open
     end
+    -- (5.41) the short menu has only things to do right now: every on/off and choice is in the settings window
+    local full = not set.shortmenu
     -- picking something leaves the list open, so you can try a few; a click anywhere else closes it
-    if not big and head('shape', 'Change Shape') then              -- (the big map is always square)
+    if full and not big and head('shape', 'Change Shape') then              -- (the big map is always square)
         for _, n in ipairs(SHAPES.names) do
-            items[#items + 1] = {(n == set.shape and '  * ' or '    ') .. cap(n), function()
+            items[#items + 1] = {(n == set.shape and '  * ' or '    ') .. (SHAPES.title[n] or cap(n)), function()
                 set_shape(n); V.next_shape(0, true); open_menu(x, y, list, best)
             end, n == set.shape}
         end
     end
-    if (demo or ABY_ZONES[zone_id() or 0]) and head('abystyle', 'Abyssea Timer: ' .. cap(set.abystyle or 'duo')) then
+    if full and (demo or ABY_ZONES[zone_id() or 0]) and head('abystyle', 'Abyssea Timer: ' .. cap(set.abystyle or 'duo')) then
         local about = {duo = 'Duo (Boss And Caturae)', plate = 'Plate', stone = 'Traverser Stone', plain = 'Plain'}
         for _, n in ipairs(V.ABY_STYLES) do
             items[#items + 1] = {(n == set.abystyle and '  * ' or '    ') .. about[n], function() set.abystyle = n; save(); open_menu(x, y, list, best) end, n == set.abystyle}
         end
     end
-    if (demo or zone_id() == 249) and set.kiline and head('primers', 'Primers Shown: ' .. ({both = 'Both', ['1'] = 'Vol. 1', ['2'] = 'Vol. 2'})[set.primers or 'both']) then
+    if (full or list == 'primers') and (demo or zone_id() == 249) and set.kiline and head('primers', 'Primers Shown: ' .. ({both = 'Both', ['1'] = 'Vol. 1', ['2'] = 'Vol. 2'})[set.primers or 'both']) then
         for _, q in ipairs({{'both', 'Both Volumes'}, {'1', 'Vol. 1 Only'}, {'2', 'Vol. 2 Only'}}) do
             local on = (set.primers or 'both') == q[1]
             items[#items + 1] = {(on and '  * ' or '    ') .. q[2], function() set.primers = q[1]; save()
                 pcall(windower.play_sound, windower.addon_path .. 'sounds/click.wav'); open_menu(x, y, list, best) end, on}
         end
     end
-    if big and set.legend then items[#items + 1] = {set.loot and 'Hide the Loot' or 'Show the Loot', function() set.loot = not set.loot; save() end} end
-    if big then items[#items + 1] = {set.legend and 'Hide the List' or 'Show the List', function() set.legend = not set.legend; save(); dirty = true end} end
-    items[#items + 1] = {set.wear and 'Show Party As Arrows' or 'Show Party In Lockstyle', function() set.wear = not set.wear; save() end}
-    items[#items + 1] = {set.tidy and 'Show Every Model' or 'Tidy Crowds', function() set.tidy = not set.tidy; save() end}
+    if full and big and set.legend then items[#items + 1] = {set.loot and 'Hide the Loot' or 'Show the Loot', function() set.loot = not set.loot; save() end} end
+    if full and big then items[#items + 1] = {set.legend and 'Hide the List' or 'Show the List', function() set.legend = not set.legend; save(); dirty = true end} end
+    if full then items[#items + 1] = {set.wear and 'Show Party As Arrows' or 'Show Party In Lockstyle', function() set.wear = not set.wear; save() end} end
+    if full then items[#items + 1] = {set.tidy and 'Show Every Model' or 'Tidy Crowds', function() set.tidy = not set.tidy; save() end} end
     if V.SORTIE.zones[V.zone or 0] and head('sortie', 'Sortie Map: ' .. V.SORTIE.names[V.SORTIE.now]) then
         for _, q in ipairs(V.SORTIE.order) do
             local on = V.SORTIE.now == q
             items[#items + 1] = {(on and '  * ' or '    ') .. V.SORTIE.names[q], function()
                 if not on then V.sortie_view(q) end; open_menu(x, y, list, best) end, on}
         end
-        if V.SORTIE.now ~= 'game' then items[#items + 1] = {set.sortieplain and '    Turn On Sector Colours' or '    Turn Off Sector Colours', function() V.sortie_colours(set.sortieplain); open_menu(x, y, list, best) end} end
+        if full and V.SORTIE.now ~= 'game' then items[#items + 1] = {set.sortieplain and '    Turn On Sector Colours' or '    Turn Off Sector Colours', function() V.sortie_colours(set.sortieplain); open_menu(x, y, list, best) end} end
     end
     if V.has_painted == nil then V.has_painted = windower.dir_exists(windower.addon_path .. 'painted') and true or false end
-    if V.has_painted then                          -- (5.37) in every zone, so it can be picked before you get to one with a painted map
+    if full and V.has_painted then                 -- (5.37) in every zone, so it can be picked before you get to one with a painted map
         local has = V.src and V.src[1] and V.src[1].painted and V.zone      -- (this zone has one)
         local now = V.paint_on()
         if head('mapstyle', 'Map Style: ' .. (now and 'Painted' or 'Original')) then
@@ -3436,7 +3504,7 @@ function open_menu(x, y, list, on)             -- list: which one is dropped dow
             pcall(windower.play_sound, windower.addon_path .. 'sounds/' .. (set.nmspots and 'click.wav' or 'remove.wav'))
         end} end
     end
-    if V.S and DAT.has_walk(V.S) then
+    if full and V.S and DAT.has_walk(V.S) then
         items[#items + 1] = {set.paths and 'Plain Map' or 'Clearer Paths', function() set.paths = not set.paths; DAT.walk_on = set.paths; V.zone = nil; save() end}
     end
     if big and V.rec and V.rec.where then                -- MiniMap's own floors (Temenos, Apollyon): line the picture up by hand
@@ -3447,6 +3515,7 @@ function open_menu(x, y, list, on)             -- list: which one is dropped dow
         if V.fits[(V.zone or 0) .. ' ' .. V.rec[1]] then items[#items + 1] = {'Put This Map Back', function() V.fitting = V.fitting or {rec = V.rec, zone = V.zone}; V.fit_end('reset') end} end
     end
     if set.hide ~= '' and set.chips then items[#items + 1] = {'Show Every Kind Again', function() set.hide = ''; save(); t_scan = 0; chat('Every kind is shown again.') end} end
+    if not full then V.menu_show(items, x, y); return end
     items[#items + 1] = {set.moving and 'Keep Monsters Still' or 'Let Monsters Move', function() set.moving = not set.moving; save() end}
     items[#items + 1] = {set.edges and 'Turn Off Edge Markers' or 'Turn On Edge Markers', function() set.edges = not set.edges; save(); V.edge_list = nil
         pcall(windower.play_sound, windower.addon_path .. 'sounds/' .. (set.edges and 'click.wav' or 'remove.wav')); chat(set.edges and 'Edge markers on: teleports, your party and your target off the small map show at its edge.' or 'Edge markers off.') end}
@@ -3504,6 +3573,8 @@ local function shift(dx, dy)
         end
     end
     geo.x, geo.y, geo.mx, geo.my = geo.x + dx, geo.y + dy, geo.mx + dx, geo.my + dy
+    geo.top, geo.low, geo.ly = geo.top + dy, geo.low + dy, geo.ly + dy
+    if geo.band then geo.band = {geo.band[1] + dy, geo.band[2] + dy} end
     for _, b in ipairs(geo.btn) do b.x, b.y = b.x + dx, b.y + dy end
 end
 local function glide()                             -- every frame: a drag in progress, or settling after one
@@ -3528,7 +3599,7 @@ local ctrl, drag, pan, held, last_click = false, nil, nil, false, {t = -1, x = 0
 local function on_panel(x, y)
     if not (geo and shown and x >= geo.x and y >= geo.y and x < geo.x + geo.w and y < geo.y + geo.h) then return false end
     -- round the corners of a shaped map the mouse is the game's; the strip with the buttons counts while it's lit up
-    return not geo.plain or on_shape(x, y) or (hover and y < geo.my + 4) or geo.bh > 0 and y < geo.y + geo.bh and abs(x - geo.mx - geo.ms / 2) < geo.bw / 2
+    return not geo.plain or on_shape(x, y) or (hover and not geo.under_ and y < geo.top + 4) or geo.band and y >= geo.band[1] and y < geo.band[2] and abs(x - geo.mx - geo.ms / 2) < geo.bw / 2
 end
 -- Fit This Map's box: slides out from the big map's side while you fit, with how to do it and Done / Cancel / Put Back
 local FIT_HOW = {{'Drag', 'Move Everyone Onto Their Real Spots'}, {'Ctrl + Scroll', 'Spread Them Out Or Closer'}, {'Tip', 'Line Up Two Spots Far Apart'}}
@@ -3697,6 +3768,10 @@ end
 
 local function handler(t, x, y, delta, blocked)
     if t == 0 then mouse.x, mouse.y = x, y end
+    if not menu and not drag and not pan and V.win_mouse and V.win_mouse(t, x, y, delta, ctrl) then       -- the settings window: over the map
+        if hover then hover = false; dirty = true end
+        return true
+    end
     if not (geo and shown) then V.quest_down = nil; return end
     if V.quest_down then V.quest_mouse(t, x, y) end      -- (let go of a !! without dragging: it opens in Chronicle)
     if drag then
@@ -3754,6 +3829,12 @@ local function handler(t, x, y, delta, blocked)
         if t == 0 then dirty = true end
         if t == 1 or t == 2 or t == 4 or t == 5 then return true end
     end
+    local sb = V.set_btn
+    if not blocked and not big and sb and x >= sb.x and x < sb.x + sb.w and y >= sb.y and y < sb.y + sb.h then      -- the Settings box
+        if t == 1 then V.win_toggle(); held = true end
+        if t == 2 and held then held = false; return true end
+        if t == 1 or t == 2 or t == 4 or t == 5 then return true end
+    end
     local over = on_panel(x, y) and not blocked
     local kb = V.ki_box                                                  -- (5.31.2) the key item line under the map: hovering it shows who has what
     local kio = kb and not blocked and x >= kb[1] and x < kb[3] and y >= kb[2] and y < kb[4]
@@ -3807,6 +3888,10 @@ V.top_opts = ({
     windows = function()
         local l = {}
         if menu then l[1] = {x = menu.x, y = menu.y, w = menu.w, h = menu.h} end
+        local wn = V.win_box and V.win_box()
+        if wn then l[#l + 1] = wn end
+        local sb = shown and V.set_btn
+        if sb then l[#l + 1] = {x = sb.x, y = sb.y, w = sb.w, h = sb.h} end
         if shown and geo then l[#l + 1] = {x = geo.x, y = geo.y, w = geo.w, h = geo.h} end      -- the small map too (behind a window you open after it)
         for _, rb in ipairs(shown and {V.route_button or false, unpack(V.travel_buttons or {})} or {}) do
             if rb then l[#l + 1] = {x = rb.x0, y = rb.y0, w = rb.x1 - rb.x0, h = rb.y1 - rb.y0} end
@@ -3819,8 +3904,8 @@ V.top_opts = ({
         return #l > 0 and l or nil
     end,
     panel = function(x, y) return not big and on_panel(x, y) end,
-    raise = function() if big then destroy(true); dirty = true end end,        -- clicked after another addon's window: over it again
-    busy = function() return drag ~= nil or pan ~= nil or held end,
+    raise = function() if big then destroy(true); dirty = true end; if V.win_raise then V.win_raise() end end,        -- clicked after another addon's window: over it again
+    busy = function() return drag ~= nil or pan ~= nil or held or V.win_busy and V.win_busy() or false end,
     always = false,                                -- true only while the big map is open (V.keep_top): a window you open goes over the small one
 })
 windower.register_event('mouse', ONTOP.wrap(handler, V.top_opts))
@@ -3843,6 +3928,7 @@ windower.register_event('keyboard', function(key, down)
     if key == 29 or key == 157 then ctrl = down end
     if key == 42 or key == 54 then V.shift = down end
     if key == 1 and down and menu then close_menu(); return true end
+    if key == 1 and down and V.win_esc and V.win_esc() then return true end
     if key == 1 and down and big and shown and ONTOP.focused() and V.goto_esc and V.goto_esc() then return true end      -- (Go To's zone list or zone map: back out of that first)
     if key == 1 and down and big and shown and ONTOP.focused() then toggle_big(); return true end
 end)
@@ -3878,13 +3964,24 @@ end)
 ---------------------------------------------------------------- //mmp
 local TOGGLE = {questclick = 'Clicking a !! opens it in Chronicle', mobs = 'Monsters', npcs = 'NPCs', players = 'Other players', party = 'Party', pets = 'Pets', legend = 'List of monsters under the big map', moving = 'Moving monsters', tidy = 'Tidy crowds', mine = 'Your other characters on the map, party or not', nmspots = 'NMs where they usually are (Abyssea)', chips = 'Buttons beside the map to hide a kind there are lots of', quests = 'Quest markers (green: you can start one, blue: one you are on)', missions = 'Mission markers (red)', edges = 'Markers at the edge of the small map for teleports, your party and your target off the map', paths = 'Clearer paths (Abyssea - Attohwa)', wear = 'You and your party in your lockstyles', pulse = 'Red pulse on monsters attacking you', loot = 'Loot in the list under the big map', special = 'Special NPCs as themselves', banner = 'Zone banner', figure = 'Character in the zone banner', gather = 'Tools on gathering points', doors = 'Doors, levers and elevators', shops = 'Shops, guilds, stables and delivery', trusts = 'Your trusts as themselves', seen = 'NMs where they were last seen', places = 'Places (home points, exits...)', names = 'Party names', line = 'Line to your target', scan = 'Wide scan results'}
 V.TOGGLE = TOGGLE
+TOGGLE.zzbtn = 'The zoom button beside the plate'
+function V.toggled(k)                              -- what changing one of these (or another setting) asks for
+    if k == 'legend' or k == 'banner' or k == 'figure' or k == 'zzbtn' then dirty = true end
+    if k == 'paths' then DAT.walk_on = set.paths; V.zone = nil end         -- the map's pieces again, with or without
+    if (k == 'quests' or k == 'missions') and V.quest_reset then V.quest_reset() end
+    if k == 'edges' or k == 'festivals' then V.edge_list = nil end
+    if k == 'chips' then V.chips = {} end
+end
 local api = {set = set, chat = chat, MONSTERS = MONSTERS, TABLE = TABLE, DAT = DAT, PICS = PICS, DEFAULT = DEFAULT, rec_at = rec_at, to_px = to_px, screen = screen, shape = shape, on_shape = on_shape, zone_id = zone_id, float = float, ask_game = ask_game,
-    geo = function() return geo end, demo = function() return demo end, around = function() return around end, who = function() return who end, me = me_mob, big = function() return big end, save = save, set_rec = set_rec}
+    geo = function() return geo end, demo = function() return demo end, around = function() return around end, who = function() return who end, me = me_mob, big = function() return big end, save = save, set_rec = set_rec, THEMES = THEMES, SHAPES = SHAPES, KINDS = KINDS, ICONS = ICONS, MONSTER = MONSTER, mine = mine, cap = cap, name = function() return geo and geo.name end,
+    redraw = function() dirty, t_scan = true, 0 end, shape_to = function(n) set_shape(n); V.next_shape(0, true) end, size_to = function(n) V.ref = nil; set.size = max(140, min(900, n)); save(); dirty = true end,
+    kit = {put = put, tint = tint, off = off, write = write, skin = skin, pic = new_pic, text = new_text, mouse = mouse, ui = function() return ui end, hover = function() return hover end}}
 require('find')(V, api)
 require('route')(V, api)
 require('questmap')(V, api)
 require('sortieinfo')(V, api)
 require('ownmap')(V, api)
+require('setwin')(V, api)
 local extras = loadfile(windower.addon_path .. 'mine.lua')       -- (only in the author's own copy)
 if extras then extras()(V, api) end
 windower.register_event('addon command', function(cmd, a, b, ...)
@@ -3892,6 +3989,7 @@ windower.register_event('addon command', function(cmd, a, b, ...)
     if require('updatecheck').command(cmd, a, b, ...) then return end
     if cmd == 'find' then V.find(table.concat({a or '', b or '', ...}, ' ')); return end
     if cmd == 'nms' then V.list_nms(); return end
+    if cmd == 'settings' or cmd == 'setup' or cmd == 'options' or cmd == 'config' then V.win_toggle(); return end
     if cmd == '' or cmd == 'toggle' then set.show = not set.show; save(); if set.show then t_floor = 0 end
     elseif cmd == 'show' or cmd == 'hide' then set.show = cmd == 'show'; save()
     elseif cmd == 'big' then toggle_big()
@@ -3913,11 +4011,9 @@ windower.register_event('addon command', function(cmd, a, b, ...)
         elseif a == 'on' or a == 'off' then V.paint(a == 'on') else V.paint(not set.painted) end
     elseif TOGGLE[cmd] then
         if a == 'on' or a == 'off' then set[cmd] = a == 'on' else set[cmd] = not set[cmd] end
-        if cmd == 'legend' or cmd == 'banner' or cmd == 'figure' then dirty = true end
-        if cmd == 'paths' then DAT.walk_on = set.paths; V.zone = nil end         -- the map's pieces again, with or without
+        V.toggled(cmd)
         if cmd == 'quests' and a == 'start' then set.quests, set.queststart = true, true elseif cmd == 'quests' then set.queststart = false end
         if cmd == 'quests' and a == 'size' then set.quests = true; set.questsize = max(50, min(300, tonumber(b) or 100)) end
-        if (cmd == 'quests' or cmd == 'missions') and V.quest_reset then V.quest_reset() end
         save(); t_scan = 0; chat(TOGGLE[cmd] .. ((cmd == 'questclick' or cmd == 'moving' or cmd == 'tidy' or cmd == 'paths' or cmd == 'walk' or cmd == 'nmspots' or cmd == 'mine' or cmd == 'wear' or cmd == 'pulse' or cmd == 'share' or cmd == 'ask') and (set[cmd] and ': on.' or ': off.') or set[cmd] and ': shown.' or ': hidden.'))
     elseif cmd == 'range' then set.range = max(0, min(50, tonumber(a) or 0)); save(); chat(set.range > 0 and ('Circle at %d yalms.'):format(set.range) or 'Circle off. //mmp range 21 shows one at 21 yalms.')
     elseif cmd == 'models' or cmd == 'model' then
@@ -3980,7 +4076,7 @@ windower.register_event('addon command', function(cmd, a, b, ...)
         for i, s in ipairs(V.src) do chat(('%s %s  %dx%d  %s'):format(i == V.si and '>' or ' ', s.name, s.w, s.h, s.rel)) end
         if DAT.error then chat('Last problem: ' .. tostring(DAT.error)) end
     else
-        chat('//mmp (show/hide), big, maps, shape <name>, theme <name>, range <yalms>, dots <n>, demo, sync, center, reset, clear, check, find <name>, nms')
+        chat('//mmp settings, (show/hide), big, maps, shape <name>, theme <name>, range <yalms>, dots <n>, demo, sync, center, reset, clear, check, find <name>, nms')
         chat('On or off: //mmp mobs, npcs, players, party, pets, places, names, line, scan, legend, loot, special, gather, doors, shops, trusts, seen, banner, figure, moving, pulse' .. (TOGGLE.share and ', share, ask' or ''))
     end
 end)
