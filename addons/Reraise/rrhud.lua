@@ -250,6 +250,7 @@ function hud.zoned()
     end, 8)
 end
 
+hud.on_login = nil                       -- set by reraise.lua: look for Reraise on the new character
 function hud.show_text() return s and s.text end
 
 -- the source saved before the last reload (nil if none)
@@ -265,9 +266,21 @@ local function plain(t)
     return c
 end
 
+-- (1.1.3) throw the pictures away: another character logged in, or this one logged out. Before, a login made a second
+-- icon and lost hold of the first, which then stayed on screen (character select too)
+local function drop_pics()
+    for _, t in ipairs({own, unpack(row)}) do for _, k in ipairs({'glow', 'icon', 'x', 'label'}) do if t[k] then t[k]:hide(); t[k]:destroy() end end end
+    for _, o in ipairs({row_anchor or false, warn_icon or false, warn_text or false}) do if o then o:hide(); o:destroy() end end
+    own, row, row_anchor, warn_icon, warn_text = {}, {}, nil, nil, nil
+end
+
 function hud.init()
     local p = windower.ffxi.get_player()
     if not p then return false end
+    if s and me == p.name then return true end           -- already set up for this character
+    drop_pics()
+    have, source, ends_at, others = false, nil, nil, {}
+    pulse_until, warn_until = 0, 0
     me = p.name
     quiet_until = os.clock() + 12
     local d = plain(defaults)
@@ -302,9 +315,15 @@ end
 
 ---------------------------------------------------------------- drawing
 local last_save = 0
+local next_try = 0
 windower.register_event('prerender', function()
-    if not s then return end
     local now = os.clock()
+    if not s then                                        -- logged out, or just logged in: set up once the character is there
+        if now < next_try then return end
+        next_try = now + 1
+        if not windower.ffxi.get_info().logged_in or not hud.init() then return end
+        if hud.on_login then hud.on_login() end
+    end
     if now - last_broadcast > 5 then broadcast() end
 
     local size = s.size
@@ -368,6 +387,10 @@ end)
 
 windower.register_event('incoming chunk', function(id, data)
     if id == 0x063 then pcall(read_buff_times, data) end
+end)
+windower.register_event('logout', function()
+    if s then save_positions(); drop_pics(); s = nil end   -- nothing of this character's stays on the character select screen
+    next_try = os.clock() + 2
 end)
 
 ---------------------------------------------------------------- commands

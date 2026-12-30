@@ -45,7 +45,6 @@ return {
     sc_heroes        = {C, 'Skillchain timers for BLU/SCH'},
     schskillchain    = {C, 'Scholar skillchain helper'},
     shortcuts        = {C, 'Short commands for spells/abilities'},
-    silmaril         = {C, 'Multibox control: alts follow/assist'},
     singer           = {C, 'Keeps Bard songs up'},
     skillchains      = {C, 'Shows which WS will skillchain'},
     skillchainsplus  = {C, 'Shows which WS will skillchain'},

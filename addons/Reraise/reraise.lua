@@ -30,7 +30,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 _addon.name = 'Reraise'
 _addon.author = 'DTR (icon display by Draylo)'
-_addon.version = '1.1.2'   -- 1.1.0: icon display (rrhud.lua)
+_addon.version = '1.1.3'   -- 1.1.0: icon display (rrhud.lua); 1.1.3: one icon only after changing character, none at character select
 _addon.commands = {'rr'}
 pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off reraise: Windower draws them)
 require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)
@@ -80,7 +80,8 @@ windower.register_event('load', function()
 end)
 
 windower.register_event('login', function()
-    coroutine.schedule(function() hud.init(); check_reraise_status() end, 3)
+    has_reraise, reraise_source = false, nil
+    coroutine.schedule(function() if hud.init() then check_reraise_status() end end, 3)
 end)
 
 local last_position_save = 0
@@ -692,6 +693,8 @@ windower.register_event('zone change', function()
 end)
 
 
+windower.register_event('logout', function() if display then display:hide() end end)      -- (the old text display too)
+hud.on_login = function() has_reraise, reraise_source = false, nil; check_reraise_status() end
 windower.register_event('unload', function()
     hud.unload()
     if display then

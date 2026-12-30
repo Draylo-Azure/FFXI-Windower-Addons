@@ -137,6 +137,7 @@
 1.0.3.1 | Tells you in chat when a newer version is out and what changed. //pfoes updates off turns that off.
 
 [Reraise]
+1.1.3 | Fixed: Changing character on the same window made a second icon and left the first one stuck on screen, on the character select screen too. Now there is only one, and it is gone when you log out.
 1.1.2 | New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off reraise goes back to the old way.
 1.1.1 | Tells you in chat when a newer version is out and what changed. //rr updates off turns that off.
 
