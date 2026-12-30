@@ -47,7 +47,10 @@ file is copied to data/settings.xml.bak.
   //adm click single|double    whether a box needs one click or two
   //adm sync on|off            share this window's position, size and options with every character
   //adm sync <addon>           copy this character's position/size for that addon to every character
-  //adm sync all               the same for every addon in use
+  //adm sync all               the same for every addon in use. Characters that aren't logged in get it too
+                               (like others on the same account, which can never be on together)
+  //adm sync alts              only those that aren't logged in, every addon in use
+  //adm sync from <name>       the other way round: the character you are on takes that one's look and options
   //adm reload                 unload and load again every addon on your list
   //adm reloadall              the same, in every game window at once
   //adm theme <name>           switch every themed addon (EquipViewerPlus, InvSpacePlus)
@@ -142,7 +145,7 @@ position and options are saved per character in data/gui.xml. Tabs and notes
 you change are saved in data/catalog.txt (shared by all characters).
 ]]
 
-_addon.version = '3.0.6'
+_addon.version = '3.1.0'
 _addon.author = 'Byrth (GUI: Draylo)'
 _addon.name = 'AddonManager'
 _addon.commands = {'adm', 'pm', 'addonmanager'}   -- not 'am': Windower's AnsweringMachine uses that
@@ -1914,6 +1917,83 @@ local refresh_outside   -- defined further down
 -- command to copy this character's layout to the others: sync just runs that command.
 local OWN_SYNC = {equipviewerplus = 'evp sync', peculiarfoes = 'pfoes sync', invspaceplus = 'isp sync'}
 
+-- (3.1.0) characters that aren't logged in: their settings files are changed (see altsync.lua)
+LS.alts = require('altsync')({read = read_bin,
+    listed = function() local l = {}; for _, k in ipairs(model and model.order or {}) do if k ~= 'global' then l[#l + 1] = k end end return l end,
+    files = function(dir, key) return LS.per_char_files(dir, key) end, is_display = is_display_key,
+    xml_parse = xml_parse, xml_text = xml_text, child = child, deep_copy = deep_copy, merge_into = merge_into, has_elements = has_elements,
+    lua_entries = function(t) return LS.lua_entries(t) end, lua_apply = function(t, v) return LS.lua_apply(t, v) end})
+LS.here = {}                                       -- which characters have a game window open right now: name -> when it answered
+function LS.write_all(writes, name)
+    local n = 0
+    for _, wr in ipairs(writes) do
+        local b = wr.old and io.open(wr.path .. '.adm-backup', 'wb')
+        if b then b:write(wr.old); b:close() end
+        local w = io.open(wr.path, 'wb')
+        if w then w:write(wr.new); w:close(); n = n + 1
+        else windower.add_to_chat(123, ('[adm] %s: could not write %s.'):format(name, wr.path)) end
+    end
+    return n
+end
+function LS.sync_away(names, wait)          -- (sleeps: only from a command)
+    local me = windower.ffxi.get_player()
+    if not me then return end
+    LS.here = {}
+    windower.send_ipc_message('am|who')
+    coroutine.sleep(wait or 1.5)
+    local away, told = {}, {}
+    for _, c in ipairs(LS.alts.known()) do if c:lower() ~= me.name:lower() and not LS.here[c:lower()] then away[#away + 1] = c end end
+    for _, c in ipairs(away) do
+        local n = 0
+        for _, name in ipairs(names) do
+            if name:lower() ~= SELF and not OLD[name:lower()] then
+                local ok, writes = pcall(LS.alts.plan, name, me.name, c)
+                if ok and #writes > 0 and LS.write_all(writes, name) > 0 then n = n + 1 end
+            end
+        end
+        if n > 0 then told[#told + 1] = ('%s (%d addon%s)'):format(c, n, n == 1 and '' or 's') end
+    end
+    if #told > 0 then windower.add_to_chat(207, '[adm] Also copied to characters that aren\'t logged in: ' .. table.concat(told, ', ') .. '. They have it at their next login.')
+    elseif #away > 0 then windower.add_to_chat(207, '[adm] Not logged in, and already the same: ' .. table.concat(away, ', ') .. '.') end
+    return #away
+end
+function LS.in_use()                               -- every addon ticked for someone
+    build_cols()
+    local names = {}
+    for _, e in ipairs(addon_list) do if not e.missing and (outside_of[e.lname] or any_on(e)) then names[#names + 1] = e.name end end
+    return names
+end
+function LS.sync_from(from)                        -- //adm sync from <name>
+    local me = windower.ffxi.get_player()
+    if not me then windower.add_to_chat(207, '[adm] Log in first.'); return end
+    local who
+    for _, c in ipairs(LS.alts.known()) do if c:lower() == from:lower() then who = c end end
+    if not who or who:lower() == me.name:lower() then
+        windower.add_to_chat(207, '[adm] No settings here for "' .. from .. '". Characters: ' .. table.concat(LS.alts.known(), ', ') .. '.')
+        return
+    end
+    load_model(); refresh_outside()
+    local todo = {}
+    for _, name in ipairs(LS.in_use()) do
+        if name:lower() ~= SELF and not OLD[name:lower()] then
+            local ok, w = pcall(LS.alts.plan, name, who, me.name)
+            if ok and #w > 0 then todo[#todo + 1] = name end
+        end
+    end
+    if #todo == 0 then windower.add_to_chat(207, '[adm] ' .. me.name .. ' already looks like ' .. who .. '.'); return end
+    windower.add_to_chat(207, ('[adm] Taking %s\'s look and options for %d addons...'):format(who, #todo))
+    local joined = table.concat(todo, ',')
+    sync_unload(joined)
+    coroutine.sleep(2.5)                           -- (they save as they go: planned again from the files as they are after that)
+    local n = 0
+    for _, name in ipairs(todo) do
+        local ok, w = pcall(LS.alts.plan, name, who, me.name)
+        if ok and LS.write_all(w, name) > 0 then n = n + 1 end
+    end
+    sync_reload(joined)
+    windower.add_to_chat(207, ('[adm] Done: %d addons now look like %s\'s. Each changed file has a copy beside it ending in .adm-backup.'):format(n, who))
+end
+
 -- names: the addons to do. quiet: don't list every addon that was skipped.
 local function sync_addons(names, quiet)
     if not windower.ffxi.get_player() then
@@ -1939,6 +2019,7 @@ local function sync_addons(names, quiet)
         end
     end
     if #todo == 0 then
+        LS.sync_away(names, 2.5)                  -- (the addons' own sync saves first)
         if quiet then windower.add_to_chat(207, '[adm] Nothing to copy: every addon in use already matches, or has no position/size settings.') end
         return
     end
@@ -1966,6 +2047,7 @@ local function sync_addons(names, quiet)
             end
         end
     end
+    LS.sync_away(names)
     windower.send_ipc_message('am|sync_l|' .. joined)
     sync_reload(joined)
     if quiet then
@@ -2674,6 +2756,9 @@ function gui.run_here(text)
 end
 
 windower.register_event('ipc message', function(msg)
+    if msg == 'am|who' then local p = windower.ffxi.get_player(); if p then windower.send_ipc_message('am|me|' .. p.name) end return end
+    local mn = msg:match('^am|me|(%a+)$')
+    if mn then LS.here[mn:lower()] = os.clock(); return end
     local all = msg:match('^am|all|(.+)$')       -- //adm all from another window
     if all then gui.run_here(all); return end
     local th = msg:match('^am|theme|(%w+)$')     -- //adm theme from another window
@@ -2834,10 +2919,21 @@ windower.register_event('addon command', function(cmd, ...)
             windower.add_to_chat(207, '[adm] Window sync off: each character keeps its own window layout.')
         end
         draw()
+    elseif cmd == 'sync' and arg and (arg:lower() == 'alts' or arg:lower() == 'alt') then
+        load_model(); load_user(); scan_addons(); refresh_outside()
+        if not windower.ffxi.get_player() then windower.add_to_chat(207, '[adm] Log in first: the copy is taken from the character you are on.'); return end
+        local n = LS.sync_away(LS.in_use())
+        if n == 0 then windower.add_to_chat(207, '[adm] Every character with settings here is logged in: //adm sync all does those.') end
+        if gui.open then build_cols(); draw() end
+    elseif cmd == 'sync' and arg and arg:lower() == 'from' then
+        load_model(); load_user(); scan_addons(); refresh_outside()
+        LS.sync_from(tostring(args[2] or ''))
+        if gui.open then build_cols(); draw() end
     elseif cmd == 'sync' and arg then
         -- another addon's position/size: this character's copied to everyone
         load_model(); load_user(); scan_addons(); refresh_outside()
         if arg:lower() == 'all' then
+            build_cols()                          -- (the lists are only filled in once the window has been opened)
             local names = {}
             for _, e in ipairs(addon_list) do
                 if not e.missing and (outside_of[e.lname] or any_on(e)) then names[#names + 1] = e.name end

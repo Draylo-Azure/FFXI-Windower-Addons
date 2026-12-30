@@ -46,6 +46,7 @@ A rework of Byrth's plugin_manager with an in-game window, so you never have to 
 - **Recently Added / Recently Adjusted** tabs list addons that are new in your folder, or whose code or settings changed, in the last 30 days.
 - **All column:** adds an addon to everyone or removes it from everyone. Solid green means everyone has it, a green ring means some do.
 - **Tools:** `[R]` restarts just that addon wherever it's ticked. `[S]` copies that addon's position and size from the character you're on to all your characters. It works out where the addon keeps them (shared `settings.xml`, one file per character, XML or Lua), only touches display settings, and keeps a backup of every file it changes.
+- **Characters that aren't logged in get it too:** two characters on one account can never be on together, so `//adm sync all` also writes this character's look and options into the settings files of those that are logged out, ready for their next login. `//adm sync alts` does only those, and `//adm sync from <name>` gives the character you're on that one's look. What is each one's own (learned timers, mounts, gear) stays, and every changed file keeps a backup beside it. A brand-new character has to log in once first.
 - **Outside column:** shows addons that also load from the Windower launcher or `init.txt` (those load no matter what the list says), with a button to open `init.txt`.
 - **Notes fill themselves in** from Windower's addon descriptions and each addon's readme; double-click a note to write your own.
 - **Double-click a character's name** to see only their addons; drag a name to reorder the columns.
@@ -56,7 +57,7 @@ A rework of Byrth's plugin_manager with an in-game window, so you never have to 
 
 ![AddonManager tab](previews/addonmanager_tab.png)
 
-Commands: `//adm` · `find <text>` · `add|remove <addon> [who]` · `load` · `reload` · `reloadall` · `sync <addon>|all|on|off` · `theme <name>` · `all <command>` · `click single|double` · `cat <addon> <tab>` · `desc <addon> <text>` · `demo` · `size <n>` · `resetpos`. The full list is at the top of the lua file. `//pm` still works.
+Commands: `//adm` · `find <text>` · `add|remove <addon> [who]` · `load` · `reload` · `reloadall` · `sync <addon>|all|alts|on|off` · `sync from <name>` · `theme <name>` · `all <command>` · `click single|double` · `cat <addon> <tab>` · `desc <addon> <text>` · `demo` · `size <n>` · `resetpos`. The full list is at the top of the lua file. `//pm` still works.
 
 `//adm demo` shows made-up characters and addons, which is what the pictures here show. Use `lua load AddonManager` in `init.txt` in place of plugin_manager. It unloads plugin_manager by itself so the two never run together; once you're happy, switch plugin_manager off in the launcher, and `//adm retire` renames its folder to plugin_managerOLD so it can't be loaded by mistake. **3.0 is new**, so please report anything odd in the Issues tab.
 

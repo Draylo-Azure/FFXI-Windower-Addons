@@ -8,7 +8,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 
 | Addon | Version | Updated | What Kind | Download |
 |---|---|---|---|---|
-| AddonManager | 3.0.6 | 2026-12-28 | New | [Zip](downloads/AddonManager.zip) |
+| AddonManager | 3.1.0 | 2026-12-30 | New + Fixes | [Zip](downloads/AddonManager.zip) |
 | Anon | 1.6.25 | 2026-12-29 | Fixes | [Zip](downloads/Anon.zip) |
 | AutoTargetPlus | 3.7.4 | 2026-12-28 | New + Fixes | [Zip](downloads/AutoTargetPlus.zip) |
 | AvatarHUD | 1.26.2 | 2026-12-28 | New + Fixes | [Zip](downloads/AvatarHUD.zip) |
@@ -36,6 +36,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 
 ### 2026-12-30
 
+- **AddonManager 3.1.0** (New + Fixes): New: //adm sync all also reaches characters that are not logged in, like others on the same account. //adm sync alts does only those, //adm sync from &lt;name&gt; takes that one's look. Fixed: //adm sync all did nothing until the window had been opened.
 - **Libra 1.99.3** (Fixes): Fixed: Jump and High Jump no longer show as the weapon skills Gale Axe and Avalanche Axe. Spirit Jump and Soul Jump show their names, and Weapon Bash no longer shows as Ruinator.
 - **TimersPlus 1.13.2** (Fixes): Fixed: Weapon Bash, Shield Bash and Angon could be listed as a weapon skill (Ruinator, Expiacion, Randgrith) with the wrong length. They show their own names and times: 5 seconds for the stuns, 90 for Angon.
 - **XivParty 2.1.0-draylo.18** (Fixes): Fixed: Jump and High Jump over the MP bar no longer show as the weapon skills Gale Axe and Avalanche Axe. Weapon Bash no longer shows as Ruinator.

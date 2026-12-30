@@ -7,6 +7,7 @@
 # The same command also writes LATEST_UPDATES.md: commit that file too.
 
 [AddonManager]
+3.1.0 | New: //adm sync all also reaches characters that are not logged in, like others on the same account. //adm sync alts does only those, //adm sync from <name> takes that one's look. Fixed: //adm sync all did nothing until the window had been opened.
 3.0.6 | New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off addonmanager goes back to the old way.
 3.0.5 | Fixed: No red "not loaded" line on load: it only unloads plugin_manager or PluginManager while their folders still have those names.
 3.0.4 | If the old plugin_manager is still in your addons folder, it asks once: //adm retire unloads it and renames its folder to plugin_managerOLD so it cannot be loaded by mistake. //adm retire undo puts it back.
