@@ -30,7 +30,7 @@
 ]]
 _addon.name = 'BuffBar'
 _addon.author = 'Draylo'
-_addon.version = '1.12.10'
+_addon.version = '1.12.11'
 _addon.commands = {'bb', 'buffbar'}
 
 pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off buffbar: Windower draws them)

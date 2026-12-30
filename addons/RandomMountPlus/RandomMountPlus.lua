@@ -18,7 +18,7 @@
 ]]
 _addon.name     = 'RandomMountPlus'
 _addon.author   = 'Draylo (based on RandomMount by Xurion of Bismarck)'
-_addon.version  = '2.2.4'   -- 2.2.3: right-click the Music button to hear the mount's song; 2.2.2: favourite songs, Ride It closes the window, Stop Preview always puts the music back, song info on the bottom line; 2.2.1: songs grouped by BG-Wiki's lists (add-ons, Rhapsodies, TVR, other); 2.2.0: animated mount pictures, centred buttons, song preview always put back; 2.1.0: backgrounds as pictures
+_addon.version  = '2.2.5'   -- 2.2.3: right-click the Music button to hear the mount's song; 2.2.2: favourite songs, Ride It closes the window, Stop Preview always puts the music back, song info on the bottom line; 2.2.1: songs grouped by BG-Wiki's lists (add-ons, Rhapsodies, TVR, other); 2.2.0: animated mount pictures, centred buttons, song preview always put back; 2.1.0: backgrounds as pictures
 _addon.commands = {'rm', 'rmp', 'randommountplus'}
 
 pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off randommountplus: Windower draws them)

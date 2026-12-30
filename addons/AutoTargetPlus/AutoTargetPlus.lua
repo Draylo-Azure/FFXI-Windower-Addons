@@ -106,7 +106,7 @@ Switching on the death message is based on the approach of Auto Target Assist
 
 _addon.name     = 'AutoTargetPlus'
 _addon.author   = 'Draylo (fast switching based on ATA by Toast)'
-_addon.version  = '3.7.4'
+_addon.version  = '3.7.5'
 _addon.commands = {'atp', 'autotargetplus', 'lt'}
 
 pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off autotargetplus: Windower draws them)

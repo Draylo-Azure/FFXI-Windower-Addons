@@ -3,7 +3,7 @@
 -- this notice and the license stay with it. Original: github.com/Draylo-Azure/FFXI-Windower-Addons
 _addon.name     = 'Anon'
 _addon.author   = 'Draylo'
-_addon.version  = '1.6.25'
+_addon.version  = '1.6.26'
 _addon.commands = {'anon'}
 
 --[[
@@ -1282,6 +1282,7 @@ function W.other() return E.win.open and E.win.made_at or nil end
 E.win.other = function() return W.open and W.made_at or nil end
 
 local ctrl, esc = false, false
+require('keylock').watch(function() return st and E.win.open and E.win.pick end)        -- keys typed into a box stay out of the game
 windower.register_event('keyboard', function(dik, down, flags, blocked)
     if dik == 29 or dik == 157 then ctrl = down end
     if st and not (down and (blocked or windower.ffxi.get_info().chat_open)) and E.win.key(dik, down) then return true end      -- typing in a list

@@ -7,6 +7,7 @@
 # The same command also writes LATEST_UPDATES.md: commit that file too.
 
 [AddonManager]
+3.1.1 | Fixed: Typing in one of its boxes no longer moves your character.
 3.1.0 | New: //adm sync all also reaches characters that are not logged in, like others on the same account. //adm sync alts does only those, //adm sync from <name> takes that one's look. Fixed: //adm sync all did nothing until the window had been opened.
 3.0.6 | New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off addonmanager goes back to the old way.
 3.0.5 | Fixed: No red "not loaded" line on load: it only unloads plugin_manager or PluginManager while their folders still have those names.
@@ -14,10 +15,12 @@
 3.0.3 | Tells you in chat when a newer version is out and what changed. //adm updates off turns that off.
 
 [AutoTargetPlus]
+3.7.5 | Fixed: The mouse pointer no longer disappears while it rests on one of its windows.
 3.7.4 | New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off autotargetplus goes back to the old way. Fixed: Words beside an open menu or another addon's window no longer disappear.
 3.7.3 | First public version, replacing LimbusTarget. Works everywhere: fast switching the moment your target dies, a settings window (//atp), zone rules (Agon first in Odyssey), lock back on after gear swaps, and a Smooth mode (off by default).
 
 [AvatarHUD]
+1.26.3 | Fixed: The mouse pointer no longer disappears while it rests on one of its windows.
 1.26.2 | New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off avatarhud goes back to the old way. Fixed: Words beside an open menu or another addon's window no longer disappear.
 1.26.1 | The icon window keeps the earlier icons as choices too: the game's original icons and the ones with a crystal, moon or ruby behind them. Drag a picture or a ready-made layout into the Make Your Own frame, or just click it
 1.26.0 | New avatar icons made from each avatar's 3D model (portraits and face close-ups from many angles) with its crystal, moon or ruby behind it. Choose Icons (right-click, or //avh icons) opens a window to pick them, drag or Ctrl + wheel the background and avatar, or click one of 20 ready-made layouts
@@ -33,6 +36,7 @@
 1.17.0 | First public version.
 
 [BuffBar]
+1.12.11 | Fixed: The mouse pointer no longer disappears while it rests on one of its windows.
 1.12.10 | New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off buffbar goes back to the old way. Fixed: Words beside another addon's window no longer disappear.
 1.12.9 | Help for when the game's own small icons still show with the HideStatus pack on: set Icon Type to 2 in the game (Config > Misc) and zone. In the README, the Settings window and in chat.
 1.12.8 | In Game Windows also covers every Auction House window, Sales Status included.
@@ -59,6 +63,7 @@
 1.8.8 | First public version. Bigger buff and debuff icons with the time under each; show any buff or all debuffs big, Ctrl + wheel to resize. Turn off the game's own status timers (Config, Misc. 3, Timer Display: Off) and use TimersPlus with it.
 
 [DressUpPlus]
+0.83.7 | Fixed: The mouse pointer no longer disappears while it rests on one of its windows. Typing in one of its boxes no longer moves your character.
 0.83.6 | New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off dressupplus goes back to the old way. Fixed: Words beside another addon's window no longer disappear.
 0.83.5 | New: Christmas Cait Sith (//dup christmas cait sith, needs XIPivot). The name over the Christmas Rosulatia is lower: become her again, then zone once. A chat line says when a mount you can't see stops you casting. Beta: cutscene emotes (//dup emote), please report wrong ones.
 0.81.4 | Fixed: The tail and bobble of the Santa Leafkin's hat now really swing in the game (before, they stayed still). Pick him again (//dup santa leafkin) so he is made anew, then zone once.
@@ -68,6 +73,7 @@
 0.79.0 | First public version, a beta: be any monster, NPC or gear on your own screen, and turn trusts, pets, players, NPCs and enemies into them. Many models are still being worked on, so please report any that look wrong.
 
 [EquipViewerPlus]
+1.4.3 | Fixed: The mouse pointer no longer disappears while it rests on one of its windows.
 1.4.2 | New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off equipviewerplus goes back to the old way. Fixed: Words beside another addon's window no longer disappear.
 1.4.1 | Fixed: Fewer screen flashes when windows open after loading. The tooltip no longer blinks when another addon's window is near the panel; //evp why says which one it last gave way to.
 1.4.0 | New: a theme for each job (//evp job azure for the job you are on, //evp job WAR fire for another; //evp job list). //evp border off now stays off when you change theme. Fixed: //evp colormode on and off now do what they say.
@@ -79,6 +85,7 @@
 1.8.1 | Tells you in chat when a newer version is out and what changed. //hoxne updates off turns that off.
 
 [InvSpacePlus]
+1.81.1 | Fixed: The mouse pointer no longer disappears while it rests on one of its windows. Typing in one of its boxes no longer moves your character.
 1.81.0 | New: Sell This List When I Open A Shop, a switch on the Sell List page or //isp sellopen on (off by default). The page also says how to sell the list: by a shop NPC, click Sell Here at the bottom right of a bag page.
 1.80.1 | Fixed: the Junk, Sell, Protected and Find lists fit the screen, and the bag window keeps its size after them. No more gaps along its frames. A sale that can't go on stops and says why.
 1.80.0 | New: Sell All Marked On Every Character: each sells its own marked items at the shop it stands by. Sells to the Curio Vendor Moogle, whose shop is behind a menu. Fixed: big sales no longer say done with items left; they say what didn't sell and why.
@@ -94,6 +101,7 @@
 1.59.2 | Tells you in chat when a newer version is out and what changed. //isp updates off turns that off.
 
 [Libra]
+1.99.4 | Fixed: The mouse pointer no longer disappears while it rests on one of its windows.
 1.99.3 | Fixed: Jump and High Jump no longer show as the weapon skills Gale Axe and Avalanche Axe. Spirit Jump and Soul Jump show their names, and Weapon Bash no longer shows as Ruinator.
 1.99.2 | New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off libra goes back to the old way. Fixed: Words beside an open menu or another addon's window no longer disappear.
 1.99.1 | Fixed: Monsters that come down on you or up from the ground (yovras, phuabos, hpemdes) keep their HP bar and marks just over them, not way up in the sky.
@@ -123,6 +131,7 @@
 1.92.17 | First public version. Your target big and clear with FocusTarget's look: what it is doing, its debuffs with timers, hit effects that match the attack, an aggro list, Dynamis jobs and optional HP bars over heads.
 
 [LimbusScout]
+1.31.2 | Fixed: The mouse pointer no longer disappears while it rests on one of its windows.
 1.31.1 | New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off limbusscout goes back to the old way. Fixed: Words beside another addon's window no longer disappear.
 1.31.0 | Weekly reset day fixed. The ??? box shows your own finds and FFXIAH reports, stays until everyone has had its 3,000 Units, and links to Vana Portal to report one. No more leftover ??? from other floors. Units cap and reset clock, a green +1 for new matter. More: README.
 1.27.0 | Right-click the bar: Across or Down layout, full or short names (each layout keeps its own size). A Code icon with a tick shows who already got this week's Code. Facing pod and Omega. Optional auto-touch of the ??? (off by default).
@@ -143,6 +152,7 @@
 1.1.1 | Tells you in chat when a newer version is out and what changed. //rr updates off turns that off.
 
 [Segments]
+5.0.2 | Fixed: The mouse pointer no longer disappears while it rests on one of its windows.
 5.0.1 | New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off segments goes back to the old way. Fixed: Words beside another addon's window no longer disappear.
 5.0.0 | New: //seg phone gets the Odyssey Moglophone from the ??? in Rabao when its 20 hour wait is over (off until //seg phone on). It walks up to the ??? if you're close, your characters take turns, and //seg phone opens a window with who has one and when.
 4.9.2 | New: mob info over your target (//seg info), Izzat counter, //seg summary, //seg bomb stay. //seg hide now works inside Sheol, nothing shows in Gaol, the panel drags from anywhere, and Moogle Mastery reads right on the way in.
@@ -161,6 +171,7 @@
 2026.12.20 | First version under the new name (it was Skillchains). Only your party and alliance's weapon skills and spells count, and monsters claimed by others show nothing; //sc partyonly switches that off. //sc retire renames the old Skillchains folder. Settings and profiles are copied over.
 
 [TimersPlus]
+1.13.3 | Fixed: The mouse pointer no longer disappears while it rests on one of its windows.
 1.13.2 | Fixed: Weapon Bash, Shield Bash and Angon could be listed as a weapon skill (Ruinator, Expiacion, Randgrith) with the wrong length. They show their own names and times: 5 seconds for the stuns, 90 for Angon.
 1.13.1 | New: Shared timers can show in one place only: //tmr share Random Deal sortie, or odyssey, or both. Scholar's stratagems can be shared by name: //tmr share Accession shows the charges left and the time to the next one.
 1.12.1 | New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off timersplus goes back to the old way. Fixed: Words beside an open menu or another addon's window no longer disappear.
@@ -186,6 +197,7 @@
 1.9.1 | Tells you in chat when a newer version is out and what changed. //wyv updates off turns that off.
 
 [XivParty]
+2.1.0-draylo.19 | Fixed: The mouse pointer no longer disappears while it rests on one of its windows.
 2.1.0-draylo.18 | Fixed: Jump and High Jump over the MP bar no longer show as the weapon skills Gale Axe and Avalanche Axe. Weapon Bash no longer shows as Ruinator.
 2.1.0-draylo.17 | New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off xivparty goes back to the old way. Fixed: Words beside another addon's window no longer disappear.
 2.1.0-draylo.16 | New: //xp showemptyrows party keeps the full box in a party but shows only your own row while solo. //xp leaderglow pulse, steady or off changes the gold border round the party leader. Both are in //xp menu too. Nothing changes unless you pick them.
@@ -203,6 +215,7 @@
 2.1.0-draylo.2.1 | Sharper trust pictures, in full color from the front. Tells you in chat when a newer version is out and what changed. //xp updates off turns that off.
 
 [MiniMap]
+5.40.1 | Fixed: The mouse pointer no longer disappears while it rests on one of its windows.
 5.40.0 | New: Sortie's whole map at once, both floors, each sector in its own color, with the gates, which key opens them, dead ends and what's in each room. Right-click the map, Sortie Map, for one floor or the game's own pieces. //mmp sortie colors and //mmp rooms turn those off.
 5.39.4 | New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off minimap goes back to the old way. Fixed: Words beside another addon's window no longer disappear.
 5.39.3 | Fixed: in zones the game has no map for (Odyssey's Sheol, battlefields, Dynamis [D]), many maps were drawn at the wrong size, so you stood off the ground, and small ones didn't show. 143 redrawn. Sheol C Floor 2 now has both conflux alcoves.
@@ -222,19 +235,23 @@
 5.21.0 | First public version: a map of your zone with monsters drawn from their own models, your party in their lockstyles, routes on the big map, loot lists and Abyssea NM spots.
 
 [PhantomGemPlus]
+2.3.3 | Fixed: The mouse pointer no longer disappears while it rests on one of its windows.
 2.3.2 | New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off phantomgemplus goes back to the old way. Fixed: Words beside another addon's window no longer disappear.
 2.3.1 | Fixed: Head Wind shows all three Shikaree sisters, each with her own attack.
 2.3.0 | First public version, rewritten from PhantomGem: all 27 phantom gems, on one or all of your characters at once, by text (//pg all dawn) or in a window. Free gem of the day from the box, and this month's Records of Eminence battlefield. Sounds, models and backgrounds can be turned off.
 
 [RandomMountPlus]
+2.2.5 | Fixed: The mouse pointer no longer disappears while it rests on one of its windows.
 2.2.4 | New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off randommountplus goes back to the old way. Fixed: Words beside an open menu or another addon's window no longer disappear.
 2.2.3 | First public version: every mount in a window with its own moving picture, random mounts for everyone, favourites per area, a block list, music while riding, and your collection.
 
 [Vanish]
+1.6.2 | Fixed: The mouse pointer no longer disappears while it rests on one of its windows.
 1.6.1 | New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off vanish goes back to the old way. Fixed: Words beside another addon's window no longer disappear.
 1.6.0 | First public version: hide players, NPCs, other people's trusts and pets, dead or idle monsters, Geomancer circles and others' effects; //van <name>, //van <t>, //van only for lottery NMs, entrances, focus and peek.
 
 [Anon]
+1.6.26 | Fixed: The mouse pointer no longer disappears while it rests on one of its windows. Typing in one of its boxes no longer moves your character.
 1.6.25 | Fixed: With a chosen name longer than your real one, your own name in the party list kept switching between the whole name and a cut one ("Johnsmith", "Johnsmi"). Other programs that read that name could take you for a new character each time and make you stop attacking.
 1.6.24 | New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off anon goes back to the old way. Fixed: Words beside another addon's window no longer disappear.
 1.6.23 | Fixed: turning Anon on near someone knocked out showed them alive with old HP, and a raise could fail to take. Spells and Shortcuts (//raise <name>) now work on shown names. Names cut short by the game ("Johnsmit") are recognised for your own characters, also after turning it off.

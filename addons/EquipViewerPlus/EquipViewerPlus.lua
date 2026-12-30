@@ -39,7 +39,7 @@
       * //evp demo fills the panel with a made-up set for testing and screenshots
 ]]
 _addon.name = 'EquipViewerPlus'
-_addon.version = '1.4.2'
+_addon.version = '1.4.3'
 _addon.author = 'Draylo (EquipViewer by Tako, Rubenator)'
 _addon.commands = { 'equipviewerplus', 'evp' }
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.

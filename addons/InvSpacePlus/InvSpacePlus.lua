@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.81.0'   -- 1.81.0: Sell This List When I Open A Shop, a switch on the Sell List page (off until you turn it on); the page says how to sell the list. 1.80.1: a sale or shop trip that can't go on really stops and says why; the junk, sell, protect and find lists fit the screen, and the bags no longer keep their width; no gaps between the bag window's frames and backgrounds. 1.80.0: sell what's marked on every character at once; a big sale sells the inventory first, follows items the game sorts, tries what failed again and says what didn't go. 1.79.1: sells to NPCs that open a menu before their shop (Curio Vendor Moogle), and learns others from you. 1.79.0: the panel can leave out the bags' names, the colors by how full a bag is, and every frame and padding; the Item Box counts item types too (Food, Reraise Items...). 1.78.0: Item Box: the items you choose, in a box of their own: icon, how many, and which bags; its own settings for each job if you like. 1.64.7: no red "InvSpace is not loaded" line once the old InvSpace folder is renamed. 1.62.0: hidden spare texts made at load, so the menu and the bag window don't flash the screen the first time they open
+_addon.version = '1.81.1'   -- 1.81.0: Sell This List When I Open A Shop, a switch on the Sell List page (off until you turn it on); the page says how to sell the list. 1.80.1: a sale or shop trip that can't go on really stops and says why; the junk, sell, protect and find lists fit the screen, and the bags no longer keep their width; no gaps between the bag window's frames and backgrounds. 1.80.0: sell what's marked on every character at once; a big sale sells the inventory first, follows items the game sorts, tries what failed again and says what didn't go. 1.79.1: sells to NPCs that open a menu before their shop (Curio Vendor Moogle), and learns others from you. 1.79.0: the panel can leave out the bags' names, the colors by how full a bag is, and every frame and padding; the Item Box counts item types too (Food, Reraise Items...). 1.78.0: Item Box: the items you choose, in a box of their own: icon, how many, and which bags; its own settings for each job if you like. 1.64.7: no red "InvSpace is not loaded" line once the old InvSpace folder is renamed. 1.62.0: hidden spare texts made at load, so the menu and the bag window don't flash the screen the first time they open
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 raise = error          -- Lua's own: the logger library (through luau) puts one in its place that only prints a line and goes on
@@ -7828,6 +7828,7 @@ local pv = {};
     end
 
     pv.find_item = find_item
+    function pv.typing() return pop and (pop.on_key or pop.amt and pop.amt.typing) or w.open and w.input end
     function pv.key(dik, down)
         if pop and pop.on_key then                      -- a list that takes typing (the Item Box: Add An Item)
             local ch = KEYS[dik] or (NUMPAD[dik])
@@ -8434,6 +8435,7 @@ end), {   -- ontop.lua: clicks stay with the window in use, not whatever is unde
 }))
 
 -- Ctrl held? (left 29 / right 157) - each game window only hears its own keyboard
+require('keylock').watch(function() return st and (menu.open and menu.typing or pv.typing()) end)        -- keys typed into a box stay out of the game
 windower.register_event('keyboard', function(dik, down)
     if dik == 29 or dik == 157 then ctrl_down = down end
     if st and menu.open and menu.typing and menu_type(dik, down) then return true end

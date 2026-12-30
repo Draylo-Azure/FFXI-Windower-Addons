@@ -3,7 +3,7 @@
 -- this notice and the license stay with it. Original: github.com/Draylo-Azure/FFXI-Windower-Addons
 _addon.name     = 'Vanish'
 _addon.author   = 'Draylo'
-_addon.version  = '1.6.1'
+_addon.version  = '1.6.2'
 _addon.commands = {'vanish', 'van'}
 
 --[[

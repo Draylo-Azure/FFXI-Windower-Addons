@@ -112,7 +112,7 @@ LimbusScout on every character for their rows to show.
 
 _addon.name     = 'LimbusScout'
 _addon.author   = 'Draylo'
-_addon.version  = '1.31.1'
+_addon.version  = '1.31.2'
 _addon.commands = {'limbusscout', 'ls'}
 pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off limbusscout: Windower draws them)
 require('updatecheck')                          -- says when a newer version is out (//<command> updates off: don't)

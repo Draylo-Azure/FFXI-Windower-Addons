@@ -25,7 +25,7 @@
       * //tmr demo shows made-up timers and names, for testing and screenshots
 ]]
 _addon.name = 'TimersPlus'
-_addon.version = '1.13.2'
+_addon.version = '1.13.3'
 _addon.author = 'Draylo'
 _addon.commands = {'timersplus', 'tmr'}
 

@@ -145,7 +145,7 @@ position and options are saved per character in data/gui.xml. Tabs and notes
 you change are saved in data/catalog.txt (shared by all characters).
 ]]
 
-_addon.version = '3.1.0'
+_addon.version = '3.1.1'
 _addon.author = 'Byrth (GUI: Draylo)'
 _addon.name = 'AddonManager'
 _addon.commands = {'adm', 'pm', 'addonmanager'}   -- not 'am': Windower's AnsweringMachine uses that
@@ -2646,6 +2646,7 @@ local function save_note()
     end
 end
 
+require('keylock').watch(function() return gui.open and (gui.focus or gui.edit) end)        -- keys typed into a box stay out of the game
 windower.register_event('keyboard', function(dik, pressed, flags, blocked)
     if dik == 42 or dik == 54 then gui.shift = pressed; return end
     if dik == 29 or dik == 157 then gui.ctrl = pressed; return end      -- Ctrl + wheel resizes the window

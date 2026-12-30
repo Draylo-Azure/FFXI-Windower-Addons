@@ -236,12 +236,15 @@ function M.behind(r)
     return false
 end
 
+-- The mouse moving always reaches the game: it hides its pointer when it hears nothing of the mouse for a few seconds, so over a
+-- window that kept the moves to itself the pointer vanished until you moved off it. Clicks and the wheel are kept as before.
+local function keep(t, r) if t ~= 0 then return r end end
 function M.wrap(handler, opts)
     o = opts
     if T.ok then T.learn() end
     return function(t, x, y, delta, blocked, ...)
         if x and x >= 0 then S.x, S.y = x, y end
-        if o.busy and o.busy() then return handler(t, x, y, delta, false, ...) end
+        if o.busy and o.busy() then return keep(t, handler(t, x, y, delta, false, ...)) end
         local click = t == 1 or t == 4
         local over, lose = settle(x, y, t ~= 0 and t ~= 2)
         if lose then
@@ -262,7 +265,7 @@ function M.wrap(handler, opts)
                 raised()
             end
         end
-        return handler(t, x, y, delta, blocked and not (over and S.focus), ...)
+        return keep(t, handler(t, x, y, delta, blocked and not (over and S.focus), ...))
     end
 end
 

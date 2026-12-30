@@ -1,6 +1,6 @@
 _addon.name     = 'DressUpPlus'
 _addon.author   = 'Draylo'
-_addon.version  = '0.83.6'
+_addon.version  = '0.83.7'
 _addon.commands = {'dressupplus', 'dup'}
 
 --[[
@@ -3027,6 +3027,7 @@ W = assert(loadfile(windower.addon_path .. 'dresswin.lua'))()({E = E, S = S, the
 W.newer = ontop.newer                            -- (the window is only made again when another addon's came up since)
 local U = W.U
 local ctrl, esc = false, false
+require('keylock').watch(function() return st and W.open and (W.pick or W.page == 'help' and W.ask) end)        -- keys typed into a box stay out of the game
 windower.register_event('keyboard', function(dik, down, flags, blocked)
     if dik == 29 or dik == 157 then ctrl = down end
     if st and not (down and (blocked or windower.ffxi.get_info().chat_open)) and W.key(dik, down) then return true end      -- typing in a list
