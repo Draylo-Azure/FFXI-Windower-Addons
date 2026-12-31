@@ -221,6 +221,7 @@
 2.1.0-draylo.2.1 | Sharper trust pictures, in full color from the front. Tells you in chat when a newer version is out and what changed. //xp updates off turns that off.
 
 [MiniMap]
+5.43.0 | New: Sneak and Invisible icons beside the small map. A click uses your best option: Spectral Jig, spell, ninjutsu, then oil or powder. Right-click: all your characters in the zone, or Accession if one is a Scholar. Layout and look: Settings, Sneak + Invisible. Off: //mmp sneakbtn
 5.42.0 | New: Click the small up/down signs on the big map to see the zone's next map, with its monsters, NMs and routes. NMs and ??? spots now show where they usually are in nearly every zone. Settings, Shape And Look lets you pick Remapster, Map Pack or the game's maps, for every zone or just one.
 5.41.0 | New: A settings window: right-click the map, Settings (or //mmp settings). 18 map shapes, 7 layouts, border colours and a see-through map. The right-click menu is short now; the rest moved to that window. Settings, Layout, Short Right-Click Menu brings the long one back.
 5.40.1 | Fixed: The mouse pointer no longer disappears while it rests on one of its windows.

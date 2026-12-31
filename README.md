@@ -454,6 +454,7 @@ A map of the zone you're in, in the spirit of Windower's FFXIDB minimap, with ne
 - Sortie: the whole map at once, both floors, every sector in its colour, with gates, dead ends and what's in each room
 - Quest and mission !! over the NPCs with something for you: point at one for what to bring and the reward, right-click it for a route there
 - Mhaura shows which Ambuscade primers you have, Rabao when your next Moglophone is ready
+- Sneak and Invisible icons beside the small map: a click uses your best option, a right-click does all your characters, or the party by Accession
 - Zones with several maps: click the small up/down signs on the big map to see the next one, with its monsters, NMs and routes
 - NMs and ??? spots where they usually are, in nearly every zone
 - Zoom Per Zone: click the magnifier under the small map and each zone keeps its own zoom

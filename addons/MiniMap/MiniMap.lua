@@ -55,6 +55,7 @@
     //mmp mine             your characters in your other windows show on the map (in their colour), party or not, on or off
     //mmp nmspots          every NM where it usually is (silver crown), and the ??? spots, until the real one is in sight, on or off. (Not on
                            Map Pack's maps, which have them written on.)
+    //mmp sneakbtn        Sneak and Invisible beside the small map, on or off (a click: on you, with the best you have; right-click: for whom)
     //mmp links            where a map goes on into the zone's next one, on the big map: a click shows that map. On or off
                            Point at one for its name and how far around it can spawn
     //mmp seen             NMs stay on the map where they were last seen, under a silver crown (lying down where they died), on or off
@@ -75,7 +76,7 @@
 ]]
 _addon.name = 'MiniMap'
 _addon.author = 'Draylo'
-_addon.version = '5.42.0'
+_addon.version = '5.43.0'
 _addon.commands = {'minimap', 'mmp'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
 -- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
@@ -770,9 +771,10 @@ function V.plate_off()
     for _, o in ipairs(ui.zz) do off(o) end
     for _, o in ipairs(ui.setb) do off(o) end
     off(ui.texts.setb); V.zz_btn, V.set_btn = nil, nil
+    if V.side_off then V.side_off(ui) end
 end
 function V.below(fy, ff) return geo.under or geo.plain and fy + floor(ff * 1.7) or geo.y + geo.h + 4 end      -- where the lines under the map start
--- the small map's plate with where you are, the zoom button beside it, and the Settings box
+-- the small map's plate with where you are, the zoom button beside it, the Settings box, and (sneak.lua) the buttons along the edge
 function V.plate_draw(foot, ff, now, over)
     local mouse = V.mouse
     local T, G, Z, tip = THEMES.list[set.theme] or THEMES.list.slate, ui.tag, ui.zz, nil
@@ -822,6 +824,8 @@ function V.plate_draw(foot, ff, now, over)
         base = base + bh + 3
     else off(S[1]); off(S[2]); off(ui.texts.setb); V.set_btn = nil end
     geo.under = floor(base)
+    if V.side_draw then tip = V.side_draw(ui, {cx = cx, cy = by, r = r, pw = pw, left = pw > 0 and cx - pw / 2 or set.zzbtn and cx - r or cx, wide = wide, near = near,
+        bd = bd, bg = bg, zz = V.zz_btn, box = V.set_btn, plate = pw > 0 and {cx - pw / 2, top, cx + pw / 2, top + hh} or nil}) or tip end
     return tip
 end
 local function layout()
@@ -2587,7 +2591,7 @@ local function draw()
             tw = long * geo.fs * 0.55
             write(ui.texts.tip, tip, min(mouse.x + 18, max(geo.mx, geo.mx + geo.ms - tw)), mouse.y + geo.fs * 1.6, geo.fs, 255, 255, 255)
         else
-            write(ui.texts.tip, tip, min(mouse.x + 14, max(geo.mx, geo.mx + geo.ms - tw)), max(geo.my, mouse.y - geo.fs * (two and 3.8 or 2.2)), geo.fs, 255, 255, 255)
+            write(ui.texts.tip, tip, min(mouse.x + 14, max(geo.mx, geo.mx + geo.ms - tw)), max(geo.my, mouse.y - geo.fs * (two and 3.8 or 2.2) - (V.side_lit or 0)), geo.fs, 255, 255, 255)
         end
     else off(ui.texts.tip) end
     V.loot_sheet(now)
@@ -3928,6 +3932,11 @@ local function handler(t, x, y, delta, blocked)
         if t == 2 and held then held = false; return true end
         if t == 1 or t == 2 or t == 4 or t == 5 then return true end
     end
+    if not blocked and not big and V.side_click and V.side_click(t, x, y) then            -- Sneak and Invisible (sneak.lua)
+        if t == 1 then held = true end
+        if t == 0 then dirty = true end
+        if t == 1 or t == 2 or t == 4 or t == 5 then return true end
+    end
     local over = on_panel(x, y) and not blocked
     local kb = V.ki_box                                                  -- (5.31.2) the key item line under the map: hovering it shows who has what
     local kio = kb and not blocked and x >= kb[1] and x < kb[3] and y >= kb[2] and y < kb[4]
@@ -3996,6 +4005,7 @@ V.top_opts = ({
         if fb then l[#l + 1] = {x = fb.x, y = fb.y, w = fb.w, h = fb.h} end
         local zb = shown and V.zz_btn
         if zb then l[#l + 1] = {x = zb.x - zb.r, y = zb.y - zb.r, w = zb.r * 2, h = zb.r * 2} end
+        for _, b in ipairs(shown and V.side_btns or {}) do l[#l + 1] = {x = b.x - b.r, y = b.y - b.r, w = b.r * 2, h = b.r * 2} end
         return #l > 0 and l or nil
     end,
     panel = function(x, y) return not big and on_panel(x, y) end,
@@ -4078,6 +4088,7 @@ require('questmap')(V, api)
 require('sortieinfo')(V, api)
 require('ownmap')(V, api)
 require('setwin')(V, api)
+require('sneak')(V, api)
 local extras = loadfile(windower.addon_path .. 'mine.lua')       -- (only in the author's own copy)
 if extras then extras()(V, api) end
 windower.register_event('addon command', function(cmd, a, b, ...)

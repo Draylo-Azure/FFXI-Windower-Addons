@@ -45,6 +45,12 @@ your game files as the game shows you, on a small arrow of your colour, facing y
 from DressUpPlus's gear list (LandSandBoat's item tables, GPL-3.0), in `kinds.lua`.
 On a mount, you're drawn as the mount, running (on a chocobo, the chocobo badge for now).
 
+**Sneak and Invisible (5.43):** two icons beside the small map. A click puts it on you with the best thing you can use right now: Spectral
+Jig, the spell, ninjutsu, then Silent Oil, Prism Powder and the like. Point at one to see what it would use. A right-click asks for whom: just
+you, or every character you're playing on this PC in the same zone, each on itself. If one of them is a Scholar with Accession (40), Sortie and
+Odyssey's Sheol use that for the whole party instead, with the stratagems left shown on a book. Where, who casts, the layout and the look are in
+Settings > Sneak + Invisible. `//mmp sneakbtn` turns the icons off. The order comes from the Tiptoes addon (by Lili), which isn't needed.
+
 **Another map of the same zone (5.42):** with [<] and [>] on the big map, or by clicking a small up-and-down sign where the ground goes on
 into the zone's next map. The signs are worked out from the walking maps the first time you open the big map in a zone (a second or three).
 On another map you still see who's there, NMs and ??? spots, and double-clicking gives the way there. [o] goes back to your own.
