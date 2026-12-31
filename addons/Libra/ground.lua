@@ -1,5 +1,5 @@
 --[[ ground.lua - Libra's rings and shadows on the ground: a ring under your target (or everything you fight), as wide as the monster is, and a soft
-     shadow under what waits out of sight: up in the air, under the water or in the sand. libs/_LibraShade54.dll draws them (source: src/LibraShade.cpp,
+     shadow under what waits out of sight: up in the air, under the water or in the sand. libs/_LibraShade55.dll draws them (source: src/LibraShade.cpp,
      built from TargetRing and its SceneHook by Broguypal, BSD 3-Clause). The moving pictures are the ones the backgrounds use. ]]
 local I, msg = ...
 local O, U, D, SND = I.O, I.U, I.D, I.snd
@@ -134,7 +134,8 @@ local function set()
         if not o.ring_by.me or o.ring_by.me == 'sp:Protect_V' then o.ring_by.me = 'job:auto' end
     end
     -- (Dec 27) one ring's own: ring_one[ring] = {up = 'made' | 'up' | 'flat', size, power, speed, tall}: percent, on top of those for all of them
-    if o.ring_thru ~= 'hide' and o.ring_thru ~= 'full' then o.ring_thru = 'faint' end      -- (what a hill in front hides of one)
+    if not o.ring_thru_v2 then o.ring_thru_v2 = true; if o.ring_thru == 'faint' then o.ring_thru = 'hide' end end      -- (2.0.7, once: faint was how it started, and it showed over the body in the middle too)
+    if o.ring_thru ~= 'faint' and o.ring_thru ~= 'full' then o.ring_thru = 'hide' end      -- (what a body, a wall or a hill in front hides of one)
     if type(o.ring_one) ~= 'table' then o.ring_one = {} end
     if type(o.ring_char) ~= 'table' then o.ring_char = {} end                               -- (Dec 28) name -> that character's ring
     if type(o.ring_fav) ~= 'table' then o.ring_fav = {} end
@@ -898,8 +899,8 @@ function who(k) local t = windower.ffxi.get_mob_by_target(k); return t and (t.in
 local function load()
     if X.dll or X.why then return X.dll end
     package.cpath = package.cpath .. ';' .. HERE .. 'libs/?.dll'
-    local ok, m = pcall(require, '_LibraShade54')
-    if ok and type(m) == 'table' and m.theme and m.shield then X.dll = m else X.why = 'libs/_LibraShade54.dll could not be loaded' ; msg('Rings and shadows: ' .. X.why .. '.') end
+    local ok, m = pcall(require, '_LibraShade55')
+    if ok and type(m) == 'table' and m.theme and m.shield then X.dll = m else X.why = 'libs/_LibraShade55.dll could not be loaded' ; msg('Rings and shadows: ' .. X.why .. '.') end
     return X.dll
 end
 -- which of your games you're playing: the window you were last in, also while you're in another program. Each tells the others when you come to it
@@ -1309,7 +1310,7 @@ local function more_page(p, A, o, y0)
         {'n', 'How Far Away', o.shade_range .. ' yalms', steps(o, 'shade_range', -10, 10, 50), steps(o, 'shade_range', 10, 10, 50)},
     })
     A.part(p, A.L2, y0 + 230, A.WD, 'Uneven Ground', {
-        {'d', 'Rings Behind Hills', {{'faint', 'Show Faintly'}, {'hide', 'Hidden'}, {'full', 'Show Fully'}}, o.ring_thru, function(v) o.ring_thru = v end, 'A ring lies flat at the feet, so ground that rises before it hides a part. Through walls and bodies too'},
+        {'d', 'Hidden Ring Parts', {{'hide', 'Hidden'}, {'faint', 'Show Faintly'}, {'full', 'Show Fully'}}, o.ring_thru, function(v) o.ring_thru = v end, 'What a body, a wall or rising ground covers of a ring. Shown, it\'s drawn over them, so it\'s over whoever stands in it too'},
     })
 end
 function X.page(p, A)

@@ -623,6 +623,15 @@ void end_draw_state() {
     draw_state_active_ = false;
 }
 
+// (55) the plain ring and its marks, which lie round somebody too (see nearer_round): while on, each corner's depth is set as it comes
+struct Around { bool on; Position c; float radius, x, left, wide; } g_around {};
+float nearer_round(float rhw, Position const& c, float east, float north, float radius, float by);
+void around(Position const& c, float radius, D3DVIEWPORT8 const& view) {
+    float y = 0, rhw = 1; g_around = {};
+    float const across = std::fabs(cached_projection_.m[0][0]) * static_cast<float>(view.Width) * 0.5f, middle = static_cast<float>(view.X) + static_cast<float>(view.Width) * 0.5f;
+    if (across < 1 || !world_to_screen(c, view, g_around.x, y, rhw) || rhw <= 0) return;
+    g_around.c = c; g_around.radius = radius; g_around.left = middle; g_around.wide = across; g_around.x = (g_around.x - middle) / (across * rhw); g_around.on = true;
+}
 void append_batch(const DrawVertex* vertices, int count) {
     if (count <= 0 || count > max_batch_vertices_) {
         return;
@@ -634,6 +643,14 @@ void append_batch(const DrawVertex* vertices, int count) {
 
     std::memcpy(batch_vertices_ + batch_vertex_count_, vertices,
         static_cast<std::size_t>(count) * sizeof(DrawVertex));
+    if (g_around.on) {
+        float x = cached_view_.m[0][0], z = cached_view_.m[2][0]; float const l = std::sqrt(x * x + z * z); if (l < 0.001f) { x = 1; z = 0; } else { x /= l; z /= l; }
+        for (int i = batch_vertex_count_; i < batch_vertex_count_ + count; ++i) {
+            DrawVertex& v = batch_vertices_[i]; if (v.rhw <= 0) continue;
+            float const off = (v.x - g_around.left) / (g_around.wide * v.rhw) - g_around.x;      // (how far to the side of them it is, in yalms)
+            v.z = nearer_round(v.rhw, g_around.c, g_around.c.east + x * off, g_around.c.north + z * off, g_around.radius, 0.4f);
+        }
+    }
     batch_vertex_count_ += count;
 }
 
@@ -686,6 +703,17 @@ bool project_flat(float d3d_x, float d3d_z,
     screen_rhw = 1.0f / clip_w;
     screen_z = std::fmax(0.0f, std::fmin(1.0f, clip_z / clip_w));
     return true;
+}
+
+// (55) the same for what lies round somebody's feet, who stands in the middle of it: its near edge and its sides come nearer, where nobody stands. What's
+// under them or behind them hardly does, so their feet and legs are in front of it, as they are of the ground
+float nearer(float rhw, float by);
+float nearer_round(float rhw, Position const& c, float east, float north, float radius, float by) {
+    float const* const v = &cached_view_projection_.m[0][0];
+    float const r = std::fmax(0.1f, radius), mid = c.east * v[3] + c.height * v[7] + c.north * v[11] + v[15], ahead = std::fmax(0.0f, std::fmin(1.0f, (mid - 1.0f / rhw) / r));
+    float x = cached_view_.m[0][0], z = cached_view_.m[2][0]; float const l = std::sqrt(x * x + z * z); if (l < 0.001f) { x = 1; z = 0; } else { x /= l; z /= l; }
+    float const side = std::fmax(0.0f, std::fmin(1.0f, (std::fabs((east - c.east) * x + (north - c.north) * z) / r - 0.45f) / 0.25f));
+    return nearer(rhw, 0.05f + (by - 0.05f) * std::fmax(ahead * ahead, side * side * (3 - 2 * side)));
 }
 
 void draw_ground_ring(const Position& centre, float radius,
@@ -1367,7 +1395,7 @@ void draw_arc(Position const& c, Ring const& r, const D3DVIEWPORT8& viewport) {
         for (int s = 0; s < 2; ++s) {
             float const at = std::fmax(0.01f, r.radius + (s ? half : -half));
             ok[s] = world_to_screen(Position {c.east + e * at, c.north + n * at, c.height - kGroundClearance}, viewport, now[s].x, now[s].y, now[s].rhw, now[s].z);
-            if (ok[s]) now[s].z = nearer(now[s].rhw, 0.4f);
+            if (ok[s]) now[s].z = nearer_round(now[s].rhw, c, c.east + e * at, c.north + n * at, r.radius, 0.4f);
             now[s].color = r.color;
         }
         if (i > 0 && ok[0] && ok[1] && fine[0] && fine[1]) {
@@ -1399,7 +1427,7 @@ void draw_icon(IDirect3DDevice8* dev, Position const& c, Ring const& given, cons
         float const a = static_cast<float>(x) / kCut, b = static_cast<float>(y) / kCut, side = (2 * a - 1) * w, far_ = (1 - 2 * b) * h;
         TexVertex& q = v[y][x];
         ok[y][x] = world_to_screen(Position {c.east + e * r.out + re * side + fe * far_, c.north + n * r.out + rn * side + fn * far_, c.height - kGroundClearance}, viewport, q.x, q.y, q.rhw, q.z);
-        if (ok[y][x]) q.z = nearer(q.rhw, 0.45f);
+        if (ok[y][x]) q.z = nearer_round(q.rhw, c, c.east + e * r.out + re * side + fe * far_, c.north + n * r.out + rn * side + fn * far_, r.out + h, 0.45f);
         q.color = color; q.u = a * pic->u; q.v = b * pic->v;
     }
     TexVertex out[kCut * kCut * 6]; int count = 0;
@@ -4726,7 +4754,7 @@ void draw_theme(IDirect3DDevice8* dev, Ring const& r, Position const& c, const D
             Position const p = r.upright ? on_seal(c, r, r.radius * at[k] * ring_cos_[i], -r.radius * at[k] * ring_sin_[i])
                 : Position {c.east + r.radius * at[k] * ring_cos_[i], c.north + r.radius * at[k] * ring_sin_[i], c.height - kGroundClearance};
             fine[0][k][i] = world_to_screen(p, viewport, v.x, v.y, v.rhw, v.z);
-            if (fine[0][k][i]) v.z = nearer(v.rhw, r.upright ? seal_pull(r) : 0.4f);
+            if (fine[0][k][i]) v.z = r.upright ? nearer(v.rhw, seal_pull(r)) : nearer_round(v.rhw, c, p.east, p.north, r.radius, 0.4f);
             v.u = cu + hu * at[k] * std::cos(a); v.v = cv + hv * at[k] * std::sin(a);
         }
     } else {
@@ -4747,7 +4775,7 @@ void draw_theme(IDirect3DDevice8* dev, Ring const& r, Position const& c, const D
                     Position const p = r.upright ? on_seal(c, r, away * ring_cos_[i], away * ring_sin_[i])
                         : Position {c.east + away * ring_cos_[i], c.north + away * ring_sin_[i], c.height - (s ? r.tall * up[k] : kGroundClearance)};
                     fine[s][k][i] = world_to_screen(p, viewport, v.x, v.y, v.rhw, v.z);
-                    if (fine[s][k][i]) v.z = nearer(v.rhw, r.upright ? seal_pull(r) : s ? 0.05f : 0.4f);
+                    if (fine[s][k][i]) v.z = r.upright ? nearer(v.rhw, seal_pull(r)) : s ? nearer(v.rhw, 0.05f) : nearer_round(v.rhw, c, p.east, p.north, r.radius, 0.4f);
                     v.u = u; v.v = r.v1 + (r.v0 - r.v1) * (s ? up[k] : up[k] * 0.7f);
                 }
             }
@@ -5219,7 +5247,9 @@ void draw_all_rings() {
         g_fade_span = 0.0f;
         if (ring.mode == 5) { draw_strip_line(centre, ring, viewport); continue; }
         if (ring.upright) { draw_seal_line(centre, ring, viewport); continue; }
+        around(centre, ring.radius, viewport);
         draw_ground_ring(centre, ring.radius, std::fmax(0.05f, ring.radius * 0.025f), viewport, ring.color);
+        g_around.on = false;
     }
 
     for (int i = 0; i < count && i < kMaxRings; ++i) {
@@ -5263,6 +5293,7 @@ void draw_all_rings() {
             }
         }
 
+        around(centre, ring.radius, viewport);
         const DWORD bright = scale_alpha(ring.color, 0.95f * pulse);
         const DWORD soft = scale_alpha(ring.color, 0.55f * pulse);
 
@@ -5281,6 +5312,7 @@ void draw_all_rings() {
             draw_ring_marker(centre, ring.radius, aim + 1.57079632679f, aim, viewport, bright);
             draw_ring_marker(centre, ring.radius, aim - 1.57079632679f, aim, viewport, bright);
         }
+        g_around.on = false;
     }
 
     flush_batch();
@@ -5958,7 +5990,7 @@ bool bind_lua() {
 
 }
 
-extern "C" __declspec(dllexport) int __cdecl luaopen__LibraShade54(lua_State* L) {
+extern "C" __declspec(dllexport) int __cdecl luaopen__LibraShade55(lua_State* L) {
     if (!bind_lua()) {
         return 0;
     }
@@ -6045,7 +6077,7 @@ extern "C" __declspec(dllexport) int __cdecl luaopen__LibraShade54(lua_State* L)
     g_lua.setfield(L, -2, "shadow");
 
     g_lua.pushvalue(L, -1);
-    g_lua.setfield(L, kGlobalsIndex, "_LibraShade54");
+    g_lua.setfield(L, kGlobalsIndex, "_LibraShade55");
     return 1;
 }
 
