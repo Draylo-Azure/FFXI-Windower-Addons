@@ -3822,6 +3822,11 @@ inline float meet(Work const& w, float const o[3], float const d[3], float norma
     }
     return best;
 }
+// a few whose eyes can't be found that way, from looking at them: how far behind the spot between them, above it, and to the side of it, and how big its head is there
+struct Told { char const* file; float back, up, side, big; };
+Told const kTold[] = {{"ROM/310/113.DAT", 0.063f, -0.061f, 0.124f, 0.145f} /* raaz */, {"ROM/156/41.DAT", 0.27f, 0.06f, 0.285f, 0.36f} /* buffalo */, {"ROM/302/85.DAT", 0.097f, 0.067f, 0.087f, 0.11f} /* gnole */};
+Told const* g_told = nullptr;      // (whose file is being read)
+void told(char const* path) { g_told = nullptr; std::size_t const n = std::strlen(path); for (Told const& t : kTold) { std::size_t const m = std::strlen(t.file); if (n >= m && std::strcmp(path + n - m, t.file) == 0) g_told = &t; } }
 inline bool eyes(Work& w, float const eye[3], float high, float& wide, float& sure, Face::Lid lid[2], bool one) {
     // half as wide as its head is there: going back from between its eyes until it's as far to the side as back
     float hw = 0; float const most = std::fmax(0.25f, high * 0.45f);
@@ -3829,16 +3834,27 @@ inline bool eyes(Work& w, float const eye[3], float high, float& wide, float& su
         float side[2]; for (int s = 0; s < 2; ++s) { float const o[3] = {eye[0] - b, eye[1], eye[2] + (s ? -2 * most : 2 * most)}, d[3] = {0, 0, s ? 1.0f : -1.0f}; float const t = meet(w, o, d, nullptr); side[s] = t < 1e8f ? 2 * most - t : 0; }
         float const m = std::fmin(side[0], side[1]); if (m > hw && m <= most) hw = m; if (hw > 0.02f && b >= hw && b >= std::fmin(0.15f, high * 0.045f)) break;
     }
+    // (tusks, horns and ears stand out beside it: from the middle outward its own side comes first. Much nearer than the outermost, then that's how wide it is, and the way out is what's looked at)
+    bool within = false; if (g_told) { hw = g_told->big; within = true; } else if (!one) {
+        float in = 0;
+        for (float b = 0.02f; b < most; b += 0.02f) {
+            float side[2]; for (int s = 0; s < 2; ++s) { float const o[3] = {eye[0] - b, eye[1], eye[2]}, d[3] = {0, 0, s ? -1.0f : 1.0f}; float const t = meet(w, o, d, nullptr); side[s] = t < 1e8f ? t : 0; }
+            float const m = std::fmin(side[0], side[1]); if (m > in && m <= most) in = m; if (in > 0.02f && b >= in && b >= std::fmin(0.15f, high * 0.045f)) break;
+        }
+        if (in > 0.03f && hw > in * 1.7f && hw > high * 0.16f) { hw = in; within = true; }
+    }
     if (hw < 0.03f) return false;
     wide = hw; bool any = false;
     // looked for on its skin, out from the middle of its head: what's darker, lighter or more colourful than what's round it, about as big as an eye, the same on both sides, and not far from where one would be
     float turn = 0.62f, lean = 0, seen_ = 0; float mid[3] = {eye[0] - hw * 0.9f, eye[1], eye[2]};
     auto look = [&](float side, float yaw, float up, float* c, float* n, float* color) {
         float const d[3] = {std::cos(yaw) * std::cos(up), -std::sin(up), std::sin(yaw) * std::cos(up) * side}, o[3] = {mid[0] + d[0] * hw * 3, mid[1] + d[1] * hw * 3, mid[2] + d[2] * hw * 3}, in[3] = {-d[0], -d[1], -d[2]};
+        if (within) { float const t = meet(w, mid, d, n, color); if (t > hw * 3) return false; if (c) for (int j = 0; j < 3; ++j) c[j] = mid[j] + d[j] * t; if (n && n[0] * d[0] + n[1] * d[1] + n[2] * d[2] < 0) for (int j = 0; j < 3; ++j) n[j] = -n[j]; return true; }
         float const t = meet(w, o, in, n, color); if (t > hw * 3) return false; if (c) for (int j = 0; j < 3; ++j) c[j] = o[j] + in[j] * t; return true;
     };
     // (not much to be seen: its head may be wider than that)
-    float const first = hw; if (!one) for (int go = 0; go < 3 && (go == 0 || (seen_ < 0.30f && first * (1 + 0.8f * go) < most)); ++go) {
+    if (g_told) seen_ = 1;
+    float const first = hw; if (!one && !g_told) for (int go = 0; go < 3 && (go == 0 || (seen_ < 0.30f && first * (1 + 0.8f * go) < most)); ++go) {
         float const was = hw, wasmid = mid[0]; hw = first * (1 + 0.8f * go); mid[0] = eye[0] - hw * 0.9f; int const all = w.tris;
         // (only what's near its head is looked at: put to the front, the rest is still there for the next)
         { int kept = 0; for (int i = 0; i < w.tris; ++i) { float* const t = w.tri[i]; bool in = true; for (int k = 0; k < 3 && in; ++k) { float const l = std::fmin(t[k], std::fmin(t[3 + k], t[6 + k])), h = std::fmax(t[k], std::fmax(t[3 + k], t[6 + k])); in = l <= mid[k] + hw * (k == 1 ? 1.9f : 2.3f) && h >= mid[k] - hw * (k == 1 ? 1.9f : k ? 2.3f : 0.6f); }
@@ -3867,7 +3883,16 @@ inline bool eyes(Work& w, float const eye[3], float high, float& wide, float& su
     wide = hw; if (!one && seen_ < 0.27f) { sure = seen_; return false; }
     sure = one ? 1 : seen_;
     for (int s = 0; s < (one ? 1 : 2); ++s) {
-        Face::Lid& l = lid[s]; float n[3], c[3]; if (!look(s ? -1.0f : 1.0f, one ? 0 : turn, one ? 0 : lean, c, n, nullptr)) continue;
+        Face::Lid& l = lid[s]; float n[3], c[3];
+        if (g_told) {                            // (its skin nearest to there, of what looks out and ahead)
+            float const g = s ? -1.0f : 1.0f, p[3] = {eye[0] - g_told->back, eye[1] - g_told->up, eye[2] + g_told->side * g}; float near_ = 1e9f;
+            for (int i = 0; i < w.tris; ++i) {
+                float const* const t = w.tri[i]; float const e1[3] = {t[3] - t[0], t[4] - t[1], t[5] - t[2]}, e2[3] = {t[6] - t[0], t[7] - t[1], t[8] - t[2]}; float m[3] = {e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]}; float const len = std::sqrt(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]); if (len < 1e-9f) continue;
+                float const to = m[0] * 0.5f + m[2] * g, k = (to < 0 ? -1.0f : 1.0f) / len; if (std::fabs(to) < len * 0.3f) continue;
+                for (int u = 0; u <= 8; ++u) for (int v = 0; u + v <= 8; ++v) { float q[3], d = 0; for (int j = 0; j < 3; ++j) { q[j] = t[j] + (e1[j] * u + e2[j] * v) / 8; d += (q[j] - p[j]) * (q[j] - p[j]); } if (d < near_) { near_ = d; for (int j = 0; j < 3; ++j) { c[j] = q[j]; n[j] = m[j] * k; } } }
+            }
+            if (near_ > hw * hw) continue;
+        } else if (!look(s ? -1.0f : 1.0f, one ? 0 : turn, one ? 0 : lean, c, n, nullptr)) continue;
         // across it and up it, on the skin
         n[1] *= 0.5f; { float const k = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]); for (float& v : n) v /= k; }
         float a[3] = {-n[2], 0, n[0]}; { float const k = std::sqrt(a[0] * a[0] + a[2] * a[2]); if (k < 0.05f) continue; a[0] /= k; a[2] /= k; } float const u[3] = {a[1] * n[2] - a[2] * n[1], a[2] * n[0] - a[0] * n[2], a[0] * n[1] - a[1] * n[0]};
@@ -3958,7 +3983,7 @@ inline bool read(u8 const* b, u32_ size, Face& f, bool one) {
         Face::Way& y = f.way[k]; pose(sk, mo, motions, k ? "btl" : "idl", bones, w.m); float e[3], m[3], top[3];
         if (!point(sk, bones, w.m, 6, e)) continue; if (!point(sk, bones, w.m, 21, m)) std::memcpy(m, e, 12); y.high = point(sk, bones, w.m, 2, top) ? -top[1] : -e[1] * 1.2f; if (y.high < 0.2f) y.high = 0.2f;
         std::memcpy(turn[k], w.m[U(sk.p + 4 + bones * 30 + 4 + 26 * 6)], sizeof(turn[k])); two = k == 1; w.tris = 0; for (int i = 0; i < meshes; ++i) skin(me[i], w, bones, e, std::fmax(0.5f, y.high * 0.5f));
-        eyes(w, e, y.high, y.wide, y.sure, y.lid, one); e[1] = -e[1]; m[1] = -m[1]; std::memcpy(y.eye, e, 12); std::memcpy(y.middle, m, 12); y.on = any = true;
+        if (k && g_told && f.way[0].on) { y.wide = f.way[0].wide; y.sure = 0; } else eyes(w, e, y.high, y.wide, y.sure, y.lid, one); e[1] = -e[1]; m[1] = -m[1]; std::memcpy(y.eye, e, 12); std::memcpy(y.middle, m, 12); y.on = any = true;
     }
     // standing or fighting, it's the same head: where they were seen better goes for both, turned as the head is
     if (two && f.way[0].on && f.way[1].on && !one) {
@@ -3985,6 +4010,7 @@ DWORD WINAPI face_job(void* p) {
     FaceFile& f = *static_cast<FaceFile*>(p); LONG end = 4; HANDLE const h = CreateFileA(f.path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
     if (h != INVALID_HANDLE_VALUE) {
         DWORD const size = GetFileSize(h, nullptr); DWORD got = 0; unsigned char* const b = size > 64 && size < 24000000 ? static_cast<unsigned char*>(HeapAlloc(GetProcessHeap(), 0, size)) : nullptr;
+        face_::told(f.path);
         if (b && ReadFile(h, b, size, &got, nullptr) && got == size && face_::read(b, size, f.face, f.one)) end = 3;
         if (b) HeapFree(GetProcessHeap(), 0, b); CloseHandle(h);
     }
@@ -6030,7 +6056,7 @@ bool bind_lua() {
 
 }
 
-extern "C" __declspec(dllexport) int __cdecl luaopen__LibraShade56b(lua_State* L) {
+extern "C" __declspec(dllexport) int __cdecl luaopen__LibraShade58(lua_State* L) {
     if (!bind_lua()) {
         return 0;
     }
@@ -6117,7 +6143,7 @@ extern "C" __declspec(dllexport) int __cdecl luaopen__LibraShade56b(lua_State* L
     g_lua.setfield(L, -2, "shadow");
 
     g_lua.pushvalue(L, -1);
-    g_lua.setfield(L, kGlobalsIndex, "_LibraShade56b");
+    g_lua.setfield(L, kGlobalsIndex, "_LibraShade58");
     return 1;
 }
 

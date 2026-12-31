@@ -1,4 +1,4 @@
-libs/_LibraEyes7.dll, _LibraPlate14.dll, _LibraShade56b.dll and _LibraMe.dll are built from src/LibraEyes.cpp, LibraPlate.cpp, LibraShade.cpp and
+libs/_LibraEyes7.dll, _LibraPlate14.dll, _LibraShade58.dll and _LibraMe.dll are built from src/LibraEyes.cpp, LibraPlate.cpp, LibraShade.cpp and
 LibraMe.cpp, which use code from TargetRing and its SceneHook header:
 
 BSD 3-Clause License

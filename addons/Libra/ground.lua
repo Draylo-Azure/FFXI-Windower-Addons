@@ -1,5 +1,5 @@
 --[[ ground.lua - Libra's rings and shadows on the ground: a ring under your target (or everything you fight), as wide as the monster is, and a soft
-     shadow under what waits out of sight: up in the air, under the water or in the sand. libs/_LibraShade56b.dll draws them (source: src/LibraShade.cpp,
+     shadow under what waits out of sight: up in the air, under the water or in the sand. libs/_LibraShade58.dll draws them (source: src/LibraShade.cpp,
      built from TargetRing and its SceneHook by Broguypal, BSD 3-Clause). The moving pictures are the ones the backgrounds use. ]]
 local I, msg = ...
 local O, U, D, SND = I.O, I.U, I.D, I.snd
@@ -900,8 +900,8 @@ function who(k) local t = windower.ffxi.get_mob_by_target(k); return t and (t.in
 local function load()
     if X.dll or X.why then return X.dll end
     package.cpath = package.cpath .. ';' .. HERE .. 'libs/?.dll'
-    local ok, m = pcall(require, '_LibraShade56b')
-    if ok and type(m) == 'table' and m.theme and m.shield then X.dll = m else X.why = 'libs/_LibraShade56b.dll could not be loaded' ; msg('Rings and shadows: ' .. X.why .. '.') end
+    local ok, m = pcall(require, '_LibraShade58')
+    if ok and type(m) == 'table' and m.theme and m.shield then X.dll = m else X.why = 'libs/_LibraShade58.dll could not be loaded' ; msg('Rings and shadows: ' .. X.why .. '.') end
     return X.dll
 end
 -- which of your games you're playing: the window you were last in, also while you're in another program. Each tells the others when you come to it
