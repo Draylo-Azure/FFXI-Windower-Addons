@@ -464,6 +464,8 @@ A map of the zone you're in, in the spirit of Windower's FFXIDB minimap, with ne
 
 ![Sortie's whole map](https://raw.githubusercontent.com/Draylo-Azure/FFXI-Windower-Addons/main/previews/minimap_sortie.png)
 
+![Sneak and Invisible beside the map](https://raw.githubusercontent.com/Draylo-Azure/FFXI-Windower-Addons/main/previews/minimap_sneak.png)
+
 **Optional: painted maps.** 331 maps redrawn with grass, water and cliffs, for maps the Remapster pack doesn't cover. Four zips (about 310 MB), unzipped into `Windower/addons/` the same way: [1](https://github.com/Draylo-Azure/FFXI-Windower-Addons/raw/minimap-painted/MiniMap_painted_1.zip) · [2](https://github.com/Draylo-Azure/FFXI-Windower-Addons/raw/minimap-painted/MiniMap_painted_2.zip) · [3](https://github.com/Draylo-Azure/FFXI-Windower-Addons/raw/minimap-painted/MiniMap_painted_3.zip) · [4](https://github.com/Draylo-Azure/FFXI-Windower-Addons/raw/minimap-painted/MiniMap_painted_4.zip). Right-click the map > Map Style swaps between Painted and Original, zone by zone or everywhere.
 
 ![A painted map](https://raw.githubusercontent.com/Draylo-Azure/FFXI-Windower-Addons/minimap-painted/painted_preview.jpg)
