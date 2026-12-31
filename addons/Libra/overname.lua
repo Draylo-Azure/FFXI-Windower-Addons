@@ -372,7 +372,7 @@ local function party(now)
     return PARTY.ids
 end
 local function kind_of(t, now)
-    if t.spawn_type == 16 then return 'mob' end
+    if I.monster(t) and not (t.spawn_type ~= 16 and party(now)[t.id]) then return 'mob' end      -- (far away the game hasn't said yet: Libra.lua, D.monster)
     if party(now)[t.id] then return 'party' end
     if t.id < 0x01000000 then return 'player' end
     return t.spawn_type == 14 and 'player' or 'npc'      -- (someone else's trust goes with the players)
@@ -400,7 +400,7 @@ local high = {}
 local function height(t, kind, now, every)
     local h = high[t.id]
     local down = dead(t, kind)
-    if h and now - h.t < every and h.down == down then return h.up, h.stands end
+    if h and now - h.t < every and h.down == down and h.raw == t.spawn_type then return h.up, h.stands end
     local up, stands
     if down then up, stands = 0.6, 1                     -- (just over the body on the floor)
     elseif kind == 'mob' then up, stands = O.mbar_up(t), 0
@@ -421,7 +421,7 @@ local function height(t, kind, now, every)
         end
     end
     up = U.clamp(up or 2, 0.3, 30)
-    high[t.id] = {t = now, up = up, stands = stands, down = down}
+    high[t.id] = {t = now, up = up, stands = stands, down = down, raw = t.spawn_type}
     return up, stands
 end
 -- (2.0.3) //libra name ride: once a second while you ride, at most 6 times for each mount and 60 in all, only while it's switched on
@@ -543,7 +543,7 @@ local function others(o, t, now)
                 q.at = now
                 if shown then
                     local m = windower.ffxi.get_mob_by_index(c.index)
-                    if fine(m) and m.id == c.id and (c.kind ~= 'mob' or (m.hpp or 0) > 0) then
+                    if fine(m) and m.id == c.id and (m.spawn_type ~= 16 or (m.hpp or 0) > 0) then
                         local new = not high[m.id] or now - high[m.id].t > 1
                         if new then fresh = fresh + 1 end
                         local up, stands = height(m, c.kind, now, fresh <= 4 and 1 or high[m.id] and 60 or 1)      -- (a few heights a frame)

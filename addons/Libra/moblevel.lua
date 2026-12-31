@@ -58,6 +58,13 @@ local function load(name)
     end
     f:close()
 end
+-- is this name in the zone's list? nil: the zone has none
+function L.listed(name, zname)
+    zname = (zname or ''):lower()
+    if zname ~= zone then load(zname) end
+    if next(list) == nil then return nil end
+    return list[(name or ''):lower():sub(1, 23)] ~= nil
+end
 -- what to write for this monster: "EP 4-5", "TW-EP 3-6", "DC 43"; and its colour. nil: nothing known
 function L.of(name, index, zname, you)
     L.you = you

@@ -41,6 +41,8 @@ Whole looks in one click: `//libra set final fantasy vii`, `zantetsuken`, `moogl
 - Target bar, sub target, focus target (`//libra focus`), your own actions, an aggro list, damage effects matched to the attack, debuffs with the time left
 - Learns real debuff durations when they wear off; `//libra dur <name> <seconds>` sets one yourself
 - Drag anything, any time. Ctrl + mouse wheel over it: bigger or smaller. 31 themes. Settings per character in `data/<name>.lua`, `//libra sync` copies them
+- Works with the XIris renderer (2.0.11): effects on the body itself (stone, ice, melting away, dozing off) show there too, by letting the game draw
+  whoever has one while it lasts (`libs/_LibraBody1.dll`, source in `src/`). Without XIris it does nothing. `//libra xiris off` turns it off
 - `//libra help` lists every command
 
 Your own sounds go in `sounds/mine` (.wav or .mp3), your own arrows in `arrows` (.png).

@@ -388,6 +388,7 @@ function M.set(o)
         if s.names == nil then s.names = true end
         if s.still == nil then s.still = true end
         if s.slump == nil then s.slump = true end
+        if s.xiris == nil then s.xiris = true end            -- (the body itself, with XIris: xiris.lua)
         if s.statue == nil then s.statue = true end
         if s.seize == nil then s.seize = true end
         if s.odin == nil then s.odin = true end
@@ -654,6 +655,7 @@ local function bodies_out()
         local what, c, cols = u.body == 'elem' and BODY_OF[a.el or 6] or u.body, u.bcol ~= 'own' and M.COLORS[COL[u.bcol]], {}
         if u.bcol == 'elem' or not c and what == 'glow' and u.body == 'elem' then cols[1] = G.rgb(ELEMENT[a.el or -1] or {120, 200, 255}, 255) elseif c then for j = 3, #c do cols[#cols + 1] = G.rgb(c[j], 255) end end
         local k = a.ending and 1 or u.when == 'faint' and math.max(0.62, a.k) or u.when == 'hit' and math.max(0.45, a.k) or a.k
+        if X.xiris then X.xiris.give(i) end
         X.dll.skin(i, BODY[what] - 1, U.clamp(k * u.bpow / 100, 0, 1), U.clamp(a.up or 1, 0, 1), math.max(0, a.age or 9), math.max(0.1, u.turn / 100), HERE .. 'rings/skin/', PICS .. u.surface .. '.png', unpack(cols))
         bodies[i] = nil
     end
@@ -670,6 +672,7 @@ local function melt(m, u, age, el, to)                   -- to: whoever killed i
     -- (how much of it has come apart by then: some go whole, some come apart on the way)
     if go == 'cut' then to = (math.floor((m.id or 0) % 997) * 7 + math.floor((M.cuts or 0) % 511) * 13 + math.floor((now - age) * 3) * 1103) % 4096 + (m.spawn_type == 16 and (m.hpp or 0) <= 0 and not (DIED[m.id] and DIED[m.id].stands) and 4096 or 0) end      -- (another place, and another way, each time. Dead, and it lies there by then: steep, and through where it lies)
     local gone = p >= 1 and 1 or go == 'melt' and p or go == 'shrink' and p * 0.5 or go == 'into' and p * 0.6 or go == 'spin' and p * 0.4 or go == 'flat' and math.max(0, (p - 0.45) / 0.55) or go == 'cut' and math.max(0, (p - 0.68) / 0.32) or 0
+    if X.xiris then X.xiris.give(m.index) end
     X.dll.melt(m.index, gone, HERE .. 'rings/skin/', PICS, r, high_of(m) or U.clamp(r * 1.6, 1.6, 11), age - u.gwait, last, U.clamp(str * u.power / 100, 0, 1), G.rgb(a, 255), bright(b, 0.5), GO[go] - 1, p, to or 0)
 end
 -- an avatar comes up beyond them, strikes once, and goes. age: since it began. -> false: it's over
@@ -691,6 +694,7 @@ local function dozing(o)
         elseif n < 8 and (m.distance or 1e9) < 2500 and z[1] > 0.01 then
             n = n + 1
             local r = G.radius(m) * 1.1
+            if X.xiris then X.xiris.give(m.index) end
             X.dll.melt(m.index, 0, HERE .. 'rings/skin/', PICS, r, high_of(m) or U.clamp(r * 1.6, 1.6, 11), 0, 1, 0, 0xFFFFFFFF, 0xFFFFFFFF, 12, z[1], 0)
             NAP[m.index] = z[1]; head(m, z[1])
         end
@@ -1672,7 +1676,7 @@ function M.page(p, A, y0, kills, H)
         ['How It Moves'] = 'move', ['How It Ends'] = 'ends', ['Who Gets It'] = 'who', ['When It Shows'] = 'when', ['Most At Once'] = 'crowd', ['Roll A Look'] = 'roll', ['As It Came'] = 'reset'}
     local function line(yy, q, id)
         A.line(p, A.L2, yy, WD, q, id)
-        if q[1] == 's' then if q[3] ~= 'on' and q[3] ~= 'names' and q[3] ~= 'still' and q[3] ~= 'slump' and q[3] ~= 'statue' and q[3] ~= 'seize' and q[3] ~= 'odin' and q[3] ~= 'sounds' then M.about[id] = {q[3], 's'} end return end
+        if q[1] == 's' then if q[3] ~= 'on' and q[3] ~= 'names' and q[3] ~= 'still' and q[3] ~= 'slump' and q[3] ~= 'xiris' and q[3] ~= 'statue' and q[3] ~= 'seize' and q[3] ~= 'odin' and q[3] ~= 'sounds' then M.about[id] = {q[3], 's'} end return end
         local k = NUM[q[2]] or q[1] == 'd' and q[2]:match('^How Many') and 'plates'
         if not k then return end
         M.about[id] = {k, q[1], q[4]}
@@ -1786,7 +1790,8 @@ function M.page(p, A, y0, kills, H)
         line(yy, {'s', px, 'bare', 'Only The Model', 'No shield or anything else round them, only what\'s on the body'}, 'This Shield81'); yy = yy + 23
         if key:sub(1, 2) == 'x_' then line(yy, {'s', px, 'gone', 'The Body Goes', 'How: under When. Its sparks have the color under Look'}, 'This Shield83'); yy = yy + 23 end
         if key == 'spikes' or key == 'barspell' then line(yy, {'b', 'By Its Element', u.body == 'elem' and 'It Is' or 'Do That', function() M.put(o, key, 'body', 'elem'); A.changed() end, 'Fire for Blaze Spikes, ice for Ice Spikes ...'}, 'This Shield82'); yy = yy + 23 end
-        p.lab(x + 12, yy + 10, 'It fits them exactly: the game\'s own model, drawn again', 8, p.soft)
+        if X.xiris and X.xiris.here() then line(yy, {'s', S, 'xiris', 'Works With XIris', 'XIris lets the game draw whoever this is on, for as long as it lasts: they have the game\'s plain light until then. For all of these, deaths and dozing too'}, 'This Shield84')
+        else p.lab(x + 12, yy + 10, 'It fits them exactly: the game\'s own model, drawn again', 8, p.soft) end
         if X.dll and X.dll.skin and X.dll.skin() == 'no' then p.lab(x + 12, yy + 24, 'Your graphics card can\'t do these', 8.5, GOLD) end
     elseif M.tab == 'act' then
         p.lab(x + 12, yy + 7, 'What They Do: ' .. M.ACTS[ACT[u.act]][2], 8.5, p.soft); yy = yy + 16
@@ -1945,6 +1950,7 @@ function M.page(p, A, y0, kills, H)
         if not hit then
             add({'s', px, 'number', key == 'shadows' and 'Shadows Left, As A Number' or 'Countdown', key == 'shadows' and nil or 'The seconds left over it, from 99 down, when they\'re known'})
             if key == 'sleep' then add({'s', S, 'slump', 'Monsters Doze Off', 'A monster asleep closes its eyes, stops moving, sinks a little and breathes slowly. Works with this shield off too'}) end
+            if key == 'sleep' and X.xiris and X.xiris.here() then add({'s', S, 'xiris', 'Works With XIris', 'XIris lets the game draw the one asleep: it has the game\'s plain light until it wakes up. For what\'s on the body and deaths too'}) end
             if key == 'petrify' then add({'s', S, 'still', 'Monsters Stand Still', 'A petrified monster doesn\'t move at all, as when it\'s terrorized. Works with this shield off too'}) end
             add({'s', px, 'icon', 'Icon Over It', 'The buff\'s own icon'})
             if not FLOATS[u.shape] and not PIC[u.shape] then add({'s', px, 'sink', 'Its Light Sinks With Time', 'Full at the start, empty at the end'}) end

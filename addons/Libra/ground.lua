@@ -315,7 +315,7 @@ local function in_party(id, now)
     return party_ids[id]
 end
 function X.what(m, now)
-    if m.spawn_type == 16 then return 'mob' end
+    if m.spawn_type == 16 or I.monster and I.monster(m) then return 'mob' end
     local p = windower.ffxi.get_player()
     if p and m.id == p.id then return 'me' end
     if in_party(m.id, now or os.clock()) then return 'party' end
@@ -894,6 +894,7 @@ local function card_of(key)                               -- its picture. The li
 end
 local function norm(n) return ((n or ''):lower():gsub('[^%w]', '')) end
 X.shields = (function() local f = loadfile(HERE .. 'shields.lua'); local ok, m = pcall(f or function() end, I, X, {rgb = rgb, face = function(m) return X.face(m) end, radius = function(m) return X.radius(m) end, stands = function(m, model) return X.stands(m, model) end, themes = function() return THEMES end, cats = X.CATS, card = card_of, norm = norm, moves = MOVES, pal = function(id) return in_party(id, os.clock()) end}); return ok and type(m) == 'table' and m or nil end)()
+X.xiris = (function() local f = loadfile(HERE .. 'xiris.lua'); local ok, m = pcall(f or function() end, I, X, HERE); return ok and type(m) == 'table' and m or nil end)()      -- (what's on the body itself, with XIris)
 X.holo = (function() local f = loadfile(HERE .. 'holo.lua'); local ok, m = pcall(f or function() end, I, X, {rgb = rgb, radius = function(m) return X.radius(m) end, who = function(k) return who(k) end, sash_up = function() return X.fld.up > 0.02 end}); return ok and type(m) == 'table' and m or nil end)()
 function who(k) local t = windower.ffxi.get_mob_by_target(k); return t and (t.index or 0) > 0 and (t.id or 0) > 0 and t or nil end
 local function load()
@@ -911,7 +912,7 @@ function X.here(last)
     return on or last and X.last_in == true or false
 end
 windower.register_event('ipc message', function(m) if type(m) == 'string' and m:sub(1, 13) == 'libra_window ' then X.last_in = false end end)
-function X.stop() if X.dll and X.on then X.on = false; pcall(X.dll.clear); pcall(X.dll.stop) end end
+function X.stop() if X.xiris then pcall(X.xiris.stop) end if X.dll and X.on then X.on = false; pcall(X.dll.clear); pcall(X.dll.stop) end end
 function X.frame(now)
     local st = I.st()
     local p = windower.ffxi.get_player()
@@ -925,6 +926,7 @@ function X.frame(now)
     if not load() then return end
     if not X.on then local ok, how = pcall(X.dll.start); X.on = ok and how == 'running'; if not X.on then X.why, X.dll = tostring(how), nil; msg('Rings and shadows can\'t be drawn: ' .. X.why .. '.'); return end end
     X.dll.clear()
+    if X.xiris then X.xiris.tick() end
     X.quiet = o.ring_where ~= 'all' and not here         -- (another of your games has the visuals)
     if D.away then X.fld.up, X.fld.on = 0, false; return end
     if p.status == 4 or I.zoning() then return end      -- (an event)

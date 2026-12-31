@@ -27,7 +27,7 @@
     The target's level and ID: //libra level, //libra id (off to start; InfoBarPlus can show them too).
 ]]
 _addon.name = 'Libra'
-_addon.version = '2.0.7'
+_addon.version = '2.0.11'
 _addon.author = 'Draylo'
 _addon.commands = {'libra'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
@@ -2772,12 +2772,37 @@ function G.destroy()
     D.aggro.destroy()
 end
 
+-- (Dec 31) far away, the game hasn't said yet what somebody is, and a monster passed for an NPC (green name) till you came closer. So it's a
+-- monster too when: this very one was one before, its kind has been one in this zone, or this zone's monster list has the name. Seen close by
+-- (20 yalms) as something else: that's what it is
+D.sorts = {ids = {}, names = {}}
+function D.monster(t)
+    local s, id = D.sorts, t.id or 0
+    if t.spawn_type == 16 then
+        if id > 0 then s.ids[id] = 'mob'; if t.name then s.names[t.name] = true end end
+        return true
+    end
+    if id < 0x01000000 or (t.index or 0x800) >= 0x700 or is_player(t) or t.spawn_type == 14 or t.spawn_type == 34 then return false end      -- (players, pets and trusts, doors)
+    if s.ids[id] then return s.ids[id] == 'mob' end
+    if t.distance and t.distance < 400 then s.ids[id] = 'npc'; return false end
+    local n = t.name
+    if not n or n == '' then return false end
+    if s.names[n] == nil then
+        local z = res.zones[windower.ffxi.get_info().zone]
+        local yes = D.level_list and D.level_list(n, z and (z.en or z.english))
+        if yes == nil then yes = D.any_job(n) ~= nil end      -- (no list for this zone: any monster's name)
+        s.names[n] = yes and true or false
+    end
+    return s.names[n]
+end
+windower.register_event('zone change', function() D.sorts = {ids = {}, names = {}} end)
 -- who has it: FocusTarget's colour names
 local function claim_of(t)
     if t.claim then return t.claim end
     if is_player(t) then return 'player' end
-    if t.spawn_type == 2 or t.spawn_type == 14 or t.spawn_type == 34 then return 'npc' end
-    if t.hpp == 0 or t.status == 2 or t.status == 3 then return 'defeated' end
+    local mob = D.monster(t)
+    if not mob and (t.spawn_type == 2 or t.spawn_type == 14 or t.spawn_type == 34) then return 'npc' end
+    if t.hpp == 0 and (t.spawn_type == 16 or not mob) or t.status == 2 or t.status == 3 then return 'defeated' end
     local cid = t.claim_id or 0
     if cid == 0 then return 'unclaimed' end
     if cid == D.me_id then return 'claimed' end
@@ -7253,6 +7278,7 @@ end
 -- (1.93) what stands inside a monster's bar: how tall that makes it, and how wide the level's part is.
 -- o: the bar's pieces (lvbg, lv, pct); returns the letters' size, the bar's height, the level part's width
 O.LV = require('moblevel')
+D.level_list = O.LV.listed
 function O.level_text(m, now)
     if not O.lv_z or now - O.lv_z.t > 1 then
         local z = res.zones[windower.ffxi.get_info().zone]
@@ -9194,7 +9220,7 @@ end
 -- the names, HP bars and arrows in the game's world: overname.lua
 do
     local f = loadfile(windower.addon_path .. 'overname.lua')
-    local ok, x = pcall(f or function() end, msg, {SCENE = D.scene, shown = function(s) return D.shown(s) end, person = function(n, id) return D.anon(n, id) end, O = O, st = function() return st end, U = U, screen = screen, hp_color = mob_hp_color, name_color = function(t) return CLAIM[claim_of(t)].fill end, zoning = function() return D.zoning end, W = function() return W end, save = function() S.save() end, later = function() S.later() end, bar_parts = function() return O.bar_parts() end, step = O.step, redraw = function() O.last_watch, O.mlist_t = -1e9, -1e9 end, snd = function(off) G.snd(off) end})
+    local ok, x = pcall(f or function() end, msg, {SCENE = D.scene, shown = function(s) return D.shown(s) end, person = function(n, id) return D.anon(n, id) end, O = O, st = function() return st end, U = U, screen = screen, hp_color = mob_hp_color, name_color = function(t) return CLAIM[claim_of(t)].fill end, monster = function(t) return D.monster(t) end, zoning = function() return D.zoning end, W = function() return W end, save = function() S.save() end, later = function() S.later() end, bar_parts = function() return O.bar_parts() end, step = O.step, redraw = function() O.last_watch, O.mlist_t = -1e9, -1e9 end, snd = function(off) G.snd(off) end})
     O.own = ok and type(x) == 'table' and x or nil
     -- (Dec 28) sets: everything kept under a name (setbook.lua: a sets.lua here would stand in for Windower's own library)
     do
@@ -9221,7 +9247,7 @@ do
     -- the rings and shadows on the ground (ground.lua)
     f = loadfile(windower.addon_path .. 'ground.lua')
     local ok2, y = pcall(f or function() end, {O = O, U = U, D = D, st = function() return st end, W = function() return W end, snd = function(off) G.snd(off) end, step = O.step, zoning = function() return D.zoning end,
-        color_of = function(t) return t.spawn_type == 16 and CLAIM[claim_of(t)].fill or t.is_npc and {185, 255, 163} or {150, 220, 255} end, files = function() return O.own and O.own.files end, save = function() S.save() end, hp_color = mob_hp_color, shown = function(s) return s end, icon = function(id) return R.icon(id) end, spell_icon = function(id) return G.spell_icon(id) end, sets = D.sets}, msg)
+        monster = function(t) return D.monster(t) end, color_of = function(t) return D.monster(t) and CLAIM[claim_of(t)].fill or t.is_npc and {185, 255, 163} or {150, 220, 255} end, files = function() return O.own and O.own.files end, save = function() S.save() end, hp_color = mob_hp_color, shown = function(s) return s end, icon = function(id) return R.icon(id) end, spell_icon = function(id) return G.spell_icon(id) end, sets = D.sets}, msg)
     O.ground = ok2 and type(y) == 'table' and y or nil
     D.ground = O.ground
     f = loadfile(windower.addon_path .. 'basics.lua')     -- the first page of the settings
@@ -9664,6 +9690,7 @@ windower.register_event('addon command', function(cmd, ...)
         msg(name .. ': ' .. (secs > 0 and (secs .. 's') or 'back to the normal time'))
     elseif cmd == 'anon' or cmd == 'anonymous' then
         toggle('anon', 'Anonymous mode (players shown as You / Party 2 / Adventurer)')
+    elseif cmd == 'xiris' and O.ground and O.ground.xiris then O.ground.xiris.command(args, msg, S.save)
     elseif (cmd == 'set' or cmd == 'sets') and D.sets then D.sets.command(args)
     elseif cmd == 'sync' then
         st.synced = os.time()
