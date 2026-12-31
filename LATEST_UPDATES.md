@@ -24,7 +24,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 | PhantomGemPlus | 2.3.3 | 2026-12-30 | Fixes | [Zip](downloads/PhantomGemPlus.zip) |
 | RandomMountPlus | 2.3.0 | 2026-12-31 | New | [Zip](downloads/RandomMountPlus.zip) |
 | Reraise | 1.2.3 | 2026-12-30 | New | [Zip](downloads/Reraise.zip) |
-| Segments | 5.0.2 | 2026-12-30 | Fixes | [Zip](downloads/Segments.zip) |
+| Segments | 5.0.3 | 2026-12-31 | Fixes | [Zip](downloads/Segments.zip) |
 | SkillchainsPlus | 2026.12.28 | 2026-12-28 | New | [Zip](downloads/SkillchainsPlus.zip) |
 | TimersPlus | 1.13.3 | 2026-12-30 | Fixes | [Zip](downloads/TimersPlus.zip) |
 | TreasurePool | 3.5.2 | 2026-12-28 | New | [Zip](downloads/TreasurePool.zip) |
@@ -44,6 +44,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 - **Libra 2.0.7** (Fixes): Fixed: Target rings no longer show over whoever stands in them: the legs and body are now in front of the back of the ring. To have the covered parts shown as before, set Hidden Ring Parts to Show Faintly in the ring settings.
 - **Libra 2.0.6** (Fixes): Fixed: On a mount, names and HP bars go where the game puts them, on every mount and for every race (2.0.1 had them too high on some, such as the Doll and the Magic Pot). Also over people sitting on a chair, where they were too low.
 - **Libra 2.0.1** (Fixes): Fixed: On a mount, names and HP bars sat too low, on the rider's back. They now go over the rider's head, by the seat each mount's own file marks for each race. (On a chocobo the height is an estimate.)
+- **Segments 5.0.3** (Fixes): Fixed: A rare game crash as the helper for the mob info over monsters' heads starts. It could mistake a stray number in memory for the graphics card; it now checks it first.
 - **XivParty 2.1.0-draylo.21** (New): New: Under The Job Picture works on the ffxi2 layout without compact mode too: distance or job letters (//xp under distance, job or none). On layouts where it needs compact mode, the Settings window now says so.
 - **XivParty 2.1.0-draylo.20** (New + Fixes): Fixed: Compact mode, bar length and the other bar settings work on the ffxi2 layout, and words no longer show through open lists in the Settings window (reported by DreamEyes). New: your own job pictures, //xp jobpictures own, from data/jobicons.
 - **MiniMap 5.43.0** (New): New: Sneak and Invisible icons beside the small map. A click uses your best option: Spectral Jig, spell, ninjutsu, then oil or powder. Right-click: all your characters in the zone, or Accession if one is a Scholar. Layout and look: Settings, Sneak + Invisible. Off: //mmp sneakbtn

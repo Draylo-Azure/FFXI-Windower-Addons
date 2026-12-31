@@ -1,4 +1,4 @@
-libs/SegEyes-_AzureEyes.dll is built from src/AzureEyes.cpp, which uses code from TargetRing and its SceneHook header:
+libs/SegEyes2-_AzureEyes.dll is built from src/AzureEyes.cpp, which uses code from TargetRing and its SceneHook header:
 
 BSD 3-Clause License
 

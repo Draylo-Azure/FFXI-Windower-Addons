@@ -2,7 +2,7 @@
 -- How much it takes from slashing, piercing and blunt, its best element, and a skull when Cruel Joke works on it. Only for
 -- the monster you're targeting, in one of two places:
 --   head   just above the monster's name, following it. Lua can't see the camera, so a small helper
---          (libs/SegEyes-_AzureEyes.dll, source in src/) says where that is on screen. It draws and changes nothing.
+--          (libs/SegEyes2-_AzureEyes.dll, source in src/) says where that is on screen. It draws and changes nothing.
 --   box    a small box with every element. Also used when the helper can't start.
 -- The numbers are SheolHelper's (Marian Arlt / Deridjian, BSD 3-Clause; see THIRD_PARTY_NOTICES.txt), Sheol B and C's
 -- penalties included. They were gathered by players, so some may be off.
@@ -126,9 +126,9 @@ function M.eyes()
         E.tried = true
         package.cpath = package.cpath .. ';' .. windower.addon_path:gsub('\\', '/') .. 'libs/?.dll'
         -- (Lua leaves out what's before the hyphen when it looks for the start of the helper: our own copy, AzureEyes inside)
-        local ok, m = pcall(require, 'SegEyes-_AzureEyes')
+        local ok, m = pcall(require, 'SegEyes2-_AzureEyes')
         if not ok and package.loadlib then       -- the same by hand, in case this Lua doesn't know that rule
-            local f = package.loadlib(windower.addon_path .. 'libs/SegEyes-_AzureEyes.dll', 'luaopen__AzureEyes')
+            local f = package.loadlib(windower.addon_path .. 'libs/SegEyes2-_AzureEyes.dll', 'luaopen__AzureEyes')
             if f then ok, m = pcall(f) end
         end
         if ok and type(m) == 'table' and m.start and m.get and m.watch and m.clear then E.m = m else E.why = tostring(m) end
@@ -364,8 +364,8 @@ function M.command(arg)
     ctx.save()
     if d.info == false then ctx.msg('Mob info off.'); return end
     local want = d.info_mode ~= 'box'
-    local fail = want and (not windower.file_exists(windower.addon_path .. 'libs/SegEyes-_AzureEyes.dll') or E.tried and not E.m)
-    ctx.msg('Mob info on: ' .. (fail and 'in a box, since the helper for over the head (libs/SegEyes-_AzureEyes.dll) is missing or was blocked.'
+    local fail = want and (not windower.file_exists(windower.addon_path .. 'libs/SegEyes2-_AzureEyes.dll') or E.tried and not E.m)
+    ctx.msg('Mob info on: ' .. (fail and 'in a box, since the helper for over the head (libs/SegEyes2-_AzureEyes.dll) is missing or was blocked.'
         or want and "above your target's head in Sheol. //seg info box puts it in a box." or 'in a box, for your target in Sheol. //seg info head puts it above the monster.'))
 end
 function M.init(c) ctx = c end

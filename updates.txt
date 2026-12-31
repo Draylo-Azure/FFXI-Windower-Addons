@@ -161,6 +161,7 @@
 1.1.1 | Tells you in chat when a newer version is out and what changed. //rr updates off turns that off.
 
 [Segments]
+5.0.3 | Fixed: A rare game crash as the helper for the mob info over monsters' heads starts. It could mistake a stray number in memory for the graphics card; it now checks it first.
 5.0.2 | Fixed: The mouse pointer no longer disappears while it rests on one of its windows.
 5.0.1 | New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off segments goes back to the old way. Fixed: Words beside another addon's window no longer disappear.
 5.0.0 | New: //seg phone gets the Odyssey Moglophone from the ??? in Rabao when its 20 hour wait is over (off until //seg phone on). It walks up to the ??? if you're close, your characters take turns, and //seg phone opens a window with who has one and when.

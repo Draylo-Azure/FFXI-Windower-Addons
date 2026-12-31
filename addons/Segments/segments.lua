@@ -3,7 +3,7 @@
 -- this notice and the license stay with it. Original: github.com/Draylo-Azure/FFXI-Windower-Addons
 _addon.name     = 'Segments'
 _addon.author   = 'Draylo'
-_addon.version  = '5.0.2'
+_addon.version  = '5.0.3'
 _addon.commands = {'segments', 'seg'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
 -- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
