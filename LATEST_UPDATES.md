@@ -17,7 +17,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 | EquipViewerPlus | 1.4.3 | 2026-12-30 | Fixes | [Zip](downloads/EquipViewerPlus.zip) |
 | Hoxne | 1.9.1 | 2026-12-22 | Fixes | [Zip](downloads/Hoxne.zip) |
 | InvSpacePlus | 1.83.0 | 2026-12-31 | New | [Zip](downloads/InvSpacePlus.zip) |
-| Libra | 2.0.12 | 2026-12-31 | Fixes | [Zip](downloads/Libra.zip) |
+| Libra | 2.0.13 | 2026-12-31 | Fixes | [Zip](downloads/Libra.zip) |
 | LimbusScout | 1.31.2 | 2026-12-30 | Fixes | [Zip](downloads/LimbusScout.zip) |
 | MiniMap | 5.43.0 | 2026-12-31 | New | [Zip](downloads/MiniMap.zip) |
 | PeculiarFoes | 1.0.3.2 | 2026-12-28 | New | [Zip](downloads/PeculiarFoes.zip) |
@@ -38,6 +38,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 
 - **InvSpacePlus 1.83.0** (New): New: Moving, tossing and selling are faster, with no stutter in the title row. Hovering an item shows which bags it's in and how many. Store crystals and clusters with the Ephemeral Moogle: right-click one next to it. A shop NPC that doesn't answer is asked up to 3 times.
 - **InvSpacePlus 1.82.0** (New): New: Open In BG Wiki when you right-click an item, in the bags, the junk, sell and protected lists, or the Item Box. It opens the item's page in your browser.
+- **Libra 2.0.13** (Fixes): Fixed: A rare game crash as Libra loads or reloads. The helpers that draw names, bars and rings could mistake a stray number in memory for the graphics card; they now check it first.
 - **Libra 2.0.12** (Fixes): Fixed: A shield breaking with the Shatter ending no longer shows a circle on the ground. To have it, turn on Shock Wave in the shield's settings. Changed: While you place a shield, the ring to drag it by only shows when the mouse is near, and says what it does.
 - **Libra 2.0.11** (Fixes): Fixed: Far-away monsters had green names, like NPCs, until you came closer. Added: With the XIris renderer, effects on the body itself (stone, ice, melting away, dozing off) now show. XIris lets the game draw whoever has one while it lasts. //libra xiris off turns that off.
 - **Libra 2.0.7** (Fixes): Fixed: Target rings no longer show over whoever stands in them: the legs and body are now in front of the back of the ring. To have the covered parts shown as before, set Hidden Ring Parts to Show Faintly in the ring settings.

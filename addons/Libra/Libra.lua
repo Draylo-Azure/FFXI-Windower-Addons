@@ -27,7 +27,7 @@
     The target's level and ID: //libra level, //libra id (off to start; InfoBarPlus can show them too).
 ]]
 _addon.name = 'Libra'
-_addon.version = '2.0.12'
+_addon.version = '2.0.13'
 _addon.author = 'Draylo'
 _addon.commands = {'libra'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.

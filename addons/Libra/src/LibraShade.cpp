@@ -5370,6 +5370,38 @@ bool plausible_device_vtable(std::uintptr_t vtable) {
     return true;
 }
 
+// Is this a real object, safe to call? The scan below meets plain numbers that happen to point somewhere inside d3d8.dll; calling one of those
+// crashed the game (Dec 31 2026, right after a reload). A real one sits on a 4-byte boundary, and its first slots all lead to code.
+bool callable_object(std::uintptr_t object, int slots) {
+    if (object == 0 || (object & 3) != 0 || !span_readable(object, sizeof(std::uintptr_t))) {
+        return false;
+    }
+
+    std::uintptr_t vtable = 0;
+    std::memcpy(&vtable, reinterpret_cast<void const*>(object), sizeof(vtable));
+    if (vtable == 0 || (vtable & 3) != 0
+        || !span_readable(vtable, sizeof(std::uintptr_t) * static_cast<std::size_t>(slots))) {
+        return false;
+    }
+
+    for (int slot = 0; slot < slots; ++slot) {
+        std::uintptr_t entry = 0;
+        std::memcpy(&entry,
+            reinterpret_cast<void const*>(vtable + static_cast<std::uintptr_t>(slot) * sizeof(std::uintptr_t)),
+            sizeof(entry));
+
+        MEMORY_BASIC_INFORMATION region {};
+        if (entry == 0
+            || !VirtualQuery(reinterpret_cast<void const*>(entry), &region, sizeof(region))
+            || region.State != MEM_COMMIT
+            || !page_executable(region.Protect)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 void acquire_device(std::uintptr_t renderer) {
     if (d3d_device_ || renderer == 0 || g_device_attempts >= kMaxDeviceAttempts) {
         return;
@@ -5409,6 +5441,10 @@ void acquire_device(std::uintptr_t renderer) {
             continue;
         }
 
+        if (!callable_object(resource, 4)) {
+            continue;
+        }
+
         auto get_device = reinterpret_cast<fn_get_device>(vtable_slot(resource, 3));
         if (!get_device) {
             continue;
@@ -5420,6 +5456,10 @@ void acquire_device(std::uintptr_t renderer) {
         }
 
         std::uintptr_t const address = reinterpret_cast<std::uintptr_t>(device);
+        if (!callable_object(address, 4)) {
+            continue;
+        }
+
         auto release = reinterpret_cast<fn_release>(vtable_slot(address, 2));
 
         if (!span_readable(address, sizeof(std::uintptr_t))) {
@@ -5990,7 +6030,7 @@ bool bind_lua() {
 
 }
 
-extern "C" __declspec(dllexport) int __cdecl luaopen__LibraShade56(lua_State* L) {
+extern "C" __declspec(dllexport) int __cdecl luaopen__LibraShade56b(lua_State* L) {
     if (!bind_lua()) {
         return 0;
     }
@@ -6077,7 +6117,7 @@ extern "C" __declspec(dllexport) int __cdecl luaopen__LibraShade56(lua_State* L)
     g_lua.setfield(L, -2, "shadow");
 
     g_lua.pushvalue(L, -1);
-    g_lua.setfield(L, kGlobalsIndex, "_LibraShade56");
+    g_lua.setfield(L, kGlobalsIndex, "_LibraShade56b");
     return 1;
 }
 

@@ -15,7 +15,7 @@
 --   //libra name quests on        the game's own !! over NPCs with a quest for you: on, start (only those you can start) or off;  //libra name quests: who has one here
 --   //libra name check              what's there now
 -- Nobody gets a name the game wouldn't show just then: the helper hears from the game whose name it was about to draw.
--- libs/_LibraName2.dll leaves the game's names out (source: src/LibraName2.cpp); libs/_LibraPlate13.dll draws (source: src/LibraPlate.cpp).
+-- libs/_LibraName2.dll leaves the game's names out (source: src/LibraName2.cpp); libs/_LibraPlate14.dll draws (source: src/LibraPlate.cpp).
 -- libs/_LibraArrow2.dll hides the game's own arrow while Libra's is there (source: src/LibraArrow.cpp); its target box goes with it, they're one piece.
 -- The game's name only goes once Libra's own has really been drawn, and comes back by itself if the drawing stops.
 local msg, I = ...
@@ -226,7 +226,7 @@ local function get(name, has)
 end
 local function helpers()
     X.dll = X.dll or get('_LibraName2', 'seen')
-    X.draw = X.dll and (X.draw or get('_LibraPlate13', 'spot'))
+    X.draw = X.dll and (X.draw or get('_LibraPlate14', 'spot'))
     return X.dll and X.draw
 end
 local function off(why)

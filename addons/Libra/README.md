@@ -49,7 +49,7 @@ Your own sounds go in `sounds/mine` (.wav or .mp3), your own arrows in `arrows` 
 
 ## If Something Goes Wrong
 
-Each part has a helper in `libs`. If the game ever crashes with Libra, delete `_LibraShade56.dll` (rings, shields, kills, holograms) or `_LibraPlate13.dll`
+Each part has a helper in `libs`. If the game ever crashes with Libra, delete `_LibraShade56b.dll` (rings, shields, kills, holograms) or `_LibraPlate14.dll`
 (names); the rest goes on without it. Every helper looks before it reads: if the game isn't as it expects, it stops by itself and says so. Their source is in `src`.
 
 If Windows says a file in `libs` is in use when you unzip an update, unload Libra on every character (`//send @all lua u libra`), or choose Skip for `v11-easel.dll`:
