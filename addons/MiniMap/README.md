@@ -45,6 +45,17 @@ your game files as the game shows you, on a small arrow of your colour, facing y
 from DressUpPlus's gear list (LandSandBoat's item tables, GPL-3.0), in `kinds.lua`.
 On a mount, you're drawn as the mount, running (on a chocobo, the chocobo badge for now).
 
+**Another map of the same zone (5.42):** with [<] and [>] on the big map, or by clicking a small up-and-down sign where the ground goes on
+into the zone's next map. The signs are worked out from the walking maps the first time you open the big map in a zone (a second or three).
+On another map you still see who's there, NMs and ??? spots, and double-clicking gives the way there. [o] goes back to your own.
+`//mmp links` turns the signs on or off.
+
+**NMs where they usually are (5.42, every zone):** a small picture under a silver crown, with how far around it can spawn when you point at
+it, and the ??? spots. From LandSandBoat's lists (`nmspots.lua`). Not on Map Pack's maps, which have them written on.
+
+**Which version of the maps (5.42):** Settings > Shape And Look > Maps In Every Zone, or Maps In This Zone (remembered). Map Pack has NMs,
+chests and hunting areas written on it, Remapster is sharper. The big map's [map] button goes through them.
+
 **Abyssea NMs:** in every Abyssea zone, each NM shows as a small picture where it usually is (from the spawn list), under a small silver crown;
 point at one for its name and a circle of how far around it can spawn (5.36). When the real one is in sight (or one of your windows has seen it), it takes over. `//mmp nmspots` turns them on or off.
 

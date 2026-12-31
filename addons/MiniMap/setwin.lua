@@ -117,6 +117,15 @@ K.some = some
 
 ---------------------------------------------------------------- the pages
 local function shape_name(n) return SHAPES.title[n] or q.cap(n) end
+local function maps_of(here)                       -- the versions this map comes in
+    local t = {here and {'same', 'As Everywhere'} or {'auto', 'The Sharpest'}}
+    local had = {}
+    for _, s in ipairs(V.src or {}) do
+        if (here or not s.painted) and not s.own then t[#t + 1] = {s.name, s.name == 'Game' and 'The Game\'s Own' or s.name}; had[s.name] = true end
+    end
+    if not here and set.pack ~= 'auto' and not had[set.pack] then t[#t + 1] = {set.pack, set.pack} end
+    return t
+end
 local function look_page(p)
     local rows = math.ceil(#SHAPES.names / 9)
     K.card(p, L1, Y0, wide, 30 + rows * 68 + 4, 'Shape')
@@ -157,7 +166,8 @@ local function look_page(p)
         K.num('fade', 'Map See-Through', 10, 30, 100, '%', '100% is solid. Lower lets the game show through the small map'),
         {'s', 'Zoom For Each Zone', set.zone_zoom, function() V.zz_toggle() end, 'Each zone keeps the zoom you gave it. Off: one zoom everywhere', quiet = true},
         windower.dir_exists(windower.addon_path .. 'painted') and {'d', 'Map Style', {{true, 'Painted'}, {false, 'Original'}}, set.painted, function(v) V.paint(v) end, 'Painted: the redrawn maps, in the zones that have one', quiet = true} or nil,
-        V.src and V.src[1] and V.src[1].painted and V.zone and {'d', 'In This Zone', {{true, 'Painted'}, {false, 'Original'}}, V.paint_on() and true or false, function(v) V.paint(v, true) end, 'The map style for the zone you are in: it\'s remembered', quiet = true} or nil,
+        {'d', 'Maps In Every Zone', maps_of(false), set.pack, function(v) V.pack_everywhere(v) end, 'Which version of the maps: Remapster is the sharpest, Map Pack has the NMs, chests and hunting areas written on it. Picking one here clears the zones picked by themselves'},
+        V.zone and {'d', 'Maps In This Zone', maps_of(true), V.pack_of() or (V.src and V.src[1] and V.src[1].painted and (set.paintin or ''):find('|' .. V.zone .. '=', 1, true) and (V.paint_on() and 'Painted' or V.S and V.S.name)) or 'same', function(v) V.pack_here(v) end, 'The version for the zone you\'re in. Remembered'},
         K.num('range', 'Circle Around You', 1, 0, 50, ' yalms', 'A circle this far around you. 0: none')))
 end
 
@@ -213,10 +223,10 @@ local function shows_page(p)
         K.on('pets', 'Pets'), K.on('trusts', 'Trusts As Themselves'), K.on('names', 'Party Names'), K.on('wear', 'Party In Lockstyle')))
     K.part(p, L1, a, WD, 'Monsters', some(
         K.on('moving', 'They Move'), K.on('tidy', 'Tidy Crowds'), K.on('pulse', 'Red Pulse When Attacked'), K.on('seen', 'NMs Where Last Seen'),
-        K.on('nmspots', 'NMs Where They Usually Are'), K.on('scan', 'Wide Scan Results'), K.on('line', 'Line To Your Target')))
+        K.on('nmspots', 'NMs Where They Usually Are', 'Every NM where it usually is, and the ??? spots, until the real one is in sight. Not on Map Pack\'s maps: those have them written on'), K.on('scan', 'Wide Scan Results'), K.on('line', 'Line To Your Target')))
     local b = K.part(p, L2, Y0, WD, 'Places', some(
         K.on('places', 'Home Points, Exits And More'), K.on('doors', 'Doors, Levers, Elevators'), K.on('shops', 'Shops, Guilds, Stables'), K.on('gather', 'Gathering Points'),
-        K.on('special', 'Special NPCs As Themselves'), K.on('edges', 'Markers At The Edge'), K.on('paths', 'Clearer Paths')))
+        K.on('special', 'Special NPCs As Themselves'), K.on('edges', 'Markers At The Edge'), K.on('links', 'Links To The Next Map'), K.on('paths', 'Clearer Paths')))
     b = K.part(p, L2, b, WD, 'Quests And Events', some(
         K.on('quests', 'Quests'), K.on('missions', 'Missions'), K.on('questclick', 'Click Opens Chronicle')))
     K.part(p, L2, b, WD, 'The Big Map\'s List', some(K.on('legend', 'Show The List'), K.on('loot', 'With What They Drop'), K.on('chips', 'Hide Buttons Beside The Map')))

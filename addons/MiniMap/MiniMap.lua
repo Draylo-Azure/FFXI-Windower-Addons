@@ -53,7 +53,9 @@
     //mmp find <name>      shows where every monster (or NPC) of that name is, was last seen, or usually is; part of a name will do.
                            //mmp find alone stops. Also in the right-click menu: Find a Monster
     //mmp mine             your characters in your other windows show on the map (in their colour), party or not, on or off
-    //mmp nmspots          in Abyssea and on painted maps, every NM where it usually is (silver crown) until the real one is in sight, on or off.
+    //mmp nmspots          every NM where it usually is (silver crown), and the ??? spots, until the real one is in sight, on or off. (Not on
+                           Map Pack's maps, which have them written on.)
+    //mmp links            where a map goes on into the zone's next one, on the big map: a click shows that map. On or off
                            Point at one for its name and how far around it can spawn
     //mmp seen             NMs stay on the map where they were last seen, under a silver crown (lying down where they died), on or off
     //mmp quests           the game's !! over NPCs with a quest for you (green: you can start it, blue: you're on it), on or off.
@@ -73,7 +75,7 @@
 ]]
 _addon.name = 'MiniMap'
 _addon.author = 'Draylo'
-_addon.version = '5.41.0'
+_addon.version = '5.42.0'
 _addon.commands = {'minimap', 'mmp'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
 -- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
@@ -151,7 +153,7 @@ local prim, wtext = windower.prim, windower.text
 local DEFAULT = {show = true, x = -1, y = -1, size = 280, big = 0, theme = 'slate', pack = 'auto', shape = 'square',
     mobs = true, npcs = true, players = true, party = true, pets = true, places = true, names = true, line = true, scan = true,
     range = 0, dots = 100,
-    i_mob = 'itself', i_aggro = 'itself', i_nm = 'itself', looks = 2, models = 100, bigmodels = 100, legend = true, moving = true, tidy = true, paths = true, painted = true, paintin = '|', nmspots = true, chips = false, edges = true, mine = true, abystyle = 'duo', hide = '', wear = true, wear_on = true, pulse = true, loot = true, special = true, gather = true, doors = true, shops = true, trusts = true, seen = true, banner = true, figure = true, i_npc = 'square', i_pet = 'itself', i_avatar = 'itself', i_places = 'itself', i_player = 'pointer', i_party = 'pointer',
+    i_mob = 'itself', i_aggro = 'itself', i_nm = 'itself', looks = 2, models = 100, bigmodels = 100, legend = true, moving = true, tidy = true, paths = true, painted = true, paintin = '|', packin = '|', nmspots = true, chips = false, edges = true, mine = true, abystyle = 'duo', hide = '', wear = true, wear_on = true, pulse = true, loot = true, special = true, gather = true, doors = true, shops = true, trusts = true, seen = true, banner = true, figure = true, i_npc = 'square', i_pet = 'itself', i_avatar = 'itself', i_places = 'itself', i_player = 'pointer', i_party = 'pointer',
     z1 = 11, z2 = 11, z4 = 11, zb = 1, zone_zoom = true, zz = '|', zz_v = 0, kiline = true, quests = true, missions = true, questclick = true, queststart = false, questsize = 100, mog_at = 0, primers = 'both', bannerat = 'top', plate = 'always', plateat = 'bottom', zzbtn = true, menubox = 'off', shortmenu = true, edgecol = 'theme', fade = 100, wx = -1, wy = -1, wscale = 1, wsm = '', sortie = 'both', sortieplain = false}      -- zoom step of the small map (kept the same for the game's three map scales, so it stays as set when you zone)
 local set, who = {}, nil
 for k, v in pairs(DEFAULT) do set[k] = v end
@@ -470,6 +472,12 @@ function V.paint_in(z, on)
     if l:sub(1, 1) ~= '|' then l = '|' .. l end
     set.paintin = l .. z .. '=' .. (on and 1 or 0) .. '|'
 end
+-- (5.42) which version of the maps, for one zone alone ("|174=Map Pack|"); nil: the same as everywhere
+function V.pack_of(z) return (set.packin or ''):match('|' .. (z or V.zone or 0) .. '=([^|]+)|') end
+function V.pack_forget(z)
+    local l = (set.packin or '|'):gsub('|' .. z .. '=[^|]*|', '|')
+    set.packin = l:sub(1, 1) == '|' and l or '|' .. l
+end
 local function set_rec(r)
     if V.rec == r then return end
     DAT.drop(); DAT.close(V.src)
@@ -478,6 +486,8 @@ local function set_rec(r)
     if not (V.src[1] and V.src[1].painted and V.paint_on()) then
         for i, s in ipairs(V.src) do if s.name == set.pack then V.si = i end end
     end
+    local own = V.pack_of()                        -- (5.42) a version picked for this zone alone
+    for i, s in ipairs(own and V.src or {}) do if s.name == own then V.si = i end end
     V.S = V.src[V.si]
     V.placed, V.later, V.shown_src = nil, nil, nil
     dirty = true
@@ -1205,6 +1215,18 @@ local function scan_mobs()
     around = out
 end
 
+-- (5.42) looking at another of the zone's maps: which one you're standing on, and whether something is on the one shown (asked twice a second)
+V.on_floors = {}
+function V.floor_now(key, x, y, z)
+    local rs = TABLE[V.zone] or {}
+    if #rs < 2 then return V.rec end
+    local e, now = V.on_floors[key], os.clock()
+    if not e or now - e.t > 0.5 or e.zone ~= V.zone or abs(e.x - x) + abs(e.y - y) > 4 then
+        e = {t = now, zone = V.zone, x = x, y = y, r = rec_at(V.zone, x, y, z or 0)}
+        V.on_floors[key] = e
+    end
+    return e.r
+end
 local function people(me)                          -- you, your party and alliance: the ones near, and your own far-off windows
     local out = {}
     local listed = {}
@@ -1796,7 +1818,36 @@ function V.paint_notes()
 end
 V.SPOT_ICON = {{'auction', 'm_ah'}, {'transporter', 'm_port'}, {'conflux', 'm_port'}, {'telepoint', 'm_port'}, {'weapons', 'm_shop'}, {'^armor', 'm_shop'}, {'^items', 'm_shop'}, {'market', 'm_shop'}, {'merchandise', 'm_shop'}, {'posbei', 'm_shop'},
     {'lever', 'm_lever'}, {'portcullis', 'm_door'}, {'gateway', 'm_door'}, {'gate$', 'm_door'}, {'gate #', 'm_door'}, {'gate of', 'm_door'}, {'entrance', 'm_door'}, {'adit', 'm_door'}, {'residence', 'm_door'}, {'bed &', 'm_door'}, {'travel agency', 'm_door'}}
+-- (5.42) every other zone: from nmspots.lua (LandSandBoat's lists). NMs that share a spot are one picture, with all their names
+function V.nm_all(out)
+    if V.NMS == nil then local ok, t = pcall(require, 'nmspots'); V.NMS = ok and type(t) == 'table' and t or false end
+    local s = V.NMS and V.NMS[V.zone] or ''
+    out.qm = {}
+    for i, x, y, z, r, pop, name in s:gmatch('n:(%d+):([^:]*):([^:]*):([^:]*):([^:]*):(%d):([^;]*);') do
+        local e = {i = tonumber(i), name = name, x = tonumber(x), y = tonumber(y), z = tonumber(z), r = tonumber(r), pop = pop == '1'}
+        local with
+        for _, o in ipairs(out) do if abs(o.z - e.z) < 6 and (o.x - e.x) ^ 2 + (o.y - e.y) ^ 2 < (o.has[name] and 400 or 36) then with = o; break end end
+        if with then
+            with.also[#with.also + 1] = e.i
+            if not with.has[name] then with.has[name] = true; with.all[#with.all + 1] = name end
+            with.pop = with.pop and e.pop
+        else e.also, e.all, e.has = {}, {name}, {[name] = true}; out[#out + 1] = e end
+    end
+    for _, e in ipairs(out) do
+        e.look = PICS.look(e.name)
+        if #e.all > 1 then e.names = table.concat(e.all, ', ', 1, min(#e.all, 4)) .. (#e.all > 4 and ' +' .. #e.all - 4 or '') end
+    end
+    for x, y, z, who_ in s:gmatch('q:([^:]*):([^:]*):([^:]*):([^;]*);') do
+        local q = {x = tonumber(x), y = tonumber(y), z = tonumber(z), name = who_}
+        for _, m in ipairs(V.marks) do if m.kind == 'qm' and abs(m.x - q.x) < 6 and abs(m.y - q.y) < 6 then q = nil; break end end      -- (there already, with what it takes)
+        if q then out.qm[#out.qm + 1] = q end
+    end
+end
 local nm_spots = {}
+function V.nm_here(e)                              -- is it on the map shown? (asked once; not known: not shown on a zone of several maps)
+    if #(TABLE[V.zone] or {}) < 2 then return true end
+    return V.floor_of(e) == V.rec
+end
 function V.nm_spots()
     if nm_spots.zone ~= V.zone then
         nm_spots = {zone = V.zone}
@@ -1814,7 +1865,7 @@ function V.nm_spots()
                 for _, o in ipairs(nm_spots) do if o.name == e.name and (o.x - e.x) ^ 2 + (o.y - e.y) ^ 2 < 400 then dup = true; o.also = o.also or {}; o.also[#o.also + 1] = e.i; break end end
                 if not dup then e.look = PICS.look(e.name); nm_spots[#nm_spots + 1] = e end
             end
-        end
+        elseif V.zone then V.nm_all(nm_spots) end
     end
     return nm_spots
 end
@@ -1839,6 +1890,20 @@ function V.draw_nm_spots(pic, hit, k, now, yalm, here)
     local paint = V.paint_notes()
     if not set.nmspots or not (paint or here) then V.nm_over = nil; return end
     local spots = paint and paint.nms or V.nm_spots()
+    local all = not paint and spots.qm             -- (from nmspots.lua)
+    if all and V.S and V.S.name == 'Map Pack' then V.nm_over = nil; return end       -- (its maps have them printed on already)
+    for n, p in ipairs(all or {}) do               -- the ??? spots
+        if V.nm_here(p) then
+            local x, y, on = screen(to_px(V.rec, p.x, p.y))
+            if on then
+                V.who = 'nq' .. n
+                pic('poi', IMG .. 'qm.png', x, y, (big and 17 or 14) * k)
+                hit(x, y, '???' .. (p.name ~= '' and '\nPops ' .. p.name or ''))
+            end
+        end
+    end
+    V.who = nil
+    if all then paint = paint or {} end            -- (as small, and as far apart, as on a painted map)
     if #spots == 0 then V.nm_over = nil; return end
     local seen = V.sightings and V.sightings(V.zone) or {}
     local hidden = V.hidden()
@@ -1847,7 +1912,7 @@ function V.draw_nm_spots(pic, hit, k, now, yalm, here)
     for n, e in ipairs(spots) do
         local up = e.i and (V.live[e.i] or seen[e.i])
         for _, j in ipairs(e.also or {}) do up = up or V.live[j] or seen[j] end
-        if not up and not hidden[e.name] then
+        if not up and not hidden[e.name] and (not all or V.nm_here(e)) then
             local x, y, on = screen(to_px(V.rec, e.x, e.y))
             if on then show[#show + 1] = {e = e, x = x, y = y, n = n} end
         end
@@ -1879,7 +1944,7 @@ function V.draw_nm_spots(pic, hit, k, now, yalm, here)
             local p = e.look and (PICS.still(e.look, size) or PICS.first(e.look))
             if p and still(V.who, e.look, x, y, size, paint and 255 or 215, now, p) then pic('crown', IMG .. 'm_crown2.png', x, y - size * 0.5, (paint and 9 or 10) * k, nil, paint and 235 or 190)
             else pic('crown', IMG .. 'm_crown2.png', x, y, 17 * k) end      -- (no picture of it: just its crown)
-            hit(x, y, (e.names or e.name) .. ((e.r or 0) > 0 and ('\nNM: Spawns Within About %d Yalms'):format(max(5, floor(e.r / 5 + 0.5) * 5)) or paint and (e.names and '\nNMs: Appear On This Spot' or '\nNM: Appears On This Spot') or '\nNM: where it usually is'), e.i, e.name)
+            hit(x, y, (e.names or e.name) .. ((e.r or 0) > 0 and ('\nNM: Spawns Within About %d Yalms'):format(max(5, floor(e.r / 5 + 0.5) * 5)) or e.pop and (e.names and '\nNMs: Popped Here' or '\nNM: Popped Here') or paint and (e.names and '\nNMs: Appear On This Spot' or '\nNM: Appears On This Spot') or '\nNM: where it usually is'), e.i, e.name)
             V.hits[#V.hits].nm = e
         end
     end
@@ -2193,6 +2258,8 @@ local function draw()
     end
     local function label(s, x, y, c, size, stay)
         if V.no_labels then return end             -- (Go To's zone list is over the map: no names showing through it)
+        local wb = V.win_box and V.win_box()       -- (the settings window is over it: no words showing through)
+        if wb and x + #s * size * 0.8 > wb.x and x < wb.x + wb.w and y + size * 2 > wb.y and y < wb.y + wb.h then return end
         nn = nn + 1
         if nn > 60 then return end
         ui.names[nn] = ui.names[nn] or new_text(true)
@@ -2225,11 +2292,13 @@ local function draw()
     V.draw_seen(now, k, pic, hit, still, me)
     if set.places or set.special then V.draw_places(now, k, lfs, yalm, pic, hit, label) end
     V.draw_spots(pic, hit, k)
-    V.draw_nm_spots(pic, hit, k, now, yalm, me and not V.floor)       -- NMs where they usually are, until the real one is in sight
+    V.draw_nm_spots(pic, hit, k, now, yalm, me and not V.peek)       -- NMs where they usually are, until the real one is in sight
     if V.draw_quests then V.draw_quests(pic, hit, k, now) end       -- the !! over NPCs with a quest or mission for you
 
-    if me and not V.floor then
+    if V.draw_links then V.draw_links(pic, hit, label, k) end       -- where this map goes on into another one of the zone's (links.lua)
+    if me and not V.peek then
         local mx, my, mon = screen(to_px(V.rec, me.x, me.y))
+        if V.floor and V.floor_now('me', me.x, me.y, me.z) ~= V.rec then mon = false end      -- (another map than the one you're on)
         if set.range > 0 and mon then
             local r = set.range * yalm
             if mx - r >= geo.mx and my - r >= geo.my and mx + r <= geo.mx + geo.ms and my + r <= geo.my + geo.ms and r > 5 then
@@ -2250,7 +2319,7 @@ local function draw()
                     local q = near or s
                     local x, y, on = screen(to_px(V.rec, q.x, q.y))
                     if on then pic('ring', IMG .. 'hi.png', x, y, (near and not near.look and 24 or 32 + 4 * math.sin(now * 5)) * k, s.npc and COL.npc or COL.scan, 230)
-                    elseif not s.npc and not V.manual then beyond[#beyond + 1] = {s = s, i = i, x = x, y = y, d = (q.x - me.x) ^ 2 + (q.y - me.y) ^ 2} end
+                    elseif not s.npc and not V.manual and not V.floor then beyond[#beyond + 1] = {s = s, i = i, x = x, y = y, d = (q.x - me.x) ^ 2 + (q.y - me.y) ^ 2} end
                 end
                 if not near and not away then
                     local x, y, on = screen(to_px(V.rec, s.x, s.y))
@@ -2402,6 +2471,7 @@ local function draw()
         local t = demo and {x = 275, y = -126, name = 'Orcish Fodder'} or windower.ffxi.get_mob_by_target('t')
         if t and t.x and t.index ~= me.index then
             local x, y, on = screen(to_px(V.rec, t.x, t.y))
+            if on and V.floor and not demo and V.floor_now('t' .. (t.index or 0), t.x, t.y, t.z) ~= V.rec then on = false end
             if on then
                 if set.line and mon then
                     local len = sqrt((x - mx) ^ 2 + (y - my) ^ 2)
@@ -2437,7 +2507,7 @@ local function draw()
                     else icon('ppl', 'party', x, y, p.f, c, p.kind == 'trust' and 1 or 1.22) end
                     if set.names and p.kind ~= 'trust' then label(p.name, x + 8 * k, y - lfs * 1.3, c, lfs) end
                     hit(x, y, ('%s\n%.0fy%s'):format(p.name, d, p.hpp and p.hpp < 100 and ('  %d%%'):format(p.hpp) or ''))
-                elseif (p.kind == 'party' or p.kind == 'mine') and not V.manual then        -- off this view: an arrow at the edge, pointing at them
+                elseif (p.kind == 'party' or p.kind == 'mine') and not V.manual and not V.floor then        -- off this view: an arrow at the edge, pointing at them
                     local cx, cy, e = geo.mx + geo.ms / 2, geo.my + geo.ms / 2, geo.ms / 2 - 9
                     local dx, dy = x - cx, y - cy
                     local q = e / max(abs(dx), abs(dy))
@@ -2497,7 +2567,7 @@ local function draw()
     local G = ui.tag
     local help = over and not V.menu_open and 'Double click for full map' or nil
     if big then
-        if help then foot = foot .. '   Double click for small map'; help = nil end
+        if help then foot = foot .. (V.peek and '   Double click to go there' or '   Double click for the way there'); help = nil end
         if more > 0 then foot = foot .. ('   (%d more kinds of monster further away)'):format(more) end
         write(ui.texts.foot, foot, geo.x + geo.pad + 2, fy, ff + 1, 255, 240, 200)
         off(G[1]); off(G[2]); V.plate_off()
@@ -3145,6 +3215,7 @@ local function floor_of(e)
     end
     return e.floor
 end
+V.floor_of = floor_of
 function V.elsewhere(s)                            -- known to be on another map than the one shown
     local e = s.home
     if not e then return false end
@@ -3288,27 +3359,48 @@ function V.sortie_view(how)                        -- both floors at once, the w
     chat('Sortie map: ' .. V.SORTIE.names[how] .. '.')
 end
 function V.paint(on, here)                         -- painted maps or the original ones: in this zone (it's remembered), or in every zone
-    if here and V.zone then V.paint_in(V.zone, on) else set.painted, set.paintin = on, '|' end
+    if here and V.zone then V.paint_in(V.zone, on); V.pack_forget(V.zone) else set.painted, set.paintin, set.packin = on, '|', '|' end
     save()
     local r = V.rec; V.rec = nil; set_rec(r); dirty = true
     pcall(windower.play_sound, windower.addon_path .. 'sounds/click.wav')
     chat('Map style: ' .. (on and 'Painted' or 'Original') .. (here and ' in this zone. The others stay as they are.' or on and ' in every zone that has one.' or ' in every zone.'))
 end
+function V.again() local r = V.rec; V.rec = nil; set_rec(r); dirty = true end
+function V.pack_everywhere(name) set.pack, set.packin = name, '|'; V.again() end
+function V.pack_here(name)                         -- 'same': as everywhere else
+    if not V.zone then return end
+    V.pack_forget(V.zone)
+    if V.src and V.src[1] and V.src[1].painted then
+        if name == 'same' then set.paintin = ((set.paintin or '|'):gsub('|' .. V.zone .. '=[01]|', '|')) else V.paint_in(V.zone, name == 'Painted') end
+    end
+    if name ~= 'same' and name ~= 'Painted' then set.packin = set.packin .. V.zone .. '=' .. name .. '|' end
+    V.again()
+end
 local function next_pack()
     if #V.src < 2 then chat('This map only comes in one version here' .. (V.S and ' (' .. V.S.name .. ').' or '.')); return end
     V.si = V.si % #V.src + 1; V.S = V.src[V.si]
     if V.src[1].painted and V.zone then V.paint_in(V.zone, V.S.painted) end
+    if V.zone then V.pack_forget(V.zone) end
     if not V.S.painted then set.pack = V.S.name end
     save()
     DAT.drop(); dirty = true
     chat('Map: ' .. V.S.name .. (V.src[1].painted and ' (in this zone).' or ' (used wherever it has one).'))
+end
+function V.show_map(r, x, y)                       -- that map of this zone, with a spot in the middle; your own map: as ever, only moved there
+    V.free, V.settle = nil, nil
+    local me = me_mob()
+    local yours = me and V.floor_now('me', me.x, me.y, me.z) == r
+    for i, q in ipairs(TABLE[V.zone] or {}) do if q == r then V.ri = i end end
+    V.floor, V.manual = not yours or nil, yours or false
+    V.cx, V.cy = to_px(r, x, y)
+    set_rec(r); t_scan, dirty = 0, true
 end
 local function step_floor(n)
     local rs = TABLE[V.zone or -1]
     if not rs or #rs < 2 then return end
     V.ri = ((V.ri or 1) - 1 + n) % #rs + 1
     V.floor = true; V.cx, V.cy = 256, 256
-    set_rec(rs[V.ri]); dirty = true
+    set_rec(rs[V.ri]); t_scan, dirty = 0, true
 end
 local function press(id)
     if id == 'x' then if big then toggle_big() else set.show = false; save(); chat('Map hidden. //mmp shows it again.') end
@@ -3772,7 +3864,8 @@ local function handler(t, x, y, delta, blocked)
         if hover then hover = false; dirty = true end
         return true
     end
-    if not (geo and shown) then V.quest_down = nil; return end
+    if not (geo and shown) then V.quest_down, V.link_down = nil, nil; return end
+    if V.link_down then V.link_mouse(t, x, y) end
     if V.quest_down then V.quest_mouse(t, x, y) end      -- (let go of a !! without dragging: it opens in Chronicle)
     if drag then
         if t == 0 then
@@ -3853,13 +3946,15 @@ local function handler(t, x, y, delta, blocked)
         for _, b in ipairs(geo.btn) do if x >= b.x and x < b.x + b.w and y >= b.y and y < b.y + b.h then press(b.id); return true end end
         local now = os.clock()
         local mark = on_map and V.quest_click and V.quest_click(x, y)
-        if mark then V.quest_down, last_click.t = {x = x, y = y, e = mark}, -1      -- (a click on a !!, once let go; dragging still drags)
+        local link = not mark and big and on_map and V.link_at and V.link_at(x, y)
+        if link then V.link_down, last_click.t = {x = x, y = y, e = link}, -1       -- (on to another map, once let go)
+        elseif mark then V.quest_down, last_click.t = {x = x, y = y, e = mark}, -1      -- (a click on a !!, once let go; dragging still drags)
         elseif on_map and now - last_click.t < 0.4 and abs(x - last_click.x) + abs(y - last_click.y) < 8 then
             last_click.t = -1
             if big and V.peek and V.goto_pick then V.goto_pick(x, y) elseif big then V.route_at(x, y) else toggle_big() end         -- on the big map: the way there
             return true
         end
-        if not mark then last_click = {t = now, x = x, y = y} end
+        if not mark and not link then last_click = {t = now, x = x, y = y} end
         if big and on_map then pan = grab(2)
         else drag = {x = x, y = y, px = geo.x, py = geo.y, bx = V.bx or 0, by = V.by or 0} end
         return true
@@ -3978,6 +4073,7 @@ local api = {set = set, chat = chat, MONSTERS = MONSTERS, TABLE = TABLE, DAT = D
     kit = {put = put, tint = tint, off = off, write = write, skin = skin, pic = new_pic, text = new_text, mouse = mouse, ui = function() return ui end, hover = function() return hover end}}
 require('find')(V, api)
 require('route')(V, api)
+require('links')(V, api)
 require('questmap')(V, api)
 require('sortieinfo')(V, api)
 require('ownmap')(V, api)

@@ -454,8 +454,10 @@ A map of the zone you're in, in the spirit of Windower's FFXIDB minimap, with ne
 - Sortie: the whole map at once, both floors, every sector in its colour, with gates, dead ends and what's in each room
 - Quest and mission !! over the NPCs with something for you: point at one for what to bring and the reward, right-click it for a route there
 - Mhaura shows which Ambuscade primers you have, Rabao when your next Moglophone is ready
+- Zones with several maps: click the small up/down signs on the big map to see the next one, with its monsters, NMs and routes
+- NMs and ??? spots where they usually are, in nearly every zone
 - Zoom Per Zone: click the magnifier under the small map and each zone keeps its own zoom
-- Maps from your own game files (XIPivot map packs like Remapster if you have them); six shapes, 31 themes, per-character settings, `//mmp sync`, `//mmp demo`
+- Maps from your own game files (XIPivot map packs like Remapster and Map Pack if you have them: pick one for every zone, or per zone); 18 shapes, 31 themes, per-character settings, `//mmp sync`, `//mmp demo`
 
 **Two downloads** (GitHub takes no file over 100 MB): unzip both into `Windower/addons/`, they fill the same MiniMap folder. Without part 2, monsters stay still.
 

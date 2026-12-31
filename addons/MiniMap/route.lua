@@ -41,6 +41,13 @@ local function parse(s)
     for x, y, z in (s or ''):gmatch('(%-?[%d%.]+),(%-?[%d%.]+),(%-?[%d%.]+)') do t[#t + 1] = {tonumber(x), tonumber(y), tonumber(z)} end
     return t
 end
+function V.ground_spots(zone, x, y)                 -- the ground right at a spot, one per floor; nil: no walking map (links.lua)
+    local g = ground(zone)
+    if not g then return nil end
+    local l = {}
+    for _, p in ipairs(parse(g.spots(x, y))) do if abs(p[1] - x) < 0.1 and abs(p[2] - y) < 0.1 then l[#l + 1] = p end end
+    return l
+end
 local function many_maps(zone) local rs = q.TABLE[zone]; return rs and #rs > 1 end
 -- which of the zone's maps each corner is on (and the middle of each stretch, for stairs between maps)
 local function which_maps(zone, pts)
