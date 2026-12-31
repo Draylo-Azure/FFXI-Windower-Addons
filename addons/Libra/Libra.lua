@@ -27,7 +27,7 @@
     The target's level and ID: //libra level, //libra id (off to start; InfoBarPlus can show them too).
 ]]
 _addon.name = 'Libra'
-_addon.version = '2.0.0'
+_addon.version = '2.0.1'
 _addon.author = 'Draylo'
 _addon.commands = {'libra'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
@@ -6076,6 +6076,11 @@ function O.name_h(m)
         O.look_of[m.name or ''] = look
         O.gh[m.index] = nil; O.last_watch = -1e9
     end
+    if not look then                                     -- (riding: right under the name, wherever the mount puts it)
+        local on = windower.ffxi.get_mob_by_index(m.index)
+        local ride = O.ride_up(on, O.RACE_AT[m.race or 0] and m.race or on and on.race)
+        if ride then return ride - 0.1 end
+    end
     local gh = O.game_h(m.index)
     -- the game reports a taller height while fighting (weapon out) and in some poses, but its name doesn't move:
     -- so the height used is the one from standing still, learned whenever they are, kept through the fight
@@ -6211,11 +6216,65 @@ function O.dup_morphed(name) return O.dup_look(name) ~= nil end
 -- Its Job Master stars go right over it, so a name put by the body's height sat in them (Hume, Mithra) or far under them (Tarutaru)
 O.RACE_AT = {{2.0, 1.9}, {2.0, 2.0}, {2.4, 2.26}, {2.4, 2.26}, {1.3, 1.04}, {1.3, 1.04}, {2.0, 2.0}, {2.6, 2.5}}
 O.odd, O.size_of = {}, {}
+-- (2.0.1) riding: people sit on a seat marked in the mount's own model file (one for each race), and their name stays as far over that
+-- seat as it is over the ground on foot. For each mount: how tall the game has it, then its seat for each race, at the size its file
+-- gives a mount. How tall it is on screen then says how big the rider is (Draylo on the Bomb: 2.42 of 2.30, so 1.05 of the usual)
+O.RIDES = {
+    [1] = {2.465, 1.33, 1.33, 1.33, 1.33, 1.30, 1.30, 1.32, 1.33}, [2] = {2.142, 1.24, 1.21, 1.22, 1.26, 1.24, 1.24, 1.21, 1.25}, [3] = {1.190, 0.91, 0.84, 0.81, 0.81, 0.86, 0.86, 0.88, 0.81},
+    [4] = {1.190, 0.91, 0.84, 0.81, 0.81, 0.86, 0.86, 0.88, 0.81}, [5] = {2.300, 1.52, 1.50, 1.49, 1.55, 1.48, 1.43, 1.47, 1.53}, [6] = {1.785, 1.60, 1.53, 1.54, 1.55, 1.56, 1.56, 1.54, 1.52},
+    [7] = {3.562, 2.36, 2.39, 2.44, 2.37, 2.42, 2.42, 2.46, 2.39}, [8] = {2.032, 0.61, 0.59, 0.59, 0.59, 0.59, 0.59, 0.59, 0.57}, [9] = {1.860, 1.20, 1.16, 1.19, 1.18, 1.17, 1.17, 1.18, 1.17},
+    [10] = {2.353, 1.40, 1.41, 1.36, 1.38, 1.41, 1.41, 1.41, 1.36}, [11] = {3.000, 2.65, 2.63, 2.63, 2.63, 2.58, 2.58, 2.63, 2.62}, [12] = {2.805, 3.47, 3.49, 3.63, 3.59, 2.88, 2.88, 3.49, 3.43},
+    [13] = {4.500, 2.04, 2.04, 2.04, 1.92, 2.01, 2.01, 2.06, 1.76}, [14] = {3.120, 1.04, 1.04, 0.87, 1.04, 1.08, 1.08, 1.16, 0.98}, [15] = {1.960, 1.58, 1.58, 1.51, 1.55, 1.52, 1.52, 1.54, 1.55},
+    [16] = {2.565, 1.32, 1.31, 1.29, 1.30, 1.24, 1.24, 1.25, 1.31}, [17] = {3.570, 2.02, 2.02, 2.02, 2.03, 2.02, 2.02, 2.04, 2.03}, [18] = {2.400, 2.13, 2.13, 2.08, 2.13, 2.13, 2.13, 2.20, 2.23},
+    [19] = {4.800, 3.44, 3.44, 3.37, 3.44, 3.44, 3.44, 3.37, 3.41}, [20] = {2.610, 1.23, 1.22, 1.16, 1.15, 1.20, 1.20, 1.16, 1.22}, [21] = {4.326, 3.61, 3.63, 3.71, 3.68, 3.68, 3.68, 3.65, 3.58},
+    [22] = {1.658, 1.24, 1.23, 1.28, 1.28, 1.28, 1.28, 1.33, 1.23}, [23] = {5.175, 3.31, 3.31, 3.35, 3.35, 2.66, 2.66, 3.33, 3.23}, [24] = {4.250, 3.91, 3.86, 3.83, 3.78, 3.89, 3.89, 3.88, 3.90},
+    [25] = {3.840, 2.13, 2.13, 2.07, 2.12, 2.21, 2.21, 2.16, 1.56}, [26] = {3.298, 2.44, 2.41, 2.48, 2.47, 2.48, 2.37, 2.56, 2.48}, [27] = {2.300, 1.52, 1.50, 1.49, 1.55, 1.48, 1.43, 1.47, 1.53},
+    [28] = {4.420, 2.00, 2.03, 2.01, 2.07, 2.08, 2.08, 2.04, 2.68}, [29] = {4.250, 2.47, 2.47, 2.47, 2.44, 2.47, 2.47, 2.43, 2.42}, [30] = {2.465, 1.30, 1.31, 1.31, 1.31, 1.25, 1.25, 1.32, 1.28},
+    [31] = {3.655, 3.11, 3.11, 3.12, 3.13, 3.12, 3.12, 3.08, 3.13}, [32] = {2.142, 1.24, 1.22, 1.22, 1.24, 1.24, 1.24, 1.25, 1.25}, [34] = {4.000, 1.49, 1.60, 1.43, 1.56, 1.52, 1.52, 1.60, 1.52},
+    [35] = {2.925, 2.38, 2.42, 2.36, 2.38, 2.38, 2.38, 2.40, 2.38}, [36] = {1.530, 1.39, 1.45, 1.35, 1.40, 1.48, 1.48, 1.44, 1.44}, [37] = {4.000, 1.49, 1.60, 1.43, 1.56, 1.52, 1.52, 1.60, 1.52},
+    [38] = {1.190, 0.91, 0.84, 0.81, 0.81, 0.86, 0.86, 0.88, 0.81}}
+O.mount_of = {}                                          -- index -> the mount's number + 1, as the game last said (0: a chocobo)
+function O.mount_on(id, data)
+    if id == 0x037 and #data >= 0x5C then
+        local me = windower.ffxi.get_player()
+        if me and me.index then O.mount_of[me.index] = data:byte(0x5C) end
+    elseif id == 0x00D and #data >= 0x48 and data:byte(0x0B) % 0x20 >= 0x10 then
+        O.mount_of[data:byte(9) + data:byte(10) * 256] = math.floor(data:byte(0x45) / 16) + data:byte(0x46) % 16 * 16
+    elseif id == 0x00A then O.mount_of = {} end
+end
+function O.ride_up(m, race)                              -- how high a rider's name is; nil: not riding
+    if not m or m.status ~= 5 and m.status ~= 85 then return nil end
+    local at, tall = O.RACE_AT[race or 0], O.game_h(m.index)
+    if not at then at, race = O.RACE_AT[1], 1 end
+    local z = O.size_of[m.id or m.index]
+    local own = z and z.v or 1
+    if m.status == 85 then
+        local me = windower.ffxi.get_player()
+        if not O.mount_of[m.index] and me and me.index == m.index and windower.packets and windower.packets.last_incoming then      -- (just loaded, already riding)
+            local ok, d = pcall(windower.packets.last_incoming, 0x037)
+            if ok and type(d) == 'string' then O.mount_on(0x037, d) end
+        end
+        local r = O.RIDES[(O.mount_of[m.index] or 0) - 1]
+        if not r and tall and not O.mount_of[m.index] then      -- (not said yet: the one whose height fits best)
+            local near = 0.03
+            for _, q in pairs(O.RIDES) do local off = math.abs(tall / own / q[1] - 1); if off < near then near, r = off, q end end
+        end
+        if r then
+            local big = tall and tall / r[1] or own
+            if big < 0.75 or big > 1.2 then big = own end
+            return big * (r[1 + race] + at[1])
+        end
+    end
+    local n = O.mount_of[m.index]
+    if m.status == 5 or n == 0 or n == 1 or n == 34 then return own * (1.7 + at[1]) end      -- (a chocobo: its file marks no seat, so this one is an estimate)
+    return (tall or 2.5) + 1.0 * own                     -- (a mount that isn't on the list: about as far over it as on most)
+end
 function O.person_up(t, own)                             -- nil: not known. own: it's a trust or a pet, with a look of its own
     if own then local up = O.name_up(t); if up then return up end
     elseif O.dup_look(t.name) then return nil end        -- (shown as a monster by DressUpPlus: that has its own rules)
     local m = t.index and windower.ffxi.get_mob_by_index(t.index)
-    if m and (m.status == 5 or m.status == 85) then return nil end                 -- (riding: it goes by the mount)
+    local ride = O.ride_up(m, O.RACE_AT[t.race or 0] and t.race or m and m.race)
+    if ride then return ride end
     local at = O.RACE_AT[t.race or 0] or O.RACE_AT[m and m.race or 0]
     local live = m and m.status == 0 and O.game_h(t.index) or nil
     -- the race can be wrong or missing (read while they were still loading in): a Tarutaru stands half as tall as anybody else, so
@@ -9023,6 +9082,7 @@ windower.register_event('incoming chunk', function(id, data, modified, injected,
     if not st then return end
     if O.ground and (id == 0x00E or id == 0x00A or id == 0x00B or id == 0x029 or id == 0x0DD or id == 0x0DF) then O.ground.packet(id, data) end
     if (id == 0x02D or id == 0x029) and not injected then O.points_on(id, data) end
+    if id == 0x037 or id == 0x00D or id == 0x00A then O.mount_on(id, data) end
     if id == 0x0F4 or id == 0x029 or id == 0x00E then O.LV.on_chunk(id, data) end      -- (1.93) monsters' levels
     if id == 0x028 then
         local ok, act = pcall(windower.packets.parse_action, data)

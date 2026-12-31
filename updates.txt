@@ -101,6 +101,7 @@
 1.59.2 | Tells you in chat when a newer version is out and what changed. //isp updates off turns that off.
 
 [Libra]
+2.0.1 | Fixed: On a mount, names and HP bars sat too low, on the rider's back. They now go over the rider's head, by the seat each mount's own file marks for each race. (On a chocobo the height is an estimate.)
 2.0.0 | New: Names, HP bars, rings, shields, holograms and how monsters die, drawn right in the game's world. Ready-made sets to try (//libra set list), and a Basics page. Your settings stay. Too much? //libra set names and bars only. A work in progress: tell me what looks off.
 1.99.4 | Fixed: The mouse pointer no longer disappears while it rests on one of its windows.
 1.99.3 | Fixed: Jump and High Jump no longer show as the weapon skills Gale Axe and Avalanche Axe. Spirit Jump and Soul Jump show their names, and Weapon Bash no longer shows as Ruinator.
