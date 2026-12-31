@@ -2065,7 +2065,7 @@ void draw_shield(IDirect3DDevice8* dev, Position const& c, Ring const& r, const 
     Picture const* const skin = picture(dev, r.file);
     std::snprintf(name, sizeof(name), "%sdot.png", r.more); Picture const* const dot = picture(dev, name);
     Picture const* crack = nullptr;
-    if (r.extra2 > 0.01f || r.sweep == 1) { std::snprintf(name, sizeof(name), "%scrack.png", r.more); crack = picture(dev, name); }
+    if (r.extra2 > 0.01f || (r.sweep > 0.5f && r.sweep < 1.5f)) { std::snprintf(name, sizeof(name), "%scrack.png", r.more); crack = picture(dev, name); }
     if (!skin->tex || !dot->tex || r.strength <= 0.004f) return;
     static Holo h; h.dev = dev; h.c = c; h.view = &viewport; h.r = &r; h.north = Ring {}; h.front = Ring {}; h.front.seen = true;
     h.dot = dot->tex; h.hex = skin->tex; h.half_u = dot->u * 0.5f; h.half_v = dot->v * 0.5f; h.dot_u = dot->u; h.dot_v = dot->v; h.hex_u = skin->u; h.hex_v = skin->v; h_n = 0;
@@ -2277,11 +2277,11 @@ void draw_shield(IDirect3DDevice8* dev, Position const& c, Ring const& r, const 
     }
     dev->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP); dev->SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
     // its foot on the ground, and what's thrown about
-    float const on = s * (ending ? 1 - gone : upto(up)), foot = shape == 1 || shape == 7 ? R * 0.76f : shape == 3 ? R * 0.35f : shape == 6 ? R * 1.25f : R * 1.06f;
+    float const on = s * (ending ? 1 - gone : upto(up)) * (ending == 1 ? std::exp(-gone * 25) : 1.0f), foot = shape == 1 || shape == 7 ? R * 0.76f : shape == 3 ? R * 0.35f : shape == 6 ? R * 1.25f : R * 1.06f;
     if (shape == 6) h.hoop(foot, 0.03f, 0.05f, start, span, true, 0.2f, [&](float) { return (0.7f + hot) * on; }, col, false, 0.4f);
     else if (shape != 5 && shape != 13 && shape < 15) h.hoop(foot * (ending == 4 ? 1 + 1.5f * eased : 1), 0.03f, 0.045f, 0, 360, true, 0.2f, [&](float) { return (0.5f + 0.7f * hot + birth) * on; }, col, false, 0.4f);
     if (age < 0.7f && !ending) { float const q = age / 0.7f; h.hoop(R * (1 + 0.9f * (1 - (1 - q) * (1 - q))), 0.02f, R * 0.09f, 0, 360, true, 0, [&](float) { return (1 - q) * (1 - q) * 1.1f * s; }, [&](float a) { return paler(col(a), 0.3f); }, false, 0.4f); }
-    if (ending == 1 || ending == 4) h.hoop(R * (1 + 2.0f * eased), 0.02f, R * 0.12f * (1 - 0.6f * gone), 0, 360, true, 0, [&](float) { return (1 - gone) * (1 - gone) * 1.5f * s; }, [&](float a) { return paler(col(a), 0.4f); }, false, 0.4f);
+    if ((ending == 1 && r.sweep > 1.1f) || ending == 4) h.hoop(R * (1 + 2.0f * eased), 0.02f, R * 0.12f * (1 - 0.6f * gone), 0, 360, true, 0, [&](float) { return (1 - gone) * (1 - gone) * 1.5f * s; }, [&](float a) { return paler(col(a), 0.4f); }, false, 0.4f);
     int const bits = ending == 1 || ending == 2 || ending == 4 || ending == 6 ? 44 : 14;
     for (int i = 0; i < bits; ++i) {
         float const a = some(i, 3) * 360 + (ending ? 0 : t * (some(i, 4) - 0.5f) * 30), size = 0.010f + 0.013f * some(i, 6);
@@ -5990,7 +5990,7 @@ bool bind_lua() {
 
 }
 
-extern "C" __declspec(dllexport) int __cdecl luaopen__LibraShade55(lua_State* L) {
+extern "C" __declspec(dllexport) int __cdecl luaopen__LibraShade56(lua_State* L) {
     if (!bind_lua()) {
         return 0;
     }
@@ -6077,7 +6077,7 @@ extern "C" __declspec(dllexport) int __cdecl luaopen__LibraShade55(lua_State* L)
     g_lua.setfield(L, -2, "shadow");
 
     g_lua.pushvalue(L, -1);
-    g_lua.setfield(L, kGlobalsIndex, "_LibraShade55");
+    g_lua.setfield(L, kGlobalsIndex, "_LibraShade56");
     return 1;
 }
 

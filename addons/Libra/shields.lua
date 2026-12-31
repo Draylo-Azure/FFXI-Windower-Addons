@@ -329,7 +329,7 @@ local function made(key)                                 -- as it comes
     local q = RULE[key]
     local l, more = q and q[7] or {'dome', 'hex', 'elem', 'up', 'fade', 'party', 'once'}, q and q[8] or {}
     return {on = q and q[6] or false, shape = l[1], surface = l[2], color = l[3], move = l[4], ends = l[5], who = l[6], when = not q and leaves(key) and 'faint' or l[7], size = more.size or 100, tall = 100, power = 100, turn = more.turn or 100, tile = 100, secs = more.secs or 4,
-        plates = more.plates or 6, number = more.number or false, icon = q and q[3] == 'ja' or false, crack = more.crack or false, sink = more.sink or false, random = false,
+        plates = more.plates or 6, number = more.number or false, icon = q and q[3] == 'ja' or false, crack = more.crack or false, sink = more.sink or false, wave = false, random = false,
         avatar = more.avatar or 'none', asize = more.asize or 100, asecs = 4, flames = true, pose = more.pose or 'attack', form = 'side', fight = 'vee', gap = 100, act = 'mimic', calm_too = false, crowd = 16,
         gone = more.gone or false, glast = 0, late = false, go = more.go or 'melt', ptint = 'own', adist = more.adist or 100, aside = more.aside or 'beyond', dist = 100, swait = 0, snd = key:sub(1, 2) == 'x_' and 'auto' or 'none', snde = 'none', mixin = 0, also = '', sndl = '', up = 0, side = 0, pace = 100, start = 'now', gwait = more.gwait or 0, way = more.way or 'set', guard = 'phoenix', lean = 100, body = BODIED[key] and BODIED[key][1] or 'none', bcol = BODIED[key] and BODIED[key][2] or 'own', bpow = BODIED[key] and BODIED[key][3] or 100, bare = more.bare or BODIED[key] and BODIED[key][4] or false}
 end
@@ -638,7 +638,7 @@ local function draw(m, a)
     local c, cols = M.COLORS[COL[tinted and u.ptint or u.color]], {}
     if (tinted and u.ptint or u.color) == 'elem' then cols[1] = G.rgb(ELEMENT[a.el or -1] or {120, 200, 255}, 255) else for i = 3, #c do cols[#cols + 1] = G.rgb(c[i], 255) end end
     shield_at(u, m.index, SHAPE[shape], pic, moves, r, tall, a.up, math.max(0, a.age), U.clamp(part, 0, 1), sink and 1 or 0, U.clamp(a.k * str * u.power / 100, 0, 1), U.clamp(crack, 0, 1),
-        PIC[shape] and (a.lost or 9) or (shape == 'wings' or shape == 'dragon' or shape == 'phoenix' or shape == 'turtle' or shape == 'zzz' or shape == 'murk') and 90 + math.deg(m.facing or 0) or a.from or 0, PETS[shape] and u.dist / 100 or U.clamp(ago, 0, 10), a.ending or 0, over or (FLOATS[shape] and math.max(0.04, 0.4 * u.turn / 100) or 0.4 * u.turn / 100), tile, n, PICS, unpack(cols))
+        PIC[shape] and (a.lost or 9) or (shape == 'wings' or shape == 'dragon' or shape == 'phoenix' or shape == 'turtle' or shape == 'zzz' or shape == 'murk') and 90 + math.deg(m.facing or 0) or a.from or 0, PETS[shape] and u.dist / 100 or U.clamp(ago, 0, 10), (a.ending or 0) + (a.ending == 1 and u.wave and 0.25 or 0), over or (FLOATS[shape] and math.max(0.04, 0.4 * u.turn / 100) or 0.4 * u.turn / 100), tile, n, PICS, unpack(cols))
     return r, tall * (TOP[u.shape] or 1), cols[1]      -- (how high its top is)
 end
 -- on the bodies themselves: one thing each, the newest
@@ -1458,7 +1458,7 @@ function M.sample(me, t, o)
     local e = M.ENDS[END[(s.u and not k and s.u or u).ends]][3]
     local since = now - s.born
     local q = since % (stay + e + 0.7)
-    if k == 'ends' then q = stay - 0.6 + since % (0.6 + e + 0.4) end      -- (an ending: only that, over and over)
+    if k == 'ends' or k == 'wave' then q = stay - 0.6 + since % (0.6 + e + 0.4) end      -- (an ending: only that, over and over)
     if k and (HOLDS[k] or how == 'keep' and not AVA[k] and k ~= 'secs' or k == 'random' or k == 'roll' or k == 'reset') or k == 'who' then q = math.min(since, 1.9) end      -- (it stays up)
     local turn = math.floor(since / (stay + e + 0.7))
     if turn ~= s.turn or not s.u and u.random then s.turn = turn; s.u = u.random and roll(u) or nil end
@@ -1495,19 +1495,24 @@ function M.sample(me, t, o)
     local r, tall, col = draw(me, a)
     if r then tag(me, a, r, tall, col); M.hold(me, u, tall, key) end
 end
--- a ring round it: grab it there and put it where you want it (the mouse: M.mouse, asked by Libra's own)
+-- a ring in its middle: grab it there and put it where you want it (the mouse: M.mouse, asked by Libra's own). There while the mouse is near (2.0.8), with what it's for
 function M.hold(m, u, tall, key)
     if not X.dll.spot then return end
     local mid = U.clamp(tall * 0.5, 0.35, 2.2)
     local x, y, big = (X.dll.spot(m.index, mid + (u.up or 0), u.side or 0) or ''):match('^(%S+) (%S+) (%S+)$')
     if not x then return end
     M.grip = {x = tonumber(x), y = tonumber(y), m = tonumber(big), t = now, key = key}
+    if not (M.grab or M.near and not (I.W() or {}).hover) then return end      -- (nor while it's over the settings)
     X.dll.sign(m.index, PICS .. 'game/stunring.png', (M.grab or M.over) and 0.62 or 0.50, 0.02, u.side or 0, mid + (u.up or 0), (M.grab or M.over) and 1 or 0.55, 9, 0xFFFFFFFF, 1)
+    if X.dll.words then
+        local k = (M.grab or M.over) and 1 or 0.7
+        for i, l in ipairs({'Drag To Move', 'Ctrl + Wheel: Size'}) do X.dll.words(m.index, FIELD .. 'letters.png', l, 0.15, 0.04, u.side or 0, math.max(0, mid + (u.up or 0) - 0.24 - 0.19 * i), k, 9, G.rgb({255, 225, 110}, 255), 0) end
+    end
 end
 function M.mouse(t, x, y, delta, ctrl)
     local g = M.grip
     if not g or os.clock() - g.t > 0.25 or os.clock() < g.t - 1 or not M.o then
-        M.over = false
+        M.over, M.near = false, false
         if M.grab then M.grab = nil; return true end
         return false
     end
@@ -1522,6 +1527,7 @@ function M.mouse(t, x, y, delta, ctrl)
         return true
     end
     local dx, dy = x - g.x * sx, y - g.y * sy
+    M.near = dx * dx + dy * dy < math.max(120, one * 1.3) ^ 2
     M.over = dx * dx + dy * dy < math.max(24, one * 0.34) ^ 2
     if not M.over then return false end
     if t == 1 then local u = M.look(M.o, g.key); M.grab = {x = x, y = y, up = u.up or 0, side = u.side or 0, key = g.key}; return true end
@@ -1763,6 +1769,7 @@ function M.page(p, A, y0, kills, H)
             solid and {'d', 'How It Moves', M.MOVES, u.move, function(v) M.put(o, key, 'move', v) end} or false,
             {'d', 'How It Ends', M.ENDS, u.ends, function(v) M.put(o, key, 'ends', v) end, 'When the buff wears off, or its time is up'},
             {'s', px, 'random', 'A New Look Each Time', 'Shape, surface, color and ending are picked for you, another each time it comes up'},
+            u.ends == 'shatter' and solid and {'s', px, 'wave', 'Shock Wave', 'A ring of light runs out over the ground as it breaks'} or false,
         }
         for i, q in ipairs(lines) do if q then line(yy, q, 'This Shield' .. i); yy = yy + 23 end end
     elseif M.tab == 'model' then

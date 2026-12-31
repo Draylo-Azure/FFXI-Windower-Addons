@@ -101,6 +101,7 @@
 1.59.2 | Tells you in chat when a newer version is out and what changed. //isp updates off turns that off.
 
 [Libra]
+2.0.12 | Fixed: A shield breaking with the Shatter ending no longer shows a circle on the ground. To have it, turn on Shock Wave in the shield's settings. Changed: While you place a shield, the ring to drag it by only shows when the mouse is near, and says what it does.
 2.0.11 | Fixed: Far-away monsters had green names, like NPCs, until you came closer. Added: With the XIris renderer, effects on the body itself (stone, ice, melting away, dozing off) now show. XIris lets the game draw whoever has one while it lasts. //libra xiris off turns that off.
 2.0.7 | Fixed: Target rings no longer show over whoever stands in them: the legs and body are now in front of the back of the ring. To have the covered parts shown as before, set Hidden Ring Parts to Show Faintly in the ring settings.
 2.0.6 | Fixed: On a mount, names and HP bars go where the game puts them, on every mount and for every race (2.0.1 had them too high on some, such as the Doll and the Magic Pot). Also over people sitting on a chair, where they were too low.
