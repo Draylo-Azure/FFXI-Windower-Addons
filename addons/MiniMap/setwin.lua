@@ -154,12 +154,14 @@ local function look_page(p)
         p.hit(x, yy, 33, 20, name, function() if not on then sound(); set.theme = n; changed() end end, q.cap(n))
     end
     y = y + 92
-    K.part(p, L1, y, WD, 'Size', {
+    K.part(p, L1, y, WD, 'Size And Movement', {
         {'n', 'Small Map', tostring(set.size), function() q.size_to(set.size - 20) end, function() q.size_to(set.size + 20) end, 'Ctrl + mouse wheel over the map does the same'},
         {'n', 'Monsters On It', set.models .. '%', function() set.models = max(50, set.models - 10) end, function() set.models = min(300, set.models + 10) end, 'How big monsters, avatars and things are on the small map. Shift + mouse wheel over it does the same'},
         {'n', 'On The Big Map', set.bigmodels .. '%', function() set.bigmodels = max(50, set.bigmodels - 10) end, function() set.bigmodels = min(300, set.bigmodels + 10) end, 'The same for the big map'},
         K.num('dots', 'Dots And Arrows', 10, 50, 250, '%'),
         K.num('questsize', 'Quest Markers', 10, 50, 300, '%'),
+        K.on('pan', 'Moves Smoothly', 'You stay in the middle and the map glides by under you, and everyone on it glides too. Off: the map moves in steps, as it used to'),
+        K.on('mid', 'Always In The Middle', 'At the edge of a map too: the small map shows dark ground past the end instead of stopping there'),
     })
     K.part(p, L2, y, WD, 'Border And Map', some(
         K.pick('edgecol', 'Border Colour', {{'theme', 'From The Theme'}, {'gold', 'Gold'}, {'silver', 'Silver'}, {'white', 'White'}, {'black', 'Black'}, {'none', 'No Border'}}, 'The line round the small map'),
@@ -167,9 +169,7 @@ local function look_page(p)
         {'s', 'Zoom For Each Zone', set.zone_zoom, function() V.zz_toggle() end, 'Each zone keeps the zoom you gave it. Off: one zoom everywhere', quiet = true},
         windower.dir_exists(windower.addon_path .. 'painted') and {'d', 'Map Style', {{true, 'Painted'}, {false, 'Original'}}, set.painted, function(v) V.paint(v) end, 'Painted: the redrawn maps, in the zones that have one', quiet = true} or nil,
         {'d', 'Maps In Every Zone', maps_of(false), set.pack, function(v) V.pack_everywhere(v) end, 'Which version of the maps: Remapster is the sharpest, Map Pack has the NMs, chests and hunting areas written on it. Picking one here clears the zones picked by themselves'},
-        V.zone and {'d', 'Maps In This Zone', maps_of(true), V.pack_of() or (V.src and V.src[1] and V.src[1].painted and (set.paintin or ''):find('|' .. V.zone .. '=', 1, true) and (V.paint_on() and 'Painted' or V.S and V.S.name)) or 'same', function(v) V.pack_here(v) end, 'The version for the zone you\'re in. Remembered'},
-        K.num('range', 'Circle Around You', 1, 0, 50, ' yalms', 'A circle this far around you. 0: none'),
-        K.on('pan', 'Moves Smoothly', 'You stay in the middle and the map glides by under you, and everyone on it glides too. Off: the map moves in steps, as it used to')))
+        V.zone and {'d', 'Maps In This Zone', maps_of(true), V.pack_of() or (V.src and V.src[1] and V.src[1].painted and (set.paintin or ''):find('|' .. V.zone .. '=', 1, true) and (V.paint_on() and 'Painted' or V.S and V.S.name)) or 'same', function(v) V.pack_here(v) end, 'The version for the zone you\'re in. Remembered'}))
 end
 
 local PRESETS = {                                  -- name, what it sets, and how it looks: {banner at, plate at}
@@ -253,6 +253,19 @@ local function icons_page(p)
         drop(p, x + WD - 162, y, 150, 'icon_' .. k[1], list, set[key], function(v) set[key] = v; changed() end, 'How they show on the map')
     end
     p.lab(L1 + 12, Y0 + 40 + 23 * 5 + 16, 'Your own pictures: data/icons/<who>.png, then pick My Picture here.', 8.5, C.DIM)
+    local cols = {}
+    for _, c in ipairs({'grey', 'white', 'gold', 'red', 'orange', 'green', 'blue', 'purple', 'pink', 'black'}) do cols[#cols + 1] = {c, q.cap(c)} end
+    for side = 0, 1 do                             -- up to four circles around you
+        local lines = {}
+        for i = side * 2 + 1, side * 2 + 2 do
+            local k = V.RINGS[i]
+            lines[#lines + 1] = K.num(k[1], 'Circle ' .. i, 1, 0, 50, set[k[1]] == 0 and '  (Off)' or ' Yalms', 'A circle this far around you. 0: none')
+            local list = cols
+            if tostring(set[k[2]]):find(',') then list = {{set[k[2]], 'Your Own'}}; for _, c in ipairs(cols) do list[#list + 1] = c end end
+            lines[#lines + 1] = K.pick(k[2], 'Its Colour', list, 'Any other: //mmp range 21 255 80 60')
+        end
+        K.part(p, side == 0 and L1 or L2, Y0 + 40 + 23 * 5 + 40, WD, side == 0 and 'Circles Around You' or 'More Circles', lines)
+    end
 end
 
 local function events_page(p)

@@ -9,6 +9,8 @@ A map of the zone you're in, with everyone on it. Made in the spirit of Windower
 - **Dots point the way they face.** You (white arrow), party (blue), alliance (teal), other players (grey), monsters (yellow; red = your party's claim; purple = someone else's), NPCs (green squares), pets (orange diamonds), avatars, ??? and chests.
 - **Places:** home points, survival guides, waypoints, portals, maws, auction houses, books and zone exits with where they lead.
 - **Moves smoothly:** you stay in the middle and the map glides by under you; everyone on it glides too, instead of hopping. `//mmp pan off` (or Settings, Moves Smoothly) brings the old steps back. It needs Easel, the graphics card drawing that comes with the addon.
+- **Always in the middle:** `//mmp mid` keeps you there at the edge of a map too (off to begin with).
+- **Circles around you:** up to four, each its own distance and colour: `//mmp range 21 red`, `//mmp range 35 255 80 60`, `//mmp range 21 off`, `//mmp range off`. Or Settings, Icons.
 - **Floors** switch by themselves. Wide scan results and the monster you're tracking show too.
 
 **Monsters show as themselves:** about 410 looks drawn from the game's own models, with an arrow on the side they're facing. Notorious Monsters

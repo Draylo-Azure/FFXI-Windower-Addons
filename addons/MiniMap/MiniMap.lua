@@ -76,7 +76,7 @@
 ]]
 _addon.name = 'MiniMap'
 _addon.author = 'Draylo'
-_addon.version = '5.44.0'
+_addon.version = '5.45.0'
 _addon.commands = {'minimap', 'mmp'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
 -- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
@@ -155,7 +155,7 @@ local DEFAULT = {show = true, x = -1, y = -1, size = 280, big = 0, theme = 'slat
     mobs = true, npcs = true, players = true, party = true, pets = true, places = true, names = true, line = true, scan = true,
     range = 0, dots = 100,
     i_mob = 'itself', i_aggro = 'itself', i_nm = 'itself', looks = 2, models = 100, bigmodels = 100, legend = true, moving = true, tidy = true, paths = true, painted = true, paintin = '|', packin = '|', nmspots = true, chips = false, edges = true, mine = true, abystyle = 'duo', hide = '', wear = true, wear_on = true, pulse = true, loot = true, special = true, gather = true, doors = true, shops = true, trusts = true, seen = true, banner = true, figure = true, i_npc = 'square', i_pet = 'itself', i_avatar = 'itself', i_places = 'itself', i_player = 'pointer', i_party = 'pointer',
-    pan = true, z1 = 11, z2 = 11, z4 = 11, zb = 1, zone_zoom = true, zz = '|', zz_v = 0, kiline = true, quests = true, missions = true, questclick = true, queststart = false, questsize = 100, mog_at = 0, primers = 'both', bannerat = 'top', plate = 'always', plateat = 'bottom', zzbtn = true, menubox = 'off', shortmenu = true, edgecol = 'theme', fade = 100, wx = -1, wy = -1, wscale = 1, wsm = '', sortie = 'both', sortieplain = false}      -- zoom step of the small map (kept the same for the game's three map scales, so it stays as set when you zone)
+    pan = true, mid = false, range2 = 0, range3 = 0, range4 = 0, ringcol = 'grey', ringcol2 = 'gold', ringcol3 = 'red', ringcol4 = 'blue', z1 = 11, z2 = 11, z4 = 11, zb = 1, zone_zoom = true, zz = '|', zz_v = 0, kiline = true, quests = true, missions = true, questclick = true, queststart = false, questsize = 100, mog_at = 0, primers = 'both', bannerat = 'top', plate = 'always', plateat = 'bottom', zzbtn = true, menubox = 'off', shortmenu = true, edgecol = 'theme', fade = 100, wx = -1, wy = -1, wscale = 1, wsm = '', sortie = 'both', sortieplain = false}      -- zoom step of the small map (kept the same for the game's three map scales, so it stays as set when you zone)
 local set, who = {}, nil
 for k, v in pairs(DEFAULT) do set[k] = v end
 local save_at = nil
@@ -220,7 +220,17 @@ local function new_pic(tex)
     if tex then prim.set_texture(n, tex) end
     return {n = n, tex = tex, on = false}
 end
+-- What each picture and word belongs to, set while drawing: 'map' (a place on it), 'me', or somebody (a table). Everything is worked out
+-- about 15 times a second; in the frames between, V.slide only moves these along, which costs next to nothing.
+VEIL.T = {n = 0, live = {}}
+function VEIL.tagged(o, x, y)
+    local t = VEIL.T.at
+    if t == 'near' then t = VEIL.T.sx and abs(x + (o.w or 0) / 2 - VEIL.T.sx) < 12 and abs(y + (o.h or 0) / 2 - VEIL.T.sy) < 12 and 'map' or nil end      -- (other files' things: on the spot they last asked for, or a button)
+    o.tag = t
+    if t then o.fx, o.fy = x, y; VEIL.T.n = VEIL.T.n + 1; VEIL.T.live[VEIL.T.n] = o end
+end
 local function put(o, x, y, w, h)
+    if VEIL.T.at then VEIL.tagged(o, x, y) else o.tag = nil end
     x, y, w, h = floor(x + 0.5), floor(y + 0.5), floor(w + 0.5), floor(h + 0.5)
     if o.x ~= x or o.y ~= y then o.x, o.y = x, y; prim.set_position(o.n, x, y) end
     if o.w ~= w or o.h ~= h then o.w, o.h = w, h; prim.set_size(o.n, w, h) end
@@ -245,6 +255,7 @@ local function new_text(bold, font)
     return {n = n, text = true, on = false, font = font}
 end
 local function write(o, s, x, y, size, r, g, b)
+    if VEIL.T.at then VEIL.tagged(o, x, y) else o.tag = nil end
     x, y = floor(x + 0.5), floor(y + 0.5)
     if o.size ~= size then o.size = size; wtext.set_font_size(o.n, size) end
     if o.s ~= s then o.s = s; wtext.set_text(o.n, s) end
@@ -279,7 +290,7 @@ local function open_log()
     f = io.open(log_file(''), 'w')
     if f then f:write('MiniMap ' .. _addon.version .. '  ' .. os.date() .. '\n'); f:close() end
 end
-local LIMIT = {floors = 60, cut = 80, save = 80}
+local LIMIT = {floors = 60, cut = 80, save = 80, draw = 4, look_around = 4}
 local function step(name, fn, ...)
     local n = (LOG.n[name] or 0) + 1
     LOG.n[name] = n
@@ -327,7 +338,7 @@ local function measure()                           -- every frame; true if a but
 end
 
 local ui = nil
-local POOL = {cards = 24, loot = 180, range = 1, area = 64, glow = 40, poi = 220, rshade = 240, route = 240, trail = 18, scan = 40, dots = 160, mons = 150, films = 480, rider = 24, crown = 40, ring = 60, edge = 64, goal = 12, ppl = 40, me = 1, mark = 2, pick = 80}     -- drawn in this order
+local POOL = {cards = 24, loot = 180, range = 260, area = 64, glow = 40, poi = 220, rshade = 240, route = 240, trail = 18, scan = 40, dots = 160, mons = 150, films = 480, rider = 24, crown = 40, ring = 60, edge = 64, goal = 12, ppl = 40, me = 1, mark = 2, pick = 80}     -- drawn in this order
 local ORDER = {'cards', 'loot', 'range', 'area', 'poi', 'glow', 'rshade', 'route', 'trail', 'scan', 'dots', 'mons', 'films', 'rider', 'crown', 'ring', 'edge', 'goal', 'ppl', 'me', 'mark', 'pick'}
 local FILMS, MONS, BLOCKS = {}, {}, {}                         -- moving pictures, and which monster has which still one
 local function away(list) for _, l in pairs(list or {}) do for _, o in pairs(l) do if o.text then wtext.delete(o.n) else prim.delete(o.n) end end end end
@@ -345,7 +356,7 @@ local function destroy(keep)                       -- keep: leave it on screen u
     if not ui then return end
     if keep and not VEIL.on then VEIL.old, VEIL.on = ui, os.clock(); VEIL.held = {}
     else away(ui); if VEIL.on then VEIL.on, VEIL.held = os.clock(), {} end end
-    ui = nil; unsure = {}; FILMS, MONS = {}, {}
+    ui = nil; unsure = {}; FILMS, MONS = {}, {}; VEIL.T.n = 0
 end
 local function build()
     destroy(true)
@@ -361,7 +372,7 @@ local function build()
     for i = 3, 6 do ui.frame[i] = new_pic() end    -- the border, over the map's edges
     -- your arrow, the monsters' and the dots, every way round: kept loaded (tiny, all but invisible), so none flashes when it's needed
     ui.warm, VEIL.seen = {}, {}
-    for _, k in ipairs({'me', 'arr', 'dot'}) do for i = 0, 35 do local p = IMG .. k .. ('_%02d.png'):format(i); ui.warm[#ui.warm + 1] = new_pic(p); VEIL.seen[p] = -9 end end
+    for _, k in ipairs({'me_', 'me_h', 'arr_', 'dot_'}) do for i = 0, 35 do local p = IMG .. k .. ('%02d.png'):format(i); ui.warm[#ui.warm + 1] = new_pic(p); VEIL.seen[p] = -9 end end
     setmetatable(ui, {__index = {slots = {}}})     -- who has which picture (not a list of pictures itself, so out of the loops over those)
     ui.banner, ui.tag = {new_pic(IMG .. 'ban_fill.png'), new_pic(), new_pic(IMG .. 'ban_rim.png')}, {new_pic(IMG .. 'tag_fill.png'), new_pic(IMG .. 'tag_rim.png')}
     ui.zz = {new_pic(IMG .. 'dot.png'), new_pic(IMG .. 'ring.png'), new_pic(IMG .. 'zz_pin.png')}     -- the zoom-per-zone button beside the plate
@@ -573,7 +584,26 @@ local function me_mob()
 end
 
 local function zoom_key() return big and 'zb' or 'z' .. (V.rec and (V.rec[3] == 1 and 1 or V.rec[3] == 4 and 4 or 2) or 2) end
-local function zoom_step() return max(1, min(#ZOOM, set[zoom_key()] or 5)) end
+local function zoom_step()                         -- halves of a step too, when the map moves smoothly
+    local z = max(1, min(#ZOOM, set[zoom_key()] or 5))
+    return V.pan.can() and z or floor(z)
+end
+function V.zoom_wide(z)                            -- how many map units across, at this step (or between two)
+    z = max(1, min(#ZOOM, z))
+    local i = floor(z)
+    local a, b = ZOOM[i], ZOOM[min(#ZOOM, i + 1)]
+    return a[1] * a[2] * ((b[1] * b[2]) / (a[1] * a[2])) ^ (z - i)
+end
+function V.zoom_tick(now)                          -- the zoom glides to where you set it. True while it's on its way
+    local to, key = V.zoom_wide(zoom_step()), zoom_key() .. (V.zone or 0) .. set.shape
+    local dt = now - (V.zt or 0)
+    V.zt = now
+    if not V.zw or V.zkey ~= key or not in_focus or not V.pan.can() or V.znow then V.zw, V.zkey, V.znow = to, key, nil; return false end
+    if V.zw == to then return false end
+    V.zw = to * (V.zw / to) ^ math.exp(-min(dt, 0.1) * 16)
+    if abs(V.zw / to - 1) < 0.004 then V.zw = to end
+    return true
+end
 
 local function shape() return big and 'square' or SHAPES.half[set.shape] and set.shape or 'square' end
 -- is a spot on the screen on the map, whatever its shape? (room: pixels to stay clear of the edge)
@@ -605,7 +635,7 @@ end
 -- with the mouse on the map you may be about to scroll: have the next zoom steps ready, nearest first
 local function next_zooms(list, sh)
     if not (hover and in_focus and V.S) then return end
-    local z = zoom_step()
+    local z = floor(zoom_step())
     for i, k in ipairs({1, -1, 2, -2, 3, -3}) do
         local q = ZOOM[z + k]
         if q then
@@ -754,12 +784,13 @@ end
 local function screen(ux, uy)                      -- map units -> screen, and whether it's on the map shown
     local s = geo.ms / (V.n * V.U)
     local x, y = geo.mx + (ux - V.tx * V.U) * s, geo.my + (uy - V.ty * V.U) * s
+    VEIL.T.sx, VEIL.T.sy = x, y
     return x, y, on_shape(x, y, shape() ~= 'square' and 6 or 0)
 end
 
 V.pan = require('pan')(V, {DAT = DAT, SHAPES = SHAPES, set = set, skin = skin, tint = tint, put = put, off = off, shape = shape, detail = detail, next_zooms = next_zooms,
     ui = function() return ui end, geo = function() return geo end, big = function() return big end, in_focus = function() return in_focus end,
-    zoom = function() return ZOOM[zoom_step()] end, easel = function() local e = package.loaded.easel; return type(e) == 'table' and e.on and true or false end}); DAT.pan = V.pan
+    zoom = function() return ZOOM[floor(zoom_step())][1], V.zw or V.zoom_wide(zoom_step()) end, who = function() return who end, see = function() return not big and set.fade < 100 and shape() ~= 'square' end, easel = function() local e = package.loaded.easel; return type(e) == 'table' and e.on and true or false end}); DAT.pan = V.pan
 ---------------------------------------------------------------- the panel
 local BTN = {{'x', '[x]'}, {'big', '[big]'}, {'zin', '[+]'}, {'zout', '[-]'}, {'me', '[o]'}, {'maps', '[map]'}, {'next', '[>]'}, {'prev', '[<]'}, {'set', '[settings]'}}
 local TIPS = {x = 'Hide the map (//mmp shows it again)', big = 'The big map, and back (or double-click the small map)', zin = 'Zoom in (or scroll)', zout = 'Zoom out (or scroll)',
@@ -1290,7 +1321,13 @@ end
 local COMPASS = {[0] = 'E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'}
 local mouse = {x = -1, y = -1}
 V.mouse = mouse
-local function turn(kind, f) return IMG .. kind .. ('_%02d.png'):format(floor((f or 0) / (2 * pi) * 36 + 0.5) % 36) end
+local function turn(kind, f)
+    if kind == 'me' then                           -- the arrows for you and your party turn in steps half as big
+        local n = floor((f or 0) / (2 * pi) * 72 + 0.5) % 72
+        if n % 2 == 1 then return IMG .. ('me_h%02d.png'):format((n - 1) / 2) end
+    end
+    return IMG .. kind .. ('_%02d.png'):format(floor((f or 0) / (2 * pi) * 36 + 0.5) % 36)
+end
 
 -- A moving picture: ten pictures, one showing at a time. They're all put up first, all but invisible, so each is loaded before its
 -- turn comes (a new one can flash white). false = not ready: show the still one
@@ -2194,7 +2231,107 @@ function V.tidy_plan(around, me, now)
     end
 end
 
+function V.centred_me(mx, my)                      -- in the very middle: exactly, so you don't tremble while the map goes by
+    local a, b = V.pan.middle()
+    return a and geo.mx + floor(geo.ms / 2) or mx, b and geo.my + floor(geo.ms / 2) or my
+end
+function V.slide(now)                              -- between two full drawings: everything goes along with the map. False: draw it all instead
+    if VEIL.T.n == 0 or V.free or V.panning or VEIL.T.ui ~= ui or VEIL.T.U ~= V.U or VEIL.T.vn ~= V.n or VEIL.T.gx ~= geo.mx or VEIL.T.gy ~= geo.my then return false end
+    local me = me_mob()
+    if not me then return false end
+    local ux, uy = to_px(V.rec, me.x, me.y)
+    if not V.manual and not V.floor then V.cx, V.cy = ux, uy; place() end
+    local ox, oy = V.pan.at()
+    if not ox or VEIL.T.U ~= V.U or VEIL.T.vn ~= V.n then return false end
+    local dx, dy, s = VEIL.T.ox - ox, VEIL.T.oy - oy, geo.ms / (V.n * V.U)
+    local mx, my = V.centred_me(screen(ux, uy))
+    local ex, ey = mx - VEIL.T.mx, my - VEIL.T.my
+    VEIL.T.pass = (VEIL.T.pass or 0) + 1
+    for i = 1, VEIL.T.n do
+        local o = VEIL.T.live[i]
+        local t = o.on and o.tag
+        if t then
+            local x, y
+            if t == 'map' then x, y = o.fx + dx, o.fy + dy
+            elseif t == 'me' then x, y = o.fx + ex, o.fy + ey
+            else
+                if t.pass ~= VEIL.T.pass then
+                    t.pass = VEIL.T.pass
+                    local a, b = V.pan.follow(t.k, now)
+                    if a then a, b = to_px(V.rec, a, b); t.dx, t.dy = (a - t.x) * s, (b - t.y) * s else t.dx, t.dy = 0, 0 end
+                end
+                x, y = o.fx + dx + t.dx, o.fy + dy + t.dy
+            end
+            x, y = floor(x + 0.5), floor(y + 0.5)
+            if x ~= o.x or y ~= o.y then
+                o.x, o.y = x, y
+                if o.text then wtext.set_location(o.n, x, y) else prim.set_position(o.n, x, y) end
+            end
+        end
+    end
+    return true
+end
+-- circles around you, up to four, each its own distance and colour. One that doesn't fit on the map shows dotted where it does
+V.RINGS = {{'range', 'ringcol', 'grey'}, {'range2', 'ringcol2', 'gold'}, {'range3', 'ringcol3', 'red'}, {'range4', 'ringcol4', 'blue'}}
+V.RINGCOL = {grey = {60, 60, 70}, white = {245, 245, 245}, gold = {240, 190, 60}, red = {235, 60, 50}, orange = {245, 140, 40}, green = {60, 190, 90}, blue = {70, 140, 245}, purple = {165, 95, 235}, pink = {245, 130, 190}, black = {10, 10, 14}}
+function V.ring_colour(s)
+    if V.RINGCOL[s] then return V.RINGCOL[s] end
+    local a, b, c = tostring(s):match('^(%d+),(%d+),(%d+)$')
+    return a and {min(255, tonumber(a)), min(255, tonumber(b)), min(255, tonumber(c))} or V.RINGCOL.grey
+end
+function V.draw_circles(pic, mx, my, yalm)
+    for i, k in ipairs(V.RINGS) do
+        local r = (set[k[1]] or 0) * yalm
+        if r > 5 then
+            local c, fits = V.ring_colour(set[k[2]]), true
+            for a = 0, 15 do if not on_shape(mx + r * math.cos(a * pi / 8), my + r * math.sin(a * pi / 8), 2) then fits = false; break end end
+            if fits then pic('range', IMG .. 'range.png', mx, my, r * 2, c, 215)
+            else
+                local n = max(24, min(120, floor(2 * pi * r / 7)))
+                for a = 0, n - 1 do
+                    local x, y = mx + r * math.cos(a * 2 * pi / n), my + r * math.sin(a * 2 * pi / n)
+                    if on_shape(x, y, 3) then pic('range', IMG .. 'dot.png', x, y, big and 6 or 5, c, 235) end
+                end
+            end
+        end
+    end
+end
+-- //mmp range 21 | 21 red | 21 255 80 60 | 21 off | off
+function V.ring_cmd(a, b, g, bl)
+    local n = tonumber(a)
+    local function list()
+        local t = {}
+        for _, k in ipairs(V.RINGS) do if set[k[1]] > 0 then t[#t + 1] = ('%s yalms (%s)'):format(set[k[1]], set[k[2]]) end end
+        return #t > 0 and 'Circles: ' .. table.concat(t, ', ') .. '.' or 'No circles.'
+    end
+    if a == 'off' or a == 'clear' or n == 0 then for _, k in ipairs(V.RINGS) do set[k[1]] = 0 end
+    elseif not n then chat(list() .. ' //mmp range 21 red adds one, range 21 off takes it away, range off takes all.'); return
+    else
+        n = max(1, min(50, floor(n * 10 + 0.5) / 10))
+        local at, free
+        for _, k in ipairs(V.RINGS) do if set[k[1]] == n then at = at or k elseif set[k[1]] == 0 then free = free or k end end
+        if b == 'off' then if at then set[at[1]] = 0 end
+        else
+            local k = at or free
+            if not k then chat('Four circles is the most. ' .. list()); return end
+            set[k[1]] = n
+            if tonumber(b) and tonumber(g) and tonumber(bl) then set[k[2]] = ('%d,%d,%d'):format(max(0, tonumber(b)), max(0, tonumber(g)), max(0, tonumber(bl)))
+            elseif V.RINGCOL[b or ''] then set[k[2]] = b
+            elseif b then
+                local t = {}; for c in pairs(V.RINGCOL) do t[#t + 1] = c end
+                table.sort(t); chat('Colours: ' .. table.concat(t, ', ') .. ', or three numbers (255 80 60).')
+            end
+        end
+    end
+    save(); t_draw = 0; chat(list())
+end
+function V.tag(k, x, y)                            -- what's drawn next belongs to this one, who is here now
+    local a, b = to_px(V.rec, x, y)
+    VEIL.T.at = {k = k, x = a, y = b}
+end
+
 local function draw()
+    VEIL.T.n, VEIL.T.at, VEIL.T.ui = 0, nil, nil
     if not (ui and geo and V.rec) or geo.ms == 0 then return end
     local now = os.clock()
     local listed, hi = {}, nil                     -- for the list under the big map, and the kind the mouse is on there
@@ -2296,6 +2433,13 @@ local function draw()
         if not V.manual and not V.floor then V.cx, V.cy = ux, uy; place() end
     end
     local yalm = V.rec[3] / 5 * geo.ms / (V.n * V.U)                 -- screen pixels per yalm
+    VEIL.T.ox, VEIL.T.oy = V.pan.at()
+    if VEIL.T.ox and me and not V.peek then
+        VEIL.T.ui, VEIL.T.U, VEIL.T.vn, VEIL.T.gx, VEIL.T.gy = ui, V.U, V.n, geo.mx, geo.my
+        local ux, uy = to_px(V.rec, me.x, me.y)
+        VEIL.T.mx, VEIL.T.my = V.centred_me(screen(ux, uy))
+    end
+    VEIL.T.at = 'map'
 
     V.draw_marks(now, k, yalm, pic, hit)
     V.draw_seen(now, k, pic, hit, still, me)
@@ -2307,18 +2451,11 @@ local function draw()
     if V.draw_links then V.draw_links(pic, hit, label, k) end       -- where this map goes on into another one of the zone's (links.lua)
     if me and not V.peek then
         local mx, my, mon = screen(to_px(V.rec, me.x, me.y))
-        do                                         -- in the very middle: exactly, so you don't tremble while the map goes by
-            local a, b = V.pan.middle()
-            if a then mx = geo.mx + floor(geo.ms / 2) end
-            if b then my = geo.my + floor(geo.ms / 2) end
-        end
+        mx, my = V.centred_me(mx, my)
         if V.floor and V.floor_now('me', me.x, me.y, me.z) ~= V.rec then mon = false end      -- (another map than the one you're on)
-        if set.range > 0 and mon then
-            local r = set.range * yalm
-            if mx - r >= geo.mx and my - r >= geo.my and mx + r <= geo.mx + geo.ms and my + r <= geo.my + geo.ms and r > 5 then
-                pic('range', IMG .. 'range.png', mx, my, r * 2, {60, 60, 70}, 190)
-            end
-        end
+        VEIL.T.at = 'me'
+        if mon then V.draw_circles(pic, mx, my, yalm) end
+        VEIL.T.at = 'map'
         -- wide scan results you can't see yet, and the one you're tracking
         -- for 20 seconds after a scan everything it found is ringed, and what's off this view waits at the edge, in its direction
         if set.scan then
@@ -2348,6 +2485,7 @@ local function draw()
                 end
             end
             table.sort(beyond, function(a, b) return a.d < b.d end)
+            VEIL.T.at = nil
             local full = {}                        -- one per direction: the nearest
             for _, b in ipairs(beyond) do
                 local cx, cy, e = geo.mx + geo.ms / 2, geo.my + geo.ms / 2, geo.ms / 2 - 12 * k
@@ -2398,6 +2536,7 @@ local function draw()
                 else if not a.gone and m and m.name == a.name and m.hpp == 0 then V.fell(a, now) end a.gone = true end
             end
             if not a.gone then
+                if demo then VEIL.T.at = 'map' else V.tag(a.i, a.x, a.y) end
                 local x, y, on = screen(to_px(V.rec, a.x, a.y))
                 if on and a.kind == 'pet' and mon then       -- your pet stands right by you: drawn a little to the side, so it isn't on top of you
                     local dx, dy = x - mx, y - my
@@ -2459,6 +2598,7 @@ local function draw()
                 end
             end
         end
+        VEIL.T.at = 'map'
         for i, e in pairs(V.dead) do               -- the fallen
             local m = not demo and windower.ffxi.get_mob_by_index(i)
             if not demo and not (m and m.name == e.name) or now - e.fell > 60 or demo and (now % 16 < 8 or now % 16 > 13) then e.bye = e.bye or now end
@@ -2478,14 +2618,18 @@ local function draw()
         end
         V.who = nil
         V.draw_route(pic, hit, me, k, now)         -- the way to where you double-clicked on the big map
+        VEIL.T.at = nil
         V.draw_chips(pic, hit, label, k, now)      -- buttons to hide a kind there are lots of
         V.draw_edges(pic, hit, label, k, now, me)  -- teleports, your party and your target off the small map: at its edge
+        VEIL.T.at, VEIL.T.sx = 'near', nil
         if V.draw_extra then V.draw_extra(pic, hit, k, now, big) end          -- (mine.lua: Fast Travel, Safe Travel)
+        VEIL.T.at = 'map'
         -- your target: corners around it, and a dotted line from you
         local t = demo and {x = 275, y = -126, name = 'Orcish Fodder'} or windower.ffxi.get_mob_by_target('t')
         if t and t.x and t.index ~= me.index then
             local gx, gy = V.pan.where(t.index or 0)
             if not gx or demo then gx, gy = t.x, t.y end
+            if not demo and t.index then V.tag(t.index, gx, gy) end
             local x, y, on = screen(to_px(V.rec, gx, gy))
             if on and V.floor and not demo and V.floor_now('t' .. (t.index or 0), t.x, t.y, t.z) ~= V.rec then on = false end
             if on then
@@ -2503,6 +2647,7 @@ local function draw()
                 pic('mark', IMG .. 'target.png', x, y, s + 2 * math.sin(os.clock() * 5) * k, {255, 70, 60})
             end
         end
+        VEIL.T.at = 'map'
         if track and track.zone == V.zone and not demo then
             local x, y, on = screen(to_px(V.rec, track.x, track.y))
             local away = V.elsewhere({home = track})
@@ -2511,7 +2656,7 @@ local function draw()
         if set.party then
             for _, p in ipairs(people(me)) do
                 V.who = 'p' .. p.name
-                if not demo then p.x, p.y = V.pan.glide(p.mob_i or p.i or p.name, p.x, p.y, now, p.far and not p.mob_i and 0.9 or nil) end
+                if not demo then p.x, p.y = V.pan.glide(p.mob_i or p.i or p.name, p.x, p.y, now, p.far and not p.mob_i and 0.9 or nil); V.tag(p.mob_i or p.i or p.name, p.x, p.y) end
                 local x, y, on = screen(to_px(V.rec, p.x, p.y))
                 local c = p.hpp == 0 and {130, 130, 130} or COL[p.kind]
                 local d = sqrt((p.x - me.x) ^ 2 + (p.y - me.y) ^ 2)
@@ -2525,6 +2670,7 @@ local function draw()
                     if set.names and p.kind ~= 'trust' then label(p.name, x + 8 * k, y - lfs * 1.3, c, lfs) end
                     hit(x, y, ('%s\n%.0fy%s'):format(p.name, d, p.hpp and p.hpp < 100 and ('  %d%%'):format(p.hpp) or ''))
                 elseif (p.kind == 'party' or p.kind == 'mine') and not V.manual and not V.floor then        -- off this view: an arrow at the edge, pointing at them
+                    VEIL.T.at = nil
                     local cx, cy, e = geo.mx + geo.ms / 2, geo.my + geo.ms / 2, geo.ms / 2 - 9
                     local dx, dy = x - cx, y - cy
                     local q = e / max(abs(dx), abs(dy))
@@ -2537,6 +2683,7 @@ local function draw()
                 end
             end
         end
+        VEIL.T.at = 'me'
         if mon then
             local sz = floor(V.want({}, true) * 1.2 + 0.5)
             if V.wear(me, 'wme', mx, my, sz, now) then         -- you in your lockstyle: a shadow, on a small white arrow
@@ -2546,6 +2693,7 @@ local function draw()
             hit(mx, my, me.name)
         end
     end
+    VEIL.T.at = nil
     if V.peek and V.draw_extra then V.draw_extra(pic, hit, k, now, big) end         -- (Go To showing another zone: its buttons still)
     V.who = nil
     local more = big and geo.lh > 0 and draw_legend(now, listed, pic) or 0
@@ -3151,6 +3299,7 @@ windower.register_event('prerender', function()
     if not V.zone then t_floor = 0; return end      -- between two zones: nothing to draw until it knows where you are
     if not shown then shown, dirty = true, true end
     if V.keep_top then V.keep_top(now) end
+    if V.remake and not VEIL.on then V.remake = nil; destroy(true); dirty = true end       -- (another number of pictures: see pan.lua)
     if dirty and not (V.want_x and ui) then layout() end
     V.glide(); V.fit_menu()
     if V.asked and now - V.asked.t > 5 then
@@ -3178,12 +3327,17 @@ windower.register_event('prerender', function()
     if V.redo and now - (V.redo_t or 0) > (V.later and 0.02 or 0.1) then V.redo, V.redo_t = false, now; place('fill') end
     if V.rec and #(TABLE[V.zone] or {}) > 1 and now - t_ask > 0.15 then t_ask = now; for _ = 1, 3 do ask_places() end end
     if V.rescan then V.rescan, t_scan = nil, 0 end
+    if ui and geo and V.rec and geo.ms > 0 and V.zoom_tick(now) then place(); t_draw = 0 end
+    if in_focus then V.pan.work() end
     if now - t_scan > (in_focus and 0.5 or 1.2) then t_scan = now; step('look_around', scan_mobs) end
-    -- as often as it can be done in about a tenth of the time: every frame, unless there's a lot to draw
-    if now - t_draw >= (not in_focus and 0.3 or set.pan == false and 0.08 or min(0.08, (V.draw_ms or 0.002) * 9)) then
+    -- everything about 15 times a second (less if there's a great deal of it), and in the frames between it goes along with the map
+    local every = not in_focus and 0.3 or set.pan == false and 0.08 or max(0.066, min(0.15, (V.draw_ms or 0.002) * 12))
+    if now - t_draw >= every then
         t_draw = now
         step('draw', draw)
         V.draw_ms = (V.draw_ms or 0.002) * 0.9 + (os.clock() - now) * 0.1
+    elseif in_focus and ui and geo and V.rec and geo.ms > 0 and V.pan.at() and VEIL.T.ui and not V.slide(now) then
+        t_draw = 0
     end
 end)
 
@@ -3322,27 +3476,30 @@ end)
 local function zoom_by(n, mx, my)
     local key = zoom_key()
     local old = zoom_step()
-    local z = max(1, min(#ZOOM, old + n))
+    local z = max(1, min(#ZOOM, V.pan.can() and old + n / 2 or old + n))
     V.free, V.settle = nil, nil
     if z == old then return end
     if big and mx and (V.manual or V.floor) then           -- keep the spot under the mouse under the mouse
         local s = geo.ms / (V.n * V.U)
         local ux, uy = (mx - geo.mx) / s + V.tx * V.U, (my - geo.my) / s + V.ty * V.U
-        local s2 = geo.ms / (ZOOM[z][1] * ZOOM[z][2])
+        local s2 = geo.ms / V.zoom_wide(z)
+        V.znow = true
         V.cx, V.cy = ux - (mx - geo.mx - geo.ms / 2) / s2, uy - (my - geo.my - geo.ms / 2) / s2
     end
     if not big then V.ref = nil end                -- a zoom of your own: shapes are matched to this from now on
     set[key] = z
     if not big then set.z1, set.z2, set.z4 = z, z, z end    -- the same zoom in every zone, whatever its map scale
     if not big and set.zone_zoom and V.zone and not V.peek then V.zz_put(V.zone, z) end      -- (and kept for this zone, when that's on)
-    save(); place('move'); t_draw = 0
+    save()
+    if V.znow then V.zoom_tick(os.clock()) end
+    place('move'); t_draw = 0
 end
 local function center() V.free, V.settle = nil, nil; V.manual, V.floor = false, nil; t_floor = 0; dirty = true end
 -- Zoom per zone (the magnifier beside the plate under the small map): on, each zone keeps the zoom you last set there and
 -- puts it back when you come in again; off, one zoom everywhere. Kept per character with the other settings ("|zone=step|").
-function V.zz_get(z) return tonumber((set.zz or ''):match('|' .. z .. '=(%d+)|')) end
+function V.zz_get(z) return tonumber((set.zz or ''):match('|' .. z .. '=([%d%.]+)|')) end
 function V.zz_put(z, n)
-    local l = (set.zz or '|'):gsub('|' .. z .. '=%d+|', '|')
+    local l = (set.zz or '|'):gsub('|' .. z .. '=[%d%.]+|', '|')
     if l:sub(1, 1) ~= '|' then l = '|' .. l end
     set.zz = l .. z .. '=' .. n .. '|'
 end
@@ -3442,10 +3599,9 @@ local function set_shape(name)
     local R = V.ref
     local q = SHAPES.grow[name] / SHAPES.grow[R.shape]
     for _, k in ipairs({'z1', 'z2', 'z4'}) do
-        local was = ZOOM[max(1, min(#ZOOM, R[k]))]
-        local want, best, off_by = was[1] * was[2] * q, R[k], nil
-        for i, z in ipairs(ZOOM) do
-            local d = abs(math.log(z[1] * z[2] / want))
+        local want, best, off_by = V.zoom_wide(R[k]) * q, R[k], nil
+        for i = 1, #ZOOM, set.pan == false and 1 or 0.5 do
+            local d = abs(math.log(V.zoom_wide(i) / want))
             if not off_by or d < off_by - 0.0001 then best, off_by = i, d end
         end
         set[k] = name == R.shape and R[k] or best
@@ -3681,6 +3837,7 @@ end
 -- moving the whole window: everything on it shifts together, once a frame
 local function shift(dx, dy)
     if dx == 0 and dy == 0 then return end
+    VEIL.T.n = 0
     for _, l in pairs(ui) do
         for _, o in pairs(l) do
             if o.on and o.x then o.x, o.y = o.x + dx, o.y + dy; if o.text then wtext.set_location(o.n, o.x, o.y) else prim.set_position(o.n, o.x, o.y) end end
@@ -4088,7 +4245,7 @@ windower.register_event('ipc message', function(msg)
 end)
 
 ---------------------------------------------------------------- //mmp
-local TOGGLE = {pan = 'The map moves smoothly', questclick = 'Clicking a !! opens it in Chronicle', mobs = 'Monsters', npcs = 'NPCs', players = 'Other players', party = 'Party', pets = 'Pets', legend = 'List of monsters under the big map', moving = 'Moving monsters', tidy = 'Tidy crowds', mine = 'Your other characters on the map, party or not', nmspots = 'NMs where they usually are (Abyssea)', chips = 'Buttons beside the map to hide a kind there are lots of', quests = 'Quest markers (green: you can start one, blue: one you are on)', missions = 'Mission markers (red)', edges = 'Markers at the edge of the small map for teleports, your party and your target off the map', paths = 'Clearer paths (Abyssea - Attohwa)', wear = 'You and your party in your lockstyles', pulse = 'Red pulse on monsters attacking you', loot = 'Loot in the list under the big map', special = 'Special NPCs as themselves', banner = 'Zone banner', figure = 'Character in the zone banner', gather = 'Tools on gathering points', doors = 'Doors, levers and elevators', shops = 'Shops, guilds, stables and delivery', trusts = 'Your trusts as themselves', seen = 'NMs where they were last seen', places = 'Places (home points, exits...)', names = 'Party names', line = 'Line to your target', scan = 'Wide scan results'}
+local TOGGLE = {pan = 'The map moves smoothly', mid = 'Always in the middle', questclick = 'Clicking a !! opens it in Chronicle', mobs = 'Monsters', npcs = 'NPCs', players = 'Other players', party = 'Party', pets = 'Pets', legend = 'List of monsters under the big map', moving = 'Moving monsters', tidy = 'Tidy crowds', mine = 'Your other characters on the map, party or not', nmspots = 'NMs where they usually are (Abyssea)', chips = 'Buttons beside the map to hide a kind there are lots of', quests = 'Quest markers (green: you can start one, blue: one you are on)', missions = 'Mission markers (red)', edges = 'Markers at the edge of the small map for teleports, your party and your target off the map', paths = 'Clearer paths (Abyssea - Attohwa)', wear = 'You and your party in your lockstyles', pulse = 'Red pulse on monsters attacking you', loot = 'Loot in the list under the big map', special = 'Special NPCs as themselves', banner = 'Zone banner', figure = 'Character in the zone banner', gather = 'Tools on gathering points', doors = 'Doors, levers and elevators', shops = 'Shops, guilds, stables and delivery', trusts = 'Your trusts as themselves', seen = 'NMs where they were last seen', places = 'Places (home points, exits...)', names = 'Party names', line = 'Line to your target', scan = 'Wide scan results'}
 V.TOGGLE = TOGGLE
 TOGGLE.zzbtn = 'The zoom button beside the plate'
 function V.toggled(k)                              -- what changing one of these (or another setting) asks for
@@ -4097,6 +4254,7 @@ function V.toggled(k)                              -- what changing one of these
     if (k == 'quests' or k == 'missions') and V.quest_reset then V.quest_reset() end
     if k == 'edges' or k == 'festivals' then V.edge_list = nil end
     if k == 'chips' then V.chips = {} end
+    if k == 'mid' then dirty = true end
     if k == 'pan' then V.placed, V.free, V.settle, t_draw = nil, nil, nil, 0; dirty = true end
 end
 local api = {set = set, chat = chat, MONSTERS = MONSTERS, TABLE = TABLE, DAT = DAT, PICS = PICS, DEFAULT = DEFAULT, rec_at = rec_at, to_px = to_px, screen = screen, shape = shape, on_shape = on_shape, zone_id = zone_id, float = float, ask_game = ask_game,
@@ -4143,8 +4301,8 @@ windower.register_event('addon command', function(cmd, a, b, ...)
         V.toggled(cmd)
         if cmd == 'quests' and a == 'start' then set.quests, set.queststart = true, true elseif cmd == 'quests' then set.queststart = false end
         if cmd == 'quests' and a == 'size' then set.quests = true; set.questsize = max(50, min(300, tonumber(b) or 100)) end
-        save(); t_scan = 0; chat(TOGGLE[cmd] .. ((cmd == 'questclick' or cmd == 'moving' or cmd == 'tidy' or cmd == 'paths' or cmd == 'walk' or cmd == 'nmspots' or cmd == 'mine' or cmd == 'wear' or cmd == 'pulse' or cmd == 'share' or cmd == 'ask' or cmd == 'pan') and (set[cmd] and ': on.' or ': off.') or set[cmd] and ': shown.' or ': hidden.'))
-    elseif cmd == 'range' then set.range = max(0, min(50, tonumber(a) or 0)); save(); chat(set.range > 0 and ('Circle at %d yalms.'):format(set.range) or 'Circle off. //mmp range 21 shows one at 21 yalms.')
+        save(); t_scan = 0; chat(TOGGLE[cmd] .. ((cmd == 'questclick' or cmd == 'moving' or cmd == 'tidy' or cmd == 'paths' or cmd == 'walk' or cmd == 'nmspots' or cmd == 'mine' or cmd == 'wear' or cmd == 'pulse' or cmd == 'share' or cmd == 'ask' or cmd == 'pan' or cmd == 'mid') and (set[cmd] and ': on.' or ': off.') or set[cmd] and ': shown.' or ': hidden.'))
+    elseif cmd == 'range' or cmd == 'circle' then V.ring_cmd(a, b and b:lower(), ...)
     elseif cmd == 'models' or cmd == 'model' then
         local n = tonumber(a)
         if n then V.resize(max(50, min(300, floor(n))) - (big and set.bigmodels or set.models)) elseif a == 'reset' or a == 'normal' then V.resize() end
@@ -4206,7 +4364,7 @@ windower.register_event('addon command', function(cmd, a, b, ...)
         if DAT.error then chat('Last problem: ' .. tostring(DAT.error)) end
     else
         chat('//mmp settings, (show/hide), big, maps, shape <name>, theme <name>, range <yalms>, dots <n>, demo, sync, center, reset, clear, check, find <name>, nms')
-        chat('On or off: //mmp pan (the map moves smoothly), mobs, npcs, players, party, pets, places, names, line, scan, legend, loot, special, gather, doors, shops, trusts, seen, banner, figure, moving, pulse' .. (TOGGLE.share and ', share, ask' or ''))
+        chat('On or off: //mmp pan (the map moves smoothly), mid (always in the middle), mobs, npcs, players, party, pets, places, names, line, scan, legend, loot, special, gather, doors, shops, trusts, seen, banner, figure, moving, pulse' .. (TOGGLE.share and ', share, ask' or ''))
     end
 end)
 

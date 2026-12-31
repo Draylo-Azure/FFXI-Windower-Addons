@@ -448,6 +448,7 @@ Commands: `//tmr setup` · `//tmr dur <name> <seconds>` · `//tmr theme <name>|n
 A map of the zone you're in, in the spirit of Windower's FFXIDB minimap, with new code. Monsters are drawn from their own models (turning, walking, fighting and falling), your party in your lockstyles, mounts ridden the way each is ridden, and your other characters in their own colour.
 
 - You stay in the middle and the map glides by under you; everyone on it glides too (`//mmp pan off` for steps)
+- Smooth zoom in 33 steps, and up to four circles around you, each its own distance and colour (`//mmp range 21 red`)
 - Double-click for the big map: every kind of monster on it, with its loot, and `//mmp find <name>`
 - Double-click a spot on the big map for the shortest walk there (confluxes, portals and waypoints when quicker)
 - Abyssea: NMs where they usually pop, the time left, buttons to hide chests
