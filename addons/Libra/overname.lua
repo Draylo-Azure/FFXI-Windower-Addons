@@ -424,6 +424,27 @@ local function height(t, kind, now, every)
     high[t.id] = {t = now, up = up, stands = stands, down = down}
     return up, stands
 end
+-- (2.0.3) //libra name ride: once a second while you ride, at most 6 times for each mount and 60 in all, only while it's switched on
+windower.register_event('prerender', function()
+    local r, now = X.riding, os.clock()
+    if not r or now - r.t < 1 then return end
+    r.t = now
+    local me, p = windower.ffxi.get_mob_by_target('me'), windower.ffxi.get_player()
+    if not me or not p or me.status ~= 85 and me.status ~= 5 or I.zoning() then return end
+    local which = tostring(O.mount_of[me.index] or '?')
+    r[which] = (r[which] or 0) + 1
+    if r[which] > 6 or r.n >= 60 then return end
+    r.n = r.n + 1
+    local e = O.eyes
+    local ok, txt = pcall(e.probe, me.index)
+    local hs = {pcall(e.height, me.index)}
+    local f = io.open(('%sdata/ride_%s.txt'):format(windower.addon_path, p.name), 'a')
+    if not f then return end
+    f:write(('== mount %s status %d race %s stands at %.3f %.3f %.3f facing %.3f tall %s %s %s %s %s\n%s\n'):format(which, me.status, tostring(me.race), me.x, me.y, me.z, me.facing or 0,
+        tostring(hs[2]), tostring(hs[3]), tostring(hs[4]), tostring(hs[5]), tostring(hs[6]), ok and tostring(txt) or 'no probe'))
+    f:close()
+    if r[which] == 1 then msg('Recording this mount...') elseif r[which] == 6 then msg('This mount is done. Next one, or //libra name ride to stop.') end
+end)
 local function there()                                   -- not in cutscenes or between zones
     local p = windower.ffxi.get_player()
     return p and p.status ~= 4 and not I.zoning() and p or nil
@@ -1270,6 +1291,9 @@ function X.command(cmd, args)
         end
         local cam = {pcall(X.draw and X.draw.state or error)}
         if cam[1] and cam[12] then msg('The game\'s own camera: ' .. (cam[12] == 0 and 'not found, so the names go by the graphics card\'s alone, as before' or ('read %d times: the same as the graphics card\'s %d times, another %d, and used instead %d'):format(cam[13], cam[14], cam[15], cam[16])) .. '.') end
+    elseif a == 'ride' then                              -- what the game keeps about you on a mount, to find where it hangs your name
+        X.riding = not X.riding and {n = 0, t = 0} or nil
+        msg(X.riding and 'Recording what the game knows about you on mounts. Get on a few, stand still about 3 seconds on each, then run a little. //libra name ride: done.' or 'Recording is done: data/ride_' .. (windower.ffxi.get_player() or {name = 'x'}).name .. '.txt')
     elseif a == 'gm' and X.gm then
         if not X.on then msg('Libra has to draw the names for this: //libra name') else X.gm.command(b) end
     elseif a == 'players' then
