@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.81.1'   -- 1.81.0: Sell This List When I Open A Shop, a switch on the Sell List page (off until you turn it on); the page says how to sell the list. 1.80.1: a sale or shop trip that can't go on really stops and says why; the junk, sell, protect and find lists fit the screen, and the bags no longer keep their width; no gaps between the bag window's frames and backgrounds. 1.80.0: sell what's marked on every character at once; a big sale sells the inventory first, follows items the game sorts, tries what failed again and says what didn't go. 1.79.1: sells to NPCs that open a menu before their shop (Curio Vendor Moogle), and learns others from you. 1.79.0: the panel can leave out the bags' names, the colors by how full a bag is, and every frame and padding; the Item Box counts item types too (Food, Reraise Items...). 1.78.0: Item Box: the items you choose, in a box of their own: icon, how many, and which bags; its own settings for each job if you like. 1.64.7: no red "InvSpace is not loaded" line once the old InvSpace folder is renamed. 1.62.0: hidden spare texts made at load, so the menu and the bag window don't flash the screen the first time they open
+_addon.version = '1.82.0'   -- 1.82.0: right-click an item: Open In BG Wiki, its page in your browser. 1.81.0: Sell This List When I Open A Shop, a switch on the Sell List page (off until you turn it on); the page says how to sell the list. 1.80.1: a sale or shop trip that can't go on really stops and says why; the junk, sell, protect and find lists fit the screen, and the bags no longer keep their width; no gaps between the bag window's frames and backgrounds. 1.80.0: sell what's marked on every character at once; a big sale sells the inventory first, follows items the game sorts, tries what failed again and says what didn't go. 1.79.1: sells to NPCs that open a menu before their shop (Curio Vendor Moogle), and learns others from you. 1.79.0: the panel can leave out the bags' names, the colors by how full a bag is, and every frame and padding; the Item Box counts item types too (Food, Reraise Items...). 1.78.0: Item Box: the items you choose, in a box of their own: icon, how many, and which bags; its own settings for each job if you like. 1.64.7: no red "InvSpace is not loaded" line once the old InvSpace folder is renamed. 1.62.0: hidden spare texts made at load, so the menu and the bag window don't flash the screen the first time they open
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 raise = error          -- Lua's own: the logger library (through luau) puts one in its place that only prints a line and goes on
@@ -6544,6 +6544,14 @@ local pv = {};
         return a.n
     end
 
+    -- its page on BG Wiki, in your browser. The wiki names its pages as the game names the items (C. Palug Crown), and its
+    -- search goes straight to a page of that name; without one it shows what it finds.
+    function pv.wiki(id)
+        local url = 'https://www.bg-wiki.com/index.php?search=' .. item_name(id):gsub('[^%w%-_%.~]', function(c) return ('%%%02X'):format(c:byte()) end)
+        if pv.ui_sound then pv.ui_sound(true) end
+        if not (windower.open_url and pcall(windower.open_url, url)) then msg('BG Wiki: ' .. url) end
+    end
+    function pv.wiki_entry(id, named) return {text = named and ('Open %s In BG Wiki'):format(item_name(id)) or 'Open In BG Wiki', no_tc = true, act = function() pv.wiki(id) end} end
     local function item_pop(it, x, y)
         local name = item_name(it.id)
         local j, p2 = listed(st.junk, it.id), listed(st.protect, it.id)
@@ -6580,6 +6588,7 @@ local pv = {};
                 if ib then pv_box.remove(it.id) else pv_box.add(it.id) end
                 set_status(true, name .. (ib and ' is out of the Item Box.' or ' is in the Item Box: drag it where you like, right-click it for its options.'))
             end}
+            pop.entries[#pop.entries + 1] = pv.wiki_entry(it.id)
         end
         if sp then table.insert(pop.entries, 2, {text = ('NPC: ~%sg each'):format(comma(sp)) .. ((it.count or 1) > 1 and ('  (%d x %s = ~%sg)'):format(it.count, comma(sp), comma(sp * it.count)) or ''), note = true}) end   -- what a shop pays
         if w.bag ~= 'recycle' and w.view == 'bag' then  -- up top, under Protect: this character gathers it into one bag
@@ -6823,7 +6832,7 @@ local pv = {};
         pv.pop_build()
     end
     -- right-click on a marked item: toss them all, or move them all to a bag (with its free spaces)
-    function pv.marked_pop(x, y)
+    function pv.marked_pop(x, y, wid)
         local n, nb = count_kind()
         if n == 0 then return end
         pop = {x = x, y = y, entries = {{text = ('%d marked%s'):format(n, nb > 1 and (' in ' .. nb .. ' bags') or ''), head = true},
@@ -6905,6 +6914,7 @@ local pv = {};
             pop.entries[#pop.entries + 1] = {text = '  ' .. BAG_LABEL[bk] .. room, act = function() pv.move_marked(bk, x, y) end}
         end
         pop.entries[#pop.entries + 1] = {sep = true}
+        if wid then pop.entries[#pop.entries + 1] = pv.wiki_entry(wid, true) end
         pop.entries[#pop.entries + 1] = {text = 'Unmark all', act = function() w.marked, w.marked_last = nil, nil; set_status(true, 'Marks cleared.'); pv.decorate() end}
         pv.pop_build()
     end
@@ -7502,7 +7512,7 @@ local pv = {};
                 if hit.bag == 'recycle' then pv.ask_takeout(hit) else toggle_mark(hit) end
                 pv.decorate(); pv.side_draw()
             elseif t == 4 then                           -- right-click: the same menus as the main window
-                if is_marked(hit) then pv.marked_pop(x, y) else item_pop(hit, x, y) end
+                if is_marked(hit) then pv.marked_pop(x, y, hit.id) else item_pop(hit, x, y) end
             end
             return true
         end
@@ -7774,8 +7784,12 @@ local pv = {};
             local tb = el_at(x, y, els, {tab = true})
             if tb and tb.bag and tb.bag ~= 'recycle' and (BAG_ID[tb.bag] or tb.bag == 'wardrobes') then pv.tab_pop(tb.bag, x, y); return true end   -- (true: the game never sees the right button, or it turns the camera)
             local e = el_at(x, y, els, {item = true})
-            if e and w.view == 'bag' and is_marked(e.r.it) then pv.marked_pop(x, y)   -- a marked item: act on all the marked
-            elseif e and w.view == 'bag' then item_pop(e.r.it, x, y) end
+            if e and w.view == 'bag' and is_marked(e.r.it) then pv.marked_pop(x, y, e.r.it.id)   -- a marked item: act on all the marked
+            elseif e and w.view == 'bag' then item_pop(e.r.it, x, y)
+            elseif e and type(e.r.it.id) == 'number' and e.r.it.id > 0 then      -- in the junk, sell, protect and find lists
+                pop = {x = x, y = y, entries = {{text = item_name(e.r.it.id), head = true, no_tc = true}, pv.wiki_entry(e.r.it.id)}}
+                pv.pop_build()
+            end
         elseif t == 10 and not ctrl and w.scroll_top then  -- the wheel: a long list up or down a row
             local n = math.max(0, math.min(w.scroll_top, (w.scroll or 0) + (w.across or 4) * (delta > 0 and -1 or 1)))
             if n ~= w.scroll then w.scroll = n; pv.render() end
@@ -8243,7 +8257,7 @@ pv_box.setup({st = function() return st end, me = function() return me end, demo
     panel = function() return geo end,
     under_sig = function() local b = bagwin; return b and ('%d,%d,%d,%d'):format(b.x, b.y, b.w, b.h) or '' end,
     visible = function() return st ~= nil and st.visible and not zoning and not cutscene end, zoning = function() return zoning end,
-    bags_at = function() return HV.bags_at or 0 end, slips = pv.slips, icon_of = pv.icon_of, item_name = pv.item_name,
+    bags_at = function() return HV.bags_at or 0 end, slips = pv.slips, icon_of = pv.icon_of, item_name = pv.item_name, wiki_entry = pv.wiki_entry,
     find_item = pv.find_item, suggest = pv.suggest, sound = pv.ui_sound, pop = pv.get_pop, set_pop = pv.set_pop,
     bag_icon = function(key)
         if key == 'slips' then return pv.icon_of(29312) end                  -- (Storage Slip 01's own icon)

@@ -105,6 +105,7 @@ Click a box in the other-characters strip (e.g. `Ty`) to open that character's *
 ![Moving an item: whoosh, fly to the tab, swirl, +1](../../previews/invspaceplus_move_effect.gif)
 
 - Equipped items, and items on your **protect** list, can't be dropped. Rare/Ex items are marked in red and get a warning when you mark them.
+- **Open In BG Wiki** (right-click an item, in the bags, the junk, sell and protected lists, or the Item Box): opens that item's BG Wiki page in your browser. With several items marked, it's the one you right-clicked.
 - **Right-click** an item to add it to (or take it off) the **junk** or **protect** list.
 - Under a line in the same right-click list, **Move to:** sends the item to another of that character's bags (Inventory, Satchel, Sack or Case). A move between the satchel, sack and case passes through the inventory, so it needs a free inventory slot. Equipped items can't be moved. For a stack of more than one, the teal **Amount** line moves the whole stack unless you click it and type a number (Enter, or just click a bag; Esc stops typing).
 - **Gather here (everyone)**, at the bottom of the same right-click list: every logged-in character moves its own copies of that item into the same kind of bag (e.g. all into their case). Each window only moves its own items, from the bags it can use where it stands; a character that has none stays quiet.

@@ -85,6 +85,7 @@
 1.8.1 | Tells you in chat when a newer version is out and what changed. //hoxne updates off turns that off.
 
 [InvSpacePlus]
+1.82.0 | New: Open In BG Wiki when you right-click an item, in the bags, the junk, sell and protected lists, or the Item Box. It opens the item's page in your browser.
 1.81.1 | Fixed: The mouse pointer no longer disappears while it rests on one of its windows. Typing in one of its boxes no longer moves your character.
 1.81.0 | New: Sell This List When I Open A Shop, a switch on the Sell List page or //isp sellopen on (off by default). The page also says how to sell the list: by a shop NPC, click Sell Here at the bottom right of a bag page.
 1.80.1 | Fixed: the Junk, Sell, Protected and Find lists fit the screen, and the bag window keeps its size after them. No more gaps along its frames. A sale that can't go on stops and says why.
