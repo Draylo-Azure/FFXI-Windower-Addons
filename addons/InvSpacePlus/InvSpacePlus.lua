@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.82.0'   -- 1.82.0: right-click an item: Open In BG Wiki, its page in your browser. 1.81.0: Sell This List When I Open A Shop, a switch on the Sell List page (off until you turn it on); the page says how to sell the list. 1.80.1: a sale or shop trip that can't go on really stops and says why; the junk, sell, protect and find lists fit the screen, and the bags no longer keep their width; no gaps between the bag window's frames and backgrounds. 1.80.0: sell what's marked on every character at once; a big sale sells the inventory first, follows items the game sorts, tries what failed again and says what didn't go. 1.79.1: sells to NPCs that open a menu before their shop (Curio Vendor Moogle), and learns others from you. 1.79.0: the panel can leave out the bags' names, the colors by how full a bag is, and every frame and padding; the Item Box counts item types too (Food, Reraise Items...). 1.78.0: Item Box: the items you choose, in a box of their own: icon, how many, and which bags; its own settings for each job if you like. 1.64.7: no red "InvSpace is not loaded" line once the old InvSpace folder is renamed. 1.62.0: hidden spare texts made at load, so the menu and the bag window don't flash the screen the first time they open
+_addon.version = '1.83.0'   -- 1.83.0: moving, tossing and selling are faster and the title row no longer jumps; hovering an item shows every bag it's in and how many; a shop NPC that doesn't answer is asked up to 3 times; crystals and clusters can be stored with the Ephemeral Moogle. 1.82.0: right-click an item: Open In BG Wiki, its page in your browser. 1.81.0: Sell This List When I Open A Shop, a switch on the Sell List page (off until you turn it on); the page says how to sell the list. 1.80.1: a sale or shop trip that can't go on really stops and says why; the junk, sell, protect and find lists fit the screen, and the bags no longer keep their width; no gaps between the bag window's frames and backgrounds. 1.80.0: sell what's marked on every character at once; a big sale sells the inventory first, follows items the game sorts, tries what failed again and says what didn't go. 1.79.1: sells to NPCs that open a menu before their shop (Curio Vendor Moogle), and learns others from you. 1.79.0: the panel can leave out the bags' names, the colors by how full a bag is, and every frame and padding; the Item Box counts item types too (Food, Reraise Items...). 1.78.0: Item Box: the items you choose, in a box of their own: icon, how many, and which bags; its own settings for each job if you like. 1.64.7: no red "InvSpace is not loaded" line once the old InvSpace folder is renamed. 1.62.0: hidden spare texts made at load, so the menu and the bag window don't flash the screen the first time they open
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 raise = error          -- Lua's own: the logger library (through luau) puts one in its place that only prints a line and goes on
@@ -2346,7 +2346,26 @@ local pv = {};
 
     -- drop one stack: straight from the inventory; from the satchel, sack or case it is moved to the
     -- inventory first (where it may join a stack already there), then that many are dropped
-    local function drop_one(bagkey, slot, id, count, done, amount)
+    -- Moves and drops sent but not seen in the bags yet. The next one goes right after, unless it has to know what they did:
+    -- up to 8 at a time, never the same stack twice, and a bag counts as full with those still on their way to it
+    pv.sent = {}
+    function pv.sent_add(bag, slot, id, count, tbag) pv.sent[#pv.sent + 1] = {bag = bag, slot = slot, id = id, count = count, tbag = tbag, t = os.clock()} end
+    function pv.sent_left(tbag, bag, slot, id)          -- how many are still on their way; to that bag; is it that stack; any of the same item?
+        local left, to, same, kin = {}, 0, false, false
+        for _, e in ipairs(pv.sent) do
+            local it = windower.ffxi.get_items(e.bag, e.slot)
+            if type(it) == 'table' and it.id == e.id and (it.count or 1) == e.count and os.clock() - e.t < 3 then
+                left[#left + 1] = e
+                if e.tbag == tbag then to = to + 1 end
+                if e.bag == bag and e.slot == slot then same = true end
+                if e.id == id then kin = true end
+            end
+        end
+        pv.sent = left
+        return #left, to, same, kin
+    end
+    local drop_one
+    function drop_one(bagkey, slot, id, count, done, amount)
         local bag = BAG_ID[bagkey]
         local n = math.max(1, math.min(amount or count, count))     -- how many of the stack to drop
         local items = bag and windower.ffxi.get_items(bag)
@@ -2359,7 +2378,11 @@ local pv = {};
             return done(false, name .. (it.status == 5 and ' is equipped.' or ' is in use (equipped, bazaar or similar).'))
         end
         if listed(st.protect, id) then return done(false, name .. ' is on the protect list.') end
+        local left, _, same, kin = pv.sent_left(nil, bag, slot, id)
+        local inv0 = (windower.ffxi.get_bag_info() or {}).inventory or {}
+        if same or left >= 8 or bag ~= 0 and (kin or left > 0 and (inv0.count or 0) >= (inv0.max or 0)) then return coroutine.schedule(function() drop_one(bagkey, slot, id, count, done, amount) end, 0.05) end
         if bag == 0 then
+            pv.sent_add(0, slot, id, count)
             packets.inject(packets.new('outgoing', 0x028, {['Count'] = n, ['Bag'] = 0, ['Inventory Index'] = slot}))
             return done(true, ('Dropped %s x%d.'):format(name, n))
         end
@@ -2384,12 +2407,13 @@ local pv = {};
                 if type(i2) == 'table' and i2.id == id and (i2.status or 0) == 0 then
                     local c = i2.count or 1
                     if (not before[s] and c >= n) or (before[s] and c >= before[s] + n) then
+                        pv.sent_add(0, s, id, c)
                         packets.inject(packets.new('outgoing', 0x028, {['Count'] = n, ['Bag'] = 0, ['Inventory Index'] = s}))
                         return done(true, ('Took %s x%d out of the %s and dropped it.'):format(name, n, BAG_LABEL[bagkey]:lower()))
                     end
                 end
             end
-            if tries < 12 then coroutine.schedule(look, 0.25)
+            if tries < 60 then coroutine.schedule(look, 0.05)
             else done(false, name .. ' was moved to the inventory but not dropped (it didn\'t show up in time).') end
         end
         coroutine.schedule(look, 0.3)
@@ -2530,7 +2554,8 @@ local pv = {};
 
     -- move one stack to another bag. The game only moves items in and out of the inventory, so a move
     -- between the satchel, sack and case goes through the inventory (it needs a free inventory space)
-    local function move_one(bagkey, slot, id, count, target, done, amount)
+    local move_one
+    function move_one(bagkey, slot, id, count, target, done, amount)
         local bag, tbag = BAG_ID[bagkey], BAG_ID[target]
         local stack = count                                  -- the stack as the viewer saw it
         count = math.max(1, math.min(amount or stack, stack))   -- how many to move
@@ -2545,6 +2570,10 @@ local pv = {};
         end
         local bi = windower.ffxi.get_bag_info() or {}
         local tinfo = bi[target] or {}
+        local left, coming, same, kin = pv.sent_left(tbag, bag, slot, id)
+        if same or left >= 8 or bag ~= 0 and tbag ~= 0 and (kin or left > 0 and ((bi.inventory or {}).count or 0) >= ((bi.inventory or {}).max or 0)) or coming > 0 and (tinfo.count or 0) + coming >= (tinfo.max or 0) then
+            return coroutine.schedule(function() move_one(bagkey, slot, id, stack, target, done, amount) end, 0.05)      -- (first what's on its way)
+        end
         if (tinfo.count or 0) >= (tinfo.max or 0) then
             return done(false, ('The %s is full (or not available here).'):format(BAG_LABEL[target]:lower()))
         end
@@ -2553,6 +2582,7 @@ local pv = {};
                 ['Current Index'] = s2, ['Target Index'] = 0x52}))
         end
         if bag == 0 or tbag == 0 then
+            pv.sent_add(bag, slot, id, stack, tbag)
             put(bag, slot)
             return done(true, ('Moved %s x%d to the %s.'):format(name, count, BAG_LABEL[target]:lower()))
         end
@@ -2578,15 +2608,16 @@ local pv = {};
                 if type(i2) == 'table' and i2.id == id and (i2.status or 0) == 0 then
                     local c = i2.count or 1
                     if (not before[s2] and c >= count) or (before[s2] and c >= before[s2] + count) then
+                        pv.sent_add(0, s2, id, c, tbag)
                         put(0, s2)
                         return done(true, ('Moved %s x%d from the %s to the %s.'):format(name, count, BAG_LABEL[bagkey]:lower(), BAG_LABEL[target]:lower()))
                     end
                 end
             end
-            if tries < 12 then coroutine.schedule(look, 0.25)
+            if tries < 60 then coroutine.schedule(look, 0.05)
             else done(false, name .. ' was moved to the inventory but no further (it didn\'t show up in time).') end
         end
-        coroutine.schedule(look, 0.3)
+        coroutine.schedule(look, 0.1)
     end
 
     local function handle_move(to, bagkey, slot, id, count, target, amount)
@@ -2694,7 +2725,7 @@ local pv = {};
             move_one(q[1], q[2], id, q[3], target, function(ok, text)
                 if ok then moved = moved + q[3] else fails[#fails + 1] = text end
                 if not ok and text:find('full') then i = #stacks end      -- the bag is full: stop
-                coroutine.schedule(step, 0.6)
+                coroutine.schedule(step, 0.05)
             end)
         end
         step()
@@ -3589,6 +3620,7 @@ local pv = {};
         U.inner = {x = ix, w = iw}
         U.fy = fy
         pv.decorate()
+        if pv.place_real then pv.place_real() end
         veil_push()
         pv.align_frames = 6
     end
@@ -4130,6 +4162,48 @@ local pv = {};
     end
     local function pop_close() pop = nil; destroy_P() end
 
+    -- the title row, Refresh, the help line and the list buttons, by their real sizes. Done at the end of every redraw too, not
+    -- only when measuring a frame later: else they jump to an estimated place and back each time (Sparks and Accolades did)
+    function pv.place_real()
+        local z, changed = sizes(), false
+        local ttw = U.title:extents()
+        local stw, sth = U.sort:extents()
+        local tn = #plain(U.title:text())
+        if ttw and ttw > 0 and stw and stw > 0 and U.sort_el and ttw / math.max(tn, 1) >= z.fs * 0.45
+            and sth and sth <= z.fs * 3 then
+            local sx = U.title_x + ttw + z.p * 2
+            U.sort:pos(sx, U.title_y + math.floor((U.title_h - sth) / 2))
+            U.sort_el.x, U.sort_el.w = sx - 4, stw + 8
+        end
+        local tw = U.x:extents()
+        if tw and tw > 0 then
+            local xe
+            for _, e in ipairs(els) do if e.kind == 'x' then xe = e end end
+            if xe then local _, th = U.x:extents(); U.x:pos(xe.x + math.floor((xe.w - tw) / 2), xe.y + math.floor((xe.h - th) / 2)) end
+        end
+        if U.inner and U.fy then                       -- Refresh and the help line, centred by their real width
+            local rw, rh = U.refresh:extents()
+            if rw and rw > 0 then
+                local rx = U.inner.x + math.floor((U.inner.w - rw) / 2)
+                U.refresh:pos(rx, U.fy + math.floor((z.mh - rh) / 2))
+                U.refresh_el.x, U.refresh_el.w = rx - 4, rw + 8
+            end
+            local hfs = math.max(6, z.fs - 1)
+            local hw, hh = U.help:extents()
+            if hw and hw > 0 then
+                U.help:pos(U.inner.x + math.floor((U.inner.w - hw) / 2), U.fy + z.mh * 3 + math.floor((z.mh - hh) / 2))
+                if not help_w[hfs] or math.abs(help_w[hfs] - hw) > 2 then help_w[hfs] = hw; changed = true end
+            end
+            for _, pair in ipairs({{U.ljunk, 0}, {U.lsell, 1}, {U.lprot, 2}, {U.lfind, 3}, {U.lslips, 4}}) do     -- the list buttons, centred in their places
+                local bw2, bh2 = pair[1]:extents()
+                if bw2 and bw2 > 0 and U.lgeo then
+                    local bx = U.lgeo.x + pair[2] * (U.lgeo.w + U.lgeo.gap)
+                    pair[1]:pos(bx + math.floor((U.lgeo.w - bw2) / 2), U.fy + z.mh + math.floor((z.mh - bh2) / 2))
+                end
+            end
+        end
+        return changed
+    end
     -- text sits by its measured size; the lists grow to their longest line
     function pv.align()
         -- while the window is being dragged its stored places are out of date: measuring and placing
@@ -4179,42 +4253,7 @@ local pv = {};
                 pv.align_frames = math.max(pv.align_frames or 0, 2)
             end
             if U.hint_row and U.hint:visible() then pv.decorate() end    -- place "x2 to drop" by its real width   -- Windower is drawing this window's text
-            local ttw = U.title:extents()
-            local stw, sth = U.sort:extents()
-            local tn = #plain(U.title:text())
-            if ttw and ttw > 0 and stw and stw > 0 and U.sort_el and ttw / math.max(tn, 1) >= z.fs * 0.45
-                and sth and sth <= z.fs * 3 then
-                local sx = U.title_x + ttw + z.p * 2
-                U.sort:pos(sx, U.title_y + math.floor((U.title_h - sth) / 2))
-                U.sort_el.x, U.sort_el.w = sx - 4, stw + 8
-            end
-            local tw = U.x:extents()
-            if tw and tw > 0 then
-                local xe
-                for _, e in ipairs(els) do if e.kind == 'x' then xe = e end end
-                if xe then local _, th = U.x:extents(); U.x:pos(xe.x + math.floor((xe.w - tw) / 2), xe.y + math.floor((xe.h - th) / 2)) end
-            end
-            if U.inner and U.fy then                       -- Refresh and the help line, centred by their real width
-                local rw, rh = U.refresh:extents()
-                if rw and rw > 0 then
-                    local rx = U.inner.x + math.floor((U.inner.w - rw) / 2)
-                    U.refresh:pos(rx, U.fy + math.floor((z.mh - rh) / 2))
-                    U.refresh_el.x, U.refresh_el.w = rx - 4, rw + 8
-                end
-                local hfs = math.max(6, z.fs - 1)
-                local hw, hh = U.help:extents()
-                if hw and hw > 0 then
-                    U.help:pos(U.inner.x + math.floor((U.inner.w - hw) / 2), U.fy + z.mh * 3 + math.floor((z.mh - hh) / 2))
-                    if not help_w[hfs] or math.abs(help_w[hfs] - hw) > 2 then help_w[hfs] = hw; changed = true end
-                end
-                for _, pair in ipairs({{U.ljunk, 0}, {U.lsell, 1}, {U.lprot, 2}, {U.lfind, 3}, {U.lslips, 4}}) do     -- the list buttons, centred in their places
-                    local bw2, bh2 = pair[1]:extents()
-                    if bw2 and bw2 > 0 and U.lgeo then
-                        local bx = U.lgeo.x + pair[2] * (U.lgeo.w + U.lgeo.gap)
-                        pair[1]:pos(bx + math.floor((U.lgeo.w - bw2) / 2), U.fy + z.mh + math.floor((z.mh - bh2) / 2))
-                    end
-                end
-            end
+            if pv.place_real() then changed = true end
             for c, n in pairs(need) do
                 if not cw_seen[c] or math.abs(cw_seen[c] - n) > 2 then cw_seen[c] = n; changed = true end
             end
@@ -4274,6 +4313,7 @@ local pv = {};
         pv.slip_tick()                                  -- the owner's Storage Slip work, window open or not
         pv.sb_tick()                                    -- (learning to buy a slip)
         pv.sell_tick()                                  -- and its selling to an NPC
+        pv.cry_tick()                                   -- and crystals to the Ephemeral Moogle
         pv.learn_tick()                                 -- and learning spells from scrolls
         pv.open_tick()                                  -- and opening coffers and such
         if pv.frame and pv.frame % 3 == 0 then pv.sp_follow() end
@@ -4512,6 +4552,25 @@ local pv = {};
         aug_cache[from .. ':' .. bk .. ':' .. slot .. ':' .. id] = l
         if w.tip_on and w.tip_slot == slot then w.tip_on, w.tip_at = false, 0; w.tip_slot = slot end   -- shown again with them
     end
+    -- how many of an item its owner has in each bag: counted here for this character, else asked from the owner's window
+    -- (which answers as for the box under the game's cursor) and kept for a few seconds
+    pv.tip_c = {}                                       -- owner:id -> {t, c}
+    function pv.tip_bags(it)
+        if demo then return {[w.bag] = it.count or 1, safe = 22, satchel = 10} end
+        if w.target == me then return (HV.counts(it.id)) end
+        local key = w.target .. ':' .. it.id
+        local h = pv.tip_c[key]
+        if not h or os.clock() - h.t > 5 then
+            pv.tip_c[key] = {t = os.clock(), c = h and h.c}
+            windower.send_ipc_message(('isp hv %s tip%d %d'):format(me, it.id, it.id))
+        end
+        return pv.tip_c[key].c
+    end
+    function pv.tip_where(from, id, c)
+        pv.tip_c[from .. ':' .. id] = {t = os.clock(), c = c}
+        if not w.tip_on or from ~= w.target then return end
+        for _, i2 in ipairs(w.items or {}) do if i2.slot == w.tip_slot and i2.id == id then w.tip_on, w.tip_at = false, 0 end end      -- shown again with them
+    end
     function pv.tip_tick()
         local on_sort = w.open and w.hover_sort and w.bag == 'inventory' and w.view == 'bag' and not pop and not wdrag
         local on_tab = w.open and w.hover_tab and not pop and not wdrag and ('tab:' .. w.hover_tab) or nil
@@ -4632,6 +4691,17 @@ local pv = {};
             elseif type(al) == 'table' and #al > 0 then
                 lines[#lines + 1] = cs(GOLD) .. 'Augments:' .. '\\cr'
                 for _, a in ipairs(al) do for _, l in ipairs(wrap(a, 42)) do lines[#lines + 1] = '  ' .. cs(GREEN) .. l .. '\\cr' end end
+            end
+        end
+        do                                              -- in more places than this one: which bags, how many in each, and in all
+            local c, parts, all = pv.tip_bags(it), {}, 0
+            for _, b in ipairs(BAGS) do
+                local n = c and c[b.key]
+                if n then parts[#parts + 1] = b.label .. ' ' .. comma(n); all = all + n end
+            end
+            if #parts > 1 or all > (it.count or 1) then
+                lines[#lines + 1] = cs(GOLD) .. 'In All Bags: ' .. '\\cr' .. comma(all)
+                for _, l in ipairs(wrap(table.concat(parts, ', '), 42)) do lines[#lines + 1] = '  ' .. cs(TEAL) .. l .. '\\cr' end
             end
         end
         local sn = slip_of(it.id)
@@ -5343,13 +5413,33 @@ local pv = {};
         pv.menu_wait = nil
         if w2 and w2.event and not w2.open then answer(w2.event, 0x40000000, 0) end
     end
+    function pv.still(job, waitf)                       -- until this character has stood still for a moment (5 seconds at most)
+        local x, y, since = nil, nil, os.clock()
+        waitf(job, function()
+            local pl = windower.ffxi.get_player()
+            local m = pl and pl.index and windower.ffxi.get_mob_by_index(pl.index)
+            if not m or not m.x then return true end
+            if not x or math.abs(m.x - x) + math.abs(m.y - y) > 0.05 then x, y, since = m.x, m.y, os.clock() end
+            return os.clock() - since >= 0.4
+        end, 5)
+    end
     function pv.talk_shop(job, npc, waitf, opened)
         local steps = pv.menu_steps(npc.name)
-        local mw = steps and {npc = npc.id, till = os.clock() + 10 + #steps} or nil
+        local mw = steps and {npc = npc.id, till = os.clock() + 32 + #steps} or nil
         pv.menu_wait = mw
-        packets.inject(packets.new('outgoing', 0x01A, {['Target'] = npc.id, ['Target Index'] = npc.index, ['Category'] = 0, ['Param'] = 0}))
+        -- an NPC ignores someone who's still walking, and now and then a talk goes unanswered: so it stands still first, and
+        -- asks up to 3 times
+        local t0 = os.clock()
+        local function heard() return opened() or mw and mw.event or job.event or seen_menu and seen_menu.npc == npc.id and seen_menu.at >= t0 end
+        for try = 1, 3 do
+            pv.still(job, waitf)
+            local now = windower.ffxi.get_mob_by_index(npc.index)
+            if now and now.id == npc.id and now.distance and now.distance > 36 then pv.menu_drop(); return false, 'is more than 6 yalms away now' end
+            packets.inject(packets.new('outgoing', 0x01A, {['Target'] = npc.id, ['Target Index'] = npc.index, ['Category'] = 0, ['Param'] = 0}))
+            if waitf(job, heard, 5) then break end
+        end
+        if not heard() then pv.menu_drop(); return false, 'didn\'t answer, asked 3 times. If it is a shop\'s NPC, try again' end
         if not steps then return nil end
-        waitf(job, function() return opened() or mw.event end, 5)
         if mw.event and not opened() then
             for _, sp in ipairs(steps) do
                 waitf(job, function() return false end, 0.6)
@@ -5370,6 +5460,12 @@ local pv = {};
             local m = windower.ffxi.get_mob_by_index(idx)
             if m and m.is_npc and m.valid_target ~= false and m.distance and m.distance < bd and m.spawn_type ~= 16 and (m.hpp or 100) > 0 then   -- (16: monsters)
                 best, bd = m, m.distance
+            end
+        end
+        if not best then                                -- (a zone whose list of names lacks them, as the Mog Garden's may)
+            for _, m in pairs(windower.ffxi.get_mob_array() or {}) do
+                if m.is_npc and (m.index or 0x400) < 0x400 and m.valid_target ~= false and m.distance and m.distance < bd and m.spawn_type ~= 16 and (m.hpp or 100) > 0
+                    and not (pv.no_shop and pv.no_shop[m.name]) then best, bd = m, m.distance end
             end
         end
         return best
@@ -5488,7 +5584,7 @@ local pv = {};
                 job.sold[#job.sold + 1] = true; e.gone = true
                 job.gil = job.gil + (sell_price(e.id) or 0) * e.n
                 tell('ok', e.id)
-                cpause(job, 0.3)
+                cpause(job, 0.1)
             end
             local todo = job.list
             for try = 1, 2 do                           -- what didn't go is tried once more at the end
@@ -5612,6 +5708,228 @@ local pv = {};
         send(w.target, ('isp sellist %s %s'):format(w.target, me))
         pv.decorate()
     end
+    -- Crystals and clusters to the Ephemeral Moogle (by the craft guilds, and in the Mog Garden once it's invited). It keeps up to
+    -- 5,000 of each element, a cluster counting as 12. One element for each trade, up to 8 places of it. The trade opens the
+    -- moogle's own few words on that character's screen: Enter is pressed for them, only while they're up.
+    do
+    local ELEMENT = {'Fire', 'Ice', 'Wind', 'Earth', 'Lightning', 'Water', 'Light', 'Dark'}
+    local MOST = 5000
+    local cry_job
+    function pv.crystal(id)                             -- its element (1-8) and how many crystals it counts as; nil: not one it takes
+        if id >= 4096 and id <= 4111 then return (id - 4096) % 8 + 1, id >= 4104 and 12 or 1 end
+    end
+    function pv.element(e) return ELEMENT[e] end
+    function pv.eph_npc()                               -- the moogle, within 6 yalms; else nil and how far away it is, if it's in sight
+        local best
+        local function look(m)                          -- by the name it has now: the zone's own list of names can lack it (Mog Garden)
+            if type(m) == 'table' and m.distance and (m.index or 0) < 0x400 and m.valid_target ~= false and tostring(m.name or ''):lower():find('ephemeral moogle', 1, true)
+                and (not best or m.distance < best.distance) then best = m end
+        end
+        look(windower.ffxi.get_mob_by_target('t'))
+        for _, m in pairs(windower.ffxi.get_mob_array() or {}) do look(m) end
+        if not best then for idx, name in pairs(windower.ffxi.get_mob_list() or {}) do if name == 'Ephemeral Moogle' then look(windower.ffxi.get_mob_by_index(idx)) end end end
+        if best and best.distance <= 36 then return best end
+        return nil, best and math.sqrt(best.distance) or nil
+    end
+    local function far_note()                           -- why it can't be used now
+        local _, d = pv.eph_npc()
+        return cs(GREY) .. 'Store With The Ephemeral Moogle (' .. (d and ('%.1f Yalms Away, Needs 6'):format(d) or 'None Nearby') .. ')' .. '\\cr'
+    end
+    windower.register_event('incoming chunk', function(id)
+        if id == 0x113 then pv.cur_t = os.clock() elseif id == 0x00B and cry_job then cry_job.halt = 'You zoned.' end
+    end)
+    local function stacks(want, bags)                   -- what's there of them: {b, slot, id, n, e, v}, clusters first
+        local l = {}
+        for _, bg in ipairs(bags) do
+            for s2, it in ipairs(windower.ffxi.get_items(bg) or {}) do
+                if type(it) == 'table' and (it.id or 0) > 0 and it.status == 0 and want(it.id) and not listed(st.protect, it.id) then
+                    local e, v = pv.crystal(it.id)
+                    l[#l + 1] = {b = bg, slot = it.slot or s2, id = it.id, n = it.count or 1, e = e, v = v}
+                end
+            end
+        end
+        table.sort(l, function(x, y) if x.v ~= y.v then return x.v > y.v elseif x.b ~= y.b then return x.b < y.b end return x.slot < y.slot end)
+        return l
+    end
+    -- what: 'all', or the item ids; quiet: only its answer at the end (asked of every character at once)
+    function pv.handle_crystal(to, what, quiet)
+        if busy or slip_job then return reply(to, false, 'Still busy with the last request.') end
+        local bags = {0, BAG_ID.satchel, BAG_ID.sack, BAG_ID.case}
+        for bk, ok in pairs(mh_here()) do if ok and BAG_ID[bk] then bags[#bags + 1] = BAG_ID[bk] end end
+        local ids = {}
+        for id in what:gmatch('%d+') do ids[tonumber(id)] = true end
+        local function want(id) return pv.crystal(id) and (what == 'all' or ids[id]) end
+        local list = stacks(want, bags)
+        if #list == 0 then return reply(to, false, 'No crystals or clusters to store (protected ones stay).') end
+        if not pv.eph_npc() then return reply(to, false, 'No Ephemeral Moogle within 6 yalms of ' .. me .. '.') end
+        local function tell(w2, id) if not quiet then send(to, ('isp sp %s %s %s %s'):format(to, me, w2, id or '-')) end end
+        if not quiet then
+            for p2 = 1, math.ceil(#list / 60) do
+                local c = {}
+                for k = (p2 - 1) * 60 + 1, math.min(#list, p2 * 60) do c[#c + 1] = list[k].id end
+                send(to, ('isp sp %s %s plan %d %d %s crystal'):format(to, me, p2, math.ceil(#list / 60), table.concat(c, ',')))
+            end
+        end
+        busy = true
+        local job = {to = to, tell = tell, plan = list, gave = {}, full = {}, no = {}}
+        job.co = coroutine.create(function()
+            local t0 = os.clock()                       -- what it has already: the game's currency list
+            request_currencies(true, true)
+            tell('now', 'Asking how many are stored')
+            cwait(job, function() return (pv.cur_t or -1) >= t0 end, 3)
+            cpause(job, 0.1)
+            local room = {}
+            for e, n in ipairs(ELEMENT) do room[e] = math.max(0, MOST - (cur_values[n .. ' Crystals'] or 0)) end
+            local function fits(e, r) return math.min(e.n, math.floor(r[e.e] / e.v)) end
+            local refused, no_go = 0, 0
+            for _ = 1, 100 do
+                local r = {unpack(room)}
+                local batch, more, one = {}, {}, nil      -- (one: the element of this trade, as the older trading addons do)
+                local l = stacks(want, bags)
+                for _, e in ipairs(l) do if not one and e.b == 0 and fits(e, r) > 0 then one = e.e end end      -- (what's in the inventory first: it needs no room there)
+                for _, e in ipairs(l) do
+                    local n = fits(e, r)
+                    if n < 1 then if not table.concat(job.no, ' '):find(ELEMENT[e.e], 1, true) then job.full[e.e] = true end
+                    elseif #batch + #more < 8 and (not one or one == e.e) then
+                        one = e.e
+                        r[e.e] = r[e.e] - n * e.v
+                        e.give = n
+                        if e.b == 0 then batch[#batch + 1] = e else more[#more + 1] = e end
+                    end
+                end
+                if #batch + #more == 0 then break end
+                if #more > 0 then                       -- from the other bags: into the inventory first, as many as there's room for
+                    local bi = windower.ffxi.get_bag_info(0) or {}
+                    local free = (bi.max or 0) - (bi.count or 0)
+                    if free < 1 and #batch == 0 then raise({say = 'The inventory is full: nothing can come out of the other bags.'}, 0) end
+                    local function inv() local n = 0; for _, e in ipairs(stacks(want, {0})) do n = n + e.n end return n end
+                    local was, coming = inv(), 0
+                    if free > 0 then tell('now', 'Bringing crystals into the inventory') end
+                    for k = 1, math.min(free, #more) do
+                        packets.inject(packets.new('outgoing', 0x029, {['Count'] = more[k].give, ['Bag'] = more[k].b, ['Target Bag'] = 0, ['Current Index'] = more[k].slot, ['Target Index'] = 0x52}))
+                        coming = coming + more[k].give
+                    end
+                    if coming > 0 then
+                        if not cwait(job, function() return inv() >= was + coming end, 5) and inv() == was and #batch == 0 then raise({say = 'The crystals didn\'t come out of the other bags.'}, 0) end
+                        r, batch = {unpack(room)}, {}
+                        for _, e in ipairs(stacks(want, {0})) do
+                            local n = fits(e, r)
+                            if n > 0 and #batch < 8 and e.e == one then r[e.e] = r[e.e] - n * e.v; e.give = n; batch[#batch + 1] = e end
+                        end
+                    end
+                end
+                if #batch == 0 then break end
+                local function left()                   -- what of this trade is still in its places
+                    local gone = 0
+                    for _, e in ipairs(batch) do
+                        local it = windower.ffxi.get_items(0, e.slot)
+                        e.gone = e.n - (type(it) == 'table' and it.id == e.id and math.min(e.n, it.count or 1) or 0)
+                        gone = gone + e.gone
+                    end
+                    return gone
+                end
+                local function talking() return (windower.ffxi.get_player() or {}).status == 4 end
+                pv.still(job, cwait)
+                local npc = pv.eph_npc()
+                if not npc then raise({say = 'The Ephemeral Moogle is too far away.'}, 0) end
+                tell('now', 'Trading ' .. #batch .. (#batch == 1 and ' stack' or ' stacks') .. ' to the Ephemeral Moogle')
+                local pk = le(0, 4) .. le(npc.id, 4)
+                for i = 1, 9 do pk = pk .. le(batch[i] and batch[i].give or 0, 4) end
+                pk = pk .. le(0, 4)
+                for i = 1, 9 do pk = pk .. le(batch[i] and batch[i].slot or 0, 1) end
+                pk = pk .. le(0, 1) .. le(npc.index, 2) .. le(#batch, 4)
+                windower.packets.inject_outgoing(0x036, pk)
+                cwait(job, function() return talking() or left() > 0 end, 5)
+                local presses, next_at = 0, os.clock() + 0.8
+                cwait(job, function()                   -- its few words: Enter for each, only while they're up
+                    if not talking() then return true end
+                    if os.clock() >= next_at and presses < 14 then
+                        presses, next_at = presses + 1, os.clock() + 0.7
+                        windower.send_command('setkey enter down')
+                        coroutine.schedule(function() windower.send_command('setkey enter up') end, 0.08)
+                    end
+                end, 14)
+                if talking() then raise({say = 'The moogle is still talking on ' .. me .. '\'s screen: press Enter there, then try again.'}, 0) end
+                cwait(job, function() return left() > 0 end, 2)
+                cpause(job, 0.4)
+                if left() == 0 then
+                    refused = refused + 1
+                    if refused >= 2 then                -- not this element (full, most likely): the others still go; two elements in a row and nothing stored: stop
+                        no_go = no_go + 1
+                        job.no[#job.no + 1] = ELEMENT[one]
+                        if no_go >= 2 and not next(job.gave) then raise({say = 'The Ephemeral Moogle didn\'t take them.'}, 0) end
+                        room[one], refused = 0, 0
+                    end
+                    cpause(job, 1)
+                else
+                    refused = 0
+                    for _, e in ipairs(batch) do
+                        if e.gone > 0 then
+                            job.gave[e.e] = (job.gave[e.e] or 0) + e.gone * e.v
+                            room[e.e] = math.max(0, room[e.e] - e.gone * e.v)
+                            if e.gone >= e.n then tell('ok', e.id) end
+                        end
+                        if e.gone < e.give then room[e.e] = 0; job.full[e.e] = true end      -- (it gave some back: that element is full)
+                    end
+                end
+            end
+        end)
+        cry_job = job
+    end
+    function pv.cry_stop(from) if cry_job then cry_job.halt = 'Stopped' .. (from and (' by ' .. from) or '') .. '.' end end
+    function pv.cry_tick()
+        local j = cry_job
+        if not j then return end
+        local ok, e = coroutine.resume(j.co)
+        if ok and coroutine.status(j.co) ~= 'dead' then return end
+        cry_job, busy = nil, false
+        local err = not ok and (type(e) == 'table' and e.say or tostring(e)) or nil
+        for _, x in ipairs(j.plan) do j.tell('no', x.id) end      -- (only lines still open take it)
+        j.tell('end')
+        local t, f, n = {}, {}, 0
+        for k, nm in ipairs(ELEMENT) do
+            if j.gave[k] then t[#t + 1] = nm .. ' ' .. comma(j.gave[k]); n = n + j.gave[k]; if cur_values[nm .. ' Crystals'] then cur_values[nm .. ' Crystals'] = math.min(MOST, cur_values[nm .. ' Crystals'] + j.gave[k]) end end
+            if j.full[k] then f[#f + 1] = nm end
+        end
+        reply(j.to, n > 0, (n > 0 and ('Stored %s crystals with the Ephemeral Moogle: %s.'):format(comma(n), table.concat(t, ', ')) or 'Nothing was stored.')
+            .. (#f > 0 and ('  Full (5,000): %s.'):format(table.concat(f, ', ')) or '') .. (#j.no > 0 and ('  Not taken (full?): %s.'):format(table.concat(j.no, ', ')) or '') .. (err and ('  ' .. err) or ''))
+    end
+    -- the lines in the right-click lists
+    function pv.ask_crystal(what, everyone)
+        if demo then set_status(true, 'Demo: nothing is stored.'); return pv.decorate() end
+        if pv.ui_sound then pv.ui_sound(true) end
+        if everyone then
+            set_status(true, 'Asking every character to store their crystals...')
+            local m = ('isp cry * %s %s q'):format(me, what)
+            windower.send_ipc_message(m); pv.ipc(m)
+        else
+            set_status(true, ('Asking %s to store crystals with the Ephemeral Moogle...'):format(shown_name(w.target)))
+            if what:find(',') then w.marked, w.marked_last = nil, nil end
+            send(w.target, ('isp cry %s %s %s'):format(w.target, me, what))
+        end
+        pv.decorate()
+    end
+    local function near() return demo or w.target ~= me or pv.eph_npc() end      -- (another character's window looks for itself)
+    function pv.crystal_entries(it)                     -- for one item: nil when it isn't one
+        local e = pv.crystal(it.id)
+        if not e then return nil end
+        if listed(st.protect, it.id) then return {{text = cs(GREY) .. 'Store With The Ephemeral Moogle (Protected)' .. '\\cr', note = true}} end
+        if not near() then return {{text = far_note(), note = true}} end
+        local others = false
+        for n in pairs(peers) do if n ~= me then others = true end end
+        return {{text = ('Ephemeral Moogle: Store All %s Crystals And Clusters'):format(ELEMENT[e]), act = function() pv.ask_crystal((4095 + e) .. ',' .. (4103 + e)) end},
+            {text = 'Ephemeral Moogle: Store All Crystals And Clusters', act = function() pv.ask_crystal('all') end},
+            others and {text = 'Ephemeral Moogle: Store All, On Every Character', act = function() pv.ask_crystal('all', true) end} or nil}
+    end
+    function pv.crystal_marked(m)                       -- for the marked ones: false when there are none
+        local ids, seen, n = {}, {}, 0
+        for _, x in pairs(m or {}) do if pv.crystal(x.id) and not listed(st.protect, x.id) then n = n + 1; if not seen[x.id] then seen[x.id] = true; ids[#ids + 1] = x.id end end end
+        if n == 0 then return false end
+        if not near() then return {text = far_note(), note = true} end
+        table.sort(ids)
+        return {text = ('Ephemeral Moogle: Store These %d Kinds (Every Bag)'):format(#ids):gsub('These 1 Kinds', 'This Kind'), act = function() pv.ask_crystal(table.concat(ids, ',') .. ',') end}, ids
+    end
+    end
     -- Selling from inside another job (opening coffers): talks to the shop NPC as above, sells these inventory
     -- slots (never protected things), then closes the shop with Escape as you would, so items can be used again.
     -- Returns {id = how many} and the gil, or nil and why.
@@ -5639,8 +5957,8 @@ local pv = {};
         if os.clock() - shop_at > 20 then
             local t0 = os.clock()
             if job.tell then job.tell('now', 'Talking to ' .. (npc.name or 'the NPC') .. ' to sell') end
-            local via = pv.talk_shop(job, npc, waitf, function() return shop_at > t0 end)
-            if via == false or not via and not waitf(job, function() return shop_at > t0 end, 5) then close(); return nil, (npc.name or 'That NPC') .. ' didn\'t open a shop' end
+            local via, what = pv.talk_shop(job, npc, waitf, function() return shop_at > t0 end)
+            if via == false or not via and not waitf(job, function() return shop_at > t0 end, 5) then close(); return nil, (npc.name or 'That NPC') .. ' ' .. (via == false and what or 'didn\'t open a shop') end
             waitf(job, function() return false end, 0.5)
         end
         local sold, gil = {}, 0
@@ -6602,6 +6920,8 @@ local pv = {};
                     local sn = slip_of(it.id)
                     local at2 = i + 2 + (le2 and 1 or 0) + (oe2 and #oe2 or 0)
                     local prot = listed(st.protect, it.id)
+                    local ce = it.status == 0 and BAG_ID[ibag(it)] and ibag(it) ~= 'recycle' and pv.crystal_entries(it)
+                    if ce then for _, e4 in ipairs(ce) do table.insert(pop.entries, at2, e4); at2 = at2 + 1 end end
                     if sn and prot then table.insert(pop.entries, at2, {text = cs(GREY) .. ('Store on Storage Slip %02d (protected)'):format(sn) .. '\\cr', note = true}); at2 = at2 + 1
                     elseif sn then table.insert(pop.entries, at2, {text = ('Store on Storage Slip %02d'):format(sn), act = function() pv.ask_slip({it.id}) end}); at2 = at2 + 1 end
                     if prot and not has_flag(it.id, 'No NPC Sale') then
@@ -6772,7 +7092,7 @@ local pv = {};
     -- move the items marked to move: pick a bag (with its free spaces); if it can't take them all, offer to move
     -- as many as fit. They go one at a time, the next when the owner answers the last.
     local function ask_move_mark(e, bk)
-        if here(e.bag) then fx_start({slot = e.slot, id = e.id, count = e.count, bag = e.bag}, bk, e.count) end
+        if here(e.bag) and not w.fx then fx_start({slot = e.slot, id = e.id, count = e.count, bag = e.bag}, bk, e.count) end
         if demo then set_status(true, 'Demo: nothing is moved.'); return pv.decorate() end
         pv.sp_cur(e.id)
         set_status(true, ('Asking %s to move %s x%d to the %s...'):format(shown_name(w.target), item_name(e.id), e.count, BAG_LABEL[bk]:lower()))
@@ -6902,10 +7222,12 @@ local pv = {};
             (function()                                 -- the marked ones that go on a Storage Slip
                 local ids, seen = {}, {}
                 for _, m in pairs(w.marked or {}) do if not seen[m.id] and slip_of(m.id) then seen[m.id] = true; ids[#ids + 1] = m.id end end
+                if #ids == 0 and pv.crystal_marked(w.marked) then return false end
                 if #ids == 0 then return {text = cs(GREY) .. 'Store on Storage Slips (none of these go on one)' .. '\\cr', note = true} end
                 table.sort(ids)
                 return {text = ('Store %d on their Storage Slips'):format(#ids), act = function() pv.ask_slip(ids) end}
             end)(),
+            (pv.crystal_marked(w.marked)) or false,
             {sep = true}, {text = 'Move to:', head = true}}}
         do local t = {}; for k2 = 1, table.maxn(pop.entries) do if pop.entries[k2] then t[#t + 1] = pop.entries[k2] end end; pop.entries = t end   -- (lines left out: false)
         for _, bk in ipairs(bags_for(w.target)) do
@@ -7275,6 +7597,7 @@ local pv = {};
                 w.sp = kind == 'sell' and {title = 'Selling to an NPC', verb = 'sold', owner = from, ids = {}, state = {}, lines = {}, remote = true, sell = true}
                     or kind == 'learn' and {title = 'Learning spells', verb = 'learned', owner = from, ids = {}, state = {}, lines = {}, remote = true, learn = true}
                     or kind == 'open' and {title = 'Opening', verb = 'opened', owner = from, ids = {}, state = {}, lines = {}, remote = true, open = true}
+                    or kind == 'crystal' and {title = 'Storing Crystals', verb = 'stored', owner = from, ids = {}, state = {}, lines = {}, remote = true}
                     or {title = 'Storing on Storage Slips', verb = 'stored', owner = from, ids = {}, state = {}, lines = {}, remote = true, slips = true}
             end
             for id in ids:gmatch('%d+') do w.sp.ids[#w.sp.ids + 1] = tonumber(id) end
@@ -7982,12 +8305,17 @@ local pv = {};
         end
         local sxwho, sxfrom = m:match('^isp sx (%S+) (%S+)$')
         if sxwho then                                                            -- Stop, from the progress box
-            if sxwho == me then pv.slip_stop(sxfrom); pv.sell_stop(sxfrom); pv.learn_stop(sxfrom); pv.open_stop(sxfrom) end
+            if sxwho == me then pv.slip_stop(sxfrom); pv.cry_stop(sxfrom); pv.sell_stop(sxfrom); pv.learn_stop(sxfrom); pv.open_stop(sxfrom) end
             return true
         end
         local spto, spfrom, spwhat, sprest = m:match('^isp sp (%S+) (%S+) (%a+) ?(.*)$')
         if spto then                                                             -- how the storing goes
             if spto == me then pv.sp_msg(spfrom, spwhat, sprest) end
+            return true
+        end
+        local cywho, cyto, cywhat, cyq = m:match('^isp cry (%S+) (%S+) ([%w,]+) ?(q?)$')
+        if cywho then                                                            -- crystals to the Ephemeral Moogle
+            if cywho == me or cywho == '*' then pv.handle_crystal(cyto, cywhat, cyq == 'q') end
             return true
         end
         local slwho, slto = m:match('^isp sellist (%S+) (%S+)$')
@@ -8185,14 +8513,21 @@ local pv = {};
                     end
                     if ok == 'ok' and (text:match('^Dropped') or text:match('^Tossed')) then w.undrop = {target = afrom}
                     elseif text:match('^Put back') or text:match('^Nothing put back') then w.undrop = nil end
-                    if w.drop_queue then coroutine.schedule(function() pv.drop_next() end, 0.4) end   -- the next marked item
-                    if w.move_queue then coroutine.schedule(function() pv.move_next() end, 0.4) end
-                    if w.collect_queue then coroutine.schedule(function() pv.collect_next() end, 0.4) end
-                    local tgt, bag = w.target, w.bag
-                    coroutine.schedule(function() if w.open and w.target == tgt and w.bag == bag then
-                        local keep_status, keep_ok = w.status, w.status_ok
-                        request(tgt, bag); w.status, w.status_ok = keep_status, keep_ok; pv.decorate()
-                    end end, 0.8)
+                    if w.drop_queue then coroutine.schedule(function() pv.drop_next() end, 0.1) end   -- the next marked item
+                    if w.move_queue then coroutine.schedule(function() pv.move_next() end, 0.05) end
+                    if w.collect_queue then coroutine.schedule(function() pv.collect_next() end, 0.05) end
+                    w.ref_need = true                 -- a new list a moment later: one for many answers close together
+                    if not w.ref_on then
+                        w.ref_on = true
+                        local function again()
+                            w.ref_on = nil
+                            if not w.ref_need or not w.open then w.ref_need = nil; return end
+                            w.ref_need = nil
+                            local keep_status, keep_ok = w.status, w.status_ok
+                            request(w.target, w.bag); w.status, w.status_ok = keep_status, keep_ok; pv.decorate()
+                        end
+                        coroutine.schedule(again, 0.8)
+                    end
                     pv.decorate()
                 end
             end
@@ -8850,7 +9185,12 @@ function HV.ipc(m)
     end
     local to, rq, who, data = m:match('^isp hvr (%S+) (%S+) (%S+) (%S+)$')
     if to then
-        if to == me and rq == HV.req then
+        local tid = to == me and tonumber(rq:match('^tip(%d+)$'))
+        if tid then
+            local c = {}
+            for k, n in data:gmatch('(%w+):(%d+)') do c[k] = tonumber(n) end
+            pv.tip_where(who, tid, c)
+        elseif to == me and rq == HV.req then
             local c = {}
             for k, n in data:gmatch('(%w+):(%d+)') do c[k] = tonumber(n) end
             HV.rows[who] = c
