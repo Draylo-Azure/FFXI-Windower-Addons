@@ -409,6 +409,7 @@ function uiView:reload()
 	uiPartyList.soloTextX = soloNameX           -- the target's name lines up with your name
 	uiPartyList.extraRight = uiPartyList.extraRight
 		+ (applyPortraits(self.layout.partyList, Settings.portraits and not soloNow, 402 + uiPartyList.extraRight, narrow) or 0)
+	look.placeUnder(self.layout.partyList)
 	if self.layoutAlliance ~= self.layout then
 		applyBuffSide(self.layoutAlliance.partyList)
 		applyActionColumn(self.layoutAlliance.partyList)
@@ -426,6 +427,8 @@ function uiView:reload()
 	-- initialize UI, as there is no parent element to call these for us
 	self:layoutElement()
 	self:createPrimitives()
+	local menu = package.loaded.xpmenu                         -- (what the Settings window offers goes by the layout)
+	if type(menu) == 'table' and menu.refresh then menu.refresh() end
 end
 
 function uiView:setModel(model)

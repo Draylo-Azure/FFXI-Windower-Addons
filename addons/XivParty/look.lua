@@ -14,6 +14,7 @@
 	  lookRowExtra    extra height for each row (0; may be negative)
 	  lookIconScale   job picture size, % (100)
 	  lookBuffSize    buff icon size (0 = the layout's own)
+	  lookUnder       a layout with stacked bars (ffxi2), under the job picture: 'none', 'distance' or 'job' ('none')
 	  lookCompact     compact mode: the three bars stacked under the name instead of side by side, for a much
 	                  narrower list (false)
 
@@ -32,7 +33,7 @@ local STRIPE_LEFT, STRIPE_RIGHT = 12 / 128, 116 / 128
 look.DEFAULTS = {
 	lookBarWidth = 100, lookBarHeight = 100, lookBarSpace = 0, lookValueSize = 0, lookNameSize = 0,
 	lookNameChars = 0, lookJobSize = 0, lookActionSize = 0, lookRowExtra = 0, lookIconScale = 100,
-	lookBuffSize = 0, lookCompact = false,
+	lookBuffSize = 0, lookCompact = false, lookUnder = 'none',
 }
 
 local function num(v, d) v = tonumber(v); if v == nil then return d end return v end
@@ -61,7 +62,7 @@ end
 function look.isDefault()
 	if Settings and Settings.lookCompact == true then return false end
 	for k, v in pairs(look.DEFAULTS) do
-		if k ~= 'lookCompact' and S(k) ~= v then return false end
+		if k ~= 'lookCompact' and k ~= 'lookUnder' and S(k) ~= v then return false end
 	end
 	return true
 end
@@ -172,6 +173,40 @@ local function applyStacked(layout, li)
 	return longer, math.max(0, 2 * grow + space) + (vs > ownVs and vs - ownVs or 0)
 end
 
+local function switchOn(el)
+	if not el then return end
+	el.enabled = true
+	for _, sub in pairs(el) do if type(sub) == 'table' and sub.enabled ~= nil then sub.enabled = true end end
+end
+
+-- (draylo.21) such a layout shows no distance and no job letters: one of them under the job picture, if asked for, with
+-- the rows a little taller to hold it. Called last (uiView), when the picture has its final place and size
+local UNDER_ROOM = 9
+function look.placeUnder(layout)
+	local li = layout and layout.listItem
+	if not (look.under and li and li.jobIcon) then return end
+	local jp, js = P(li.jobIcon), utils:coord(li.jobIcon.scale or L{1, 1})
+	local mid, y = jp.x + 18 * js.x, jp.y + 36 * js.y + (li.portraitFrame and 2 or -1)
+	if look.under == 'distance' and li.range then
+		switchOn(li.range)
+		li.range.pos, li.range.scale = L{ mid - 12, y }, L{ 1, 1 }
+	elseif look.under == 'job' and li.txtJob and li.txtSubJob then
+		li.jobShort = true
+		local sz = S('lookJobSize') > 0 and S('lookJobSize') or 6
+		for i, el in ipairs({li.txtJob, li.txtSubJob}) do
+			switchOn(el)
+			el.size, el.scale = sz, L{ 1, 1 }
+			el.pos = L{ i == 1 and mid - sz * 2.9 - 1.5 or mid + 1.5, y }
+		end
+	end
+	local rh = num(layout.rowHeight, 32)
+	local more = math.max(0, y + UNDER_ROOM + 2 - rh)
+	layout.rowHeight = rh + more
+	for _, k in ipairs({'hover', 'cursor'}) do
+		if k == 'hover' and li[k] and li[k].size then local s = size(li[k]); li[k].size = L{ s.x, s.y + more } end
+	end
+end
+
 local function copy(t)
 	if type(t) ~= 'table' then return t end
 	local o = {}
@@ -188,13 +223,7 @@ local function readyCompact(li)
 	end
 	li.tp.bar.imgGlow.color, li.tp.bar.imgGlowSides.color = '#F2F6FFFF', '#F2F6FFFF'
 	local n = li.txtName
-	for _, k in ipairs({'txtJob', 'txtSubJob', 'txtAction', 'range'}) do
-		local el = li[k]
-		if el then
-			el.enabled = true
-			for _, sub in pairs(el) do if type(sub) == 'table' and sub.enabled ~= nil then sub.enabled = true end end
-		end
-	end
+	for _, k in ipairs({'txtJob', 'txtSubJob', 'txtAction', 'range'}) do switchOn(li[k]) end
 	if li.txtAction and n and S('lookActionSize') == 0 then li.txtAction.size = num(n.size, 10) end
 	if n then n.pos = L{ P(n).x, P(n).y + 2 } end
 	if li.jobIcon then li.jobIcon.pos, li.jobIcon.scale = L{ -11, -2 }, L{ 1, 1 } end
@@ -285,13 +314,18 @@ end
 
 function look.apply(layout)
 	local li = layout and layout.listItem
-	look.lacks = {}
+	look.lacks, look.under, look.pick = {}, nil, nil
 	if not li then return 0 end
 	local stacked = look.stacked(li)
 	local compact = Settings.lookCompact == true and (stacked or look.across(li))
 	look.compact, look.can = compact, stacked or look.across(li)     -- for the Settings window: what this layout can do
+	if stacked and not compact then
+		look.pick = true                                       -- (its own choice of what's under the picture)
+		local u = Settings.lookUnder
+		look.under = (u == 'distance' or u == 'job') and u or nil
+	end
 	if not compact then
-		if not (li.txtJob and li.txtJob.enabled) then look.lacks.lookJobSize = 'job letters' end
+		if look.under ~= 'job' and not (li.txtJob and li.txtJob.enabled) then look.lacks.lookJobSize = 'job letters' end
 		if not (li.txtAction and li.txtAction.enabled) then look.lacks.lookActionSize = 'party actions' end
 	end
 	if look.isDefault() then return 0 end

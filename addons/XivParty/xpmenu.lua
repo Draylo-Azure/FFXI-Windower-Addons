@@ -87,11 +87,20 @@ function M.rows_of(tab)
 		pick('Compact Mode', {{false, 'Off: Bars Side By Side'}, {true, 'On: Bars Stacked'}},
 			function() return Settings.lookCompact == true end, function(v) Settings.lookCompact = v; saveLook() end,
 			'On: HP, MP and TP stacked under each name, numbers beside them, for a much narrower list.' .. (tostring(Settings.layout):find('mirror') and ' Not for this mirrored layout.' or ''))
-		pick('Under The Job Picture', {{'distance', 'Distance'}, {'job', 'Job And Sub Job'}},
-			function() return Settings.lookCompactLeft == 'job' and 'job' or 'distance' end,
-			function(v) Settings.lookCompactLeft = v; saveLook() end,
-			'Compact mode: each member\'s distance under their job picture (when distance numbers are on), or their job letters.')
-		R[#R].compactOnly = true
+		if look.compact then
+			pick('Under The Job Picture', {{'distance', 'Distance'}, {'job', 'Job And Sub Job'}},
+				function() return Settings.lookCompactLeft == 'job' and 'job' or 'distance' end,
+				function(v) Settings.lookCompactLeft = v; saveLook() end,
+				'Each member\'s distance under their job picture (when distance numbers are on), or their job letters.')
+		elseif look.pick then                                       -- (ffxi2: it shows neither by itself)
+			pick('Under The Job Picture', {{'none', 'Nothing'}, {'distance', 'Distance'}, {'job', 'Job And Sub Job'}},
+				function() local u = Settings.lookUnder; return (u == 'distance' or u == 'job') and u or 'none' end,
+				function(v) cmd('under ' .. v) end,
+				'Each member\'s distance or their job letters under their job picture. The rows get a little taller for it.')
+		else
+			R[#R + 1] = {label = 'Under The Job Picture', off = 'Compact Mode Only',
+				help = 'Distance or job letters under the job picture: only in compact mode. This layout shows them beside the picture already.'}
+		end
 		header('The Bars')
 		lookPick('Bar Length', 'lookBarWidth', sizes({50, 60, 70, 80, 90, 100, 110, 120, 130, 150, 175, 200}, nil, '%'),
 			'How long the HP, MP and TP bars are. 100% is the layout\'s own; the party list gets wider or narrower with them.')
@@ -201,7 +210,6 @@ local function helpOf(row)
 	local h = row.help or ''
 	local lacks = row.key and look.lacks and look.lacks[row.key]
 	if lacks then return ('This layout shows no %s%s.'):format(lacks, look.can and ', except in compact mode' or '') end
-	if row.compactOnly and not look.compact then return 'Only for compact mode, which is off. ' .. h end
 	return h
 end
 
@@ -284,6 +292,7 @@ local function makeWord(store, txt, x, y, size, col, bold)
 end
 
 function M.build()
+	M.builtFor = M.layoutSig()
 	clearPopup()
 	for _, o in ipairs(M.parts) do o:hide(); o:destroy() end
 	M.parts, M.rows, M.tabs = {}, {}, {}
@@ -336,9 +345,9 @@ function M.build()
 			n = n + 1
 			local a = n % 2 == 0 and 70 or 40
 			local hl = rect(x0 + Rn(4), ry, W - Rn(8), rh - Rn(2), th.btn, a)
-			word(r.label, x0 + pad, ry + Rn(4), Rn(9), {235, 235, 240})
+			word(r.label, x0 + pad, ry + Rn(4), Rn(9), r.off and {130, 135, 150} or {235, 235, 240})
 			local vx = x0 + W - pad - vw
-			rect(vx, ry + Rn(2), vw, rh - Rn(6), r.button and th.btn_on or th.btn, r.button and 200 or 230)
+			rect(vx, ry + Rn(2), vw, rh - Rn(6), r.button and th.btn_on or th.btn, r.off and 90 or r.button and 200 or 230)
 			local tx = vx + Rn(8)
 			local sw1, sw2
 			if r.swatch then
@@ -349,8 +358,8 @@ function M.build()
 					tx = vx + Rn(24)
 				end
 			end
-			local vt = word(r.button and 'Do It' or optLabel(r.list, r.get()), tx, ry + Rn(4), Rn(9), {255, 255, 255}, r.button)
-			if not r.button then word('v', vx + vw - Rn(14), ry + Rn(3), Rn(9), {200, 210, 230}) end
+			local vt = word(r.off or r.button and 'Do It' or optLabel(r.list, r.get()), tx, ry + Rn(4), Rn(9), r.off and {130, 135, 150} or {255, 255, 255}, r.button)
+			if not r.button and not r.off then word('v', vx + vw - Rn(14), ry + Rn(3), Rn(9), {200, 210, 230}) end
 			M.rows[#M.rows + 1] = {x = x0, y = ry, w = W, h = rh, row = r, hl = hl, a = a, vx = vx, vy = ry + rh - Rn(3), vw = vw, vt = vt}
 			ry = ry + rh
 		end
@@ -365,12 +374,15 @@ function M.build()
 	M.k, M.th = k, th
 end
 
+function M.layoutSig() return tostring(look.compact) .. tostring(look.pick) end
+
 -- after a change only the values shown are updated (no flicker); a new theme makes it again
 function M.refresh()
 	if not M.open then return end
 	if M.builtTheme ~= Settings.solidTheme then M.builtTheme = Settings.solidTheme; M.build(); return end
+	if M.builtFor ~= M.layoutSig() then M.build(); return end      -- (another layout or compact mode: other rows)
 	for _, r in ipairs(M.rows) do
-		if r.vt and not r.row.button then r.vt:text(optLabel(r.row.list, r.row.get())) end
+		if r.vt and not r.row.button and not r.row.off then r.vt:text(optLabel(r.row.list, r.row.get())) end
 	end
 end
 
@@ -536,7 +548,8 @@ function M.mouse(t, x, y, delta)
 		end
 		for _, r in ipairs(M.rows) do
 			if inR(r, x, y) then
-				if r.row.button then r.row.button(); M.sound(); M.refresh()
+				if r.row.off then return true                  -- (greyed: nothing to pick)
+				elseif r.row.button then r.row.button(); M.sound(); M.refresh()
 				else M.openPick(r) end
 				return true
 			end

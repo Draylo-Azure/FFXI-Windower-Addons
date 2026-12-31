@@ -78,6 +78,7 @@ local defaults = {
 	lookBuffSize = 0, -- buff icon size
 	lookCompact = false, -- compact mode: HP, MP and TP stacked under the name instead of side by side (//xp compact)
 	lookCompactLeft = 'distance', -- (draylo.14) compact mode, under the job picture: 'distance' (when distance numbers are on) or 'job'
+	lookUnder = 'none', -- (draylo.21) ffxi2 layout without compact mode, under the job picture: 'none', 'distance' or 'job' (//xp under)
 	menuX = 360, -- the Settings window's place and size (drag it, Ctrl + mouse wheel over it)
 	menuY = 160,
 	menuSize = 1,

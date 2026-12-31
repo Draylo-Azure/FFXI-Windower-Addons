@@ -28,7 +28,7 @@
 
 _addon.name = 'XivParty'
 _addon.author = 'Tylas'
-_addon.version = '2.1.0-draylo.20' -- XivParty 2.1.0 by Tylas, with Draylo's changes
+_addon.version = '2.1.0-draylo.21' -- XivParty 2.1.0 by Tylas, with Draylo's changes
 pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off xivparty: Windower draws them)
 XP_FRONT = (function() local E = package.loaded.easel; return type(E) == 'table' and E.layer and E.layer() or nil end)()      -- (what's made with it lies over the rest: the Settings window; nil when Windower draws)
 AWAY = (function() local ok, m = pcall(require, 'away'); return ok and type(m) == 'table' and m.skip or function() return false end end)()      -- (draws less while this window isn't in focus)
@@ -314,6 +314,7 @@ local function showHelp()
 	log('Commands: //xivparty or //xp')
 	log('sync - copies this character\'s whole party list look to your other characters (their XivParty must be loaded)')
 	log('menu - opens the Settings window: bar sizes, text sizes, compact mode, theme and more, picked from lists')
+	log('under distance|job|none - what shows under the job picture on the ffxi2 layout')
 	log('compact on|off - HP, MP and TP stacked under each name instead of side by side, for a narrower list')
 	log('look <setting> <value> | reset - the window\'s sizes typed: barwidth, barheight, barspace, valuesize, namesize, namechars, jobsize, actionsize, rowextra, iconscale, buffsize')
 	log('filter - hides specified buffs in party list. Use command \"buffs\" to find out IDs.')
@@ -570,6 +571,16 @@ windower.register_event('addon command', function(...)
 			Settings:save()
 			windower.send_ipc_message('xpsync|' .. me.name)
 			log('Sent this character\'s party list look (sizes, layout, position, theme, buffs) to your other characters running XivParty.')
+		end
+	elseif command == 'under' then                -- (draylo.21) under the job picture on ffxi2, without compact mode
+		local v = ({distance = 'distance', job = 'job', jobs = 'job', none = 'none', nothing = 'none', off = 'none'})[(args[2] or ''):lower()]
+		if not v then log('//xp under distance | job | none   (under the job picture, on the ffxi2 layout. In compact mode the Settings window picks it: //xp menu)')
+		else
+			Settings.lookUnder = v
+			if v == 'distance' and not Settings.rangeNumeric then Settings.rangeNumeric = true end      -- (nothing to show without them)
+			Settings:save()
+			view:reload()
+			log('Under the job picture: ' .. (v == 'job' and 'job and sub job' or v == 'none' and 'nothing' or v) .. (require('look').pick and '.' or '. Shows on the ffxi2 layout, without compact mode.'))
 		end
 	elseif command == 'compact' then
 		local ret = handleCommandOnOff(Settings.lookCompact == true, args[2], 'Compact mode (HP, MP and TP stacked)')
