@@ -76,7 +76,7 @@
 ]]
 _addon.name = 'MiniMap'
 _addon.author = 'Draylo'
-_addon.version = '5.43.0'
+_addon.version = '5.44.0'
 _addon.commands = {'minimap', 'mmp'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
 -- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
@@ -155,7 +155,7 @@ local DEFAULT = {show = true, x = -1, y = -1, size = 280, big = 0, theme = 'slat
     mobs = true, npcs = true, players = true, party = true, pets = true, places = true, names = true, line = true, scan = true,
     range = 0, dots = 100,
     i_mob = 'itself', i_aggro = 'itself', i_nm = 'itself', looks = 2, models = 100, bigmodels = 100, legend = true, moving = true, tidy = true, paths = true, painted = true, paintin = '|', packin = '|', nmspots = true, chips = false, edges = true, mine = true, abystyle = 'duo', hide = '', wear = true, wear_on = true, pulse = true, loot = true, special = true, gather = true, doors = true, shops = true, trusts = true, seen = true, banner = true, figure = true, i_npc = 'square', i_pet = 'itself', i_avatar = 'itself', i_places = 'itself', i_player = 'pointer', i_party = 'pointer',
-    z1 = 11, z2 = 11, z4 = 11, zb = 1, zone_zoom = true, zz = '|', zz_v = 0, kiline = true, quests = true, missions = true, questclick = true, queststart = false, questsize = 100, mog_at = 0, primers = 'both', bannerat = 'top', plate = 'always', plateat = 'bottom', zzbtn = true, menubox = 'off', shortmenu = true, edgecol = 'theme', fade = 100, wx = -1, wy = -1, wscale = 1, wsm = '', sortie = 'both', sortieplain = false}      -- zoom step of the small map (kept the same for the game's three map scales, so it stays as set when you zone)
+    pan = true, z1 = 11, z2 = 11, z4 = 11, zb = 1, zone_zoom = true, zz = '|', zz_v = 0, kiline = true, quests = true, missions = true, questclick = true, queststart = false, questsize = 100, mog_at = 0, primers = 'both', bannerat = 'top', plate = 'always', plateat = 'bottom', zzbtn = true, menubox = 'off', shortmenu = true, edgecol = 'theme', fade = 100, wx = -1, wy = -1, wscale = 1, wsm = '', sortie = 'both', sortieplain = false}      -- zoom step of the small map (kept the same for the game's three map scales, so it stays as set when you zone)
 local set, who = {}, nil
 for k, v in pairs(DEFAULT) do set[k] = v end
 local save_at = nil
@@ -352,6 +352,7 @@ local function build()
     ui = {frame = {}, tiles = {}, texts = {}, names = {}, legend = {}}
     ui.frame[1] = new_pic()
     ui.frame[2] = new_pic()                        -- behind the map
+    if DAT.pan then DAT.pan.make(new_pic, ui) end      -- the map that moves along smoothly (pan.lua)
     for i = 0, 161 do ui.tiles[i] = new_pic() end  -- (twice what a view needs: the next view's pictures load in the spare ones first)
     ui.rim = {new_pic()}                           -- the border of a round (or other) map, under the dots
     for _, k in ipairs(ORDER) do ui[k] = {}; for i = 1, POOL[k] do ui[k][i] = new_pic() end end
@@ -694,6 +695,7 @@ end
 
 local function place(how)                          -- how: 'move' = centre it again, 'fill' = same view, put in newly cut pieces
     if not (ui and geo and V.rec and geo.ms > 0) then return end
+    if V.pan.place(how) then return end            -- (smoothly, a pixel at a time: pan.lua)
     local z = ZOOM[zoom_step()]
     local U, n = z[1], z[2]
     local all = 512 / U
@@ -755,6 +757,9 @@ local function screen(ux, uy)                      -- map units -> screen, and w
     return x, y, on_shape(x, y, shape() ~= 'square' and 6 or 0)
 end
 
+V.pan = require('pan')(V, {DAT = DAT, SHAPES = SHAPES, set = set, skin = skin, tint = tint, put = put, off = off, shape = shape, detail = detail, next_zooms = next_zooms,
+    ui = function() return ui end, geo = function() return geo end, big = function() return big end, in_focus = function() return in_focus end,
+    zoom = function() return ZOOM[zoom_step()] end, easel = function() local e = package.loaded.easel; return type(e) == 'table' and e.on and true or false end}); DAT.pan = V.pan
 ---------------------------------------------------------------- the panel
 local BTN = {{'x', '[x]'}, {'big', '[big]'}, {'zin', '[+]'}, {'zout', '[-]'}, {'me', '[o]'}, {'maps', '[map]'}, {'next', '[>]'}, {'prev', '[<]'}, {'set', '[settings]'}}
 local TIPS = {x = 'Hide the map (//mmp shows it again)', big = 'The big map, and back (or double-click the small map)', zin = 'Zoom in (or scroll)', zout = 'Zoom out (or scroll)',
@@ -929,7 +934,7 @@ local function layout()
     elseif not hover then centred(ui.texts.title, geo.name, mid - bw * (1 - room) / 2, title_y, ts, 255, 245, 215)
     else off(ui.texts.title) end
     if not has then off(ui.texts.foot); off(ui.texts.help); off(ui.tag[1]); off(ui.tag[2]); V.plate_off() end
-    if has then place('move') else for i = 0, 161 do off(ui.tiles[i]); ui.tiles[i].pre = nil end; V.front = {} end
+    if has then place('move') else for i = 0, 161 do off(ui.tiles[i]); ui.tiles[i].pre = nil end; V.front = {}; V.pan.clear(ui) end
 end
 
 ---------------------------------------------------------------- who is around
@@ -2302,6 +2307,11 @@ local function draw()
     if V.draw_links then V.draw_links(pic, hit, label, k) end       -- where this map goes on into another one of the zone's (links.lua)
     if me and not V.peek then
         local mx, my, mon = screen(to_px(V.rec, me.x, me.y))
+        do                                         -- in the very middle: exactly, so you don't tremble while the map goes by
+            local a, b = V.pan.middle()
+            if a then mx = geo.mx + floor(geo.ms / 2) end
+            if b then my = geo.my + floor(geo.ms / 2) end
+        end
         if V.floor and V.floor_now('me', me.x, me.y, me.z) ~= V.rec then mon = false end      -- (another map than the one you're on)
         if set.range > 0 and mon then
             local r = set.range * yalm
@@ -2384,7 +2394,7 @@ local function draw()
                 if m and m.hpp == 0 then a.gone = true; V.fell(a, now) elseif m then a.x, a.y, a.f, a.st = m.x, m.y, m.facing, m.status end
             else
                 local m = windower.ffxi.get_mob_by_index(a.i)
-                if m and m.name == a.name and (m.hpp or 0) > 0 then a.x, a.y, a.f, a.hpp, a.st = m.x, m.y, m.facing, m.hpp, m.status
+                if m and m.name == a.name and (m.hpp or 0) > 0 then a.x, a.y = V.pan.glide(a.i, m.x, m.y, now); a.f, a.hpp, a.st = m.facing, m.hpp, m.status
                 else if not a.gone and m and m.name == a.name and m.hpp == 0 then V.fell(a, now) end a.gone = true end
             end
             if not a.gone then
@@ -2474,7 +2484,9 @@ local function draw()
         -- your target: corners around it, and a dotted line from you
         local t = demo and {x = 275, y = -126, name = 'Orcish Fodder'} or windower.ffxi.get_mob_by_target('t')
         if t and t.x and t.index ~= me.index then
-            local x, y, on = screen(to_px(V.rec, t.x, t.y))
+            local gx, gy = V.pan.where(t.index or 0)
+            if not gx or demo then gx, gy = t.x, t.y end
+            local x, y, on = screen(to_px(V.rec, gx, gy))
             if on and V.floor and not demo and V.floor_now('t' .. (t.index or 0), t.x, t.y, t.z) ~= V.rec then on = false end
             if on then
                 if set.line and mon then
@@ -2499,6 +2511,7 @@ local function draw()
         if set.party then
             for _, p in ipairs(people(me)) do
                 V.who = 'p' .. p.name
+                if not demo then p.x, p.y = V.pan.glide(p.mob_i or p.i or p.name, p.x, p.y, now, p.far and not p.mob_i and 0.9 or nil) end
                 local x, y, on = screen(to_px(V.rec, p.x, p.y))
                 local c = p.hpp == 0 and {130, 130, 130} or COL[p.kind]
                 local d = sqrt((p.x - me.x) ^ 2 + (p.y - me.y) ^ 2)
@@ -3166,7 +3179,12 @@ windower.register_event('prerender', function()
     if V.rec and #(TABLE[V.zone] or {}) > 1 and now - t_ask > 0.15 then t_ask = now; for _ = 1, 3 do ask_places() end end
     if V.rescan then V.rescan, t_scan = nil, 0 end
     if now - t_scan > (in_focus and 0.5 or 1.2) then t_scan = now; step('look_around', scan_mobs) end
-    if now - t_draw > (in_focus and 0.08 or 0.3) then t_draw = now; step('draw', draw) end
+    -- as often as it can be done in about a tenth of the time: every frame, unless there's a lot to draw
+    if now - t_draw >= (not in_focus and 0.3 or set.pan == false and 0.08 or min(0.08, (V.draw_ms or 0.002) * 9)) then
+        t_draw = now
+        step('draw', draw)
+        V.draw_ms = (V.draw_ms or 0.002) * 0.9 + (os.clock() - now) * 0.1
+    end
 end)
 
 ---------------------------------------------------------------- the game's wide scan
@@ -3676,6 +3694,9 @@ end
 local function glide()                             -- every frame: a drag in progress, or settling after one
     if V.want_x and geo and ui then
         shift(V.want_x - geo.x, V.want_y - geo.y); V.want_x = nil
+    elseif V.free and geo and ui and V.pan.can() then      -- it can stay anywhere: nothing to tidy
+        V.free, V.settle, V.paused = nil, nil, nil
+        place(); t_draw = 0
     elseif V.free and geo and ui then
         if V.panning and not V.settle and os.clock() - (V.pan_t or 0) > 0.15 then V.settle, V.paused = true, true end       -- held still: tidy the edges
         if V.settle then                           -- let go: ease onto whole pieces, where the map is exact to the edges
@@ -4067,7 +4088,7 @@ windower.register_event('ipc message', function(msg)
 end)
 
 ---------------------------------------------------------------- //mmp
-local TOGGLE = {questclick = 'Clicking a !! opens it in Chronicle', mobs = 'Monsters', npcs = 'NPCs', players = 'Other players', party = 'Party', pets = 'Pets', legend = 'List of monsters under the big map', moving = 'Moving monsters', tidy = 'Tidy crowds', mine = 'Your other characters on the map, party or not', nmspots = 'NMs where they usually are (Abyssea)', chips = 'Buttons beside the map to hide a kind there are lots of', quests = 'Quest markers (green: you can start one, blue: one you are on)', missions = 'Mission markers (red)', edges = 'Markers at the edge of the small map for teleports, your party and your target off the map', paths = 'Clearer paths (Abyssea - Attohwa)', wear = 'You and your party in your lockstyles', pulse = 'Red pulse on monsters attacking you', loot = 'Loot in the list under the big map', special = 'Special NPCs as themselves', banner = 'Zone banner', figure = 'Character in the zone banner', gather = 'Tools on gathering points', doors = 'Doors, levers and elevators', shops = 'Shops, guilds, stables and delivery', trusts = 'Your trusts as themselves', seen = 'NMs where they were last seen', places = 'Places (home points, exits...)', names = 'Party names', line = 'Line to your target', scan = 'Wide scan results'}
+local TOGGLE = {pan = 'The map moves smoothly', questclick = 'Clicking a !! opens it in Chronicle', mobs = 'Monsters', npcs = 'NPCs', players = 'Other players', party = 'Party', pets = 'Pets', legend = 'List of monsters under the big map', moving = 'Moving monsters', tidy = 'Tidy crowds', mine = 'Your other characters on the map, party or not', nmspots = 'NMs where they usually are (Abyssea)', chips = 'Buttons beside the map to hide a kind there are lots of', quests = 'Quest markers (green: you can start one, blue: one you are on)', missions = 'Mission markers (red)', edges = 'Markers at the edge of the small map for teleports, your party and your target off the map', paths = 'Clearer paths (Abyssea - Attohwa)', wear = 'You and your party in your lockstyles', pulse = 'Red pulse on monsters attacking you', loot = 'Loot in the list under the big map', special = 'Special NPCs as themselves', banner = 'Zone banner', figure = 'Character in the zone banner', gather = 'Tools on gathering points', doors = 'Doors, levers and elevators', shops = 'Shops, guilds, stables and delivery', trusts = 'Your trusts as themselves', seen = 'NMs where they were last seen', places = 'Places (home points, exits...)', names = 'Party names', line = 'Line to your target', scan = 'Wide scan results'}
 V.TOGGLE = TOGGLE
 TOGGLE.zzbtn = 'The zoom button beside the plate'
 function V.toggled(k)                              -- what changing one of these (or another setting) asks for
@@ -4076,6 +4097,7 @@ function V.toggled(k)                              -- what changing one of these
     if (k == 'quests' or k == 'missions') and V.quest_reset then V.quest_reset() end
     if k == 'edges' or k == 'festivals' then V.edge_list = nil end
     if k == 'chips' then V.chips = {} end
+    if k == 'pan' then V.placed, V.free, V.settle, t_draw = nil, nil, nil, 0; dirty = true end
 end
 local api = {set = set, chat = chat, MONSTERS = MONSTERS, TABLE = TABLE, DAT = DAT, PICS = PICS, DEFAULT = DEFAULT, rec_at = rec_at, to_px = to_px, screen = screen, shape = shape, on_shape = on_shape, zone_id = zone_id, float = float, ask_game = ask_game,
     geo = function() return geo end, demo = function() return demo end, around = function() return around end, who = function() return who end, me = me_mob, big = function() return big end, save = save, set_rec = set_rec, THEMES = THEMES, SHAPES = SHAPES, KINDS = KINDS, ICONS = ICONS, MONSTER = MONSTER, mine = mine, cap = cap, name = function() return geo and geo.name end,
@@ -4121,7 +4143,7 @@ windower.register_event('addon command', function(cmd, a, b, ...)
         V.toggled(cmd)
         if cmd == 'quests' and a == 'start' then set.quests, set.queststart = true, true elseif cmd == 'quests' then set.queststart = false end
         if cmd == 'quests' and a == 'size' then set.quests = true; set.questsize = max(50, min(300, tonumber(b) or 100)) end
-        save(); t_scan = 0; chat(TOGGLE[cmd] .. ((cmd == 'questclick' or cmd == 'moving' or cmd == 'tidy' or cmd == 'paths' or cmd == 'walk' or cmd == 'nmspots' or cmd == 'mine' or cmd == 'wear' or cmd == 'pulse' or cmd == 'share' or cmd == 'ask') and (set[cmd] and ': on.' or ': off.') or set[cmd] and ': shown.' or ': hidden.'))
+        save(); t_scan = 0; chat(TOGGLE[cmd] .. ((cmd == 'questclick' or cmd == 'moving' or cmd == 'tidy' or cmd == 'paths' or cmd == 'walk' or cmd == 'nmspots' or cmd == 'mine' or cmd == 'wear' or cmd == 'pulse' or cmd == 'share' or cmd == 'ask' or cmd == 'pan') and (set[cmd] and ': on.' or ': off.') or set[cmd] and ': shown.' or ': hidden.'))
     elseif cmd == 'range' then set.range = max(0, min(50, tonumber(a) or 0)); save(); chat(set.range > 0 and ('Circle at %d yalms.'):format(set.range) or 'Circle off. //mmp range 21 shows one at 21 yalms.')
     elseif cmd == 'models' or cmd == 'model' then
         local n = tonumber(a)
@@ -4184,11 +4206,11 @@ windower.register_event('addon command', function(cmd, a, b, ...)
         if DAT.error then chat('Last problem: ' .. tostring(DAT.error)) end
     else
         chat('//mmp settings, (show/hide), big, maps, shape <name>, theme <name>, range <yalms>, dots <n>, demo, sync, center, reset, clear, check, find <name>, nms')
-        chat('On or off: //mmp mobs, npcs, players, party, pets, places, names, line, scan, legend, loot, special, gather, doors, shops, trusts, seen, banner, figure, moving, pulse' .. (TOGGLE.share and ', share, ask' or ''))
+        chat('On or off: //mmp pan (the map moves smoothly), mobs, npcs, players, party, pets, places, names, line, scan, legend, loot, special, gather, doors, shops, trusts, seen, banner, figure, moving, pulse' .. (TOGGLE.share and ', share, ask' or ''))
     end
 end)
 
-windower.register_event('zone change', function() V.close_menu(); V.hit_by, V.hot, V.dead, V.left = {}, {}, {}, {}; V.free, V.settle, V.asked = nil, nil, nil; around, scans, track = {}, {}, nil; V.live, V.found = {}, nil; V.manual, V.floor = false, nil; if not demo then V.zone = nil end; t_floor = 0 end)
+windower.register_event('zone change', function() V.close_menu(); V.hit_by, V.hot, V.dead, V.left = {}, {}, {}, {}; V.free, V.settle, V.asked = nil, nil, nil; V.pan.forget(); around, scans, track = {}, {}, nil; V.live, V.found = {}, nil; V.manual, V.floor = false, nil; if not demo then V.zone = nil end; t_floor = 0 end)
 -- one map at a time: the FFXIDB plugin goes when this loads, and again a little later in case Windower was still starting it
 -- (5.25.3) is the FFXIDB plugin loaded by something (Windower's settings or init script, or AddonManager)? Unloading a
 -- plugin that isn't loaded only prints a red "not loaded" error

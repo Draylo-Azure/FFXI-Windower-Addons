@@ -19,7 +19,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 | InvSpacePlus | 1.84.0 | 2026-12-31 | New | [Zip](downloads/InvSpacePlus.zip) |
 | Libra | 2.0.14 | 2026-12-31 | Fixes | [Zip](downloads/Libra.zip) |
 | LimbusScout | 1.31.2 | 2026-12-30 | Fixes | [Zip](downloads/LimbusScout.zip) |
-| MiniMap | 5.43.0 | 2026-12-31 | New | [Zip](downloads/MiniMap.zip) |
+| MiniMap | 5.44.0 | 2026-12-31 | Improvements | [Zip](downloads/MiniMap.zip) |
 | PeculiarFoes | 1.0.3.2 | 2026-12-28 | New | [Zip](downloads/PeculiarFoes.zip) |
 | PhantomGemPlus | 2.3.3 | 2026-12-30 | Fixes | [Zip](downloads/PhantomGemPlus.zip) |
 | RandomMountPlus | 2.3.0 | 2026-12-31 | New | [Zip](downloads/RandomMountPlus.zip) |
@@ -49,6 +49,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 - **Segments 5.0.3** (Fixes): Fixed: A rare game crash as the helper for the mob info over monsters' heads starts. It could mistake a stray number in memory for the graphics card; it now checks it first.
 - **XivParty 2.1.0-draylo.21** (New): New: Under The Job Picture works on the ffxi2 layout without compact mode too: distance or job letters (//xp under distance, job or none). On layouts where it needs compact mode, the Settings window now says so.
 - **XivParty 2.1.0-draylo.20** (New + Fixes): Fixed: Compact mode, bar length and the other bar settings work on the ffxi2 layout, and words no longer show through open lists in the Settings window (reported by DreamEyes). New: your own job pictures, //xp jobpictures own, from data/jobicons.
+- **MiniMap 5.44.0** (Improvements): The map moves smoothly: you stay in the middle and it glides by under you, with no more jumps. Other players and monsters glide instead of bouncing, and the next pieces load ahead so they don't flash in. Old way: //mmp pan off, or Settings, Moves Smoothly.
 - **MiniMap 5.43.0** (New): New: Sneak and Invisible icons beside the small map. A click uses your best option: Spectral Jig, spell, ninjutsu, then oil or powder. Right-click: all your characters in the zone, or Accession if one is a Scholar. Layout and look: Settings, Sneak + Invisible. Off: //mmp sneakbtn
 - **MiniMap 5.42.0** (New): New: Click the small up/down signs on the big map to see the zone's next map, with its monsters, NMs and routes. NMs and ??? spots now show where they usually are in nearly every zone. Settings, Shape And Look lets you pick Remapster, Map Pack or the game's maps, for every zone or just one.
 - **RandomMountPlus 2.3.0** (New): New: //rm now puts everyone on a random mount right away (riding: everyone gets off). The window moved to //rm setup. //rm here does it for this character only.

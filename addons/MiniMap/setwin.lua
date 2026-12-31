@@ -168,7 +168,8 @@ local function look_page(p)
         windower.dir_exists(windower.addon_path .. 'painted') and {'d', 'Map Style', {{true, 'Painted'}, {false, 'Original'}}, set.painted, function(v) V.paint(v) end, 'Painted: the redrawn maps, in the zones that have one', quiet = true} or nil,
         {'d', 'Maps In Every Zone', maps_of(false), set.pack, function(v) V.pack_everywhere(v) end, 'Which version of the maps: Remapster is the sharpest, Map Pack has the NMs, chests and hunting areas written on it. Picking one here clears the zones picked by themselves'},
         V.zone and {'d', 'Maps In This Zone', maps_of(true), V.pack_of() or (V.src and V.src[1] and V.src[1].painted and (set.paintin or ''):find('|' .. V.zone .. '=', 1, true) and (V.paint_on() and 'Painted' or V.S and V.S.name)) or 'same', function(v) V.pack_here(v) end, 'The version for the zone you\'re in. Remembered'},
-        K.num('range', 'Circle Around You', 1, 0, 50, ' yalms', 'A circle this far around you. 0: none')))
+        K.num('range', 'Circle Around You', 1, 0, 50, ' yalms', 'A circle this far around you. 0: none'),
+        K.on('pan', 'Moves Smoothly', 'You stay in the middle and the map glides by under you, and everyone on it glides too. Off: the map moves in steps, as it used to')))
 end
 
 local PRESETS = {                                  -- name, what it sets, and how it looks: {banner at, plate at}
