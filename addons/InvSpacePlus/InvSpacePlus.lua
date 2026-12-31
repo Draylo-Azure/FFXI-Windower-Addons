@@ -48,7 +48,7 @@
       * //isp demo fills the panel with made-up numbers for testing and screenshots
 ]]
 _addon.name = 'InvSpacePlus'
-_addon.version = '1.83.0'   -- 1.83.0: moving, tossing and selling are faster and the title row no longer jumps; hovering an item shows every bag it's in and how many; a shop NPC that doesn't answer is asked up to 3 times; crystals and clusters can be stored with the Ephemeral Moogle. 1.82.0: right-click an item: Open In BG Wiki, its page in your browser. 1.81.0: Sell This List When I Open A Shop, a switch on the Sell List page (off until you turn it on); the page says how to sell the list. 1.80.1: a sale or shop trip that can't go on really stops and says why; the junk, sell, protect and find lists fit the screen, and the bags no longer keep their width; no gaps between the bag window's frames and backgrounds. 1.80.0: sell what's marked on every character at once; a big sale sells the inventory first, follows items the game sorts, tries what failed again and says what didn't go. 1.79.1: sells to NPCs that open a menu before their shop (Curio Vendor Moogle), and learns others from you. 1.79.0: the panel can leave out the bags' names, the colors by how full a bag is, and every frame and padding; the Item Box counts item types too (Food, Reraise Items...). 1.78.0: Item Box: the items you choose, in a box of their own: icon, how many, and which bags; its own settings for each job if you like. 1.64.7: no red "InvSpace is not loaded" line once the old InvSpace folder is renamed. 1.62.0: hidden spare texts made at load, so the menu and the bag window don't flash the screen the first time they open
+_addon.version = '1.84.0'   -- 1.84.0: choose the font of its windows (seven, or //isp font); a Settings button in the bag window; its buttons have a background and a border; Open On FFXIAH beside Open In BG Wiki. 1.83.0: moving, tossing and selling are faster and the title row no longer jumps; hovering an item shows every bag it's in and how many; a shop NPC that doesn't answer is asked up to 3 times; crystals and clusters can be stored with the Ephemeral Moogle. 1.82.0: right-click an item: Open In BG Wiki, its page in your browser. 1.81.0: Sell This List When I Open A Shop, a switch on the Sell List page (off until you turn it on); the page says how to sell the list. 1.80.1: a sale or shop trip that can't go on really stops and says why; the junk, sell, protect and find lists fit the screen, and the bags no longer keep their width; no gaps between the bag window's frames and backgrounds. 1.80.0: sell what's marked on every character at once; a big sale sells the inventory first, follows items the game sorts, tries what failed again and says what didn't go. 1.79.1: sells to NPCs that open a menu before their shop (Curio Vendor Moogle), and learns others from you. 1.79.0: the panel can leave out the bags' names, the colors by how full a bag is, and every frame and padding; the Item Box counts item types too (Food, Reraise Items...). 1.78.0: Item Box: the items you choose, in a box of their own: icon, how many, and which bags; its own settings for each job if you like. 1.64.7: no red "InvSpace is not loaded" line once the old InvSpace folder is renamed. 1.62.0: hidden spare texts made at load, so the menu and the bag window don't flash the screen the first time they open
 _addon.author = 'Draylo (InvSpace by Kenshi)'
 _addon.commands = {'invspaceplus', 'isp'}
 raise = error          -- Lua's own: the logger library (through luau) puts one in its place that only prints a line and goes on
@@ -215,6 +215,7 @@ local defaults = {
     icons = true,
     box_names = true,           -- the bags' names beside their icons (a wardrobe's number stays)
     fill_colors = true,         -- green, orange and red by how full a bag is (off: one plain color)
+    btn_frames = true,          -- the bag window's buttons have a background and a border
     bare = false,               -- no background, borders, boxes or padding: just the icons and numbers, on any theme
     gil = true,
     gil_delta = true,
@@ -1340,6 +1341,7 @@ local function cur_share_tick()                    -- a change made here goes to
     elseif sig ~= cur_share.sig then cur_send() end
 end
 
+local pv = {}                -- (the bag window's functions, filled further down)
 local POPULAR = {'Sparks of Eminence', 'Unity Accolades', 'Bayld', 'Allied Notes', 'Imperial Standing', 'Resistance Credits',
     'Coalition Imprimaturs', 'Kinetic Units', 'Cruor', 'Mweya Plasm Corpuscles', 'Mystical Canteens'}
 
@@ -1371,6 +1373,9 @@ local function menu_entries()
         add(2, {kind = 'check', text = text, on = function() return st[field] == true end,
             act = function() st[field] = not st[field]; fit_w = nil; for q in pairs(own_w) do own_w[q] = nil end; pv_box.redraw() end})
     end
+    add(2, {kind = 'act', text = 'Font: ' .. st.font .. '...', pick = pv.font_pick})
+    add(2, {kind = 'check', text = 'Button Frames In The Bag Window', on = function() return st.btn_frames end,
+        act = function() st.btn_frames = not st.btn_frames; if pv.win_open() then pv.render() end end})
     look('Names Beside The Icons', 'box_names')
     look('Colors By How Full A Bag Is', 'fill_colors')
     look('No Frames Or Padding (Just Icons And Numbers)', 'bare')
@@ -1646,6 +1651,9 @@ local function menu_layout()
     local mp = mpos()
     if mp.x >= 0 then                                              -- where you dragged it
         x, y = mp.x, mp.y
+    elseif menu.at and not menu.mode then                          -- from the Settings button
+        x, y = menu.at.x - (menu.at.right and w or 0), menu.at.y
+        if menu.at.gx and y + h > ws.ui_y_res then x = menu.at.gx - w - 6 end      -- (too tall to hang under the button: beside it)
     else                                                           -- beside the panel, on whichever side has room
         x = geo.x + geo.w + 6
         if x + w > ws.ui_x_res then x = geo.x - w - 6 end
@@ -1760,6 +1768,7 @@ local function menu_build()
             n = n + 1
             if not menu.pool[n] then menu.pool[n] = hidden_label() end
             e.t = menu.pool[n]
+            if e.text and not e.search and e.kind ~= 'cur' then e.text = pv.title_case(e.text):gsub('^(%s*%.%.%.)(%l)', function(q, c) return q .. c:upper() end) end
         end
     end
     for i = n + 1, #menu.pool do menu.pool[i]:hide() end
@@ -1865,6 +1874,7 @@ local function menu_activate(e)
         return
     end
     if e.sync then sync_now(); return end
+    if e.pick then local g = menu.geo; menu_close(); e.pick(g.x, g.y); return end
     if not e.search then menu.typing = false end
     if e.light then                                 -- pages, searching, switching windows: no settings changed
         local was = menu.mode
@@ -1980,7 +1990,7 @@ end
 -- go to the game's Recycle Bin, where they can be taken back until you zone or log out.
 -- Everything lives in this block, behind the one name pv, to keep the file under Lua's 200-local limit.
 local HV                    -- the game's item under its cursor (made further down, used by the mouse and frame code)
-local pv = {};
+
 (function()      -- its own function: it has its own allowance of local names
     local BAG_ID = {inventory = 0, satchel = 5, sack = 6, case = 7, safe = 1, safe2 = 9, storage = 2, locker = 4}
     local BAG_ORDER = {'inventory', 'satchel', 'sack', 'case'}
@@ -3124,14 +3134,39 @@ local pv = {};
     end
     local LIST_LABEL = {junk = 'Junk list', protect = 'Protected', sell = 'Sell list'}
     local function plain(str) return (str:gsub('\\cs%b()', ''):gsub('\\cr', '')) end
+    -- How wide some words are, in letters of Consolas: there it's their number, in the other fonts each letter has its own width
+    -- (faces.lua). text_cw holds what one such letter measures in the game, whichever the font.
+    pv.FACES = require('faces')
+    function pv.face(name)
+        name = name or st.font
+        for _, f in ipairs(pv.FACES) do if f.name == name then return f end end
+        if name:lower():find('mono', 1, true) or name:lower():find('cour', 1, true) or name:lower():find('consol', 1, true) then return pv.FACES[1] end
+        return pv.FACES[2]                              -- (one typed in by name: taken as about as wide as Arial, then measured)
+    end
+    function pv.un(str, name)
+        str = plain(str)
+        local f = pv.face(name)
+        if f.mono then return #str end
+        local n = 0
+        for i = 1, #str do
+            local c = str:byte(i)
+            n = n + (f.b[c - 31] or (c < 128 or c >= 192) and 560 or 0)
+        end
+        return n / 550
+    end
+    function pv.sp(n) return string.rep(' ', math.max(0, math.floor(n / pv.un(' ') + 0.5))) end      -- as many spaces as fill n letters
     -- a line cut to n letters, colors and all
     function pv.cut(str, n)
-        if #plain(str) <= n then return str end
-        local out, left, i = {}, math.max(1, n - 2), 1
-        while i <= #str and left > 0 do
+        if pv.un(str) <= n then return str end
+        local out, left, i = {}, math.max(1, n - pv.un('..')), 1
+        while i <= #str do
             local code = str:match('^\\cs%b()', i) or str:match('^\\cr', i)
             if code then out[#out + 1] = code; i = i + #code
-            else out[#out + 1] = str:sub(i, i); i, left = i + 1, left - 1 end
+            else
+                left = left - pv.un(str:sub(i, i))
+                if left < 0 then break end
+                out[#out + 1] = str:sub(i, i); i = i + 1
+            end
         end
         return table.concat(out) .. '..\\cr'
     end
@@ -3263,7 +3298,7 @@ local pv = {};
         local k = ms / 22
         local z = {ms = ms, k = k}
         z.mh = math.max(16, math.floor(ms * 0.98 + 0.5))      -- one row (also the icon size)
-        z.fs = math.max(7, math.floor(ms * 0.47 + 0.5))
+        z.fs = math.max(7, math.floor(ms * 0.47 * pv.face().size + 0.5))
         z.p = math.floor(6 * k + 0.5) + 2
         z.bw = st.border.on and math.max(1, math.floor(st.border.width * k + 0.5)) or 1
         local thin = slab_m and math.ceil(slab_m.lh - 0.25) or 2      -- a line can't be flatter than this: the upright ones are made alike
@@ -3359,7 +3394,7 @@ local pv = {};
         local est = {}
         if text_cw[fs] and text_cw[fs] >= fs * 0.45 then
             for _, r in ipairs(U.rows) do
-                local n = #plain(row_text(r))
+                local n = pv.un(row_text(r))
                 est[r.col] = math.max(est[r.col] or 0, math.ceil(n * text_cw[fs]) + 2)
             end
         end
@@ -3387,9 +3422,11 @@ local pv = {};
         local grid_h = nrows * mh + cb * 2
         local th = mh + math.floor(p / 2)                      -- title bar
         local tabs_h = mh
-        local foot_h = mh * 4
+        local fg = st.btn_frames and math.max(3, math.floor(p * 0.6)) or 0      -- (between the two rows of buttons)
+        U.fg = fg
+        local foot_h = mh * 4 + fg
         local hfs = math.max(6, fs - 1)
-        local hw = help_w[hfs] or (text_cw[hfs] and math.ceil(#plain(U.help:text()) * text_cw[hfs])) or 0
+        local hw = help_w[hfs] or (text_cw[hfs] and math.ceil(pv.un(U.help:text()) * text_cw[hfs])) or 0
         local ntabs = 0
         for _, tb in ipairs(U.tabs) do if not tb.off and not tb.foot then ntabs = ntabs + (tb.wide and 1.7 or 1) end end
         local width = math.min(ws.ui_x_res, math.max(bw * 2 + p * 2 + grid_w, math.floor(z.ms * 26), bw * 2 + p * 4 + hw))
@@ -3400,7 +3437,7 @@ local pv = {};
         U.tab_ws, U.tab_row, U.row_ws = {}, {}, {}
         for i, tb in ipairs(U.tabs) do
             if not tb.off and not tb.foot then
-                local tw = math.ceil((#plain(tb.t:text()) + 4) * tcw)
+                local tw = math.ceil((pv.un(tb.t:text()) + 4) * tcw)
                 if trow_x > 0 and trow_x + tw > tavail then trows, trow_x = trows + 1, 0 end
                 U.tab_ws[i], U.tab_row[i] = tw, trows
                 trow_x = trow_x + tw
@@ -3444,7 +3481,7 @@ local pv = {};
         slab_put(U.bar, ix, iy, iw, th, {math.floor(b.red * 0.35), math.floor(b.green * 0.35), math.floor(b.blue * 0.35)}, 255)
         do                                              -- the status line's row is a picture, so icons can sit on it
             local fy0 = y + height - bw - p - foot_h
-            local sy = fy0 + mh * 2
+            local sy = fy0 + fg + mh * 2
             if U.fresh then
                 slab_put(U.bottom, ix, gy0 + grid_h - cb, iw, iy + ih - (gy0 + grid_h) + cb, bgc, 245); U.bottom2:hide(); U.drop_back:hide()
             else
@@ -3505,7 +3542,7 @@ local pv = {};
         U.title:font(st.font); U.title:size(fs); place_text(U.title, ix + p, iy, th, fs); U.title:show()
         -- Sort, just after the title (moved to the title's measured end once that is known)
         local tw0 = U.title:extents()
-        local sx = ix + p + ((tw0 and tw0 > 0) and tw0 or math.ceil(#plain(U.title:text()) * (text_cw[fs] or fs * 0.75))) + p * 2
+        local sx = ix + p + ((tw0 and tw0 > 0) and tw0 or math.ceil(pv.un(U.title:text()) * (text_cw[fs] or fs * 0.75))) + p * 2
         U.sort:font(st.font); U.sort:size(fs); place_text(U.sort, sx, iy, th, fs)
         if w.view == 'bag' and w.items and w.bag ~= 'recycle' and w.bag ~= 'wardrobes' then        -- (the Recycle Bin can't be sorted)
             U.sort:show()
@@ -3517,6 +3554,12 @@ local pv = {};
         U.title_x, U.title_y, U.title_h = ix + p, iy, th
         U.x:font(st.font); U.x:size(fs); place_text(U.x, x + width - bw - th, iy, th, fs, th); U.x:show()
         els[#els + 1] = {kind = 'x', x = x + width - bw - th, y = iy, w = th, h = th}
+        local bpad = pv.bpad(fs)
+        local gw = math.ceil(pv.un('Settings') * (text_cw[fs] or fs * 0.62)) + bpad * 2
+        U.gear_el = {kind = 'gear', x = x + width - bw - th - gw, y = iy, w = gw, h = th}
+        els[#els + 1] = U.gear_el
+        U.gear_right = x + width - bw - th
+        U.gear:font(st.font); U.gear:size(fs); place_text(U.gear, U.gear_el.x + bpad, iy, th, fs); U.gear:show()
         local ty0 = iy + th + math.floor(p / 2)
         local tavail2 = width - bw * 2 - p * 2
         local cur_row, tx, ty = 0, ix + p, ty0
@@ -3551,7 +3594,7 @@ local pv = {};
                     .. cs(GREY) .. ('   %d stored   in the %s'):format(e and #e.ids or 0, e and BAG_LABEL[e.bag] and BAG_LABEL[e.bag]:lower() or '?')
                     .. '\\cr' .. cs(TEAL) .. '   >' .. '\\cr'
             end
-            local tw2 = math.ceil(#plain(txt) * tcw)
+            local tw2 = math.ceil(pv.un(txt) * tcw)
             local sx = ix + p + math.max(0, math.floor((tavail2 - tw2) / 2))
             U.sliphead:font(st.font); U.sliphead:size(fs); place_text(U.sliphead, sx, sy2, mh, fs); U.sliphead:text(txt); U.sliphead:show()
             if sl and sl.got and #sl.have > 0 then
@@ -3574,7 +3617,7 @@ local pv = {};
         els[#els + 1] = U.refresh_el
         for _, tb in ipairs(U.tabs) do                  -- the Recycle Bin: bottom right
             if tb.foot then
-                local tw = math.ceil((#plain(tb.t:text()) + 2) * (text_cw[fs] or fs * 0.62))
+                local tw = math.ceil((pv.un(tb.t:text()) + 2) * (text_cw[fs] or fs * 0.62))
                 local bx = ix + iw - p - tw
                 tb.t:font(st.font); tb.t:size(fs); place_text(tb.t, bx, fy, mh, fs); tb.t:show()
                 els[#els + 1] = {kind = 'tab', x = bx, y = fy, w = tw, h = mh, bag = tb.bag}
@@ -3583,7 +3626,7 @@ local pv = {};
         end
         pv.sellhere_text()
         if #(st.sell or {}) > 0 and w.view == 'bag' and BAG_ID[w.bag] then   -- Sell Here (the sell list), left of the Recycle Bin
-            local sw = math.ceil((#plain(U.sellhere:text()) + 2) * (text_cw[fs] or fs * 0.62))
+            local sw = math.ceil((pv.un(U.sellhere:text()) + 2) * (text_cw[fs] or fs * 0.62))
             local sx = (U.recycle_x or (ix + iw - p)) - sw - p * 3
             U.sellhere:font(st.font); U.sellhere:size(fs); place_text(U.sellhere, sx, fy, mh, fs); U.sellhere:show()
             els[#els + 1] = {kind = 'sellhere', x = sx, y = fy, w = sw, h = mh}
@@ -3593,34 +3636,35 @@ local pv = {};
         local lx = ix + math.floor((iw - lw * 5 - p * 8) / 2)
         for i, pair in ipairs({{U.ljunk, 'ljunk'}, {U.lsell, 'lsell'}, {U.lprot, 'lprot'}, {U.lfind, 'lfind'}, {U.lslips, 'lslips'}}) do
             local bx = lx + (i - 1) * (lw + p * 2)
-            pair[1]:font(st.font); pair[1]:size(fs); place_text(pair[1], bx, fy + mh, mh, fs, lw); pair[1]:show()
-            els[#els + 1] = {kind = pair[2], x = bx, y = fy + mh, w = lw, h = mh}
+            pair[1]:font(st.font); pair[1]:size(fs); place_text(pair[1], bx, fy + fg + mh, mh, fs, lw); pair[1]:show()
+            els[#els + 1] = {kind = pair[2], x = bx, y = fy + fg + mh, w = lw, h = mh}
         end
         U.lgeo = {x = lx, w = lw, gap = p * 2}
-        U.status:font(st.font); U.status:size(fs); place_text(U.status, ix + p, fy + mh * 2, mh, fs)
+        U.status:font(st.font); U.status:size(fs); place_text(U.status, ix + p, fy + fg + mh * 2, mh, fs)
         U.undo:font(st.font); U.undo:size(fs)
-        local sw0 = math.ceil(#plain(w.status or '') * (text_cw[fs] or fs * 0.6))
-        place_text(U.undo, ix + p + sw0 + p, fy + mh * 2, mh, fs)
-        U.undo_el = {kind = 'undo', x = ix + p + sw0 + p - 2, y = fy + mh * 2, w = math.ceil(6 * (text_cw[fs] or fs * 0.6)) + 4, h = mh}
+        local sw0 = math.ceil(pv.un(w.status or '') * (text_cw[fs] or fs * 0.6))
+        place_text(U.undo, ix + p + sw0 + p, fy + fg + mh * 2, mh, fs)
+        U.undo_el = {kind = 'undo', x = ix + p + sw0 + p - 2, y = fy + fg + mh * 2, w = math.ceil(6 * (text_cw[fs] or fs * 0.6)) + 4, h = mh}
         els[#els + 1] = U.undo_el
-        U.undrop:font(st.font); U.undrop:size(fs); place_text(U.undrop, ix + p, fy + mh, mh, fs)
-        U.undrop_el = {kind = 'undrop', x = ix + p - 2, y = fy + mh, w = 0, h = mh}
+        U.undrop:font(st.font); U.undrop:size(fs); place_text(U.undrop, ix + p, fy + fg + mh, mh, fs)
+        U.undrop_el = {kind = 'undrop', x = ix + p - 2, y = fy + fg + mh, w = 0, h = mh}
         els[#els + 1] = U.undrop_el
         U.mdrop:font(st.font); U.mdrop:size(fs); U.mmove:font(st.font); U.mmove:size(fs)
-        U.mbtn_y, U.mbtn_x0, U.mbtn_h, U.mbtn_fs = fy + mh, ix + p, mh, fs
-        U.mdrop_el = {kind = 'mdrop', x = 0, y = fy + mh, w = 0, h = mh}
-        U.mmove_el = {kind = 'mmove', x = 0, y = fy + mh, w = 0, h = mh}
+        U.mbtn_y, U.mbtn_x0, U.mbtn_h, U.mbtn_fs = fy + fg + mh, ix + p, mh, fs
+        U.mdrop_el = {kind = 'mdrop', x = 0, y = fy + fg + mh, w = 0, h = mh}
+        U.mmove_el = {kind = 'mmove', x = 0, y = fy + fg + mh, w = 0, h = mh}
         els[#els + 1] = U.mdrop_el; els[#els + 1] = U.mmove_el
         U.mdrop2:font(st.font); U.mdrop2:size(fs); U.mmove2:font(st.font); U.mmove2:size(fs)
         U.mbtn_xr = ix + iw - p
-        U.mdrop2_el = {kind = 'mdrop', x = 0, y = fy + mh, w = 0, h = mh}
-        U.mmove2_el = {kind = 'mmove', x = 0, y = fy + mh, w = 0, h = mh}
+        U.mdrop2_el = {kind = 'mdrop', x = 0, y = fy + fg + mh, w = 0, h = mh}
+        U.mmove2_el = {kind = 'mmove', x = 0, y = fy + fg + mh, w = 0, h = mh}
         els[#els + 1] = U.mdrop2_el; els[#els + 1] = U.mmove2_el
-        U.help:font(st.font); U.help:size(hfs); place_text(U.help, ix, fy + mh * 3, mh, hfs, iw); U.help:show()   -- centred
+        U.help:font(st.font); U.help:size(hfs); place_text(U.help, ix, fy + fg + mh * 3, mh, hfs, iw); U.help:show()   -- centred
         U.inner = {x = ix, w = iw}
         U.fy = fy
         pv.decorate()
         if pv.place_real then pv.place_real() end
+        pv.btn_fit()
         veil_push()
         pv.align_frames = 6
     end
@@ -3664,7 +3708,7 @@ local pv = {};
             local hw = U.hint:extents()
             if not hw or hw == 0 then hw = math.ceil(10 * (text_cw[z.fs] or z.fs * 0.75)) end
             local nw = mr.t:extents()
-            if not nw or nw == 0 then nw = math.ceil(#plain(mr.t:text()) * (text_cw[z.fs] or z.fs * 0.75)) end
+            if not nw or nw == 0 then nw = math.ceil(pv.un(mr.t:text()) * (text_cw[z.fs] or z.fs * 0.75)) end
             local gap = z.p * 2
             local hx = col.right - hw
             if col.tx + nw + gap > hx then
@@ -3691,9 +3735,9 @@ local pv = {};
         for _, it in ipairs(w.items or {}) do
             if listed(st.junk, it.id) and not listed(st.protect, it.id) then jval = jval + (sell_price(it.id) or 0) * it.count end
         end
-        U.junk:text(w.junk_mark and (cs(RED) .. ('Double-click again to toss junk from all %d bags'):format(nb) .. '\\cr')
-            or (cs(#st.junk > 0 and TEAL or GREY) .. ('Toss junk (%d here%s, all %d bags)'):format(jn, jval > 0 and (', ~' .. comma(jval) .. 'g') or '', nb) .. '\\cr'))
-        U.ljunk:text(cs(w.view == 'junk' and GOLD or TEAL) .. ('Junk list (%d)'):format(#st.junk) .. '\\cr')
+        U.junk:text(w.junk_mark and (cs(RED) .. ('Double-Click Again To Toss Junk From All %d Bags'):format(nb) .. '\\cr')
+            or (cs(#st.junk > 0 and TEAL or GREY) .. ('Toss Junk (%d Here%s, All %d Bags)'):format(jn, jval > 0 and (', ~' .. comma(jval) .. 'g') or '', nb) .. '\\cr'))
+        U.ljunk:text(cs(w.view == 'junk' and GOLD or TEAL) .. ('Junk List (%d)'):format(#st.junk) .. '\\cr')
         U.lprot:text(cs(w.view == 'protect' and GOLD or TEAL) .. ('Protected (%d)'):format(#st.protect) .. '\\cr')
         U.lsell:text(cs(w.view == 'sell' and GOLD or TEAL) .. ('Sell List (%d)'):format(#(st.sell or {})) .. '\\cr')
         pv.sellhere_text()
@@ -3709,20 +3753,20 @@ local pv = {};
             local z4 = sizes()
             local cw4 = text_cw[z4.fs] or z4.fs * 0.6
             local isz = z4.mh - 4
-            local gap = math.max(2, math.ceil((isz + 4) / cw4))   -- spaces left for an icon
+            local gap = math.max(2, math.ceil((isz + 4) / cw4 / pv.un(' ')))   -- spaces left for an icon
             local room = math.floor((U.inner.w - z4.p * 2) / cw4)
             local function piece(e) return string.rep(' ', gap) .. item_name(e.id) .. (e.n > 1 and (' x' .. e.n) or '') .. '  ' end
-            local first, len = #dl + 1, #'Dropped: '
-            while first > 1 and len + #piece(dl[first - 1]) <= room and (#dl - first + 1) < #U.dicons do
-                first = first - 1; len = len + #piece(dl[first])
+            local first, len = #dl + 1, pv.un('Dropped: ')
+            while first > 1 and len + pv.un(piece(dl[first - 1])) <= room and (#dl - first + 1) < #U.dicons do
+                first = first - 1; len = len + pv.un(piece(dl[first]))
             end
             local txt, at, n = 'Dropped: ' .. (first > 1 and '... ' or ''), {}, 0
             for i = first, #dl do
-                at[#at + 1] = {col = #txt, id = dl[i].id}
+                at[#at + 1] = {col = pv.un(txt), id = dl[i].id}
                 txt = txt .. piece(dl[i])
             end
             U.status:text(cs(GREEN) .. txt .. '\\cr'); U.status:show()
-            local sy = U.fy + z4.mh * 2
+            local sy = U.fy + U.fg + z4.mh * 2
             for _, a in ipairs(at) do
                 n = n + 1
                 local o, ip = U.dicons[n], icon_path(a.id)
@@ -3751,10 +3795,10 @@ local pv = {};
                 local z5 = sizes()
                 local cw5 = text_cw[z5.fs] or z5.fs * 0.6
                 local isz = z5.mh - 4
-                local gap = math.max(2, math.ceil((isz + 4) / cw5))
+                local gap = math.max(2, math.ceil((isz + 4) / cw5 / pv.un(' ')))
                 txt = txt:sub(1, at - 1) .. string.rep(' ', gap) .. txt:sub(at)
                 local o = U.dicons[1]
-                o:path(ip); o:pos(U.inner.x + z5.p + math.floor((at - 1) * cw5) + 1, U.fy + z5.mh * 2 + 2); o:size(isz, isz); o:show()
+                o:path(ip); o:pos(U.inner.x + z5.p + math.floor(pv.un(txt:sub(1, at - 1)) * cw5) + 1, U.fy + U.fg + z5.mh * 2 + 2); o:size(isz, isz); o:show()
             end
             U.status:text(cs(w.status_ok and GREEN or RED) .. txt .. '\\cr'); U.status:show()
         else
@@ -3763,7 +3807,9 @@ local pv = {};
         if w.undrop and w.undrop.target == w.target and U.undrop_el then           -- "Undo" for what was just dropped
             U.undrop:text(cs({110, 175, 255}) .. 'Undo' .. '\\cr'); U.undrop:show()
             local z3 = sizes()
-            U.undrop_el.w = math.ceil(4 * (text_cw[z3.fs] or z3.fs * 0.6)) + 6
+            U.undrop_el.x = U.inner and U.inner.x + z3.p or U.undrop_el.x
+            U.undrop_el.w = math.ceil(pv.un('Undo') * (text_cw[z3.fs] or z3.fs * 0.6)) + pv.bpad(z3.fs) * 2
+            place_text(U.undrop, U.undrop_el.x + pv.bpad(z3.fs), U.undrop_el.y, U.undrop_el.h, z3.fs)
         elseif U.undrop then
             U.undrop:hide()
             if U.undrop_el then U.undrop_el.w = 0 end
@@ -3771,15 +3817,17 @@ local pv = {};
         -- "Drop N" and "Move N" after it, while items are marked (in any of this character's bags)
         if U.mdrop_el and U.mbtn_y then
             local cw2 = text_cw[U.mbtn_fs] or U.mbtn_fs * 0.6
-            local bx = U.mbtn_x0 + ((U.undrop_el and U.undrop_el.w > 0) and (U.undrop_el.w + math.ceil(cw2 * 2)) or 0)
+            local bp2 = pv.bpad(U.mbtn_fs)
+            local mgap = st.btn_frames and sizes().p or math.ceil(cw2 * 2)
+            local bx = U.mbtn_x0 + ((U.undrop_el and U.undrop_el.w > 0) and (U.undrop_el.w + mgap) or 0)
             local nd = count_kind(); local nm = nd
             local function btn(o, el, n, txt, col)
                 if n > 0 and w.view == 'bag' then
-                    local t = ('[%s %d]'):format(txt, n)
+                    local t = (st.btn_frames and '%s %d' or '[%s %d]'):format(txt, n)
                     o:text(cs(col) .. t .. '\\cr')
-                    place_text(o, bx, U.mbtn_y, U.mbtn_h, U.mbtn_fs); o:show()
-                    el.x, el.w = bx - 2, math.ceil(#t * cw2) + 4
-                    bx = bx + el.w + math.ceil(cw2 * 2)
+                    place_text(o, bx + bp2, U.mbtn_y, U.mbtn_h, U.mbtn_fs); o:show()
+                    el.x, el.w = bx, math.ceil(pv.un(t) * cw2) + bp2 * 2
+                    bx = bx + el.w + mgap
                 else
                     o:hide(); el.w = 0
                 end
@@ -3788,9 +3836,9 @@ local pv = {};
             btn(U.mmove, U.mmove_el, nm, 'Move', BLUE)
             -- and at the bottom right, ending at the window's right edge
             if U.mdrop2_el and U.mbtn_xr then
-                local td, tm = ('[Drop %d]'):format(nd), ('[Move %d]'):format(nm)
-                local wd, wm = math.ceil(#td * cw2) + 4, math.ceil(#tm * cw2) + 4
-                bx = U.mbtn_xr - wm - math.ceil(cw2 * 2) - wd
+                local td, tm = (st.btn_frames and 'Drop %d' or '[Drop %d]'):format(nd), (st.btn_frames and 'Move %d' or '[Move %d]'):format(nm)
+                local wd, wm = math.ceil(pv.un(td) * cw2) + bp2 * 2, math.ceil(pv.un(tm) * cw2) + bp2 * 2
+                bx = U.mbtn_xr - wm - mgap - wd
                 btn(U.mdrop2, U.mdrop2_el, nd, 'Drop', RED)
                 btn(U.mmove2, U.mmove2_el, nm, 'Move', BLUE)
             end
@@ -3798,12 +3846,12 @@ local pv = {};
         if w.status and w.undo then                     -- after the status text, by its measured width
             local z2 = sizes()
             local sw = U.status:extents()
-            if not sw or sw <= 0 then sw = math.ceil(#plain(w.status) * (text_cw[z2.fs] or z2.fs * 0.6)) end
+            if not sw or sw <= 0 then sw = math.ceil(pv.un(w.status) * (text_cw[z2.fs] or z2.fs * 0.6)) end
             if U.undo_el and U.inner then
-                local ux = U.inner.x + z2.p + sw + z2.p
+                local ux = U.inner.x + z2.p + sw + z2.p + pv.bpad(z2.fs)
                 local _, uh = U.undo:extents()
-                U.undo:pos(ux, U.fy + z2.mh * 2 + math.floor((z2.mh - ((uh and uh > 0) and uh or z2.fs * 1.4)) / 2))
-                U.undo_el.x, U.undo_el.w = ux - 2, math.ceil(6 * (text_cw[z2.fs] or z2.fs * 0.6)) + 4
+                U.undo:pos(ux, U.fy + U.fg + z2.mh * 2 + math.floor((z2.mh - ((uh and uh > 0) and uh or z2.fs * 1.4)) / 2))
+                U.undo_el.x, U.undo_el.w = ux - pv.bpad(z2.fs), math.ceil(pv.un('(Undo)') * (text_cw[z2.fs] or z2.fs * 0.6)) + pv.bpad(z2.fs) * 2
             end
             U.undo:show()
         else
@@ -3815,7 +3863,87 @@ local pv = {};
             U.note:text(cs(GREY) .. (late and ('No answer from ' .. shown_name(w.target) .. '. Is InvSpacePlus loaded there?')
                 or ('Asking ' .. shown_name(w.target) .. '...')) .. '\\cr')
         end
+        pv.btn_fit()
         veil_push()
+    end
+
+    -- The buttons: each one's border and background (st.btn_frames), as wide as its words, brighter under the mouse, gold when its
+    -- list is the one shown. Run after anything moved or changed its words.
+    function pv.bpad(fs) return st.btn_frames and math.max(5, math.floor((text_cw[fs] or fs * 0.62) * 0.9 + 0.5)) or 4 end
+    pv.BTN = {junk = 'red', refresh = 1, sellhere = 1, ljunk = 1, lsell = 1, lprot = 1, lfind = 1, lslips = 1, sort = 1, gear = 1,
+        undo = 1, undrop = 1, mdrop = 'red', mmove = 1, mtrade = 1}
+    pv.VIEW_OF = {ljunk = 'junk', lsell = 'sell', lprot = 'protect', lfind = 'find', lslips = 'slips'}
+    function pv.btn_fit()
+        if not U or not U.bk or not U.inner or not U.fy or wdrag then return end
+        local z = sizes()
+        local fs, p, mh = z.fs, z.p, z.mh
+        local cw, bp = text_cw[fs] or fs * 0.62, pv.bpad(fs)
+        local ix, iw = U.inner.x, U.inner.w
+        local function wide(o)                          -- measured, once that agrees with its words (it's a few frames behind them)
+            local g, m = pv.un(o:text()) * cw, o:extents()
+            return m and m > 0 and math.abs(m - g) <= g * 0.12 + 2 and m or math.ceil(g)
+        end
+        local rx = ix + iw - p                          -- the bottom row, from the right: Recycle Bin, Sell Here
+        for _, e in ipairs(els) do
+            local o
+            if e.kind == 'junk' then o = U.junk; e.x = ix + p
+            elseif e.kind == 'refresh' then o = U.refresh; e.x = ix + math.floor((iw - wide(o)) / 2) - bp
+            elseif e.kind == 'tab' and e.y >= U.fy then
+                for _, tb in ipairs(U.tabs) do if tb.foot and tb.bag == e.bag then o = tb.t end end
+                if o then e.foot = true; e.x = rx - wide(o) - bp * 2; rx = e.x - p end
+            elseif e.kind == 'sellhere' then o = U.sellhere; e.x = rx - wide(o) - bp * 2
+            elseif e.kind == 'sort' then o = U.sort
+            elseif e.kind == 'gear' then o = U.gear end
+            if o then
+                e.w = wide(o) + bp * 2
+                if e.kind == 'gear' then e.x = U.gear_right - e.w end
+                place_text(o, e.x + bp, e.y, e.h, fs)
+            end
+        end
+        local lw = math.floor(z.ms * (st.btn_frames and 5 or 7))      -- the lists' buttons, alike and as wide as the widest needs
+        local five = {{U.ljunk, 'ljunk'}, {U.lsell, 'lsell'}, {U.lprot, 'lprot'}, {U.lfind, 'lfind'}, {U.lslips, 'lslips'}}
+        for _, q in ipairs(five) do lw = math.max(lw, wide(q[1]) + bp * 2) end
+        local gap = st.btn_frames and p or p * 2
+        local lx = ix + math.floor((iw - lw * 5 - gap * 4) / 2)
+        U.lgeo = {x = lx, w = lw, gap = gap}
+        for i, q in ipairs(five) do
+            for _, e in ipairs(els) do
+                if e.kind == q[2] then
+                    e.x, e.w = lx + (i - 1) * (lw + gap), lw
+                    place_text(q[1], e.x + math.floor((lw - wide(q[1])) / 2), e.y, e.h, fs)
+                end
+            end
+        end
+        pv.btn_draw()
+        veil_push()
+    end
+    function pv.btn_draw()
+        if not U or not U.bk then return end
+        local b, n = st.border, 0
+        if st.btn_frames then
+            local function shade(k2, add) return {math.min(255, math.floor(b.red * k2 + (add or 0))), math.min(255, math.floor(b.green * k2 + (add or 0))), math.min(255, math.floor(b.blue * k2 + (add or 0)))} end
+            for _, e in ipairs(els) do
+                local kd = pv.BTN[e.kind] or (e.foot and 1)
+                if kd and (e.w or 0) > 0 and n < #U.bk then
+                    n = n + 1
+                    local over = w.hover_btn == e.kind .. (e.bag or '') and not (e.x > (w.mx or 0) or e.x + e.w < (w.mx or 0))
+                    local on = pv.VIEW_OF[e.kind] == w.view or (e.foot and w.view == 'bag' and w.bag == e.bag)
+                    local red = kd == 'red' and (e.kind ~= 'junk' or #st.junk > 0)
+                    local line = on and GOLD or red and {over and 230 or 160, 60, 60} or over and shade(1, 40) or shade(0.75, 10)
+                    local fill = red and (over and {110, 34, 36} or {62, 24, 28}) or on and shade(0.45, 26) or over and shade(0.55, 22) or shade(0.28, 14)
+                    local y, h = e.y + 1, e.h - 3
+                    if e.kind == 'gear' or e.kind == 'sort' then y, h = e.y + 2, e.h - 4 end
+                    local q = U.bk[n]
+                    local key = table.concat({e.x, y, e.w, h, line[1], line[2], line[3], fill[1], fill[2], fill[3]}, ',')
+                    if q.key ~= key then
+                        q.key = key
+                        slab_put(q[1], e.x, y, e.w, h, line, 255)
+                        slab_put(q[2], e.x + 1, y + 1, e.w - 2, h - 2, fill, 255)
+                    end
+                end
+            end
+        end
+        for i = n + 1, #U.bk do local q = U.bk[i]; if q.key then q.key = nil; q[1]:hide(); q[2]:hide() end end
     end
 
     -- The window's pieces are made once when it opens (room for a full 80-slot bag) and then kept:
@@ -3841,10 +3969,13 @@ local pv = {};
             U.pool_cols[c].edge = {k(slab()), k(slab()), k(slab()), k(slab())}
         end
         U.edge = {k(slab()), k(slab()), k(slab()), k(slab())}      -- (the frames after the backgrounds, so they lie over their ends)
+        U.bk = {}                                        -- behind the buttons: a border and a background each
+        for i = 1, 22 do U.bk[i] = {k(slab()), k(slab())} end
         U.mark = k(slab())
         U.hover = k(slab())
         U.title = k(label())
         U.x = k(label())
+        U.gear = k(label()); U.gear:text(cs(TEAL) .. 'Settings' .. '\\cr')
         U.sort = k(label())
         U.sort:text(cs({110, 175, 255}) .. (st.game_order and 'Sort' or 'Stack') .. '\\cr')   -- (the window shows the game's Auto sort order)
         for _, bk in ipairs(BAG_ORDER) do U.tabs[#U.tabs + 1] = {bag = bk, t = k(label())} end
@@ -4043,7 +4174,7 @@ local pv = {};
         if not slab_m and not (U and U.probe) then P.probe = probe_make(k) end
         local pw = math.floor(z.ms * 9)
         local longest = 0
-        for _, en in ipairs(pop.entries) do if en.text then longest = math.max(longest, en.wide or 0, #(en.text:gsub('\\cs%b()', ''):gsub('\\cr', '')) + (en.tick ~= nil and 3 or 0) + (en.icon and 3 or 0)) end end
+        for _, en in ipairs(pop.entries) do if en.text then longest = math.max(longest, en.wide or 0, pv.un(en.text, en.font) + (en.tick ~= nil and 3 or 0) + (en.icon and 3 or 0)) end end
         pw = math.max(pw, math.floor(longest * (text_cw[fs] or fs * 0.62) + p * 2 + 4))
         local sh = math.max(4, math.floor(mh / 2))       -- a separator line's row
         local ph = p
@@ -4062,7 +4193,7 @@ local pv = {};
             else
                 local t = k(label())
                 local col = en.head and GOLD or en.note and GREY
-                t:text((col and cs(col) or '') .. en.text .. (col and '\\cr' or '')); t:font(st.font); t:size(fs)
+                t:text((col and cs(col) or '') .. en.text .. (col and '\\cr' or '')); t:font(en.font or st.font); t:size(fs)
                 local tx = px + p
                 if en.tick ~= nil then                  -- a drawn tick box: filled green when it's on
                     local s = math.max(8, math.floor(mh * 0.6))
@@ -4122,7 +4253,7 @@ local pv = {};
         local longest = 0
         for _, l in ipairs(lines) do
             local t = l.head or l.who or l.note or (item_name(l.it.id) .. (l.it.n > 1 and (' x' .. l.it.n) or ''))
-            longest = math.max(longest, #t + (l.it and 4 or 0))
+            longest = math.max(longest, pv.un(t) + (l.it and 4 or 0))
         end
         local cw = text_cw[fs] or fs * 0.62
         local pw = math.floor(longest * cw + ic + p * 3 + 6)
@@ -4168,12 +4299,12 @@ local pv = {};
         local z, changed = sizes(), false
         local ttw = U.title:extents()
         local stw, sth = U.sort:extents()
-        local tn = #plain(U.title:text())
+        local tn = pv.un(U.title:text())
         if ttw and ttw > 0 and stw and stw > 0 and U.sort_el and ttw / math.max(tn, 1) >= z.fs * 0.45
             and sth and sth <= z.fs * 3 then
             local sx = U.title_x + ttw + z.p * 2
             U.sort:pos(sx, U.title_y + math.floor((U.title_h - sth) / 2))
-            U.sort_el.x, U.sort_el.w = sx - 4, stw + 8
+            U.sort_el.x, U.sort_el.w = sx - 4, stw + pv.bpad(z.fs) * 2
         end
         local tw = U.x:extents()
         if tw and tw > 0 then
@@ -4182,24 +4313,11 @@ local pv = {};
             if xe then local _, th = U.x:extents(); U.x:pos(xe.x + math.floor((xe.w - tw) / 2), xe.y + math.floor((xe.h - th) / 2)) end
         end
         if U.inner and U.fy then                       -- Refresh and the help line, centred by their real width
-            local rw, rh = U.refresh:extents()
-            if rw and rw > 0 then
-                local rx = U.inner.x + math.floor((U.inner.w - rw) / 2)
-                U.refresh:pos(rx, U.fy + math.floor((z.mh - rh) / 2))
-                U.refresh_el.x, U.refresh_el.w = rx - 4, rw + 8
-            end
             local hfs = math.max(6, z.fs - 1)
             local hw, hh = U.help:extents()
             if hw and hw > 0 then
-                U.help:pos(U.inner.x + math.floor((U.inner.w - hw) / 2), U.fy + z.mh * 3 + math.floor((z.mh - hh) / 2))
+                U.help:pos(U.inner.x + math.floor((U.inner.w - hw) / 2), U.fy + U.fg + z.mh * 3 + math.floor((z.mh - hh) / 2))
                 if not help_w[hfs] or math.abs(help_w[hfs] - hw) > 2 then help_w[hfs] = hw; changed = true end
-            end
-            for _, pair in ipairs({{U.ljunk, 0}, {U.lsell, 1}, {U.lprot, 2}, {U.lfind, 3}, {U.lslips, 4}}) do     -- the list buttons, centred in their places
-                local bw2, bh2 = pair[1]:extents()
-                if bw2 and bw2 > 0 and U.lgeo then
-                    local bx = U.lgeo.x + pair[2] * (U.lgeo.w + U.lgeo.gap)
-                    pair[1]:pos(bx + math.floor((U.lgeo.w - bw2) / 2), U.fy + z.mh + math.floor((z.mh - bh2) / 2))
-                end
             end
         end
         return changed
@@ -4225,7 +4343,7 @@ local pv = {};
             local need, changed, waiting = {}, false, false
             for _, r in ipairs(U.rows) do
                 local tw = fix(r.t, U.cols[r.col].tx, r.y, r.h, z.fs)
-                local n = #plain(r.t:text())
+                local n = pv.un(r.t:text())
                 -- a reading is only taken when it is believable for this font size: while Windower is still
                 -- setting up a lot of new text it can report sizes far too small, not just zero. And not for
                 -- a line whose text just changed: for a few frames Windower still reports the old text's
@@ -4254,6 +4372,7 @@ local pv = {};
             end
             if U.hint_row and U.hint:visible() then pv.decorate() end    -- place "x2 to drop" by its real width   -- Windower is drawing this window's text
             if pv.place_real() then changed = true end
+            pv.btn_fit()
             for c, n in pairs(need) do
                 if not cw_seen[c] or math.abs(cw_seen[c] - n) > 2 then cw_seen[c] = n; changed = true end
             end
@@ -4270,8 +4389,12 @@ local pv = {};
         if P then
             local wide = nil
             for _, e in ipairs(P.els) do
-                local tw = fix(e.t, e.tx, e.y, e.h, z.fs)
-                local n = #plain(e.t:text())
+                local tw
+                if e.en and e.en.font then              -- (a line in a font of its own: only centred, it says nothing about the others)
+                    local _, th = e.t:extents()
+                    if th and th > 0 then e.t:pos(e.tx, e.y + math.floor((e.h - th) / 2)) end
+                else tw = fix(e.t, e.tx, e.y, e.h, z.fs) end
+                local n = pv.un(e.t:text())
                 if tw and n >= 8 then wide = math.max(wide or 0, tw / n) end
             end
             if wide and not text_cw[z.fs] and wide >= z.fs * 0.45 and wide <= z.fs * 1.4 then      -- (no bag window opened yet: the list learns its font's width here, and fits its words)
@@ -4374,7 +4497,7 @@ local pv = {};
             if w.junk_mark and now - w.junk_mark > MARK_TIME then w.junk_mark = nil; pv.decorate() end
             if w.cw_probe then                          -- the font measuring line (first opening)
                 local tw = w.cw_probe:extents()
-                local cw = tw and tw / 32
+                local cw = tw and tw / pv.un(string.rep('M', 32))
                 if (cw and cw >= w.cw_fs * 0.45 and cw <= w.cw_fs * 1.4) or now > w.cw_until then
                     if cw and cw >= w.cw_fs * 0.45 and cw <= w.cw_fs * 1.4 then text_cw[w.cw_fs] = cw end
                     w.cw_probe:destroy(); w.cw_probe = nil
@@ -6862,6 +6985,61 @@ local pv = {};
         return a.n
     end
 
+    -- the window's font: everything measured with the old one is forgotten
+    function pv.font_set(name)
+        st.font = name; fit_w = nil
+        for q in pairs(own_w) do own_w[q] = nil end
+        text_cw, text_h, help_w, cw_seen = {}, {}, {}, {}
+        menu.cw = nil
+        pv_box.refont()
+        apply_change(true)
+        if menu.open then menu_build() end
+        if w.open then
+            destroy_U(true)
+            if w.cw_probe then w.cw_probe:destroy() end
+            local t, fs = label(), sizes().fs
+            t:font(st.font); t:size(fs); t:alpha(0); t:stroke_alpha(0)
+            t:text(string.rep('M', 32)); t:pos(0, 0); t:show()
+            w.cw_probe, w.cw_fs, w.cw_until = t, fs, os.clock() + 1.5
+        end
+    end
+    function pv.win_open() return w.open end
+    function pv.font_pick(x, y)                         -- each name written in its own font
+        local e = {{text = 'Choose A Font', head = true}}
+        for _, f in ipairs(pv.FACES) do
+            e[#e + 1] = {text = f.name .. '  -  ' .. f.what, font = f.name, no_tc = true, tick = st.font == f.name, keep = true, act = function()
+                if st.font ~= f.name then pv.ui_sound(true); pv.font_set(f.name) end
+                pv.font_pick(x, y)
+            end}
+        end
+        e[#e + 1] = {sep = true}
+        e[#e + 1] = {text = 'Use This Font On All My Characters', act = function()
+            pv.ui_sound(true); windower.send_ipc_message('isp font ' .. st.font); msg('Your other characters use ' .. st.font .. ' now too.')
+        end}
+        e[#e + 1] = {text = 'Back To The Settings', act = function() pv.gear(x, y) end}
+        e[#e + 1] = {text = 'Close', act = function() end}
+        pop = {x = x, y = y, entries = e, fonts = true}
+        pv.pop_build()
+    end
+    function pv.font_ipc(m)                             -- one of the list's names, or nothing happens
+        local n = m:match('^isp font (.+)$')
+        if not n then return false end
+        for _, f in ipairs(pv.FACES) do if f.name == n and st.font ~= n then pv.font_set(n) end end
+        return true
+    end
+    -- the settings, from the Settings button: under it, unless the menu was dragged to a place of its own
+    function pv.gear(x, y)
+        if menu.open or os.clock() - (menu.shut_at or -9) < 0.5 then menu.shut_at = nil; return menu_close() end
+        menu.at = {x = x, y = y}
+        menu_open()
+    end
+    -- its page on FFXIAH, in your browser (the addon itself reads nothing there for this)
+    function pv.ah_page(id)
+        local url = ('https://www.ffxiah.com/item/%d'):format(id)
+        pv.ui_sound(true)
+        if not (windower.open_url and pcall(windower.open_url, url)) then msg('FFXIAH: ' .. url) end
+    end
+    function pv.ah_entry(id, named) return {text = named and ('Open %s On FFXIAH'):format(item_name(id)) or 'Open On FFXIAH', no_tc = true, act = function() pv.ah_page(id) end} end
     -- its page on BG Wiki, in your browser. The wiki names its pages as the game names the items (C. Palug Crown), and its
     -- search goes straight to a page of that name; without one it shows what it finds.
     function pv.wiki(id)
@@ -6907,6 +7085,7 @@ local pv = {};
                 set_status(true, name .. (ib and ' is out of the Item Box.' or ' is in the Item Box: drag it where you like, right-click it for its options.'))
             end}
             pop.entries[#pop.entries + 1] = pv.wiki_entry(it.id)
+            pop.entries[#pop.entries + 1] = pv.ah_entry(it.id)
         end
         if sp then table.insert(pop.entries, 2, {text = ('NPC: ~%sg each'):format(comma(sp)) .. ((it.count or 1) > 1 and ('  (%d x %s = ~%sg)'):format(it.count, comma(sp), comma(sp * it.count)) or ''), note = true}) end   -- what a shop pays
         if w.bag ~= 'recycle' and w.view == 'bag' then  -- up top, under Protect: this character gathers it into one bag
@@ -7236,7 +7415,7 @@ local pv = {};
             pop.entries[#pop.entries + 1] = {text = '  ' .. BAG_LABEL[bk] .. room, act = function() pv.move_marked(bk, x, y) end}
         end
         pop.entries[#pop.entries + 1] = {sep = true}
-        if wid then pop.entries[#pop.entries + 1] = pv.wiki_entry(wid, true) end
+        if wid then pop.entries[#pop.entries + 1] = pv.wiki_entry(wid, true); pop.entries[#pop.entries + 1] = pv.ah_entry(wid, true) end
         pop.entries[#pop.entries + 1] = {text = 'Unmark all', act = function() w.marked, w.marked_last = nil, nil; set_status(true, 'Marks cleared.'); pv.decorate() end}
         pv.pop_build()
     end
@@ -7368,6 +7547,7 @@ local pv = {};
         SP.bg = k(rect(st.bg.red, st.bg.green, st.bg.blue, 240))
         SP.edge = {}
         for e = 1, 4 do SP.edge[e] = k(rect(st.border.red, st.border.green, st.border.blue, 255)) end
+        SP.bk = {k(rect(0, 0, 0, 255)), k(rect(0, 0, 0, 255))}
         for r = 1, SP_ROWS do SP.rows[r] = {icon = k(picture()), t = k(label())} end   -- (icons after the back: drawn over it)
         SP.head, SP.sub, SP.btn, SP.now = k(label()), k(label()), k(label()), k(label())
         SP.nav = k(label())                              -- < Older  Newer >
@@ -7450,11 +7630,11 @@ local pv = {};
             local newer = at ~= nil
             local tag = at and (cs(GREY) .. ('past %d/%d  '):format(at, n) .. '\\cr') or ''
             local txt = tag .. cs(older and TEAL or GREY) .. '< Older' .. '\\cr' .. '  ' .. cs(newer and TEAL or GREY) .. 'Newer >' .. '\\cr'
-            local tw = math.ceil(#plain(txt) * cw)
+            local tw = math.ceil(pv.un(txt) * cw)
             local nx = x + wd - p - tw
             put(SP.nav, nx, y + p + mh, txt)
             local ow = math.ceil(7 * cw)
-            local ox = nx + math.ceil(#plain(tag) * cw)
+            local ox = nx + math.ceil(pv.un(tag) * cw)
             SP.older_el = older and {x = ox, y = y + p + mh, w = ow, h = mh} or nil
             SP.newer_el = newer and {x = ox + ow + math.ceil(2 * cw), y = y + p + mh, w = ow, h = mh} or nil
         end
@@ -7502,7 +7682,7 @@ local pv = {};
                     or (cs(e.cur and GOLD or GREY) .. (e.cur and '  now...' or '  ...') .. '\\cr')
                 local slip = j.slips and slip_of(e.id)
                 local nm = (j.whose and e.i and (shown_name(j.whose[e.i]) .. ': ') or '') .. item_name(e.id) .. (j.counts and j.counts[e.i] and (' x' .. j.counts[e.i]) or '')
-                local tail = #plain(mark) + (slip and 5 or 0)
+                local tail = pv.un(mark) + (slip and 5 or 0)
                 if #nm + tail > rroom2 then nm = nm:sub(1, math.max(6, rroom2 - tail - 1)) .. '.' end
                 put(row.t, rx + mh, ry, (e.s and e.s ~= 'ok' and (cs(GREY) .. nm .. '\\cr') or nm)
                     .. (slip and (cs(GREY) .. (' (%02d)'):format(slip) .. '\\cr') or '') .. mark)
@@ -7513,11 +7693,11 @@ local pv = {};
             end
         end
         local more = #rows - (first + cells - 1)
-        local navw = #plain(SP.nav:text() or '') + 2
+        local navw = pv.un(SP.nav:text() or '') + 2
         if more > 0 then
             local add = ('   (+%d more below)'):format(more)
-            if #plain(sub) + #add + navw > room then add = ('  +%d'):format(more) end
-            if #plain(sub) + #add + navw <= room then SP.sub:text(sub .. cs(GREY) .. add .. '\\cr') end
+            if pv.un(sub) + #add + navw > room then add = ('  +%d'):format(more) end
+            if pv.un(sub) + #add + navw <= room then SP.sub:text(sub .. cs(GREY) .. add .. '\\cr') end
         end
         -- what it's doing right now, just above Stop
         local nowt = j.now or (j.cur and j.ids[j.cur] and (j.title .. ': ' .. item_name(j.ids[j.cur]))) or nil
@@ -7535,8 +7715,17 @@ local pv = {};
         local btxt = j.done and (cs(TEAL) .. 'Close' .. '\\cr') or j.stopping and (cs(GREY) .. 'Stopping...' .. '\\cr')
             or (j.stop or j.remote) and (cs(RED) .. 'Stop' .. '\\cr' .. cs(GREY) .. ((j.remote and j.slips) and '  (puts things back)' or '  (the rest stays)') .. '\\cr')
             or (cs(GREY) .. 'Waiting for answers...' .. '\\cr')
-        put(SP.btn, x + p, by, btxt)
-        SP.btn_el = {x = x + p, y = by, w = math.floor(cw * 8), h = mh}
+        local can = j.done or not j.stopping and (j.stop or j.remote)
+        local bp = can and pv.bpad(fs) or 0
+        SP.btn_el = {x = x + p, y = by, w = can and math.min(wd - p * 2, math.ceil(pv.un(btxt) * cw) + bp * 2) or math.floor(cw * 8), h = mh}
+        if can and st.btn_frames then
+            local c1, c2 = j.done and {math.floor(st.border.red * 0.75), math.floor(st.border.green * 0.75), math.floor(st.border.blue * 0.75)} or {160, 60, 60},
+                j.done and {math.floor(st.border.red * 0.28) + 14, math.floor(st.border.green * 0.28) + 14, math.floor(st.border.blue * 0.28) + 14} or {62, 24, 28}
+            local g = SP.btn_el
+            SP.bk[1]:color(c1[1], c1[2], c1[3]); SP.bk[1]:pos(g.x, g.y + 1); SP.bk[1]:size(g.w, g.h - 2); SP.bk[1]:show()
+            SP.bk[2]:color(c2[1], c2[2], c2[3]); SP.bk[2]:pos(g.x + 1, g.y + 2); SP.bk[2]:size(g.w - 2, g.h - 4); SP.bk[2]:show()
+        else SP.bk[1]:hide(); SP.bk[2]:hide() end
+        put(SP.btn, x + p + bp, by, btxt)
     end
     function pv.sp_reply(from, ok, text)                -- an owner's answer: ticks off a job run from this window
         local j = w.sp
@@ -8032,7 +8221,10 @@ local pv = {};
                 if not inside(geo_w, x, y) then return false end
             end
         end
-        if not w.open or not U or not inside(geo_w, x, y) then return false end
+        if not w.open or not U or not inside(geo_w, x, y) then
+            if w.hover_btn then w.hover_btn = nil; if U then pv.btn_draw(); veil_push() end end
+            return false
+        end
         if t == 0 then
             local e = el_at(x, y, els, {item = true})
             local hv = e and e.r.it.slot or nil
@@ -8040,16 +8232,22 @@ local pv = {};
             local tbh = el_at(x, y, els, {tab = true})                     -- a bag's tab: how full it is
             w.hover_tab = tbh and tbh.bag or nil
             local hx = el_at(x, y, els, {x = true}) ~= nil
+            local hb = el_at(x, y, els)
+            hb = hb and (pv.BTN[hb.kind] or hb.foot) and hb.kind .. (hb.bag or '') or nil
+            if hb ~= w.hover_btn or hb then local was = w.hover_btn; w.hover_btn = hb; if was or hb then pv.btn_draw(); veil_push() end end
             if hv ~= w.hover or hx ~= w.hover_x then w.hover, w.hover_x = hv, hx; pv.decorate() end
         elseif t == 1 then
             if w.input and not el_at(x, y, els, {item = true}) then w.input = nil; pv.decorate() end
-            if not el_at(x, y, els, {item = true, tab = true, x = true, junk = true, refresh = true, sellhere = true, ljunk = true, lsell = true, lprot = true, lfind = true, lslips = true, slipprev = true, slipnext = true, sliphead = true, sort = true, undo = true, undrop = true, mdrop = true, mmove = true}) then
+            if not el_at(x, y, els, {item = true, tab = true, x = true, gear = true, junk = true, refresh = true, sellhere = true, ljunk = true, lsell = true, lprot = true, lfind = true, lslips = true, slipprev = true, slipnext = true, sliphead = true, sort = true, undo = true, undrop = true, mdrop = true, mmove = true}) then
                 wdrag = {dx = x - geo_w.x, dy = y - geo_w.y, sx = x, sy = y}   -- not on anything: move the window
             end
         elseif t == 2 then
-            local e = el_at(x, y, els, {item = true, tab = true, x = true, junk = true, refresh = true, sellhere = true, ljunk = true, lsell = true, lprot = true, lfind = true, lslips = true, slipprev = true, slipnext = true, sliphead = true, sort = true, undo = true, undrop = true, mdrop = true, mmove = true})
+            local e = el_at(x, y, els, {item = true, tab = true, x = true, gear = true, junk = true, refresh = true, sellhere = true, ljunk = true, lsell = true, lprot = true, lfind = true, lslips = true, slipprev = true, slipnext = true, sliphead = true, sort = true, undo = true, undrop = true, mdrop = true, mmove = true})
             if e then
                 if e.kind == 'x' then pv.close()
+                elseif e.kind == 'gear' then
+                    pv.gear(e.x + e.w, e.y + e.h + 2)
+                    if menu.at then menu.at.right, menu.at.gx = true, e.x; menu_layout() end
                 elseif e.kind == 'mdrop' then pv.drop_marked()
                 elseif e.kind == 'mmove' then pv.move_pick(x, y)
                 elseif e.kind == 'undrop' and w.undrop and w.undrop.target == w.target then     -- take back what was just dropped
@@ -8110,7 +8308,7 @@ local pv = {};
             if e and w.view == 'bag' and is_marked(e.r.it) then pv.marked_pop(x, y, e.r.it.id)   -- a marked item: act on all the marked
             elseif e and w.view == 'bag' then item_pop(e.r.it, x, y)
             elseif e and type(e.r.it.id) == 'number' and e.r.it.id > 0 then      -- in the junk, sell, protect and find lists
-                pop = {x = x, y = y, entries = {{text = item_name(e.r.it.id), head = true, no_tc = true}, pv.wiki_entry(e.r.it.id)}}
+                pop = {x = x, y = y, entries = {{text = item_name(e.r.it.id), head = true, no_tc = true}, pv.wiki_entry(e.r.it.id), pv.ah_entry(e.r.it.id)}}
                 pv.pop_build()
             end
         elseif t == 10 and not ctrl and w.scroll_top then  -- the wheel: a long list up or down a row
@@ -8592,7 +8790,7 @@ pv_box.setup({st = function() return st end, me = function() return me end, demo
     panel = function() return geo end,
     under_sig = function() local b = bagwin; return b and ('%d,%d,%d,%d'):format(b.x, b.y, b.w, b.h) or '' end,
     visible = function() return st ~= nil and st.visible and not zoning and not cutscene end, zoning = function() return zoning end,
-    bags_at = function() return HV.bags_at or 0 end, slips = pv.slips, icon_of = pv.icon_of, item_name = pv.item_name, wiki_entry = pv.wiki_entry,
+    bags_at = function() return HV.bags_at or 0 end, slips = pv.slips, icon_of = pv.icon_of, item_name = pv.item_name, wiki_entry = pv.wiki_entry, ah_entry = pv.ah_entry,
     find_item = pv.find_item, suggest = pv.suggest, sound = pv.ui_sound, pop = pv.get_pop, set_pop = pv.set_pop,
     bag_icon = function(key)
         if key == 'slips' then return pv.icon_of(29312) end                  -- (Storage Slip 01's own icon)
@@ -8626,7 +8824,11 @@ local function moves_pass(f) return function(t, ...) local r = f(t, ...); if t =
 windower.register_event('mouse', require('ontop').wrap(moves_pass(function(t, x, y, delta, blocked)
     if t == 0 then tip_update(x, y) elseif t == 1 or t == 4 then tip_hide() end
     if st and HV.mouse(t, x, y, delta) then pv_box.left(); return true end                -- the game's item: who has it
-    if st and not pv_box.busy() and pv.mouse(t, x, y, delta, ctrl_down) then pv_box.left(); return true end     -- another character's bag window
+    if st and not pv_box.busy() and not (menu.open and not pv.get_pop() and (menu.mdrag or menu.press or in_menu(x, y)))      -- (the settings menu lies over the window)
+        and pv.mouse(t, x, y, delta, ctrl_down) then
+        if menu.open and (t == 1 or t == 4) then menu_close(); menu.shut_at = os.clock() end      -- (a click beside the menu closes it)
+        pv_box.left(); return true
+    end     -- another character's bag window
     if not st or not ui then return end
     if not (menu.open and (menu.mdrag or menu.press or in_menu(x, y))) and not press and not opress
         and pv_box.mouse(t, x, y, delta, ctrl_down, blocked) then       -- the Item Box
@@ -8689,7 +8891,7 @@ windower.register_event('mouse', require('ontop').wrap(moves_pass(function(t, x,
         local ri = row_at(x, y)
         local rk = ri and rows[ri] and rows[ri].key
         if rk and rk:sub(1, 4) == 'cur:' then menu_open('cpop', {l = rows[ri].cur, where = 'gil'}, x, y); return true end
-        if menu.open and menu.mode == nil then menu_close() else menu_open() end
+        if menu.open and menu.mode == nil then menu_close() else menu.at = nil; menu_open() end
         return true
     end
     if (t == 5 or t == 6) and on_panel(x, y) then return true end
@@ -8896,9 +9098,9 @@ function HV.draw()
     local title = name .. (total > 0 and ('  (%s in all)'):format(comma(total)) or '')
     if #lines == 0 then lines = {{'', os.clock() - HV.t < 1 and 'asking...' or 'none of your characters has one'}} end
     local namew = 0
-    for _, l in ipairs(lines) do namew = math.max(namew, #l[1]) end
-    local maxw = #title
-    for _, l in ipairs(lines) do maxw = math.max(maxw, namew + 2 + #l[2]) end
+    for _, l in ipairs(lines) do namew = math.max(namew, pv.un(l[1])) end
+    local maxw = pv.un(title)
+    for _, l in ipairs(lines) do maxw = math.max(maxw, namew + 2 + pv.un(l[2])) end
     local w = math.floor(maxw * cw) + pad * 2
     if HV.fit and HV.fit.fs == fs and HV.fit.sig == title .. #lines then w = math.max(w, HV.fit.w + pad * 2) end   -- measured
     local h = lh * (#lines + 1) + pad * 2
@@ -8930,7 +9132,7 @@ function HV.draw()
     end
     put(b.t[1], cs(GOLD) .. title .. '\\cr', y + pad)
     for i, l in ipairs(lines) do
-        put(b.t[i + 1], cs(TEAL) .. l[1] .. string.rep(' ', namew - #l[1] + 2) .. '\\cr' .. cs({235, 235, 235}) .. l[2] .. '\\cr', y + pad + lh * i)
+        put(b.t[i + 1], cs(TEAL) .. l[1] .. pv.sp(namew - pv.un(l[1]) + 2) .. '\\cr' .. cs({235, 235, 235}) .. l[2] .. '\\cr', y + pad + lh * i)
     end
     for i = need + 1, b.n do b.t[i]:hide() end
     HV.shown = true
@@ -9320,6 +9522,7 @@ windower.register_event('ipc message', function(m)
     if pv.menu_ipc(m) then return end
     if pv_box.ipc(m) then return end                            -- the Item Box: how many everyone has (itembox.lua)
     if pv.ipc(m) then return end                                -- bag window requests and answers
+    if pv.font_ipc(m) then return end                           -- the font, from another character
     if HV.ipc(m) then return end                                -- who has the item under the game's cursor
     local name, c, mx = m:match('^isp inv (%S+) (%d+) (%d+)$')
     if name then
@@ -9493,7 +9696,7 @@ windower.register_event('addon command', function(cmd, ...)
     if cmd == '' or cmd == 'help' then help(); return
 
     elseif cmd == 'menu' then
-        if menu.open then menu_close() else menu_open() end
+        if menu.open then menu_close() else menu.at = nil; menu_open() end
         return
 
     elseif cmd == 'bag' then
@@ -9712,8 +9915,10 @@ windower.register_event('addon command', function(cmd, ...)
         msg('Orange at ' .. st.warn .. ' free slots or fewer.')
 
     elseif cmd == 'font' then
-        if v == '' then msg('Font: ' .. st.font); return end
-        st.font = table.concat(a, ' '); fit_w = nil; rebuild = true
+        if v == '' then local n = {}; for _, q in ipairs(pv.FACES) do n[#n + 1] = q.name end; msg('Font: ' .. st.font .. '.   //isp font <name>: ' .. table.concat(n, ', ')); return end
+        local want = table.concat(a, ' ')
+        for _, q in ipairs(pv.FACES) do if q.name:lower():sub(1, #want) == want:lower() then want = q.name; break end end
+        pv.font_set(want); msg('Font: ' .. st.font .. '. (Not on this PC? Then Windows shows another one.)'); return
 
     elseif cmd == 'size' or cmd == 'scale' then
         local n = tonumber(v)

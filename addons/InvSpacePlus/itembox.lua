@@ -529,7 +529,7 @@ function menu(x, y, id)
         end}
         if i > 1 then e[#e + 1] = {text = 'Move It Earlier', keep = true, act = function() C.sound(true); c.items[i], c.items[i - 1] = c.items[i - 1], c.items[i]; changed(); menu(x, y, id) end} end
         if i < #c.items then e[#e + 1] = {text = 'Move It Later', keep = true, act = function() C.sound(true); c.items[i], c.items[i + 1] = c.items[i + 1], c.items[i]; changed(); menu(x, y, id) end} end
-        if type(id) == 'number' and C.wiki_entry then e[#e + 1] = C.wiki_entry(id) end
+        if type(id) == 'number' and C.wiki_entry then e[#e + 1] = C.wiki_entry(id); e[#e + 1] = C.ah_entry(id) end
         e[#e + 1] = {text = 'Take It Out Of The Box', act = function() M.remove(id) end}
         e[#e + 1] = {sep = true}
     end
@@ -603,6 +603,7 @@ function M.mouse(t, x, y, delta, ctrl, blocked)
     return true
 end
 function M.redraw() dirty = true end
+function M.refont() seen_w = {}; last_sig = ''; dirty = true end
 function M.tick()
     local now = os.clock()
     if C.zoning() then quiet_until = now + 5 end                            -- the bags fill in again after a zone: the last numbers stay meanwhile

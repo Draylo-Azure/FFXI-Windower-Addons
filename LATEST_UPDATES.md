@@ -16,7 +16,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 | DressUpPlus | 0.83.7 | 2026-12-30 | Fixes | [Zip](downloads/DressUpPlus.zip) |
 | EquipViewerPlus | 1.4.3 | 2026-12-30 | Fixes | [Zip](downloads/EquipViewerPlus.zip) |
 | Hoxne | 1.9.1 | 2026-12-22 | Fixes | [Zip](downloads/Hoxne.zip) |
-| InvSpacePlus | 1.83.0 | 2026-12-31 | New | [Zip](downloads/InvSpacePlus.zip) |
+| InvSpacePlus | 1.84.0 | 2026-12-31 | New | [Zip](downloads/InvSpacePlus.zip) |
 | Libra | 2.0.14 | 2026-12-31 | Fixes | [Zip](downloads/Libra.zip) |
 | LimbusScout | 1.31.2 | 2026-12-30 | Fixes | [Zip](downloads/LimbusScout.zip) |
 | MiniMap | 5.43.0 | 2026-12-31 | New | [Zip](downloads/MiniMap.zip) |
@@ -36,6 +36,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 
 ### 2026-12-31
 
+- **InvSpacePlus 1.84.0** (New): New: Choose the font of its windows, in the settings or with //isp font. A Settings button at the top right of the bag window. The window's buttons have a background and a border (can be turned off in the settings). Open On FFXIAH when you right-click an item.
 - **InvSpacePlus 1.83.0** (New): New: Moving, tossing and selling are faster, with no stutter in the title row. Hovering an item shows which bags it's in and how many. Store crystals and clusters with the Ephemeral Moogle: right-click one next to it. A shop NPC that doesn't answer is asked up to 3 times.
 - **InvSpacePlus 1.82.0** (New): New: Open In BG Wiki when you right-click an item, in the bags, the junk, sell and protected lists, or the Item Box. It opens the item's page in your browser.
 - **Libra 2.0.14** (Fixes): Fixed: The closed eyelids of sleeping monsters sat on the tusks or horns of some (raaz, buffalo, rams, bugards and gnoles). They are over the eyes now.

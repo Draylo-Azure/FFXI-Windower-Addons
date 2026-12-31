@@ -35,6 +35,9 @@ A reworked **InvSpace** (original by Kenshi). It shows how full your bags are, p
 - Bags you haven't unlocked are left out
 - Drag the panel any time; **Ctrl + mouse wheel** over it resizes it
 - 31 colour themes (`//isp theme <name>`, `theme next`, `theme prev`), shared with AutoWS and EquipViewerPlus
+- **Fonts**: Consolas (the usual one), Arial, Segoe UI, Trebuchet MS, Calibri, Tahoma or Verdana. Settings menu: **Font**, or `//isp font <name>`. The list can put your choice on all your characters.
+- **Settings** button at the top right of the bag window: the same menu as right-clicking the panel.
+- The bag window's buttons have a background and a border; **Button Frames In The Bag Window** in the settings menu turns them off.
 - Settings are saved per character (`data/<name>.lua`), so several game windows never share a file
 - `//isp demo` fills the panel with made-up numbers for testing and screenshots
 
@@ -107,6 +110,7 @@ Click a box in the other-characters strip (e.g. `Ty`) to open that character's *
 
 - Equipped items, and items on your **protect** list, can't be dropped. Rare/Ex items are marked in red and get a warning when you mark them.
 - **Open In BG Wiki** (right-click an item, in the bags, the junk, sell and protected lists, or the Item Box): opens that item's BG Wiki page in your browser. With several items marked, it's the one you right-clicked.
+- **Open On FFXIAH**, under it: that item's FFXIAH page in your browser. The addon reads nothing from the site for this.
 - **Right-click** an item to add it to (or take it off) the **junk** or **protect** list.
 - Under a line in the same right-click list, **Move to:** sends the item to another of that character's bags (Inventory, Satchel, Sack or Case). A move between the satchel, sack and case passes through the inventory, so it needs a free inventory slot. Equipped items can't be moved. For a stack of more than one, the teal **Amount** line moves the whole stack unless you click it and type a number (Enter, or just click a bag; Esc stops typing).
 - **Gather here (everyone)**, at the bottom of the same right-click list: every logged-in character moves its own copies of that item into the same kind of bag (e.g. all into their case). Each window only moves its own items, from the bags it can use where it stands; a character that has none stays quiet.
