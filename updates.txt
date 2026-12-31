@@ -198,6 +198,7 @@
 1.9.1 | Tells you in chat when a newer version is out and what changed. //wyv updates off turns that off.
 
 [XivParty]
+2.1.0-draylo.20 | Fixed: Compact mode, bar length and the other bar settings work on the ffxi2 layout, and words no longer show through open lists in the Settings window (reported by DreamEyes). New: your own job pictures, //xp jobpictures own, from data/jobicons.
 2.1.0-draylo.19 | Fixed: The mouse pointer no longer disappears while it rests on one of its windows.
 2.1.0-draylo.18 | Fixed: Jump and High Jump over the MP bar no longer show as the weapon skills Gale Axe and Avalanche Axe. Weapon Bash no longer shows as Ruinator.
 2.1.0-draylo.17 | New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off xivparty goes back to the old way. Fixed: Words beside another addon's window no longer disappear.

@@ -76,6 +76,7 @@ function M.rows_of(tab)
 	local function header(label) R[#R + 1] = {header = label} end
 	local function lookPick(label, key, list, help)
 		pick(label, list, function() return num(key) end, function(v) Settings[key] = v; saveLook() end, help)
+		R[#R].key = key
 	end
 	local function onOff(label, get, onCmd, offCmd, help)
 		pick(label, {{true, 'On'}, {false, 'Off'}}, get, function(v) cmd(v and onCmd or offCmd) end, help)
@@ -85,11 +86,12 @@ function M.rows_of(tab)
 		header('Layout')
 		pick('Compact Mode', {{false, 'Off: Bars Side By Side'}, {true, 'On: Bars Stacked'}},
 			function() return Settings.lookCompact == true end, function(v) Settings.lookCompact = v; saveLook() end,
-			'On: HP, MP and TP stacked under each name, numbers beside them, for a much narrower list. Not for the mirrored layout.')
+			'On: HP, MP and TP stacked under each name, numbers beside them, for a much narrower list.' .. (tostring(Settings.layout):find('mirror') and ' Not for this mirrored layout.' or ''))
 		pick('Under The Job Picture', {{'distance', 'Distance'}, {'job', 'Job And Sub Job'}},
 			function() return Settings.lookCompactLeft == 'job' and 'job' or 'distance' end,
 			function(v) Settings.lookCompactLeft = v; saveLook() end,
 			'Compact mode: each member\'s distance under their job picture (when distance numbers are on), or their job letters.')
+		R[#R].compactOnly = true
 		header('The Bars')
 		lookPick('Bar Length', 'lookBarWidth', sizes({50, 60, 70, 80, 90, 100, 110, 120, 130, 150, 175, 200}, nil, '%'),
 			'How long the HP, MP and TP bars are. 100% is the layout\'s own; the party list gets wider or narrower with them.')
@@ -141,9 +143,10 @@ function M.rows_of(tab)
 		onOff('Buff Box', function() return Settings.buffBox == true end, 'buffbox on', 'buffbox off',
 			'A see-through box round each member\'s buff icons.')
 		header('Pictures')
-		pick('Job Pictures', {{true, 'Moogles In AF1 Hats'}, {false, 'AF Helmets'}},
-			function() return Settings.moogles ~= false end, function(v) cmd('moogles ' .. (v and 'on' or 'off')) end,
-			'The animated moogles in AF1 hats, or the AF helmets.')
+		pick('Job Pictures', {{'moogles', 'Moogles In AF1 Hats'}, {'helmets', 'AF Helmets'}, {'own', 'Your Own Pictures'}, {'framed', 'Your Own, In The Frame'}},
+			function() local o = Settings.jobPictures; return (o == 'own' or o == 'framed') and o or Settings.moogles ~= false and 'moogles' or 'helmets' end,
+			function(v) cmd('jobpictures ' .. v) end,
+			'Your own: put WAR.png, MNK.png... in XivParty\\data\\jobicons; updates never touch it. In The Frame: with the coloured box behind them.')
 		onOff('Trust Figures', function() return Settings.trustFigures ~= false end, 'trusts on', 'trusts off',
 			'Trusts show their own animated figures instead of a job moogle.')
 		pick('Portraits', {{true, 'Big'}, {false, 'Small'}}, function() return Settings.portraits == true end,
@@ -193,6 +196,15 @@ function M.rows_of(tab)
 end
 M.TABS = {{'bars', 'Bars'}, {'text', 'Text And Rows'}, {'look', 'Look'}, {'more', 'More'}}
 
+-- what a row does, and why it does nothing right now, if so
+local function helpOf(row)
+	local h = row.help or ''
+	local lacks = row.key and look.lacks and look.lacks[row.key]
+	if lacks then return ('This layout shows no %s%s.'):format(lacks, look.can and ', except in compact mode' or '') end
+	if row.compactOnly and not look.compact then return 'Only for compact mode, which is off. ' .. h end
+	return h
+end
+
 ---------------------------------------------------------------- drawing
 local function optLabel(list, v)
 	for _, o in ipairs(list) do if o[1] == v then return o[2] end end
@@ -201,7 +213,8 @@ end
 
 local function clearPopup()
 	for _, o in ipairs(M.pparts) do o:hide(); o:destroy() end
-	M.pparts, M.popt, M.pgeo, M.pick, M.phover = {}, {}, nil, nil, nil
+	for _, o in ipairs(M.under or {}) do o:show() end          -- the window's own words that were under the list
+	M.pparts, M.popt, M.pgeo, M.pick, M.phover, M.under = {}, {}, nil, nil, nil, nil
 end
 
 function M.close()
@@ -210,13 +223,62 @@ function M.close()
 	M.parts, M.rows, M.tabs, M.open, M.geo, M.hover, M.drag = {}, {}, {}, false, nil, nil, nil
 end
 
+-- (draylo.20) with the graphics card drawing (Easel) the window lies over the party list, whose words would show through it
+-- With Windower drawing, words lie over every picture: the party list's own words are put away while they're under the window
+local H = {want = {}, gone = {}, mine = {}, size = {}, t = 0}
+if not XP_FRONT then
+	local W = windower.text
+	local create, show, delete, right = W.create, W.set_visibility, W.delete, W.set_right_justified
+	H.right = {}
+	W.set_right_justified = function(n, v) H.right[n] = v and true or nil; return right(n, v) end
+	W.create = function(n, ...) if H.making then H.mine[n] = true end return create(n, ...) end
+	W.delete = function(n, ...) H.want[n], H.gone[n], H.mine[n], H.size[n], H.right[n] = nil, nil, nil, nil, nil; return delete(n, ...) end
+	W.set_visibility = function(n, v)
+		if H.mine[n] then return show(n, v) end
+		H.want[n] = v and true or nil
+		if v and H.gone[n] then return end
+		return show(n, v)
+	end
+	function H.check(geo)
+		for n in pairs(H.want) do
+			local hide = false
+			if geo then
+				local ok, x, y = pcall(W.get_location, n)
+				if ok and type(x) == 'number' and type(y) == 'number' then
+					if not H.gone[n] then                          -- (a hidden text measures wrong: what was measured before counts)
+						local ok2, w, h = pcall(W.get_extents, n)
+						if ok2 and type(w) == 'number' and type(h) == 'number' then H.size[n] = {w, h} end
+					end
+					local s = H.size[n] or {1, 1}
+					if H.right[n] then x = x - s[1] end
+					hide = x < geo.x + geo.w and x + s[1] > geo.x and y < geo.y + geo.h and y + s[2] > geo.y
+				end
+			end
+			if hide and not H.gone[n] then H.gone[n] = true; show(n, false)
+			elseif not hide and H.gone[n] then H.gone[n] = nil; show(n, true) end
+		end
+	end
+	windower.register_event('prerender', function()
+		local now = os.clock()
+		if now - H.t < 0.1 or not (M.open or next(H.gone)) then return end
+		H.t = now
+		H.check(M.open and M.geo or nil)
+	end)
+end
+local function make(lib, ...)
+	if XP_FRONT then return XP_FRONT(lib.new, ...) end
+	H.making = true
+	local o = lib.new(...)
+	H.making = false
+	return o
+end
 local function makeRect(store, x, y, w, h, c, a)
-	local im = images.new({color = {alpha = a or 255, red = c[1], green = c[2], blue = c[3]}, pos = {x = x, y = y},
+	local im = make(images, {color = {alpha = a or 255, red = c[1], green = c[2], blue = c[3]}, pos = {x = x, y = y},
 		size = {width = math.max(1, w), height = math.max(1, h)}, draggable = false})
 	im:show(); store[#store + 1] = im; return im
 end
 local function makeWord(store, txt, x, y, size, col, bold)
-	local t = texts.new(txt, {pos = {x = x, y = y}, text = {font = 'Arial', size = size, red = col[1], green = col[2], blue = col[3],
+	local t = make(texts, txt, {pos = {x = x, y = y}, text = {font = 'Arial', size = size, red = col[1], green = col[2], blue = col[3],
 		stroke = {width = 1, alpha = 200, red = 0, green = 0, blue = 0}}, bg = {visible = false}, flags = {bold = bold or false, draggable = false}, padding = 0})
 	t:show(); store[#store + 1] = t; return t
 end
@@ -295,6 +357,7 @@ function M.build()
 	end
 	-- the help line at the bottom
 	local fy = y0 + H - foot
+	M.room = {y0 + top + tabh + 1, fy - 2}                     -- where a pick list may open: between the tabs and the help line
 	rect(x0 + Rn(4), fy, W - Rn(8), 1, b, 160)
 	M.help = word('Point at a setting to see what it does.', x0 + pad, fy + Rn(6), Rn(8), {200, 205, 215})
 	M.help2 = word('Drag the window anywhere, Ctrl + mouse wheel to resize it.', x0 + pad, fy + Rn(24), Rn(8), {150, 155, 170})
@@ -330,24 +393,25 @@ function M.shift(dx, dy)
 	for _, r in ipairs(M.rows) do mv(r) end
 	for _, r in ipairs(M.tabs) do mv(r) end
 	mv(M.xbtn); mv(M.geo)
+	if M.room then M.room[1], M.room[2] = M.room[1] + dy, M.room[2] + dy end
 end
 
 ---------------------------------------------------------------- the pick list (opens under the row's value)
--- made of its own solid pieces, so no other addon's text shows through it; long lists go into columns
+-- Words always lie over pictures, whatever was made last, so the window's own words under the list are put away while it's open.
+-- It stays inside the window, between the tabs and the help line; long lists go into columns
 function M.openPick(r)
 	clearPopup()
 	local row = r.row
 	local th, k = M.th, M.k
 	local Rn = function(n) return math.floor(n * k + 0.5) end
-	local per = 12
+	local oh = Rn(20)
+	local per = math.max(4, math.floor((M.room[2] - M.room[1] - Rn(6)) / oh))
 	local cols = math.ceil(#row.list / per)
 	local rowsN = math.ceil(#row.list / cols)
-	local cw, oh = (cols > 1) and Rn(130) or r.vw, Rn(20)
+	local cw = cols == 1 and r.vw or math.min(Rn(130), math.floor((M.geo.w - Rn(14)) / cols))
 	local w, h = cols * cw + Rn(6), rowsN * oh + Rn(6)
-	local ws = windower.get_windower_settings()
-	local x = math.max(0, math.min((ws.ui_x_res or 1920) - w, r.vx + r.vw - w))
-	local y = r.vy
-	if y + h > (ws.ui_y_res or 1080) then y = math.max(0, r.y - h) end
+	local x = math.max(M.geo.x + Rn(4), r.vx + r.vw - w)
+	local y = math.max(M.room[1], math.min(r.vy, M.room[2] - h))
 	local function rect(...) return makeRect(M.pparts, ...) end
 	rect(x, y, w, h, th.bg, 255)
 	rect(x, y, w, 1, th.border); rect(x, y + h - 1, w, 1, th.border); rect(x, y, 1, h, th.border); rect(x + w - 1, y, 1, h, th.border)
@@ -371,7 +435,15 @@ function M.openPick(r)
 	end
 	M.pgeo = {x = x, y = y, w = w, h = h}
 	M.pick = row
-	M.say(row.help or '')
+	M.say(helpOf(row))
+	M.under = {}
+	for _, o in ipairs(M.parts) do
+		if o.extents then                                      -- (a text, not a picture)
+			local tx, ty = o:pos()
+			local tw, th2 = o:extents()
+			if tx < x + w and tx + (tw or 0) > x and ty < y + h and ty + (th2 or 0) > y then o:hide(); M.under[#M.under + 1] = o end
+		end
+	end
 end
 
 function M.choose(row, v)
@@ -411,7 +483,7 @@ local function hoverAt(x, y)
 	if n then
 		local r = M.rows[n]
 		r.hl:color(M.th.btn_on[1], M.th.btn_on[2], M.th.btn_on[3]); r.hl:alpha(150)
-		M.say(r.row.help or '')
+		M.say(helpOf(r.row))
 	else M.say('Point at a setting to see what it does.') end
 end
 

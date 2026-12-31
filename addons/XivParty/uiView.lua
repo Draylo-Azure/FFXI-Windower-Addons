@@ -215,6 +215,7 @@ local TIMER_ICON_GAP = 0   -- the timers fit inside their icons, so no extra roo
 -- extra height; everything else on your row is squeezed a little (positions and size) to fit beside it, so the
 -- box keeps its usual width.
 local SOLO_SHIFT = 36
+local SOLO_NARROW = 300              -- the solo card's right edge on a narrow layout (ffxi2)
 local SOLO_LEFT = -16                -- the solid box's left edge
 local soloOriginals = setmetatable({}, {__mode = 'k'})
 local SOLO_KEYS = {'txtJob', 'txtSubJob', 'txtName', 'hp', 'mp', 'tp', 'range', 'txtAction', 'txtZone', 'hover', 'cursor', 'buffIcons'}
@@ -279,17 +280,20 @@ end
 -- drawn by uiListItem (listItem.portraitFrame tells it to). Runs after applySolo, which resets what it changes.
 local PORTRAIT_SCALE = 1.75          -- 36 -> 63 pixels
 local PORTRAIT_EXTRA = 20            -- extra row height
-local function applyPortraits(layout, on, boxRight)
+local function applyPortraits(layout, on, boxRight, narrow)
 	local li = layout and layout.listItem
 	if not li then return end
 	li.portraitFrame = on or nil
-	if not on or not li.jobIcon or not li.jobIcon.pos then return end
+	if not on or not li.jobIcon or not li.jobIcon.pos then return 0 end
 	local jp = utils:coord(li.jobIcon.pos)
 	local base = 36
-	local grow = math.floor(base * PORTRAIT_SCALE + 0.5) - base       -- 27 pixels wider and taller
+	local was = li.jobIcon.scale and utils:coord(li.jobIcon.scale).x or 1      -- (ffxi2 has smaller pictures)
+	local grow = math.floor(base * PORTRAIT_SCALE - base * was + 0.5)  -- 27 pixels wider and taller
 	local shift = grow                                                 -- room for the wider picture and its frame
-	local down = PORTRAIT_EXTRA / 2
-	layout.rowHeight = (tonumber(layout.rowHeight) or 46) + PORTRAIT_EXTRA
+	local rh = tonumber(layout.rowHeight) or 46
+	local extra = math.max(PORTRAIT_EXTRA, 66 - rh)
+	local down = extra / 2
+	layout.rowHeight = rh + extra
 	li.jobIcon.pos = L{ jp.x - 3, jp.y - 2 }
 	li.jobIcon.scale = L{ PORTRAIT_SCALE, PORTRAIT_SCALE }
 	if li.leader and li.leader.pos then
@@ -298,6 +302,15 @@ local function applyPortraits(layout, on, boxRight)
 	end
 	local newLeft = SOLO_LEFT + shift
 	local k = (boxRight - newLeft) / (boxRight - SOLO_LEFT)
+	local wider = 0
+	if narrow then                                                     -- a narrow list has no room to squeeze: it gets wider
+		k, wider = 1, shift
+		layout.columnWidth = (tonumber(layout.columnWidth) or 168) + shift
+		for _, im in ipairs({'imgTop', 'imgMid', 'imgBottom'}) do
+			local b = layout.background and layout.background[im]
+			if b and b.size then local s = utils:coord(b.size); b.size = L{ s.x + shift, s.y } end
+		end
+	end
 	local function squeeze(x) return newLeft + (x - SOLO_LEFT) * k end
 	for _, key in ipairs(SOLO_KEYS) do
 		local el = li[key]
@@ -306,7 +319,7 @@ local function applyPortraits(layout, on, boxRight)
 			local p = utils:coord(el.pos)
 			if key == 'hover' or key == 'cursor' then
 				el.pos = L{ p.x, p.y }
-				if el.size then local s = utils:coord(el.size); el.size = L{ s.x, s.y + PORTRAIT_EXTRA } end
+				if el.size then local s = utils:coord(el.size); el.size = L{ s.x + wider, s.y + extra } end
 			elseif leftBuffs then
 				el.pos = L{ p.x, p.y + down }
 			else
@@ -317,6 +330,7 @@ local function applyPortraits(layout, on, boxRight)
 		end
 	end
 	if li.txtAction and li.txtAction.startX then li.txtAction.startX = squeeze(li.txtAction.startX) end
+	return wider
 end
 
 local function applyBuffSide(layout)
@@ -372,12 +386,15 @@ function uiView:reload()
 
 	checkLayout(Settings.layout)
 	self.layout, self.layoutAlliance = loadLayout(Settings.layout)
+	-- (draylo.20) the solid box is measured for a list 410 wide: on a narrow one (ffxi2) it ends where that one ends
+	local own = tonumber(self.layout.partyList.columnWidth) or 410
+	local narrow = own < WIDE_LIST
 	-- (draylo.12) the look settings first: everything below builds on the sizes they set
 	local lookExtra = look.apply(self.layout.partyList)  -- (the alliance lists keep their own small look)
 	applyBuffSide(self.layout.partyList)
 	applyActionColumn(self.layout.partyList)
 	uiPartyList.extraRight = applySpacing(self.layout.partyList)   -- the solid box grows with a wider list
-		+ (Settings.buffsLeft and ACTION_BOX_EXTRA or 0)            -- ...and with room for long actions
+		+ (narrow and own - 410 or Settings.buffsLeft and ACTION_BOX_EXTRA or 0)      -- ...and with room for long actions
 		+ lookExtra                                                 -- ...and with longer or shorter bars, or compact mode
 	-- solo card: decided from the main party's size right now (the list rebuilds itself when that changes)
 	local soloNow = false
@@ -387,9 +404,11 @@ function uiView:reload()
 		soloNow = (n == 1)
 	end
 	uiPartyList.soloOn = soloNow
+	if soloNow and narrow then uiPartyList.extraRight = math.max(uiPartyList.extraRight, SOLO_NARROW - 402) end      -- room for the target's name
 	local _, soloNameX = applySolo(self.layout.partyList, soloNow, 402 + uiPartyList.extraRight)
 	uiPartyList.soloTextX = soloNameX           -- the target's name lines up with your name
-	applyPortraits(self.layout.partyList, Settings.portraits and not soloNow, 402 + uiPartyList.extraRight)
+	uiPartyList.extraRight = uiPartyList.extraRight
+		+ (applyPortraits(self.layout.partyList, Settings.portraits and not soloNow, 402 + uiPartyList.extraRight, narrow) or 0)
 	if self.layoutAlliance ~= self.layout then
 		applyBuffSide(self.layoutAlliance.partyList)
 		applyActionColumn(self.layoutAlliance.partyList)

@@ -223,14 +223,14 @@ function uiListItem:updateJob()
 	if not self.player.isOutsideZone then
 		if self.player.job then
 			jobString = self.player.job
-			if self.player.jobLvl then
+			if self.player.jobLvl and not self.layout.jobShort then
 				jobString = jobString .. ' ' .. tostring(self.player.jobLvl)
 			end
 		end
 
 		if self.player.subJob and self.player.subJob ~= 'MON' then
 			subJobString = self.player.subJob
-			if self.player.subJobLvl then
+			if self.player.subJobLvl and not self.layout.jobShort then
 				subJobString = subJobString .. ' ' .. tostring(self.player.subJobLvl)
 			end
 		end

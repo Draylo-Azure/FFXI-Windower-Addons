@@ -51,6 +51,13 @@ function look.across(li)
 	return math.abs(pmp.y - php.y) < 1 and math.abs(ptp.y - php.y) < 1 and pmp.x > php.x and ptp.x > pmp.x
 end
 
+-- true for a layout with the MP bar under the HP bar, and TP as a number only (ffxi2)
+function look.stacked(li)
+	local hp, mp, tp = li and li.hp, li and li.mp, li and li.tp
+	if not (hp and mp and hp.bar and mp.bar) or tp and tp.enabled and tp.bar and tp.bar.enabled then return false end
+	return P(mp).y + P(mp.bar).y - P(hp).y - P(hp.bar).y > 3
+end
+
 function look.isDefault()
 	if Settings and Settings.lookCompact == true then return false end
 	for k, v in pairs(look.DEFAULTS) do
@@ -128,12 +135,79 @@ local function applyBars(layout, li)
 	return extra, down
 end
 
+-- a layout with the bars one under the other (ffxi2). Its MP bar has a picture of its own: the bar runs from x 25 to 103
+local STACK_LEFT, STACK_RIGHT = 25 / 128, 103 / 128
+local function applyStacked(layout, li)
+	local hp, mp, tp = li.hp, li.mp, li.tp
+	local w, h = S('lookBarWidth') / 100, S('lookBarHeight') / 100
+	local bw, bh = barBox(hp)
+	local ownVs = hp.txtValue and num(hp.txtValue.size, 8) or 8
+	local longer = bw * (STRIPE_RIGHT - STRIPE_LEFT) * (w - 1)          -- how much longer the HP bar got
+	local grow = bh * (STRIPE_BOT - STRIPE_TOP) * (h - 1)               -- how much thicker
+	local space = math.max(0, S('lookBarSpace'))                        -- (they touch already: there is nothing to take away)
+	-- the left ends stay where they are, and both bars get longer by the same
+	local mpOwn = bw * (STACK_RIGHT - STACK_LEFT)
+	local mw = math.max(0.2, (mpOwn + longer) / mpOwn)
+	local bars = {{hp, w, STRIPE_LEFT, 0}, {mp, mw, STACK_LEFT, grow + space}}
+	for _, b in ipairs(bars) do
+		local el, sx, left, y = b[1].bar, b[2], b[3], b[4]
+		local p = P(el)
+		el.scale = L{ sx, h }
+		el.pos = L{ p.x - bw * left * (sx - 1), p.y + y - bh * STRIPE_TOP * (h - 1) }
+		shift(b[1].txtValue, longer, y + math.max(0, grow))
+		textSize(b[1].txtValue, 'lookValueSize')
+	end
+	local under = grow + space                                         -- what sits beside the MP bar goes down with it
+	if tp then shift(tp.txtValue, 0, under + math.max(0, grow) / 2); textSize(tp.txtValue, 'lookValueSize') end
+	if li.leader then shift(li.leader, 0, under) end
+	if li.txtZone and li.txtZone.alignRight then shift(li.txtZone, longer, 0) end
+	-- much shorter bars: the HP number comes close to the name, which is cut short before it
+	if longer < 0 and li.txtName and hp.txtValue then
+		local room = P(hp).x + P(hp.txtValue).x - num(hp.txtValue.size, 8) * 3.4 - P(li.txtName).x
+		local fit = math.max(3, math.floor(room / (num(li.txtName.size, 10) * 0.72)))
+		local own = num(li.txtName.maxChars, 0)
+		if own == 0 or fit < own then li.txtName.maxChars = fit end
+	end
+	local vs = S('lookValueSize')
+	return longer, math.max(0, 2 * grow + space) + (vs > ownVs and vs - ownVs or 0)
+end
+
+local function copy(t)
+	if type(t) ~= 'table' then return t end
+	local o = {}
+	for k, v in pairs(t) do o[k] = copy(v) end
+	return setmetatable(o, getmetatable(t))
+end
+-- compact mode on such a layout: it gets the pieces it doesn't have (a TP bar, the job letters, the distance and the
+-- party actions), and the places compact mode goes by
+local function readyCompact(li)
+	local mpColor, own = li.mp.bar.imgBar.color, li.hp.bar
+	li.mp.bar, li.tp.bar = copy(own), copy(own)
+	for k, c in pairs({mp = mpColor, tp = '#8EB4F9FF'}) do
+		for _, im in pairs(li[k].bar) do if type(im) == 'table' and im.path then im.color = c end end
+	end
+	li.tp.bar.imgGlow.color, li.tp.bar.imgGlowSides.color = '#F2F6FFFF', '#F2F6FFFF'
+	local n = li.txtName
+	for _, k in ipairs({'txtJob', 'txtSubJob', 'txtAction', 'range'}) do
+		local el = li[k]
+		if el then
+			el.enabled = true
+			for _, sub in pairs(el) do if type(sub) == 'table' and sub.enabled ~= nil then sub.enabled = true end end
+		end
+	end
+	if li.txtAction and n and S('lookActionSize') == 0 then li.txtAction.size = num(n.size, 10) end
+	if n then n.pos = L{ P(n).x, P(n).y + 2 } end
+	if li.jobIcon then li.jobIcon.pos, li.jobIcon.scale = L{ -11, -2 }, L{ 1, 1 } end
+	if li.leader then li.leader.pos = L{ -10, -8 } end
+end
+
 -- compact mode: the name on top, the three bars stacked under it, each with its number at its right end
 local COMPACT_LEFT = 30         -- the bars start here, under the job text, right of the job picture
 local COMPACT_TOP = 20          -- the HP bar's top edge (under the name)
 local COMPACT_STEP = 10         -- from one bar to the next
 local COMPACT_THICK = 5         -- the bars' thickness
 local COMPACT_LEN = 150         -- the bars' length at 100% (bar length setting changes it)
+local COMPACT_LEN_SMALL = 110   -- ...on a layout that is narrow already (ffxi2)
 local COMPACT_NUM = 8           -- the numbers' size
 local function applyCompact(layout, li)
 	local hp, mp, tp = li.hp, li.mp, li.tp
@@ -141,14 +215,16 @@ local function applyCompact(layout, li)
 	local bw, bh = barBox(hp)
 	local thick = COMPACT_THICK * S('lookBarHeight') / 100
 	local step = math.max(COMPACT_STEP + S('lookBarSpace'), thick + 2)
-	local len = COMPACT_LEN * S('lookBarWidth') / 100
+	local small = num(layout.columnWidth, 410) < 300
+	local len = (small and COMPACT_LEN_SMALL or COMPACT_LEN) * S('lookBarWidth') / 100
 	local sx = len / (bw * (STRIPE_RIGHT - STRIPE_LEFT))
 	local sy = thick / (bh * (STRIPE_BOT - STRIPE_TOP))
 	local vs = S('lookValueSize') > 0 and S('lookValueSize') or COMPACT_NUM
 	local nameDown = math.max(0, look.nameGrow or 0)
 	local top = COMPACT_TOP + nameDown
 	local right = COMPACT_LEFT + len
-	for i, st in ipairs({hp, mp, tp}) do
+	local bars = tp.enabled == false and {hp, mp} or {hp, mp, tp}      -- (xiv2 has no TP bar)
+	for i, st in ipairs(bars) do
 		local y = top + (i - 1) * step                       -- this bar's top edge, in row units
 		st.pos = L{ COMPACT_LEFT - bw * STRIPE_LEFT * sx, y - bh * STRIPE_TOP * sy }
 		st.bar.pos = L{ 0, 0 }
@@ -164,7 +240,7 @@ local function applyCompact(layout, li)
 	local listRight = right + 5 + numW + 22                   -- where the row (and the solid box) now ends
 	-- the distance marker goes after the numbers, on the HP bar's line
 	if li.range and li.range.pos then setPos(li.range, right + 5 + numW + 2, top - 3) end
-	local lastBottom = top + 2 * step + thick
+	local lastBottom = top + (#bars - 1) * step + thick
 	local need = lastBottom + vs * 0.6 + 4
 	local down = math.max(0, need - num(layout.rowHeight, 46))
 	-- party actions on the name's line, a little right of the name's start (long names are cut short while acting)
@@ -174,6 +250,7 @@ local function applyCompact(layout, li)
 	if n then setPos(n, COMPACT_LEFT, P(n).y) end
 	if li.txtJob then setPos(li.txtJob, -14, 35) end
 	if li.txtSubJob then setPos(li.txtSubJob, 11, 35) end
+	li.jobShort = true                                         -- (draylo.20) without the levels, or they'd run into each other there
 	-- (draylo.14) under the job picture: the distance instead of the job letters (the default, while distance
 	-- numbers are on), so the left side reads picture, then how far away they are
 	if Settings.lookCompactLeft ~= 'job' and Settings.rangeNumeric and li.range and li.range.pos then
@@ -185,7 +262,7 @@ local function applyCompact(layout, li)
 		local np = P(n)
 		local ax = np.x + 75
 		a.startX = ax
-		a.pos = L{ ax, np.y + 3 }
+		a.pos = L{ ax, np.y + (small and -2 or 3) }
 		a.alignRight = false
 		a.ownLine = nil
 		-- a long spell or ability ends in ... at the box's right edge instead of running past it
@@ -208,7 +285,17 @@ end
 
 function look.apply(layout)
 	local li = layout and layout.listItem
-	if not li or look.isDefault() then return 0 end
+	look.lacks = {}
+	if not li then return 0 end
+	local stacked = look.stacked(li)
+	local compact = Settings.lookCompact == true and (stacked or look.across(li))
+	look.compact, look.can = compact, stacked or look.across(li)     -- for the Settings window: what this layout can do
+	if not compact then
+		if not (li.txtJob and li.txtJob.enabled) then look.lacks.lookJobSize = 'job letters' end
+		if not (li.txtAction and li.txtAction.enabled) then look.lacks.lookActionSize = 'party actions' end
+	end
+	if look.isDefault() then return 0 end
+	if compact and stacked then readyCompact(li) end
 
 	-- text sizes and name length first: compact mode and the bars read them
 	local ownNs = li.txtName and num(li.txtName.size, 15) or 15
@@ -225,10 +312,10 @@ function look.apply(layout)
 	end
 
 	local extra, down
-	if Settings.lookCompact == true and look.across(li) then
+	if compact then
 		extra, down = applyCompact(layout, li)
 	else
-		extra, down = applyBars(layout, li)
+		if stacked then extra, down = applyStacked(layout, li) else extra, down = applyBars(layout, li) end
 		-- a bigger name pushes the bars down
 		local g = look.nameGrow
 		if g > 0 then

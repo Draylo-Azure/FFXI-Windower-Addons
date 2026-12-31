@@ -52,6 +52,20 @@ local function mogPath(job)
 	return mogHave[job] or nil
 end
 
+-- (draylo.20) your own job pictures: data/jobicons/<JOB>.png (or .bmp). A job without one shows its moogle or helmet
+local OWN_DIR = 'data/jobicons/'
+local ownHave = {}
+local function ownPath(job)
+	if Settings.jobPictures ~= 'own' and Settings.jobPictures ~= 'framed' then return nil end
+	if ownHave[job] == nil then
+		ownHave[job] = false
+		for _, ext in ipairs({'.png', '.bmp'}) do
+			if windower.file_exists(windower.addon_path .. OWN_DIR .. job .. ext) then ownHave[job] = OWN_DIR .. job .. ext break end
+		end
+	end
+	return ownHave[job] or nil
+end
+
 -- create the class, derive from uiContainer
 local uiJobIcon = classes.class(uiContainer)
 
@@ -90,6 +104,8 @@ function uiJobIcon:init(layout, player)
 	end
 end
 
+function uiJobIcon.resetOwn() ownHave = {} end          -- looks in the folder again (//xp jobpictures)
+
 function uiJobIcon:setPlayer(player)
 	self.player = player
 end
@@ -101,12 +117,14 @@ function uiJobIcon:update()
 	local highlightVisibility = false
 	local mog = nil
 	local trust = nil
+	local own = nil
 
 	if not self.player.isOutsideZone and self.player.job then
 		if self.player.isTrust and Settings.trustFigures ~= false then
 			trust = trustfigures.spellFor(self.player.name, self.player.trustModel)
 		end
-		mog = not trust and Settings.moogles and mogPath(self.player.job)
+		own = not trust and ownPath(self.player.job) or nil
+		mog = not trust and not own and Settings.moogles and mogPath(self.player.job)
 		if trust then
 			if self.tfSpell ~= trust then                  -- a new trust: its frames are unpacked a couple at a time
 				self.tfSpell, self.tfLoaded, self.tfGood = trust, 0, {}
@@ -128,7 +146,7 @@ function uiJobIcon:update()
 				for i = 1, MOG_FRAMES do self.mog[i]:path(mog .. string.format('%02d.png', i - 1)) end
 			end
 		else
-			local af = afhelmets_ok and afhelmets.path(self.player.name, self.player.job)
+			local af = own or afhelmets_ok and afhelmets.path(self.player.name, self.player.job)
 			self.jobIcon:path(af or (self.layout.path .. self.player.job .. '.png'))
 		end
 		self.jobBg:color(jobs:getRoleColor(self.player.job, self.layout.colors))
@@ -140,8 +158,9 @@ function uiJobIcon:update()
 	end
 
 	self.jobHighlight:visible(highlightVisibility, const.visFeature)
-	self.jobBg:visible(visibility, const.visFeature)
-	self.jobGradient:visible(visibility, const.visFeature)
+	local boxed = visibility and not (own and Settings.jobPictures == 'own')      -- your own as they are: no box, no frame
+	self.jobBg:visible(boxed, const.visFeature)
+	self.jobGradient:visible(boxed, const.visFeature)
 	self.jobIcon:visible(visibility and not mog and not trust, const.visFeature)
 	-- a trust's figure: once all its frames are ready it plays them, until then it holds the first
 	local tshown = 0
@@ -168,7 +187,7 @@ function uiJobIcon:update()
 		self.mogShown = shown
 		for i = 1, MOG_FRAMES do self.mog[i]:visible(i == shown, const.visFeature) end
 	end
-	self.jobFrame:visible(visibility, const.visFeature)
+	self.jobFrame:visible(boxed, const.visFeature)
 
 	self.super:update()
 end

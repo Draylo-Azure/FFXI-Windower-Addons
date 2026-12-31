@@ -39,6 +39,7 @@ local defaults = {
 	mouseTargeting = true, -- enables targeting party members using the mouse
 	trustFigures = true, -- trusts show their own animated figure (from Hunter's files, if installed) (//xp trusts on|off)
 	moogles = true, -- job icon = an animated moogle in that job's AF1 hat (assets/jobIcons/moogle/<JOB>/), else the AF helmet
+	jobPictures = '', -- (draylo.20) 'own' = your own job pictures (data/jobicons/<JOB>.png) as they are, 'framed' = with the coloured box and frame, '' = moogles or helmets (//xp jobpictures)
 	solid = false, -- solid background box behind the list (fully opaque, can cover the game's own party list)
 	solidTheme = 'ffwindow', -- colour theme of the solid box, see solidthemes.lua (//xp theme <name>)
 	buffBox = true, -- see-through box round each member's buff icons (//xp buffbox on|off)

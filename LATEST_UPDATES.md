@@ -30,9 +30,13 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 | TreasurePool | 3.5.2 | 2026-12-28 | New | [Zip](downloads/TreasurePool.zip) |
 | Vanish | 1.6.2 | 2026-12-30 | Fixes | [Zip](downloads/Vanish.zip) |
 | WyvHUD | 2.3.2 | 2026-12-29 | New | [Zip](downloads/WyvHUD.zip) |
-| XivParty | 2.1.0-draylo.19 | 2026-12-30 | Fixes | [Zip](downloads/XivParty.zip) |
+| XivParty | 2.1.0-draylo.20 | 2026-12-31 | New + Fixes | [Zip](downloads/XivParty.zip) |
 
 ## Day By Day
+
+### 2026-12-31
+
+- **XivParty 2.1.0-draylo.20** (New + Fixes): Fixed: Compact mode, bar length and the other bar settings work on the ffxi2 layout, and words no longer show through open lists in the Settings window (reported by DreamEyes). New: your own job pictures, //xp jobpictures own, from data/jobicons.
 
 ### 2026-12-30
 

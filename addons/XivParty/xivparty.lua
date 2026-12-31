@@ -28,8 +28,9 @@
 
 _addon.name = 'XivParty'
 _addon.author = 'Tylas'
-_addon.version = '2.1.0-draylo.19' -- XivParty 2.1.0 by Tylas, with Draylo's changes
+_addon.version = '2.1.0-draylo.20' -- XivParty 2.1.0 by Tylas, with Draylo's changes
 pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off xivparty: Windower draws them)
+XP_FRONT = (function() local E = package.loaded.easel; return type(E) == 'table' and E.layer and E.layer() or nil end)()      -- (what's made with it lies over the rest: the Settings window; nil when Windower draws)
 AWAY = (function() local ok, m = pcall(require, 'away'); return ok and type(m) == 'table' and m.skip or function() return false end end)()      -- (draws less while this window isn't in focus)
 _addon.commands = {'xp', 'xivparty'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
@@ -341,6 +342,7 @@ local function showHelp()
 	log('solo on|off - when you are on your own: a taller box with a bigger job picture and your target\'s name and HP')
 	log('cover target on|off|<height> - the box also hides the game\'s target box while you have a target')
 	log('theme <name> | next | prev - colour of the solid box (same themes as your other addons)')
+	log('jobpictures moogles|helmets|own|framed - the job pictures; own: yours, from data/jobicons (WAR.png, MNK.png...), framed: those with the coloured box')
 	log('icons xivparty|pack|own - where the buff pictures come from: XivParty\'s own, your XIPivot icon pack, or your own folder (data/icons, never touched by updates)')
 	log('timers on|off | above | corner | all | only | add <name> | remove <name> | clear | list - countdowns on the buff icons (all buffs, or only the ones you pick)')
 	log('buffbox - toggles a see-through box round each member\'s buff icons; buffbox <0-100> sets its opacity; buffbox attach joins it onto the solid box; buffbox theme <name>|next|prev|same gives it its own colours')
@@ -646,6 +648,29 @@ windower.register_event('addon command', function(...)
 			bi.reset()
 			view:reload()
 		end
+	elseif command == 'jobpictures' or command == 'jobicons' then      -- (draylo.20) moogles, helmets or your own pictures
+		local v = (args[2] or ''):lower()
+		if v == 'own' or v == 'framed' then
+			local dir = windower.addon_path .. 'data/jobicons/'
+			if not windower.dir_exists(dir) then windower.create_dir(dir) end
+			require('uiJobIcon').resetOwn()
+			local n = 0
+			for _, j in pairs(res.jobs) do
+				if j.ens and (windower.file_exists(dir .. j.ens .. '.png') or windower.file_exists(dir .. j.ens .. '.bmp')) then n = n + 1 end
+			end
+			Settings.jobPictures = v
+			Settings:save()
+			if n == 0 then log('Your own job pictures: none there yet. Put WAR.png, MNK.png, WHM.png... in addons\\XivParty\\data\\jobicons, then pick this again. Until then each job keeps its moogle or helmet.')
+			else log(('Your own job pictures%s: %d found in addons\\XivParty\\data\\jobicons. A job without one keeps its moogle or helmet.'):format(v == 'framed' and ', in the frame' or '', n)) end
+			view:reload()
+		elseif v == 'moogles' or v == 'helmets' then
+			Settings.jobPictures = ''
+			Settings.moogles = v == 'moogles'
+			Settings:save()
+			log(v == 'moogles' and 'Job pictures: moogles in AF1 hats.' or 'Job pictures: AF helmets.')
+		else
+			log('//xp jobpictures moogles | helmets | own | framed   (own: your pictures in data\\jobicons, WAR.png, MNK.png...; framed: the same, with the coloured box and frame)')
+		end
 	elseif command == 'timers' or command == 'timer' then
 		if require('bufftimers').command(args) then view:reload() end
 	elseif command == 'buffbox' then
@@ -786,6 +811,7 @@ windower.register_event('addon command', function(...)
 	elseif command == 'moogle' or command == 'moogles' then
 		local ret = handleCommandOnOff(Settings.moogles, args[2], 'Animated job moogles', true)
 		Settings.moogles = ret
+		Settings.jobPictures = ''
 		Settings:save()
 	elseif command == 'mousetargeting' then
 		local ret = handleCommandOnOff(Settings.mouseTargeting, args[2], 'Targeting party members using the mouse')
