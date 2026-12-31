@@ -470,7 +470,7 @@ A map of the zone you're in, in the spirit of Windower's FFXIDB minimap, with ne
 ## RandomMountPlus — your mounts in a window, random mounts for everyone
 ![RandomMountPlus](previews/randommountplus/rmp_mounts.gif)
 
-An update of RandomMount by Xurion of Bismarck. `//rm` opens a window with every mount and its own moving picture; Random: Everyone puts each of your characters on a different random mount.
+An update of RandomMount by Xurion of Bismarck. `//rm` puts each of your characters on a different random mount (riding: everyone gets off); `//rm setup` opens a window with every mount and its own moving picture.
 
 - `//rm moogle` (or mog, pot, chair...) calls a mount by name, for everyone or just this character (`here`)
 - Favourite mounts per area, a block list, and music while riding (any song in the game, heard first)

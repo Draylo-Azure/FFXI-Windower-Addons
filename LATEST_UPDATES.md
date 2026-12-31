@@ -22,7 +22,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 | MiniMap | 5.41.0 | 2026-12-30 | New | [Zip](downloads/MiniMap.zip) |
 | PeculiarFoes | 1.0.3.2 | 2026-12-28 | New | [Zip](downloads/PeculiarFoes.zip) |
 | PhantomGemPlus | 2.3.3 | 2026-12-30 | Fixes | [Zip](downloads/PhantomGemPlus.zip) |
-| RandomMountPlus | 2.2.5 | 2026-12-30 | Fixes | [Zip](downloads/RandomMountPlus.zip) |
+| RandomMountPlus | 2.3.0 | 2026-12-31 | New | [Zip](downloads/RandomMountPlus.zip) |
 | Reraise | 1.2.3 | 2026-12-30 | New | [Zip](downloads/Reraise.zip) |
 | Segments | 5.0.2 | 2026-12-30 | Fixes | [Zip](downloads/Segments.zip) |
 | SkillchainsPlus | 2026.12.28 | 2026-12-28 | New | [Zip](downloads/SkillchainsPlus.zip) |
@@ -38,6 +38,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 
 - **XivParty 2.1.0-draylo.21** (New): New: Under The Job Picture works on the ffxi2 layout without compact mode too: distance or job letters (//xp under distance, job or none). On layouts where it needs compact mode, the Settings window now says so.
 - **XivParty 2.1.0-draylo.20** (New + Fixes): Fixed: Compact mode, bar length and the other bar settings work on the ffxi2 layout, and words no longer show through open lists in the Settings window (reported by DreamEyes). New: your own job pictures, //xp jobpictures own, from data/jobicons.
+- **RandomMountPlus 2.3.0** (New): New: //rm now puts everyone on a random mount right away (riding: everyone gets off). The window moved to //rm setup. //rm here does it for this character only.
 
 ### 2026-12-30
 

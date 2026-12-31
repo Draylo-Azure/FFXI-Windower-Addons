@@ -245,6 +245,7 @@
 2.3.0 | First public version, rewritten from PhantomGem: all 27 phantom gems, on one or all of your characters at once, by text (//pg all dawn) or in a window. Free gem of the day from the box, and this month's Records of Eminence battlefield. Sounds, models and backgrounds can be turned off.
 
 [RandomMountPlus]
+2.3.0 | New: //rm now puts everyone on a random mount right away (riding: everyone gets off). The window moved to //rm setup. //rm here does it for this character only.
 2.2.5 | Fixed: The mouse pointer no longer disappears while it rests on one of its windows.
 2.2.4 | New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off randommountplus goes back to the old way. Fixed: Words beside an open menu or another addon's window no longer disappear.
 2.2.3 | First public version: every mount in a window with its own moving picture, random mounts for everyone, favourites per area, a block list, music while riding, and your collection.

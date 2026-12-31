@@ -6,7 +6,7 @@
     Based on RandomMount by Xurion of Bismarck (random mount from your key items).
 
       * every mount with its own picture, drawn from the game's own model of that mount
-      * //rm random: every character on a random mount, each a different one; //rm moogle: everyone on that one
+      * //rm: every character on a random mount, each a different one; //rm moogle: everyone on that one; //rm setup: the window
       * favourite areas for each mount (random picks use them there), a block list, how often each was called
       * music of your choice while each mount is out (the game's own mount music otherwise)
       * Collection: which mounts each of your characters has, and which they're missing
@@ -18,7 +18,7 @@
 ]]
 _addon.name     = 'RandomMountPlus'
 _addon.author   = 'Draylo (based on RandomMount by Xurion of Bismarck)'
-_addon.version  = '2.2.5'   -- 2.2.3: right-click the Music button to hear the mount's song; 2.2.2: favourite songs, Ride It closes the window, Stop Preview always puts the music back, song info on the bottom line; 2.2.1: songs grouped by BG-Wiki's lists (add-ons, Rhapsodies, TVR, other); 2.2.0: animated mount pictures, centred buttons, song preview always put back; 2.1.0: backgrounds as pictures
+_addon.version  = '2.3.0'   -- 2.3.0: //rm calls a random mount, //rm setup opens the window; 2.2.3: right-click the Music button to hear the mount's song; 2.2.2: favourite songs, Ride It closes the window, Stop Preview always puts the music back, song info on the bottom line; 2.2.1: songs grouped by BG-Wiki's lists (add-ons, Rhapsodies, TVR, other); 2.2.0: animated mount pictures, centred buttons, song preview always put back; 2.1.0: backgrounds as pictures
 _addon.commands = {'rm', 'rmp', 'randommountplus'}
 
 pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off randommountplus: Windower draws them)
@@ -527,7 +527,7 @@ function Do.random(here)
         go_random(seed); tell('mix ' .. seed)
     end
 end
-function Do.toggle(here)                          -- plain //rm random: off if you're on one, else a random one
+function Do.toggle(here)                          -- plain //rm (or //rm random): off if you're on one, else a random one
     if is_mounted() then get_off(); if not here then tell('off') end; return end
     Do.random(here)
 end
@@ -994,7 +994,7 @@ function W.layout()
     lab(w / 2, 15, 'Random Mount', 10, C.GOLD, 'c')
     lab(14, 15, n_have .. ' / ' .. #MOUNTS .. ' Mounts', 8, soft)
     lab(w - 14, 14, 'x', 10, W.hover == 'x' and C.RED or C.WHITE, 'c')
-    hit(w - 26, 2, 24, 26, 'x', W.close, 'Close (//rm opens it again)')
+    hit(w - 26, 2, 24, 26, 'x', W.close, 'Close (//rm setup opens it again)')
 
     ---- tabs, and where you are (not while the music box covers them)
     if not (W.mbox and BY_KEY[W.mbox]) then
@@ -1673,10 +1673,10 @@ function Cmd.demo()                              -- made-up characters: nothing 
     P.forget(); W.dirty = true
 end
 local HELP = {
-    '//rm                 open or close the window',
-    '//rm random          everyone on a random mount, each a different one (riding: everyone gets off)   (//rm r)',
+    '//rm                 everyone on a random mount, each a different one (riding: everyone gets off)',
+    '//rm setup           open or close the window',
     '//rm <mount>         everyone on that mount (moog, mog, pot, chair, goob... part of the name works)',
-    '... here             only this character: //rm random here, //rm raptor here, //rm off here',
+    '... here             only this character: //rm here, //rm raptor here, //rm off here',
     '//rm off             everyone gets off          //rm same    everyone on one random mount',
     '//rm fav <mount>     favourite in this area    //rm fav remove <mount>    //rm fav clear    //rm favs',
     '//rm block <mount>   never picked at random    //rm unblock <mount>    //rm blocked',
@@ -1692,9 +1692,9 @@ windower.register_event('addon command', function(...)
     for i = #args, 1, -1 do if args[i]:lower() == 'here' then table.remove(args, i); here = true end end
     local cmd = (args[1] or ''):lower()
     local rest = table.concat(args, ' ', 2)
-    if cmd == '' then if here then Do.toggle(true) else W.toggle() end
+    if cmd == '' then Do.toggle(here)
     elseif cmd == 'random' or cmd == 'r' or cmd == 'go' then Do.toggle(here)
-    elseif cmd == 'window' or cmd == 'show' or cmd == 'w' then W.toggle()
+    elseif cmd == 'setup' or cmd == 'window' or cmd == 'show' or cmd == 'w' then W.toggle()
     elseif cmd == 'off' or cmd == 'dismount' then Do.off(here)
     elseif cmd == 'same' then
         local m = pick()
