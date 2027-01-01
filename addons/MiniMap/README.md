@@ -95,6 +95,18 @@ show a swirl; it uses the one you'd take with SuperWarp, //sw ab 7 and so on). W
 map, a gold diamond marks the spot. It doesn't know about gates you need a key for, or Home Points and other warps. The ground of each zone, in
 `nav`, is made from [LandSandBoat](https://github.com/LandSandBoat/xiNavmeshes)'s navmeshes (GPL-2.0); `libs/_MiniPath.dll` (source in `src`) finds the walk.
 
+**Looking at other zones (5.47):** on the big map, click a zone exit to see the map it leads to, and go on from there. My Map (or Esc) goes back to your own.
+
+**Pins (5.47):** right-click the map, Add A Pin Here, or `//mmp pin <name>`. Right-click a pin to change its name, symbol or colour. Your other characters on this PC get the same pins (Settings, More turns that off).
+
+**Compass bar (5.47, off to begin with):** `//mmp bar` puts a bar along the top of the screen with who is in front of you and to your sides. Drag it anywhere, Ctrl + scroll resizes it. What it shows is in Settings, More.
+
+**Gates, lifts and ships (5.47):** gates near you show open or shut, lifts show going up or down, and ships and airships show at the dock. It reads them from the game's memory and sends nothing. `//mmp moves` turns it off, `//mmp gates` says what it can read.
+
+**Remapster's 2027 maps (5.47):** unzip the pack into `XIPivot/data/DATs` so there's a `remapster-maps` folder and MiniMap uses it by itself. Those maps have home points, guides and so on printed on them, so MiniMap leaves its own icons off there, and adds them only where the map has none. Settings, Shape And Look picks another version.
+
+**Sharper (5.47):** with Windower's UI scaled up, the map is now cut for your real screen size. Slow PC? `//mmp crisp` turns it off. Crystals and books are smaller, and `//mmp placesize 50` to `200` sets their size.
+
 **Find a monster:** `//mmp find <name>` (part of it will do) or right-click, Find a Monster. It shows where each one is, where it was last seen, or its usual spot, and which way the nearest is. `//mmp find` alone stops.
 
 **Last seen:** NMs wear a gold crown. Where you last saw one it stays on the map as itself under a silver crown, lying down if it died there; point at it for when (`//mmp seen`, and `//mmp nms` for a list). Nothing is sent to the game for any of this.
@@ -131,6 +143,8 @@ Commands are listed at the top of MiniMap.lua.
 Right-click a monster or NPC on the map to track it with wide scan.
 
 It only shows things, apart from that menu: Track and Wide scan ask the game for what its own Wide Scan menu does, when you click them. Settings are kept per character, and it is multibox safe.
+
+Ships, and how gates, lifts and ships are found in the game, come from [Remapster](https://github.com/Remapster) by Akaden and Spalose (Apache License 2.0, see `libs/NOTICE_Remapster.txt`), changed for MiniMap; the source is `libs/minimove.cpp`.
 
 Thanks: place positions and which monsters are aggressive from [LandSandBoat](https://github.com/LandSandBoat/server); how map spots, map files and the
 grid work was checked against the notes in [ffxidb-minimap-patches](https://github.com/delphyne/ffxidb-minimap-patches).

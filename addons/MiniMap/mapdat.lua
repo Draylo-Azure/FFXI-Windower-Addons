@@ -42,6 +42,7 @@ local function rom_path(id)
     return ('ROM%s/%d/%d.DAT'):format(v == 1 and '' or v, floor(n / 128), n % 128)
 end
 
+M.NEW = 'remapster-maps'
 function M.packs()                        -- the overlays XIPivot is set to use, in its order
     if M.pack_list then return M.pack_list end
     local out = {}
@@ -52,6 +53,12 @@ function M.packs()                        -- the overlays XIPivot is set to use,
         name = name:gsub('^%s+', ''):gsub('%s+$', '')
         if name ~= '' then out[#out + 1] = name end
     end
+    -- Remapster's new maps (January 2027, github.com/Remapster/Remapster) are there as soon as their folder is, also when XIPivot isn't set to
+    -- show them in the game's own map window
+    local new = false
+    for _, n in ipairs(out) do if n:lower() == M.NEW then new = true end end
+    if not new and windower.dir_exists(PIVOT .. 'DATs/' .. M.NEW) then out[#out + 1] = M.NEW; new = true end
+    M.has_new = new
     M.pack_list = out
     return out
 end
@@ -364,6 +371,7 @@ local function cut(S, r, U, tx, ty, pause, mask)
     return bmp(n, rows)
 end
 M.cut = cut
+M.bmp = bmp
 
 ---------------------------------------------------------------- pieces on disk
 local made, noted = {}, {}                -- pieces known to be there, maps already noted as used

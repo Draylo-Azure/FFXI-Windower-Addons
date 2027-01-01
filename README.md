@@ -459,6 +459,7 @@ A map of the zone you're in, in the spirit of Windower's FFXIDB minimap, with ne
 - Sneak and Invisible icons beside the small map: a click uses your best option, a right-click does all your characters, or the party by Accession
 - Zones with several maps: click the small up/down signs on the big map to see the next one, with its monsters, NMs and routes
 - NMs and ??? spots where they usually are, in nearly every zone
+- Click an exit on the big map to look at the next zone; your own pins; a compass bar (`//mmp bar`); gates, lifts and ships as they are right now
 - Zoom Per Zone: click the magnifier under the small map and each zone keeps its own zoom
 - Maps from your own game files (XIPivot map packs like Remapster and Map Pack if you have them: pick one for every zone, or per zone); 18 shapes, 31 themes, per-character settings, `//mmp sync`, `//mmp demo`
 
@@ -472,7 +473,7 @@ A map of the zone you're in, in the spirit of Windower's FFXIDB minimap, with ne
 
 ![A painted map](https://raw.githubusercontent.com/Draylo-Azure/FFXI-Windower-Addons/minimap-painted/painted_preview.jpg)
 
-*Navmeshes, places, drops and quest data from LandSandBoat; map details from ffxidb-minimap-patches; avatar pictures from SMN-HUD by Nalfey; zone scenery from Bryenne's Tourist; Temenos, Apollyon and Sortie maps drawn from LandSandBoat's navmeshes; Sortie's gates, keys and rooms from players' maps (Remapster, Cerberus.Kylos on FFXIAH, bg-wiki.com). By Draylo.* [Download](downloads/MiniMap.zip) · [Download part 2](downloads/MiniMap_part2.zip)
+*Navmeshes, places, drops and quest data from LandSandBoat; map details from ffxidb-minimap-patches; avatar pictures from SMN-HUD by Nalfey; zone scenery from Bryenne's Tourist; Temenos, Apollyon and Sortie maps drawn from LandSandBoat's navmeshes; Sortie's gates, keys and rooms from players' maps (Remapster, Cerberus.Kylos on FFXIAH, bg-wiki.com). Ships, and reading gates, lifts and ships, from Remapster by Akaden and Spalose (Apache 2.0). By Draylo.* [Download](downloads/MiniMap.zip) · [Download part 2](downloads/MiniMap_part2.zip)
 
 ## RandomMountPlus — your mounts in a window, random mounts for everyone
 ![RandomMountPlus](previews/randommountplus/rmp_mounts.gif)

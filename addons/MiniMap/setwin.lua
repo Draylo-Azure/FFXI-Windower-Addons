@@ -121,9 +121,9 @@ local function maps_of(here)                       -- the versions this map come
     local t = {here and {'same', 'As Everywhere'} or {'auto', 'The Sharpest'}}
     local had = {}
     for _, s in ipairs(V.src or {}) do
-        if (here or not s.painted) and not s.own then t[#t + 1] = {s.name, s.name == 'Game' and 'The Game\'s Own' or s.name}; had[s.name] = true end
+        if (here or not s.painted) and not s.own then t[#t + 1] = {s.name, s.name == 'Game' and 'The Game\'s Own' or V.pack_title(s.name)}; had[s.name] = true end
     end
-    if not here and set.pack ~= 'auto' and not had[set.pack] then t[#t + 1] = {set.pack, set.pack} end
+    if not here and set.pack ~= 'auto' and not had[set.pack] then t[#t + 1] = {set.pack, V.pack_title(set.pack)} end
     return t
 end
 local function look_page(p)
@@ -279,7 +279,21 @@ local function events_page(p)
         K.on('rooms', 'What Is In Each Room')))
 end
 
-local PAGES = {{'look', 'Shape And Look', look_page}, {'layout', 'Layout', layout_page}, {'shows', 'What Shows', shows_page}, {'icons', 'Icons', icons_page}, {'events', 'Events', events_page}}
+local function more_page(p)
+    K.part(p, L1, Y0, WD, 'Compass Bar', {
+        K.on('bar', 'Show It', 'A bar along the top: who is in front of you and to your sides. Drag it anywhere, Ctrl + Mouse Wheel makes it bigger or smaller'),
+        K.on('bar_mob', 'Monsters'), K.on('bar_party', 'Party'), K.on('bar_pet', 'Your Pet'), K.on('bar_player', 'Other Players'), K.on('bar_npc', 'NPCs'),
+        K.pick('barspan', 'How Much It Shows', {{120, '120 Degrees'}, {180, '180 Degrees'}, {360, 'All Around You'}}, 'How far to your sides'),
+        K.num('barw', 'Width', 20, 240, 1200, ''),
+    })
+    local a = K.part(p, L2, Y0, WD, 'Pins', {
+        K.on('pins', 'Show Your Pins', 'Right-click the map: Add A Pin Here. Right-click a pin to change its name, symbol or colour'),
+        K.on('pinshare', 'Same On All Your Characters', 'A pin you add, change or take away does the same on your other characters that are online'),
+    })
+    a = K.part(p, L2, a, WD, 'Crystals, Books And Places', {K.num('placesize', 'Their Size', 10, 50, 200, '%', 'Home points, survival guides, exits, moogles and so on')})
+    K.part(p, L2, a, WD, 'The Map', {K.on('moves', 'Gates, Lifts And Ships', 'Gates near you open or shut, lifts going up or down, ships at the dock, and gas in the way, as they are right now'), K.on('crisp', 'Map As Sharp As The Screen', 'Cuts the map for your real screen size when Windower\'s UI is scaled up. Off: quicker to load, softer')})
+end
+local PAGES = {{'look', 'Shape And Look', look_page}, {'layout', 'Layout', layout_page}, {'shows', 'What Shows', shows_page}, {'more', 'More', more_page}, {'icons', 'Icons', icons_page}, {'events', 'Events', events_page}}
 local function content(p)
     local w = p.w
     p.lab(14, 16, 'MiniMap', 12, C.GOLD)
@@ -295,7 +309,7 @@ local function content(p)
     for i, t in ipairs(tabs) do
         local on = page == t[1]
         if on then now = t end
-        p.button(12 + (i - 1) * tw, 38, tw - 3, 24, 'tab_' .. t[1], t[2], function() if page ~= t[1] then sound() end; page, drop_ = t[1], nil; q.redraw() end, on, on and C.GOLD or nil, nil, 8.5)
+        p.button(12 + (i - 1) * tw, 38, tw - 3, 24, 'tab_' .. t[1], t[2], function() if page ~= t[1] then sound() end; page, drop_ = t[1], nil; q.redraw() end, on, on and C.GOLD or nil, nil, #tabs > 6 and 7.8 or 8.5)
     end
     now[3](p, K)
     local y = W.HEIGHT - 58

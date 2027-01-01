@@ -23,6 +23,11 @@
     //mmp big              the big map (Esc closes it after you've clicked on it)
     //mmp paths            Abyssea - Attohwa's map with the ground you can walk on lit, the rest darkened (on/off)
     //mmp route clear      drop the route (double-click a spot on the big map for one, or right-click someone: Route To)
+    //mmp pin <name>     a pin where you stand (or right-click the map: Add A Pin Here)
+    //mmp bar            the compass bar, on or off
+    //mmp moves          gates, lifts and ships as they are right now, on or off (//mmp gates: what it can read)
+    //mmp crisp          the map cut for your real screen size, on or off
+    //mmp placesize 100  how big home points, books and places are (50 to 200)
     //mmp maps             the next version of this map (Remapster, Map Pack, the game's own)
     //mmp sortie <view>  Sortie's map: both (both floors at once), floor (the whole floor you're on) or game (its little pieces);
                          colours: every sector in its own colour, on or off
@@ -76,7 +81,7 @@
 ]]
 _addon.name = 'MiniMap'
 _addon.author = 'Draylo'
-_addon.version = '5.46.1'
+_addon.version = '5.47.0'
 _addon.commands = {'minimap', 'mmp'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
 -- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
@@ -155,7 +160,7 @@ local DEFAULT = {show = true, x = -1, y = -1, size = 280, big = 0, theme = 'slat
     mobs = true, npcs = true, players = true, party = true, pets = true, places = true, names = true, line = true, scan = true,
     range = 0, dots = 100,
     i_mob = 'itself', i_aggro = 'itself', i_nm = 'itself', looks = 2, models = 100, bigmodels = 100, legend = true, moving = true, tidy = true, paths = true, painted = true, paintin = '|', packin = '|', nmspots = true, chips = false, edges = true, mine = true, abystyle = 'duo', hide = '', wear = true, wear_on = true, pulse = true, loot = true, special = true, gather = true, doors = true, shops = true, trusts = true, seen = true, banner = true, figure = true, i_npc = 'square', i_pet = 'itself', i_avatar = 'itself', i_places = 'itself', i_player = 'pointer', i_party = 'pointer',
-    pan = true, mid = false, range2 = 0, range3 = 0, range4 = 0, ringcol = 'grey', ringcol2 = 'gold', ringcol3 = 'red', ringcol4 = 'blue', z1 = 11, z2 = 11, z4 = 11, zb = 1, zone_zoom = true, zz = '|', zz_v = 0, kiline = true, quests = true, missions = true, questclick = true, queststart = false, questsize = 100, mog_at = 0, primers = 'both', bannerat = 'top', plate = 'always', plateat = 'bottom', zzbtn = true, menubox = 'off', shortmenu = true, edgecol = 'theme', fade = 100, wx = -1, wy = -1, wscale = 1, wsm = '', sortie = 'both', sortieplain = false}      -- zoom step of the small map (kept the same for the game's three map scales, so it stays as set when you zone)
+    newmaps = false, pan = true, mid = false, moves = true, crisp = true, placesize = 100, pins = true, pinshare = true, pinsym = 'pin', pincol = 'red', bar = false, barx = -1, bary = 6, barw = 560, barspan = 180, bar_mob = true, bar_party = true, bar_pet = true, bar_player = false, bar_npc = false, range2 = 0, range3 = 0, range4 = 0, ringcol = 'grey', ringcol2 = 'gold', ringcol3 = 'red', ringcol4 = 'blue', z1 = 11, z2 = 11, z4 = 11, zb = 1, zone_zoom = true, zz = '|', zz_v = 0, kiline = true, quests = true, missions = true, questclick = true, queststart = false, questsize = 100, mog_at = 0, primers = 'both', bannerat = 'top', plate = 'always', plateat = 'bottom', zzbtn = true, menubox = 'off', shortmenu = true, edgecol = 'theme', fade = 100, wx = -1, wy = -1, wscale = 1, wsm = '', sortie = 'both', sortieplain = false}      -- zoom step of the small map (kept the same for the game's three map scales, so it stays as set when you zone)
 local set, who = {}, nil
 for k, v in pairs(DEFAULT) do set[k] = v end
 local save_at = nil
@@ -338,8 +343,8 @@ local function measure()                           -- every frame; true if a but
 end
 
 local ui = nil
-local POOL = {cards = 24, loot = 180, range = 260, area = 64, glow = 40, poi = 220, rshade = 240, route = 240, trail = 18, scan = 40, dots = 160, mons = 150, films = 480, rider = 24, crown = 40, ring = 60, edge = 64, goal = 12, ppl = 40, me = 1, mark = 2, pick = 80}     -- drawn in this order
-local ORDER = {'cards', 'loot', 'range', 'area', 'poi', 'glow', 'rshade', 'route', 'trail', 'scan', 'dots', 'mons', 'films', 'rider', 'crown', 'ring', 'edge', 'goal', 'ppl', 'me', 'mark', 'pick'}
+local POOL = {ship = 140, cards = 24, loot = 180, range = 260, area = 64, glow = 40, poi = 220, rshade = 240, route = 240, trail = 18, scan = 40, dots = 160, mons = 150, films = 480, rider = 24, crown = 40, ring = 60, edge = 64, goal = 12, ppl = 40, me = 1, mark = 2, pick = 80}     -- drawn in this order
+local ORDER = {'cards', 'loot', 'ship', 'range', 'area', 'poi', 'glow', 'rshade', 'route', 'trail', 'scan', 'dots', 'mons', 'films', 'rider', 'crown', 'ring', 'edge', 'goal', 'ppl', 'me', 'mark', 'pick'}
 local FILMS, MONS, BLOCKS = {}, {}, {}                         -- moving pictures, and which monster has which still one
 local function away(list) for _, l in pairs(list or {}) do for _, o in pairs(l) do if o.text then wtext.delete(o.n) else prim.delete(o.n) end end end end
 local function lift()                              -- the new map is ready: show it, and take the old one away
@@ -486,6 +491,7 @@ function V.paint_in(z, on)
     set.paintin = l .. z .. '=' .. (on and 1 or 0) .. '|'
 end
 -- (5.42) which version of the maps, for one zone alone ("|174=Map Pack|"); nil: the same as everywhere
+function V.pack_title(n) return n:lower() == DAT.NEW and 'Remapster 2027' or n end
 function V.pack_of(z) return (set.packin or ''):match('|' .. (z or V.zone or 0) .. '=([^|]+)|') end
 function V.pack_forget(z)
     local l = (set.packin or '|'):gsub('|' .. z .. '=[^|]*|', '|')
@@ -496,8 +502,16 @@ local function set_rec(r)
     DAT.drop(); DAT.close(V.src)
     V.rec, V.src, V.si = r, r and step('open_maps', DAT.sources, r[2]) or {}, 1
     if V.src[1] and V.src[1].painted and not V.paint_on() and #V.src > 1 then V.si = 2 end      -- (a painted map is always the first)
+    if DAT.has_new == nil then DAT.packs() end
+    if DAT.has_new and not set.newmaps then        -- Remapster's new maps were put in: they take the old ones' place, once. Pick the old ones again any time
+        set.newmaps = true
+        if set.pack == 'Remapster' then set.pack = DAT.NEW end
+        save()
+    end
     if not (V.src[1] and V.src[1].painted and V.paint_on()) then
-        for i, s in ipairs(V.src) do if s.name == set.pack then V.si = i end end
+        local found
+        for i, s in ipairs(V.src) do if s.name == set.pack then V.si, found = i, true end end
+        if not found and set.pack == DAT.NEW then for i, s in ipairs(V.src) do if s.name == 'Remapster' then V.si = i end end end      -- (one they haven't redrawn)
     end
     local own = V.pack_of()                        -- (5.42) a version picked for this zone alone
     for i, s in ipairs(own and V.src or {}) do if s.name == own then V.si = i end end
@@ -553,7 +567,17 @@ function V.load_marks(zone)
 end
 V.MARK = {lock = {'doors', 15}, dead = {'places', 15}, tp = {'places', 17}, door = {'doors', 12}, lever = {'doors', 15}, lift = {'doors', 14}, port = {'places', 17}, clam = {'places', 18}, qm = {'places', 21}, shop = {'shops', 19}, guild = {'shops', 21}, mail = {'shops', 18}, choc = {'shops', 22}}       -- what turns it off, size
 -- Remapster's maps of these zones have every portal printed on them already
-function V.portals_printed() return (V.zone == 288 or V.zone == 289 or V.zone == 291) and V.S and V.S.name:find('Remapster') and true or false end
+function V.portals_printed() return (V.zone == 288 or V.zone == 289 or V.zone == 291) and V.S and V.S.name:lower():find('remapster') and true or false end
+-- Remapster's new maps have nearly everything printed on them, numbers and all: home points, guides, waypoints, telepoints, maws, auction houses
+V.NEW_PRINTS = {hp = true, sg = true, wp = true, tp = true, maw = true, ah = true}
+function V.printed_new(p)                          -- this one is, and big enough to see
+    if not (V.S and V.S.name:lower() == DAT.NEW and V.NEW_PRINTS[p.kind]) or p.label and p.label:find('^Proto') then return false end
+    if p.missing == nil then                       -- (not every one is printed on them: newmiss.lua)
+        if V.NEW_MISS == nil then local ok, t = pcall(require, 'newmiss'); V.NEW_MISS = ok and type(t) == 'table' and t or {} end
+        p.missing = (' ' .. (V.NEW_MISS[V.zone] or '') .. ' '):find((' %s:%d:%d '):format(p.kind, floor(p.x + 0.5), floor(p.y + 0.5)), 1, true) and true or false
+    end
+    return not p.missing and geo.ms / (V.n * V.U) >= 1
+end
 function V.mark_at(name, x, y)                     -- the one this is, if it's on the list
     for _, p in ipairs(places) do if p.kind == 'tp' and p.label == name and abs(p.x - x) < 8 and abs(p.y - y) < 8 then return p end end
     for _, p in ipairs(V.mark_names[name] or {}) do if abs(p.x - x) < 8 and abs(p.y - y) < 8 then return p end end
@@ -614,7 +638,18 @@ local function on_shape(x, y, room)
 end
 
 -- how fine the pieces are: goes by their size only, so the zoom steps that share a size share the pieces too
-local function detail(S, U) return DAT.detail(S, geo.ms / (6 * U)) end
+-- (5.80) counted in the screen's own pixels: with Windower's UI scaled up (a UI of 1680 across on a screen of 2560, say) the map is stretched as it's drawn,
+-- and pieces cut for the smaller size came out soft, most of all on the big map
+function V.ui_scale()
+    local now = os.clock()
+    if not V.uis or now - V.uis[2] > 5 then
+        local w = windower.get_windower_settings() or {}
+        local real, ui_ = tonumber(w.x_res) or tonumber(w.window_x_res) or 0, tonumber(w.ui_x_res) or 0
+        V.uis = {real > 0 and ui_ > 0 and max(1, min(3, real / ui_)) or 1, now}
+    end
+    return V.uis[1]
+end
+local function detail(S, U) return DAT.detail(S, geo.ms * (set.crisp and V.ui_scale() or 1) / (6 * U)) end
 local function origin(U, n, cx, cy)                -- the first column and row, to have a spot in the middle
     local all = 512 / U
     return max(0, min(all - n, floor(cx / U - n / 2 + 0.5))), max(0, min(all - n, floor(cy / U - n / 2 + 0.5)))
@@ -1761,8 +1796,8 @@ function V.draw_marks(now, k, yalm, pic, hit)
                     pic('poi', IMG .. 'm_disc.png', x, y, s)
                     pic('poi', item, x, y, floor(s * 0.82 + 0.5))
                     if p.kind == 'qm' then pic('poi', IMG .. 'qm.png', x + s * 0.4, y - s * 0.36, floor(s * 0.55 + 0.5)) end
-                else pic('poi', IMG .. (p.kind == 'qm' and 'qm' or 'm_' .. (p.kind == 'guild' and 'shop' or p.kind)) .. '.png', x, y, s) end
-                hit(x, y, p.label)
+                elseif not V.moving_mark(p, x, y, s, pic) then pic('poi', IMG .. (p.kind == 'qm' and 'qm' or 'm_' .. (p.kind == 'guild' and 'shop' or p.kind)) .. '.png', x, y, s) end
+                hit(x, y, p.label .. V.moving_tip(p))
             end
         end
     end
@@ -1770,7 +1805,8 @@ function V.draw_marks(now, k, yalm, pic, hit)
 end
 function V.draw_places(now, k, lfs, yalm, pic, hit, label)       -- home points, guides, exits and so on
 if true then
-    local badge = (big and 20 or 15) * k
+    local badge = (big and 20 or 15) * k * set.placesize / 100
+    local most = badge * 2.8                       -- (the crystals, books and so on don't grow past this, however far in you zoom)
     for n, p in ipairs(places) do
         V.who = 'o' .. n
         local it = set.i_places == 'itself' and THINGS[p.kind]
@@ -1780,13 +1816,14 @@ if true then
         -- colour; where the printed one isn't always in the same spot, only that one shows
         local print = it and V.S and V.S.name:find('Remapster') and PRINTED[p.kind]
         if print == false and (p.kind ~= 'tp' or p.label:find('Telepoint')) then it = nil end
-        local s = it and floor(V.want({}) * 0.85 * max(0.55, min(1, 0.4 + yalm * 0.3)) + 0.5) or badge       -- (smaller with the whole zone in view)
+        local s = it and floor(min(most, V.want({}) * 0.85 * set.placesize / 100 * max(0.55, min(1, 0.4 + yalm * 0.3))) + 0.5) or badge       -- (smaller with the whole zone in view)
         local art = set.i_places ~= 'badge' and (p.kind == 'ah' and 'm_ah' or p.kind == 'tp' and p.label and not (p.label:find('Telepoint') or p.label:find('Conflux')) and 'm_port') or nil
         if art then
             it, s = nil, floor(badge * 1.15 + 0.5)
             print = nil
             if p.kind == 'ah' and V.S and V.S.name:find('Remapster') or p.kind == 'tp' and V.portals_printed() then print = false end      -- (its maps have a gavel there, and portals)
         end
+        if V.printed_new(p) then it, art, print = nil, nil, false end       -- (only its name, with the mouse on it)
         local skip
         if p.kind == 'npc' then skip = not (set.special and set.npcs) else skip = not set.places end
         for _, a in ipairs((p.kind == 'npc' or p.kind == 'mog') and set.special and V.met[p.name or 'Moogle'] or {}) do       -- it's there: shown as itself
@@ -1805,7 +1842,7 @@ if true then
                 p.tones[V.S] = p.tones[V.S] or DAT.tone(V.S, ux, uy + print[1], print[2] * 0.75, print[3] * 0.75)
                 local w, h = print[2] * u * 1.35, print[3] * u * 1.35
                 y = y + print[1] * u
-                s = max(s * 0.8, print[4] * u)
+                s = min(most, max(s * 0.8, print[4] * u * set.placesize / 100))
                 if x - w / 2 >= geo.mx and x + w / 2 <= geo.mx + geo.ms and y - h / 2 >= geo.my and y + h / 2 <= geo.my + geo.ms then pic('poi', IMG .. 'patch.png', x + (print[5] or 0) * u, y, w, p.tones[V.S], 255, h) end
             end
             if on and x - s * 0.35 >= geo.mx and x + s * 0.35 <= geo.mx + geo.ms and y - s * 0.5 >= geo.my and y + s * 0.6 <= geo.my + geo.ms then
@@ -1814,7 +1851,7 @@ if true then
                 elseif art then pic('poi', IMG .. art .. '.png', x, y, s)
                 elseif GAME_ART[p.kind] and set.i_places ~= 'badge' then pic('poi', IMG .. 'g_' .. p.kind .. '.png', x, y, badge * 1.35)
                 else pic('poi', IMG .. 'p_' .. p.kind .. '.png', x, y, badge, nil, 245) end
-                hit(x, y, p.kind == 'exit' and (p.label == 'Exit' and 'Way out' or 'To ' .. p.label) or p.label)
+                hit(x, y, p.kind == 'exit' and (p.label == 'Exit' and 'Way out' or 'To ' .. p.label .. (big and V.exit_seen(p, x, y, s) and '\nClick: Show Its Map' or '')) or p.label)
                 if big and p.kind == 'exit' and p.label ~= 'Exit' and yalm > 0.6 and not (V.S and V.S.painted) then      -- (painted maps have the names on them)
                     label(p.label, x + s * 0.55, y - lfs, {255, 225, 190}, lfs) end
             end
@@ -2332,8 +2369,10 @@ function V.tag(k, x, y)                            -- what's drawn next belongs 
     VEIL.T.at = {k = k, x = a, y = b}
 end
 
+function V.places_now() return places end
 local function draw()
     VEIL.T.n, VEIL.T.at, VEIL.T.ui = 0, nil, nil
+    V.exits_clear()
     if not (ui and geo and V.rec) or geo.ms == 0 then return end
     local now = os.clock()
     local listed, hi = {}, nil                     -- for the list under the big map, and the kind the mouse is on there
@@ -2444,6 +2483,7 @@ local function draw()
     end
     VEIL.T.at = 'map'
 
+    V.draw_moving(pic, hit, k)                     -- (moving.lua)
     V.draw_marks(now, k, yalm, pic, hit)
     V.draw_seen(now, k, pic, hit, still, me)
     if set.places or set.special then V.draw_places(now, k, lfs, yalm, pic, hit, label) end
@@ -2728,14 +2768,14 @@ local function draw()
     if me and not over then foot = foot .. '  ' .. COMPASS[floor((me.facing or 0) / (2 * pi) * 8 + 0.5) % 8] end
     if hover then for _, b in ipairs(geo.btn) do if mouse.x >= b.x and mouse.x < b.x + b.w and mouse.y >= b.y and mouse.y < b.y + b.h then foot = TIPS[b.id] end end end
     if (V.missing or 0) > 0 and not V.later and DAT.busy() and foot:match('^%u%-%d') then foot = foot .. '   drawing map...'
-    elseif over and big and V.S then foot = foot .. '   map: ' .. V.S.name end
+    elseif over and big and V.S then foot = foot .. '   map: ' .. V.pack_title(V.S.name) end
     if V.fitting and big then foot = 'Fitting This Map' end
     local ff, fy = max(7, geo.fs - 1), geo.low + (geo.plain and 8 or 2)
     geo.under = nil
     local G = ui.tag
     local help = over and not V.menu_open and 'Double click for full map' or nil
     if big then
-        if help then foot = foot .. (V.peek and '   Double click to go there' or '   Double click for the way there'); help = nil end
+        if help then foot = foot .. (V.peek and (V.goto_pick and '   Double click to go there' or '   Click an exit to go on') or '   Double click for the way there'); help = nil end
         if more > 0 then foot = foot .. ('   (%d more kinds of monster further away)'):format(more) end
         write(ui.texts.foot, foot, geo.x + geo.pad + 2, fy, ff + 1, 255, 240, 200)
         off(G[1]); off(G[2]); V.plate_off()
@@ -3566,7 +3606,7 @@ local function next_pack()
     if not V.S.painted then set.pack = V.S.name end
     save()
     DAT.drop(); dirty = true
-    chat('Map: ' .. V.S.name .. (V.src[1].painted and ' (in this zone).' or ' (used wherever it has one).'))
+    chat('Map: ' .. V.pack_title(V.S.name) .. (V.src[1].painted and ' (in this zone).' or ' (used wherever it has one).'))
 end
 function V.show_map(r, x, y)                       -- that map of this zone, with a spot in the middle; your own map: as ever, only moved there
     V.free, V.settle = nil, nil
@@ -3647,7 +3687,7 @@ local function fit_menu()
         local w = wtext.get_extents(menu.lines[1].o.n)
         if type(w) == 'number' and w > 20 then menu.w = floor(w + PAD * 2 + (menu.iw or 0) + 0.5); menu.fitted = true end
         if menu.age > 30 then menu.fitted = true end
-        if menu.fitted and not big and menu.x < geo.x then     -- left of the map: keep it close
+        if menu.fitted and not big and not menu.here and menu.x < geo.x then     -- left of the map: keep it close
             local dx = geo.x - menu.w - 12 - menu.x
             menu.x = menu.x + dx
             for _, l in ipairs(menu.lines) do write(l.o, l.o.s, l.o.x + dx, l.o.y, l.o.size, l.o.r, l.o.g, l.o.b) end
@@ -3678,9 +3718,9 @@ function V.menu_show(items, x, y)                -- the menu itself: {words, wha
     V.menu_open = true
     menu = {lines = {}, box = {new_pic(), new_pic(), new_pic()}, w = floor((len + 2) * fs * 0.735 + PAD * 2), lh = floor(fs * 1.65 + 3)}
     if pics then menu.lh = floor(menu.lh * 1.25); menu.iw = menu.lh; menu.w = menu.w + menu.iw end      -- (room for the pictures, left of the words)
-    menu.h = menu.lh * #items + PAD * 2
+    menu.h = menu.lh * #items + PAD * 2; menu.here = V.menu_here
     local left = x + 4
-    if not big then                                -- beside the small map, so you can see it change as you pick
+    if not big and not V.menu_here then            -- beside the small map, so you can see it change as you pick
         left = geo.x + geo.w + 12
         if left + menu.w > sw.ui_x_res then left = geo.x - menu.w - 12 end
     end
@@ -4045,6 +4085,7 @@ end
 
 local function handler(t, x, y, delta, blocked)
     if t == 0 then mouse.x, mouse.y = x, y end
+    if not menu and not drag and not pan and not blocked and V.bar_mouse(t, x, y, delta, ctrl) then held = t == 1; return true end      -- the compass bar (bar.lua)
     if not menu and not drag and not pan and V.win_mouse and V.win_mouse(t, x, y, delta, ctrl) then       -- the settings window: over the map
         if hover then hover = false; dirty = true end
         return true
@@ -4141,7 +4182,7 @@ local function handler(t, x, y, delta, blocked)
         elseif mark then V.quest_down, last_click.t = {x = x, y = y, e = mark}, -1      -- (a click on a !!, once let go; dragging still drags)
         elseif on_map and now - last_click.t < 0.4 and abs(x - last_click.x) + abs(y - last_click.y) < 8 then
             last_click.t = -1
-            if big and V.peek and V.goto_pick then V.goto_pick(x, y) elseif big then V.route_at(x, y) else toggle_big() end         -- on the big map: the way there
+            if big and V.peek and V.goto_pick then V.goto_pick(x, y) elseif big and V.peek then last_click.t = -1 elseif big then V.route_at(x, y) else toggle_big() end         -- on the big map: the way there
             return true
         end
         if not mark and not link then last_click = {t = now, x = x, y = y} end
@@ -4173,6 +4214,8 @@ V.top_opts = ({
     windows = function()
         local l = {}
         if menu then l[1] = {x = menu.x, y = menu.y, w = menu.w, h = menu.h} end
+        local bb = V.bar_box()
+        if bb then l[#l + 1] = bb end
         local wn = V.win_box and V.win_box()
         if wn then l[#l + 1] = wn end
         local sb = shown and V.set_btn
@@ -4211,6 +4254,8 @@ function V.keep_top(now)
     end
 end
 windower.register_event('keyboard', function(key, down)
+    if (key == 42 or key == 54) then V.shift = down end
+    if V.type_key(key, down) then return true end        -- a pin's name being typed (atlas.lua)
     if key == 29 or key == 157 then ctrl = down end
     if key == 42 or key == 54 then V.shift = down end
     if key == 1 and down and menu then close_menu(); return true end
@@ -4249,7 +4294,7 @@ windower.register_event('ipc message', function(msg)
 end)
 
 ---------------------------------------------------------------- //mmp
-local TOGGLE = {pan = 'The map moves smoothly', mid = 'Always in the middle', questclick = 'Clicking a !! opens it in Chronicle', mobs = 'Monsters', npcs = 'NPCs', players = 'Other players', party = 'Party', pets = 'Pets', legend = 'List of monsters under the big map', moving = 'Moving monsters', tidy = 'Tidy crowds', mine = 'Your other characters on the map, party or not', nmspots = 'NMs where they usually are (Abyssea)', chips = 'Buttons beside the map to hide a kind there are lots of', quests = 'Quest markers (green: you can start one, blue: one you are on)', missions = 'Mission markers (red)', edges = 'Markers at the edge of the small map for teleports, your party and your target off the map', paths = 'Clearer paths (Abyssea - Attohwa)', wear = 'You and your party in your lockstyles', pulse = 'Red pulse on monsters attacking you', loot = 'Loot in the list under the big map', special = 'Special NPCs as themselves', banner = 'Zone banner', figure = 'Character in the zone banner', gather = 'Tools on gathering points', doors = 'Doors, levers and elevators', shops = 'Shops, guilds, stables and delivery', trusts = 'Your trusts as themselves', seen = 'NMs where they were last seen', places = 'Places (home points, exits...)', names = 'Party names', line = 'Line to your target', scan = 'Wide scan results'}
+local TOGGLE = {crisp = 'The map as sharp as the screen shows', moves = 'Gates, lifts and ships as they are right now', pins = 'Your pins', bar = 'The compass bar', pan = 'The map moves smoothly', mid = 'Always in the middle', questclick = 'Clicking a !! opens it in Chronicle', mobs = 'Monsters', npcs = 'NPCs', players = 'Other players', party = 'Party', pets = 'Pets', legend = 'List of monsters under the big map', moving = 'Moving monsters', tidy = 'Tidy crowds', mine = 'Your other characters on the map, party or not', nmspots = 'NMs where they usually are (Abyssea)', chips = 'Buttons beside the map to hide a kind there are lots of', quests = 'Quest markers (green: you can start one, blue: one you are on)', missions = 'Mission markers (red)', edges = 'Markers at the edge of the small map for teleports, your party and your target off the map', paths = 'Clearer paths (Abyssea - Attohwa)', wear = 'You and your party in your lockstyles', pulse = 'Red pulse on monsters attacking you', loot = 'Loot in the list under the big map', special = 'Special NPCs as themselves', banner = 'Zone banner', figure = 'Character in the zone banner', gather = 'Tools on gathering points', doors = 'Doors, levers and elevators', shops = 'Shops, guilds, stables and delivery', trusts = 'Your trusts as themselves', seen = 'NMs where they were last seen', places = 'Places (home points, exits...)', names = 'Party names', line = 'Line to your target', scan = 'Wide scan results'}
 V.TOGGLE = TOGGLE
 TOGGLE.zzbtn = 'The zoom button beside the plate'
 function V.toggled(k)                              -- what changing one of these (or another setting) asks for
@@ -4275,8 +4320,13 @@ require('setwin')(V, api)
 require('sneak')(V, api)
 local extras = loadfile(windower.addon_path .. 'mine.lua')       -- (only in the author's own copy)
 if extras then extras()(V, api) end
+function V.in_focus() return in_focus end
+function V.bar_people(me) return people(me) end
+require('atlas')(V, api)
+require('bar')(V, api)
+require('moving')(V, api)
 windower.register_event('addon command', function(cmd, a, b, ...)
-    cmd = (cmd or ''):lower(); a = a and a:lower()
+    cmd = (cmd or ''):lower(); V.pin_raw = table.concat({a or '', b or '', ...}, ' '); a = a and a:lower()
     if require('updatecheck').command(cmd, a, b, ...) then return end
     if cmd == 'find' then V.find(table.concat({a or '', b or '', ...}, ' ')); return end
     if cmd == 'nms' then V.list_nms(); return end
@@ -4305,7 +4355,10 @@ windower.register_event('addon command', function(cmd, a, b, ...)
         V.toggled(cmd)
         if cmd == 'quests' and a == 'start' then set.quests, set.queststart = true, true elseif cmd == 'quests' then set.queststart = false end
         if cmd == 'quests' and a == 'size' then set.quests = true; set.questsize = max(50, min(300, tonumber(b) or 100)) end
-        save(); t_scan = 0; chat(TOGGLE[cmd] .. ((cmd == 'questclick' or cmd == 'moving' or cmd == 'tidy' or cmd == 'paths' or cmd == 'walk' or cmd == 'nmspots' or cmd == 'mine' or cmd == 'wear' or cmd == 'pulse' or cmd == 'share' or cmd == 'ask' or cmd == 'pan' or cmd == 'mid') and (set[cmd] and ': on.' or ': off.') or set[cmd] and ': shown.' or ': hidden.'))
+        save(); t_scan = 0; chat(TOGGLE[cmd] .. ((cmd == 'questclick' or cmd == 'moving' or cmd == 'tidy' or cmd == 'paths' or cmd == 'walk' or cmd == 'nmspots' or cmd == 'mine' or cmd == 'wear' or cmd == 'pulse' or cmd == 'share' or cmd == 'ask' or cmd == 'pan' or cmd == 'mid' or cmd == 'pins' or cmd == 'bar' or cmd == 'moves' or cmd == 'crisp') and (set[cmd] and ': on.' or ': off.') or set[cmd] and ': shown.' or ': hidden.'))
+    elseif cmd == 'placesize' and tonumber(a) then set.placesize = max(50, min(200, floor(tonumber(a)))); save(); chat('Crystals, books and places: ' .. set.placesize .. '%.')
+    elseif cmd == 'gates' then V.moving_say()
+    elseif cmd == 'pin' then V.pin_cmd(a, V.pin_raw)
     elseif cmd == 'disk' then                      -- how long this PC takes to save a picture (see mapdat.lua)
         chat(DAT.slow == 0 and 'Nothing has had to be saved yet: walk somewhere new, then ask again.' or ('Saving a picture takes about %.1f ms here. %s'):format(DAT.slow * 1000, DAT.slow < 0.004 and 'That\'s quick.' or 'That\'s slow, so they\'re made further apart.'))
         if DAT.parts then chat(('The last one: looking %.1f ms, writing %.1f ms, naming %.1f ms.'):format(unpack(DAT.parts))) end
