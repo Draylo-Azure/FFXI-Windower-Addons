@@ -76,7 +76,7 @@
 ]]
 _addon.name = 'MiniMap'
 _addon.author = 'Draylo'
-_addon.version = '5.45.0'
+_addon.version = '5.46.0'
 _addon.commands = {'minimap', 'mmp'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
 -- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
@@ -138,7 +138,7 @@ for z, floors in pairs(require('navmaps')) do TABLE[z] = TABLE[z] or floors end 
 local POI = require('poi')
 local MONSTERS = require('monsters')
 local SHAPES = require('shapes')
-local PICS = require('mobpics')
+local PICS = require('mobpics'); PICS.saved = DAT.saved
 local DROPS = require('drops')
 local SPECIAL = require('npcs')
 local NPC_SPOTS = require('npcspots')
@@ -2231,6 +2231,8 @@ function V.tidy_plan(around, me, now)
     end
 end
 
+-- On a PC where saving a file is slow, monsters' moving pictures are only made while you stand still, where the hitch isn't felt
+function PICS.may_save() return DAT.may_save() and (DAT.slow < 0.004 or os.clock() - (V.moved_at or 0) > 1) end
 function V.centred_me(mx, my)                      -- in the very middle: exactly, so you don't tremble while the map goes by
     local a, b = V.pan.middle()
     return a and geo.mx + floor(geo.ms / 2) or mx, b and geo.my + floor(geo.ms / 2) or my
@@ -2433,6 +2435,7 @@ local function draw()
         if not V.manual and not V.floor then V.cx, V.cy = ux, uy; place() end
     end
     local yalm = V.rec[3] / 5 * geo.ms / (V.n * V.U)                 -- screen pixels per yalm
+    if me and (me.x ~= V.was_x or me.y ~= V.was_y) then V.was_x, V.was_y, V.moved_at = me.x, me.y, os.clock() end
     VEIL.T.ox, VEIL.T.oy = V.pan.at()
     if VEIL.T.ox and me and not V.peek then
         VEIL.T.ui, VEIL.T.U, VEIL.T.vn, VEIL.T.gx, VEIL.T.gy = ui, V.U, V.n, geo.mx, geo.my
@@ -3254,11 +3257,11 @@ end
 
 -- cutting pieces: as much as a frame can spare while you're waiting for them, less for the ones got ready ahead of time
 local function cut_some(now)
+    if not DAT.busy() then return false end
     local waiting = (V.missing or 0) > 0
-    local gap = not in_focus and 0.12 or (waiting or hover) and 0 or 0.06
-    if not DAT.busy() or now - (V.cut_t or 0) < gap then return false end
+    if not in_focus and now - (V.cut_t or 0) < 0.1 then return false end
     V.cut_t = now
-    return DAT.work(in_focus and (waiting and 9 or hover and 4) or 0)
+    return DAT.work(in_focus and (waiting and 3 or 1) or 1.5)
 end
 local t_scan, t_draw, t_ask, t_send, t_floor, shown = 0, 0, 0, 0, 0, false
 local sent = ''
@@ -4302,6 +4305,8 @@ windower.register_event('addon command', function(cmd, a, b, ...)
         if cmd == 'quests' and a == 'start' then set.quests, set.queststart = true, true elseif cmd == 'quests' then set.queststart = false end
         if cmd == 'quests' and a == 'size' then set.quests = true; set.questsize = max(50, min(300, tonumber(b) or 100)) end
         save(); t_scan = 0; chat(TOGGLE[cmd] .. ((cmd == 'questclick' or cmd == 'moving' or cmd == 'tidy' or cmd == 'paths' or cmd == 'walk' or cmd == 'nmspots' or cmd == 'mine' or cmd == 'wear' or cmd == 'pulse' or cmd == 'share' or cmd == 'ask' or cmd == 'pan' or cmd == 'mid') and (set[cmd] and ': on.' or ': off.') or set[cmd] and ': shown.' or ': hidden.'))
+    elseif cmd == 'disk' then                      -- how long this PC takes to save a picture (see mapdat.lua)
+        chat(DAT.slow == 0 and 'Nothing has had to be saved yet: walk somewhere new, then ask again.' or ('Saving a picture takes about %.1f ms here. %s'):format(DAT.slow * 1000, DAT.slow < 0.004 and 'That\'s quick.' or 'That\'s slow, so they\'re made further apart.'))
     elseif cmd == 'range' or cmd == 'circle' then V.ring_cmd(a, b and b:lower(), ...)
     elseif cmd == 'models' or cmd == 'model' then
         local n = tonumber(a)

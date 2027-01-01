@@ -19,7 +19,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 | InvSpacePlus | 1.84.0 | 2026-12-31 | New | [Zip](downloads/InvSpacePlus.zip) |
 | Libra | 2.0.14 | 2026-12-31 | Fixes | [Zip](downloads/Libra.zip) |
 | LimbusScout | 1.31.2 | 2026-12-30 | Fixes | [Zip](downloads/LimbusScout.zip) |
-| MiniMap | 5.45.0 | 2026-12-31 | New | [Zip](downloads/MiniMap.zip) |
+| MiniMap | 5.46.0 | 2027-01-01 | Improvements | [Zip](downloads/MiniMap.zip) |
 | PeculiarFoes | 1.0.3.2 | 2026-12-28 | New | [Zip](downloads/PeculiarFoes.zip) |
 | PhantomGemPlus | 2.3.3 | 2026-12-30 | Fixes | [Zip](downloads/PhantomGemPlus.zip) |
 | RandomMountPlus | 2.3.0 | 2026-12-31 | New | [Zip](downloads/RandomMountPlus.zip) |
@@ -33,6 +33,10 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 | XivParty | 2.1.0-draylo.21 | 2026-12-31 | New | [Zip](downloads/XivParty.zip) |
 
 ## Day By Day
+
+### 2027-01-01
+
+- **MiniMap 5.46.0** (Improvements): No more freezes while maps and monsters load on slower PCs: far fewer files, made a little at a time, and maps you've been to aren't checked piece by piece. //mmp disk tells how long your PC takes to save a picture.
 
 ### 2026-12-31
 

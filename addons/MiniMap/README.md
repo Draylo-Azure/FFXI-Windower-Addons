@@ -11,6 +11,7 @@ A map of the zone you're in, with everyone on it. Made in the spirit of Windower
 - **Moves smoothly:** you stay in the middle and the map glides by under you; everyone on it glides too, instead of hopping. `//mmp pan off` (or Settings, Moves Smoothly) brings the old steps back. It needs Easel, the graphics card drawing that comes with the addon.
 - **Always in the middle:** `//mmp mid` keeps you there at the edge of a map too (off to begin with).
 - **Circles around you:** up to four, each its own distance and colour: `//mmp range 21 red`, `//mmp range 35 255 80 60`, `//mmp range 21 off`, `//mmp range off`. Or Settings, Icons.
+- **Small freezes while a map loads?** `//mmp disk` tells how long your PC takes to save a picture. When that's slow, MiniMap makes them further apart.
 - **Floors** switch by themselves. Wide scan results and the monster you're tracking show too.
 
 **Monsters show as themselves:** about 410 looks drawn from the game's own models, with an arrow on the side they're facing. Notorious Monsters

@@ -147,11 +147,14 @@ end
 function M.work()                                  -- every frame, a little
     if #bin > 0 then for _ = 1, 2 do local n = table.remove(bin); if n then os.remove(n) end end end
     if #todo == 0 then return end
-    local stop = os.clock() + (M.hurry and 0.004 or 0.0008)
+    if not DAT.may_save() then return end
+    local stop = os.clock() + (M.hurry and 0.003 or 0.0008)
     repeat
         local e = todo[#todo]
+        local t0 = os.clock()
         if e and slice(e) then table.remove(todo) end
-    until #todo == 0 or os.clock() >= stop
+        DAT.saved(os.clock() - t0, M.hurry)
+    until #todo == 0 or os.clock() >= stop or not DAT.may_save()
     if files > 2400 then                           -- the ones not seen for longest go
         local l = {}
         for p, e in pairs(slabs) do if e.done then l[#l + 1] = e end end
@@ -291,6 +294,7 @@ function M.place(how)                              -- true: done here
     end
     P.turn = (P.turn or 0) + 1
     local U, wide = q.zoom()
+    if q.shape() == 'square' or q.big() then while wide / U >= 2 do U = U * 2 end end      -- fewer and bigger pieces: that's fewer files to make and to read
     local C = M.config(ui, geo, U, wide)
     if same(P.view, C) then C = P.view; P.next = nil else
         -- another zoom, shape or size: the view there is stays (and goes on moving) until the new one is all there
@@ -314,7 +318,7 @@ function M.place(how)                              -- true: done here
             C = P.view
         end
     end
-    C.n = min(11, wide / C.U)                      -- (zooming out, until the bigger pieces are there: no more of the small ones than there are pictures)
+    C.n = max(C.sh == 'square' and 1 or 0, min(11, wide / C.U))                      -- (zooming out, until the bigger pieces are there: no more of the small ones than there are pictures)
     local ox, oy, ts, all, fx, fy = spot(C)
     V.U, V.n, V.tx, V.ty, V.placed, V.later = C.U, C.n, ox / ts, oy / ts, true, nil
     P.midx, P.midy = fx, fy
@@ -417,7 +421,9 @@ function M.place(how)                              -- true: done here
     if q.in_focus() then
         each(C, ox, oy, ts, all, V.panning and 2 or 1, function(px, py)
             local x, y = edge(ts, px) - ox, edge(ts, py) - oy
-            if edge(ts, px + 1) <= ox or edge(ts, py + 1) <= oy or x >= C.ms or y >= C.ms then
+            local near = V.panning and 130 or 45          -- (pixels: a few seconds' walk)
+            if (edge(ts, px + 1) <= ox or edge(ts, py + 1) <= oy or x >= C.ms or y >= C.ms)
+                and edge(ts, px + 1) > ox - near and edge(ts, py + 1) > oy - near and x < C.ms + near and y < C.ms + near then
                 local p, tex = path(C, C.U, px, py)
                 if p then
                     hold(P, p, now, tex)
@@ -441,7 +447,6 @@ function M.place(how)                              -- true: done here
                 end end
             end
         end
-        q.next_zooms(want, 'square')
     end
     table.sort(want, function(a, b) return a.d < b.d end)
     DAT.want(want)

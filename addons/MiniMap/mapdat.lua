@@ -366,8 +366,10 @@ M.cut = cut
 ---------------------------------------------------------------- pieces on disk
 local made, noted = {}, {}                -- pieces known to be there, maps already noted as used
 local absent = {}                        -- pieces that weren't there when last looked: the disk isn't asked again for 2 seconds
-local function exists(p, now)
+local listed = {}                        -- maps whose list has been read: what's not on it isn't there, and the disk isn't asked
+local function exists(p, now, dir)
     if made[p] then return true end
+    if not now and dir and listed[dir] then return false end
     if not now and absent[p] and os.clock() - absent[p] < 2 then return false end
     local f = io.open(p, 'rb')
     if f then f:close(); made[p] = true; absent[p] = nil; return true end
@@ -413,11 +415,29 @@ end
 function M.clear()
     for _, m in ipairs(maps_kept()) do wipe(CACHE .. m.d) end
     os.remove(CACHE .. 'maps.tmp')
-    made, noted, absent = {}, {}, {}
+    made, noted, absent, listed = {}, {}, {}, {}
+end
+-- Looking for each piece by opening it is slow on some PCs (a virus scanner looks at every file that's opened), and there are a hundred of them
+local function read_list(S)
+    if listed[S.dir] then return end
+    listed[S.dir] = true
+    local f = io.open(S.dir .. 'list.tmp', 'r')
+    if not f then return end
+    local t = f:read('*a'); f:close()
+    local first
+    for n in t:gmatch('[%w_]+%.%a+') do first = first or n; made[S.dir .. n] = true end
+    if first then                         -- (the folder was emptied by hand: start again)
+        local q = io.open(S.dir .. first, 'rb')
+        if q then q:close() else
+            for n in t:gmatch('[%w_]+%.%a+') do made[S.dir .. n] = nil end
+            os.remove(S.dir .. 'list.tmp')
+        end
+    end
 end
 function M.used(S)                        -- this map is being looked at now
     if noted[S.dir] then return end
     noted[S.dir] = true
+    read_list(S)
     M.step('folder', function()
         for _, d in ipairs({windower.addon_path .. 'data', windower.addon_path .. 'data/maps/'}) do
             if not windower.dir_exists(d) then windower.create_dir(d) end
@@ -496,54 +516,75 @@ end
 -- the file for a piece, or nil while it still has to be cut (M.want lists those, M.work makes them)
 function M.piece(S, r, U, tx, ty, mask)
     local p = ('%s%s%sb%d_%d_%d_%d.tmp'):format(S.dir, M.walk(S) and M.walk(S).key or '', mask and mask.key or '', r, U, ty, tx)
-    return exists(p) and p or nil, p
+    read_list(S)
+    return exists(p, false, S.dir) and p or nil, p
 end
 
 local queue = {}
 function M.want(list) queue = list end    -- {{S, r, U, tx, ty}, ...}, nearest first; replaces what was waiting
-function M.busy() return #queue > 0 end
-local function nothing() end
 local lines = {}                          -- for each map's list, written a batch at a time
 local function write_lists()
     for d, l in pairs(lines) do add_line(d .. 'list.tmp', concat(l, '\n')) end
     lines = {}
 end
 M.write_lists = write_lists
-local function make(w)                    -- cuts and saves one piece; true when it's there
+-- A piece is made a little at a time, so no frame has to wait for one: cut in slices of a millisecond or two, and saved in a later frame.
+-- Saving can't be split, and on some PCs it's slow (a slow disk, a virus scanner looking at every new file). So it's timed: the
+-- slower it is, the longer until the next one.
+local job, stop_at = nil, 0               -- what's being made now
+M.slow, M.next_save = 0, 0                -- how long a save takes here (seconds), and when there may be another
+function M.saved(took, urgent)
+    M.slow = M.slow == 0 and took or M.slow * 0.8 + took * 0.2
+    local t = max(took, M.slow)
+    M.next_save = os.clock() + (t > 0.0025 and min(0.6, t * (urgent and 6 or 14)) or 0)
+end
+function M.may_save() return os.clock() >= M.next_save end
+local function pause() if os.clock() >= stop_at then coroutine.yield() end end
+local function start(w)                   -- nil: nothing to do for this one
     local S = w[1]
     local _, p = M.piece(S, w[2], w[3], w[4], w[5], w[6])
-    if exists(p, true) then return true end                     -- another window made it
-    if not S.f then return false end
-    M.used(S)
-    local data = M.step('cut', cut, S, w[2], w[3], w[4], w[5], nothing, w[6])
-    if not data then return false end
-    return M.step('save', function()
-        local t = p .. '.' .. M.who .. '.tmp'
+    if made[p] or not S.f then return nil end
+    return {S = S, p = p, w = w, urgent = (w.d or 0) < 400000, co = coroutine.create(function() return cut(S, w[2], w[3], w[4], w[5], pause, w[6]) end)}
+end
+local function save(j)
+    local t0, ok = os.clock(), false
+    if exists(j.p, true) then ok = true   -- another window made it meanwhile
+    else
+        local t = j.p .. '.' .. M.who .. '.tmp'
         local f = io.open(t, 'wb')
         if not f then M.error = 'could not write ' .. t; queue = {}; return false end
-        f:write(data); f:close()
-        if os.rename(t, p) then
-            made[p] = true
-            lines[S.dir] = lines[S.dir] or {}
-            lines[S.dir][#lines[S.dir] + 1] = p:sub(#S.dir + 1)
-            return true
-        end
-        os.remove(t)
-        return exists(p, true)
-    end)
-end
-function M.work(ms)                       -- pieces for about this many milliseconds (always at least one); true if any got ready
-    local stop, done = os.clock() + (ms or 0) / 1000, false
-    for _ = 1, 16 do
-        local w = table.remove(queue, 1)
-        if not w then break end
-        done = make(w) or done
-        if os.clock() >= stop then break end
+        f:write(j.data); f:close()
+        if os.rename(t, j.p) then made[j.p], ok = true, true
+        else os.remove(t); ok = exists(j.p, true) end
     end
-    if #queue == 0 then write_lists() end
+    if ok then lines[j.S.dir] = lines[j.S.dir] or {}; lines[j.S.dir][#lines[j.S.dir] + 1] = j.p:sub(#j.S.dir + 1) end
+    M.saved(os.clock() - t0, j.urgent)
+    return ok
+end
+function M.work(ms)                       -- works for about this many milliseconds; true if a piece got ready
+    local done = false
+    stop_at = os.clock() + (ms or 0) / 1000
+    repeat
+        if not job then
+            local w = table.remove(queue, 1)
+            if not w then break end
+            M.used(w[1])
+            job = start(w)
+        elseif job.data then
+            if not M.may_save() then break end
+            done = save(job) or done
+            job = nil
+        else
+            local fine, data = coroutine.resume(job.co)
+            if not fine or not job.S.f and not data then job = nil            -- (the map was closed meanwhile)
+            elseif data then job.data = data end
+        end
+    until os.clock() >= stop_at
+    if #queue == 0 and not job then write_lists() end
     return done
 end
-function M.drop() queue = {}; write_lists() end
+function M.busy() return #queue > 0 or job ~= nil end
+function M.drop() queue, job = {}, nil; write_lists() end
 
 M.path = rom_path
 return M

@@ -79,11 +79,32 @@ function P.look(name, models)
     return by_name(name) or nil
 end
 
+-- Writing a picture out is slow on some PCs (see mapdat.lua): then there's a wait between them, and one that isn't there yet comes
+-- a moment later. The addon puts the real ones in here.
+function P.may_save() return true end
+function P.saved(took) end
+local there                                        -- the pictures already in the folder: looked at once, not one by one
+local function in_folder(name)
+    if not there then
+        there = {}
+        local ok, l = pcall(windower.get_dir, DIR)
+        for _, n in ipairs(ok and type(l) == 'table' and l or {}) do there[n] = true; P.listed = true end
+    end
+    if there[name] == nil and not P.listed then    -- (no list to be had: look for this one)
+        local f = io.open(DIR .. name, 'rb')
+        if f then f:close() end
+        there[name] = f and true or false
+    end
+    return there[name]
+end
+local checked = 0                                  -- pictures looked up on the disk so far
 local function file(key)
     if ready[key] ~= nil then return ready[key] end
-    ready[key] = false
     local e = index and index[key]
-    if not e then return false end
+    if not e then ready[key] = false; return false end
+    if not in_folder('v2_' .. key .. '.png') and not P.may_save() then return false end      -- (asked again next time)
+    checked = checked + 1
+    ready[key] = false
     local path = DIR .. 'v2_' .. key .. '.png'
     local have = io.open(path, 'rb')
     local same = have and have:seek('end') == e[2]
@@ -101,9 +122,11 @@ local function file(key)
         local tmp = path .. '.' .. (p and p.name or tostring(os.clock())):lower() .. '.tmp'
         local o = s and io.open(tmp, 'wb')
         if not o then return false end
+        local t0 = os.clock()
         o:write(s); o:close()
         if have then os.remove(path) end
-        os.rename(tmp, path); os.remove(tmp)
+        if not os.rename(tmp, path) then os.remove(tmp) end
+        P.saved(os.clock() - t0)
     end
     ready[key] = path
     return path
@@ -174,36 +197,39 @@ local function bmp(b, k, turned)                   -- one frame as a 32-bit pict
     end
     return table.concat(out)
 end
+local part = {}
 local function turned_frames(look, kind)
     local key = kind .. '_' .. look
     if done[key] ~= nil then return done[key] or nil end
-    done[key] = false
     local what, dir = kind:sub(1, 1), tonumber(kind:sub(2))
     local b = blob(look, what == 'd' and 'd' or 'a')
-    if not b then return nil end
+    if not b then done[key] = false; return nil end
     local first = (((what == 'i' or what == 'd') and 0 or what == 'w' and 1 or b.walks and 2 or 1) * 5 + SIDE[dir]) * 8
     if b.one then first = 0 elseif b.flat then first = SIDE[dir] end
-    local out = {}
-    for j = 0, b.flat and 0 or b.one and b.count - 1 or 7 do
+    local out = part[key] or {}                    -- one new picture each time it's asked, or the game would stop for all eight
+    part[key] = out
+    for j = #out, b.flat and 0 or b.one and b.count - 1 or 7 do
         local path = DIR .. 'v4_' .. key .. '_' .. b.len .. '_' .. j .. '.tmp'       -- (the length: a redrawn one gets new files)
-        local have = io.open(path, 'rb')
-        local whole = have and have:seek('end') == 16506
-        if have then have:close() end
-        if not whole then
+        if not in_folder(path:sub(#DIR + 1)) then
+            if not P.may_save() then return nil end
             for _, d in ipairs({windower.addon_path .. 'data/', DIR}) do if not windower.dir_exists(d) then windower.create_dir(d) end end
             local good, pic = pcall(bmp, b, first + j, not b.one and (dir == 0 or dir == 1 or dir == 7))
-            if not good or #pic ~= 16506 then return nil end
+            if not good or #pic ~= 16506 then done[key] = false; return nil end
             local p = windower.ffxi.get_player()
             local mine = path .. '.' .. (p and p.name or tostring(os.clock())):lower()
+            local t0 = os.clock()
             local o = io.open(mine, 'wb')
-            if not o then return nil end
+            if not o then done[key] = false; return nil end
             o:write(pic); o:close()
-            if have then os.remove(path) end
-            os.rename(mine, path); os.remove(mine)
+            if not os.rename(mine, path) then os.remove(mine) end      -- (another window made it first)
+            P.saved(os.clock() - t0)
+            there[path:sub(#DIR + 1)] = true
+            out[j + 1] = path
+            if j < (b.flat and 0 or b.one and b.count - 1 or 7) then return nil end
         end
         out[j + 1] = path
     end
-    done[key] = out
+    done[key], part[key] = out, nil
     return out
 end
 function P.has(look, kind)
@@ -224,7 +250,9 @@ function P.frames(look, kind)
     if DRESSED.mine(look) then return DRESSED.frames(look, kind) end
     if kind ~= 'f' then return turned_frames(look, kind) end
     local out = {}
+    local before = checked
     for i = 1, P.FRAMES do
+        if checked > before then return nil end      -- (one new one at a time)
         out[i] = file('f' .. look .. '_' .. (i - 1))
         if not out[i] then return nil end
     end
@@ -277,7 +305,7 @@ end
 function P.thing(look, dir)
     if DRESSED.number(look) then return DRESSED.still(look) end
     if not NAMES then load_all() end
-    local l = P.has(look, 'i' .. dir) and turned_frames(look, 'i' .. dir)
+    local l = P.has(look, 'i' .. dir) and (turned_frames(look, 'i' .. dir) or part['i' .. dir .. '_' .. look])
     return l and l[1] or nil
 end
 return P
