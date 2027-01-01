@@ -13,7 +13,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 | AutoTargetPlus | 3.7.5 | 2026-12-30 | Fixes | [Zip](downloads/AutoTargetPlus.zip) |
 | AvatarHUD | 1.26.3 | 2026-12-30 | Fixes | [Zip](downloads/AvatarHUD.zip) |
 | BuffBar | 1.12.11 | 2026-12-30 | Fixes | [Zip](downloads/BuffBar.zip) |
-| DressUpPlus | 0.83.7 | 2026-12-30 | Fixes | [Zip](downloads/DressUpPlus.zip) |
+| DressUpPlus | 0.84.0 | 2027-01-01 | New + Fixes | [Zip](downloads/DressUpPlus.zip) |
 | EquipViewerPlus | 1.4.3 | 2026-12-30 | Fixes | [Zip](downloads/EquipViewerPlus.zip) |
 | Hoxne | 1.9.1 | 2026-12-22 | Fixes | [Zip](downloads/Hoxne.zip) |
 | InvSpacePlus | 1.84.0 | 2026-12-31 | New | [Zip](downloads/InvSpacePlus.zip) |
@@ -36,6 +36,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 
 ### 2027-01-01
 
+- **DressUpPlus 0.84.0** (New + Fixes): New: //dup glow off shows other players' relic, mythic, empyrean and prime weapons without their glow; yours stays. Avatars you become use more of their own moves and cast properly. Fixed: knocked out as a monster, you are yourself until you are up, so Raise works and the monster comes back.
 - **MiniMap 5.46.0** (Improvements): No more freezes while maps and monsters load on slower PCs: far fewer files, made a little at a time, and maps you've been to aren't checked piece by piece. //mmp disk tells how long your PC takes to save a picture.
 
 ### 2026-12-31

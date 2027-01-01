@@ -699,7 +699,7 @@ return function(c)                               -- c: st(), me(), E, S, themes,
                 d.hit(x, y, 134, 30, name, function() c.run('theme ' .. n) end, is and 'The one you have' or 'Click: these colours')
             end
         elseif L.page then                       -- the options instead of the lines
-            local y, last = 40, false
+            local y, last = L.page == 'blink' and 40 or 39, false
             local function head(s, n)            -- a box with its title on a bar of its own, and n lines
                 box(10, y, 422, 24 + n * 17 + 2)
                 d.fill(11, y + 1, 420, 22, U.mix(bg, bcol, 0.2)); d.fill(11, y + 23, 420, 1, rim)
@@ -773,7 +773,7 @@ return function(c)                               -- c: st(), me(), E, S, themes,
             opt('party', 'Say it in party chat', 'Everyone in your party reads it. One line, even if several of yours are hit')
             opt('windows', 'Tell me about my other characters', 'A red line here when it happens to one of them')
             opt('any', 'Also for armor and accessories', 'Not only weapons')
-            head('Monsters and others:', 8)
+            head('Monsters and others:', 9)
             opt('ws', 'Monsters use their own weapon skills', 'A random move of that monster instead of your weapon skill\'s')
             local fin = not E.opt('finish') and 'off' or E.opt('wait') and 'full' or 'fit'
             choice('finish', 'Monsters finish their moves', {{'fit', 'Fit', 'Moves that are done before your next swing'}, {'full', 'Full', 'Any move, to its end: your swings and their damage show after it'}, {'off', 'Off', 'Any move, and the next swing cuts it'}}, fin, function(v)
@@ -784,6 +784,7 @@ return function(c)                               -- c: st(), me(), E, S, themes,
             opt('camera', 'The camera goes with my size', 'Closer when you\'re tiny, further back when you\'re a giant. Needs XICamera 0.9.5; your own camera settings stay as they are')
             opt('names', 'Pets are called what they look like', 'Over their head and in the log, only on your screen. GearSwap and the others still see the real name')
             choice('mount', 'Riding as a monster', {{'run', 'Run', 'It runs at the mount\'s speed, no mount to be seen'}, {'real', 'Me', 'You\'re yourself on the mount'}, {'keep', 'Keep', 'The monster stays, mount and all'}}, st.mount, function(v) c.run('mount ' .. v) end)
+            opt('noglow', 'Hide the glow of other players\' weapons', 'Relic, mythic, empyrean and prime weapons are shown without it. Yours and your own characters\' keep it')
             line('share', 'Show my other characters as they look', st.share and 'on' or 'off', st.share, function() c.run('share ' .. (st.share and 'off' or 'on')) end, 'As in their own windows')
             end
         end

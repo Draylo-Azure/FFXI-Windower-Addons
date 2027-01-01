@@ -37,6 +37,7 @@ A Windower 4 addon for Final Fantasy XI. Look like any monster, NPC or gear in t
 - Avatars and other pets arrive and leave in their own way, and go by the monster's name over their head and in the log. GearSwap still sees the real pet.
 - NPCs that can't fight can learn it from somebody with the same build (`//dup fight scan`, once; needs XIPivot).
 - Gear, race and face for you or anyone else; saved looks, also by job; no blinking when gear changes.
+- Other players' weapons without the glow (`//dup glow off`); yours and your own characters' keep it.
 - An alarm when an attack knocks your weapon off.
 - Every character has its own settings, so several game windows at once are fine.
 

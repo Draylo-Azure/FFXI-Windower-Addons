@@ -168,6 +168,7 @@ return {
     {'option early', 'Your casting pose begins as you cast, not when the server answers'},
     {'option native', 'Blue magic timed by the game itself, as on you (off: the old way)'},
     {'mount real', 'You\'re yourself on the mount. Also mount keep: the monster on it'},
+    {'glow off | on', 'The glow of other players\' weapons. Yours and your characters\' always stay', function(E) return 'glow ' .. (E.opt('noglow') and 'on' or 'off') end},
     {'dismount', 'Get off'},
     {'job on | off', 'A saved look by job', function(E, st) return 'job ' .. (st.job and 'off' or 'on') end},
 }},

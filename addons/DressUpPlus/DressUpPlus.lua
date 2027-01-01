@@ -1,6 +1,6 @@
 _addon.name     = 'DressUpPlus'
 _addon.author   = 'Draylo'
-_addon.version  = '0.83.7'
+_addon.version  = '0.84.0'
 _addon.commands = {'dressupplus', 'dup'}
 
 --[[
@@ -171,7 +171,7 @@ end
 
 -- What still shows while a look is locked or kept from blinking, and what happens when an attack takes gear off.
 local OPT = {weapon = true, armor = true, follow = false, idle = false, style = true, newjob = true,
-    sound = true, party = false, windows = true, any = false, ws = true, finish = true, wait = true, ja = true, blue = true, glow = true, early = true, native = true, entrance = true, voice = true, camera = true, turn = true, anysize = false, hollow = false, names = true, modelsize = true, headfix = true}
+    sound = true, party = false, windows = true, any = false, ws = true, finish = true, wait = true, ja = true, blue = true, glow = true, early = true, native = true, entrance = true, voice = true, camera = true, turn = true, anysize = false, hollow = false, names = true, modelsize = true, headfix = true, noglow = false}
 E.OPT = OPT
 function E.opt(k)
     if k == 'wait' and st.opt.finish == false then return false end      -- (a move that waits, with nothing to hold the end of the fight for it, came too late: no move at a killing blow)
@@ -516,7 +516,34 @@ function E.still_beast(name, d)
     return d:sub(1, 0x0A) .. string.char(d:byte(0x0B) + 0x10) .. d:sub(0x0C, 0x48) .. two(n) .. ('\0'):rep(14) .. '\255\255' .. d:sub(0x5B)
 end
 local function on_foot(name) return st.mount == 'run' and beast_now(name) ~= nil end
+-- (0.83.7) Knocked out as a monster: monsters fade away when they die, and after a Raise nothing brought the body back (Odin 2 stayed
+-- unseen for almost a minute, Dec 27 2026). And with the monster put on while you were already down (a login), no Raise came up. So the
+-- moment you fall you're in your own body, nothing is put on while you lie there, and the monster is back once you're on your feet.
+-- E.down = {body, up, shown}
+E.RISE = 5                                       -- seconds: for you to get up
+function E.down_note(status)                     -- what you're doing now, as the server says (before the game hears it)
+    if status == 2 or status == 3 then
+        if E.down then E.down.up = nil; return end
+        local n = beast_now(me)
+        E.down = {body = true, shown = os.clock(), n = n}
+        if n and E.monster_drawn() then
+            E.legs_note(('%s  knocked out as model %d: your own body until you\'re up'):format(os.date('%H:%M:%S'), n))
+            if not pcall(E.show, me) then E.redo = true end
+        end
+    elseif E.down and not E.down.up then E.down.up = os.clock() + E.RISE end
+end
+function E.down_tick(now)
+    if E.doing == nil and not E.down then        -- (loaded again while you're down: the server hasn't said anything yet)
+        local p = windower.ffxi.get_player()
+        if p and (p.status == 2 or p.status == 3) then E.down_note(p.status) end
+    end
+    local q = E.down
+    if not q or not q.up or now < q.up then return end
+    E.down = nil
+    if beast_now(me) then E.legs_note(('%s  up again: the monster is back'):format(os.date('%H:%M:%S'))); E.redo = true end
+end
 function beast_now(name)                   -- the monster's number, if they should be one at this moment
+    if name == me and E.down and E.down.body then return nil end
     local n = E.beast(E.look_of(name))
     if not n or E.banned(n) or st.mount == 'real' and E.riding[name] or not E.what(n):find('^[me]') then return nil end
     return n
@@ -563,6 +590,7 @@ function E.target_look()
     local l = st.on and (st.looks[t.name] or (E.mates[t.name] or '') ~= '' and E.mates[t.name]) or nil
     if l then return l, t.name end
     local w = from_memory(t)
+    if w and E.worn[t.name] and E.dim(t.name, E.worn[t.name]):sub(13) == w:sub(13) then w = w:sub(1, 12) .. E.worn[t.name]:sub(13) end      -- (0.84: with the glow, if it's only hidden)
     if w then
         local p = {w:byte(2), w:byte(1) + 1}
         for i = 1, 5 do local n = u16(w, i * 2 + 1) % 4096; p[#p + 1] = n > 0 and n or 4096 end
@@ -740,9 +768,10 @@ function E.dress(id, original, d, name, injected)
     elseif look then new = w                     -- (a monster, but not at this moment)
     else
         local now = d:sub(at - 1, at + 16)
-        new = drawn or swapped(now)
+        new = E.dim(name, drawn or swapped(now))
         if new == now then return d end
     end
+    if look and name ~= me then new = E.dim(name, new) end      -- (0.84: no glow on other players' weapons, see afterglow.lua)
     d = d:sub(1, at - 2) .. new .. d:sub(at + 17)
     if id == 0x051 then d = d:sub(1, 0x16) .. MARK .. d:sub(0x19) end
     return d
@@ -836,6 +865,7 @@ windower.register_event('incoming chunk', function(id, original, d, injected, bl
                 E.zoned[2], E.redo = os.clock(), true
             end
             local now = original:byte(0x31)
+            if now ~= E.doing then E.down_note(now) end
             if now == 0 and E.doing == 1 then E.ended = os.clock() end
             -- (0.70.27) Out of a fight the game lets go of the lock-on by itself, but shown as a monster it stayed locked on the mob.
             -- So if it's still on a moment later, it's let go here, the same as toggling it yourself. Written to data/moves_<name>.txt
@@ -901,6 +931,7 @@ function E.last_gear()
     if type(d) == 'string' and #d >= 22 and d:sub(0x17, 0x18) ~= MARK and u16(d, 21) ~= 0xFFFF and (d:byte(6) or 0) >= 1 and d:byte(6) <= 8 then return d:sub(5, 22) end
     if #st.gear == 36 then return (st.gear:gsub('%x%x', function(q) return string.char(tonumber(q, 16)) end)) end
 end
+function E.monster_drawn() local m = mob_of(me); return m and from_memory(m) == nil or false end      -- is it a monster that's on your screen?
 -- show it now, not at their next change of gear
 function E.again(name)
     if name:sub(1, 1) == '@' then return elseif name:sub(1, 1) == '#' or E.crowd_of[name] and E.crowd_of[name].npc then E.folk_at = 0; return end
@@ -1102,6 +1133,8 @@ function E.float_list(n)
     end
     return t
 end
+E.AVATAR_LISTS = {}                               -- the lists in monsters.lua (moves) that are an avatar's
+for _, k in ipairs({34, 141, 142, 143, 144, 145, 146, 148, 149, 150}) do E.AVATAR_LISTS[k] = true end
 function E.fitting(n)
     local t = E.can_do[n]
     if t == nil and E.F.FLOATS[n] then               -- (Odin on foot: his own moves, made again for him)
@@ -1129,6 +1162,11 @@ function E.fitting(n)
         local full, some, have = {}, {}, {}
         for _, a in ipairs(l) do
             local f = other and (got[a] and 2 or 0) or m and tonumber(m.fits(tostring(body), tostring(a))) or 2
+            -- (0.83.9) an avatar's plain magic (Blizzard IV ...) brings no motion: it starts the avatar's own casting (shbk), so it fits, too
+            if f == 0 and not other and E.AVATAR_LISTS[zoo.move_of[E.kin(n)]] then
+                E.move_kind(0)
+                if (E.kinds.magic or {})[a] and E.routines(n).shbk then f = 2 end
+            end
             if f == 2 then full[#full + 1] = a; have[a] = true elseif f == 1 then some[#some + 1] = a end
         end
         -- (one that was taught does its teacher's own moves, where the teacher has a list of them: not everything else that
@@ -1540,6 +1578,9 @@ function E.note_big(id, n, a)
 end
 function E.choose(id, n, l)
     l = E.without_big(id, n, l)
+    -- (0.83.9) you as an avatar: all of its moves in turn, the great ones too, none twice until each was there
+    local zoo = E.opt('wait') and E.monsters()
+    if zoo and zoo.move_of and E.AVATAR_LISTS[zoo.move_of[E.kin(n)]] then return E.pet_move(n, l, false) end
     if not E.opt('finish') or E.opt('wait') or #l < 2 then return l[math.random(#l)] end
     local q, room = {}, E.room_for(id) + 0.2
     for i, a in ipairs(l) do q[i] = a end
@@ -2498,6 +2539,7 @@ function E.power(on, quiet)
     st.on = on; S.later()
     l[me] = true
     for n in pairs(l) do E.show(n) end
+    if E.opt('noglow') then E.glow_again() end
     E.tell()
     if W then W.dirty = true end
     if not quiet then msg(on and 'On.' or 'Off: everyone looks as they really do.') end
@@ -3020,6 +3062,7 @@ function E.fight_cmd(a1, rest)
         msg(('%s. %d models fight by themselves, %d can be taught (%d so far), %d have nobody to learn from.     //dup fight scan | on | off | list | effects | weapon | cast | skirt | lights | way | big | keep <move> | as <name>'):format(st.opt.nofight and 'Off' or 'On', can, teach, n, alone))
     end
 end
+assert(loadfile(windower.addon_path .. 'afterglow.lua'))()(E, {st = function() return st end, me = function() return me end, from_memory = from_memory})      -- (0.84)
 assert(loadfile(windower.addon_path .. 'play.lua'))()(E, {st = function() return st end, me = function() return me end, msg = msg, say = say, with_bits = with_bits, four = four, beast_now = beast_now})
 assert(loadfile(windower.addon_path .. 'emotes.lua'))()(E, {st = function() return st end, me = function() return me end, msg = msg, say = say, with_bits = with_bits, four = four, beast_now = beast_now})      -- (0.82) //dup emote: what people do in the cutscenes
 W = assert(loadfile(windower.addon_path .. 'dresswin.lua'))()({E = E, S = S, themes = themes, msg = msg,
@@ -4371,6 +4414,7 @@ windower.register_event('ipc message', function(m)
     elseif (f[2] == 'who' or f[2] == 'here') and valid(f[3]) and f[3] ~= me then      -- another window of yours: asks who's there, or answers
         if E.mates[f[3]] == nil then
             E.mates[f[3]], W.dirty = '', true
+            if st.on and E.opt('noglow') and not E.my_files()[f[3]] then E.again(f[3]) end      -- (yours: their weapons glow)
             E.tell()                             -- (it hasn't heard from here either, most likely)
         end
         if f[2] == 'who' then E.tell_gear(); say('here', me) end
@@ -4419,6 +4463,7 @@ windower.register_event('ipc message', function(m)
         st.share, st.job = f[9] == '1', f[10] == '1'
         for k, v in (f[11] or ''):gmatch('(%w+)=([%w%.]+)') do if sound(v) then st.sets[k] = v end end
         for k, v in (f[12] or ''):gmatch('(%w+)=(%d)') do if OPT[k] ~= nil then v = v == '1'; if v == OPT[k] then st.opt[k] = nil else st.opt[k] = v end end end
+        E.glow_again()
         if f[13] then
             st.blink = {}
             for k in f[13]:gmatch('%a+%.%a+') do st.blink[k] = true end
@@ -4467,6 +4512,7 @@ windower.register_event('prerender', function()
     local now = os.clock()
     if E.guard_until and now > E.guard_until then E.guard_until, st.trying = nil, ''; S.later() end
     if S.due and now >= S.due then S.save() end
+    E.down_tick(now)
     if E.back_at and now >= E.back_at then       -- after a zone: the monster goes on again once you're there
         local m = mob_of(me)
         local n = m and beast_now(me)
@@ -4541,7 +4587,7 @@ windower.register_event('zone change', function()
     for id in pairs(E.trusts) do E.sized['@' .. id] = nil end
     E.twin, E.posed = {}, {}
     E.folk, E.folk_asked, E.talking, E.crowd, E.unsize = {}, {}, nil, {}, {}
-    E.trusts, E.npc, E.kept, E.move, E.doing, E.ended = {}, {}, {}, nil, nil, nil
+    E.trusts, E.npc, E.kept, E.move, E.doing, E.ended, E.down = {}, {}, {}, nil, nil, nil, nil
     local n = E.beast(E.look_of(me))
     if n then E.guard(n); E.back_at, E.zoned = os.clock() + 2, {os.clock()} end
     E.zone_watch = n and {next = os.clock() + 3, ['until'] = os.clock() + 25, tries = 0} or nil
@@ -5251,6 +5297,7 @@ local function start(name)
     E.late, E.went, E.heard = {}, {}, {}
     E.call_until, E.ours = nil, {}
     E.size_miss, E.no_size, E.probing, E.size_asked, E.redo, E.told = nil, nil, nil, nil, nil, nil
+    E.down = nil
     E.riding[me] = p and mounted(p.status) or nil
     say('hello', me)
     E.auto_at, E.auto_login, E.came_as = os.clock() + 4, true, nil
@@ -5272,6 +5319,7 @@ local function start(name)
         end
         for k in pairs(st.looks) do if k ~= me then E.again(k) end end
         for k in pairs(st.each) do E.again(k) end
+        if E.opt('noglow') then E.glow_again() end
         E.tell()
     end
     if st.open then W.open_up() end
@@ -6165,8 +6213,15 @@ function E.run(line)
         if v == OPT[a1] then st.opt[a1] = nil else st.opt[a1] = v end
         S.later(); W.dirty = true
         if a1 == 'native' and not v then E.native_back() end
+        if a1 == 'noglow' then
+            E.glow_again()
+            return msg(v and 'Other players\' weapons don\'t glow any more. Yours and your own characters\' still do.' or 'Everybody\'s weapons glow again.')
+        end
         if a1 == 'weapon' or a1 == 'armor' or a1 == 'follow' or a1 == 'idle' then E.redo = true end
         msg('Option ' .. a1 .. ': ' .. (v and 'on' or 'off') .. '.')
+    elseif cmd == 'glow' or cmd == 'afterglow' then      -- (0.84) the glow of other players' weapons
+        if a1 ~= '' and a1 ~= 'on' and a1 ~= 'off' then return msg('//dup glow off: other players\' weapons don\'t glow. //dup glow on: they do.') end
+        E.run('option noglow ' .. (a1 == 'on' and 'off' or a1 == 'off' and 'on' or ''))
     elseif cmd == 'alert' then
         windower.play_sound(windower.addon_path .. 'sounds/alert.wav')
         windower.add_to_chat(167, '[DressUpPlus] Your gear was taken off: main weapon! (only a try-out, nothing was said in party chat)')

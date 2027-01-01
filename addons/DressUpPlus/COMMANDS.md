@@ -54,6 +54,7 @@ The same list, shorter and clickable, is in the game: `//dup help`.
 | `//dup dismount` | get off (`/dismount` works too) |
 | `//dup scale <10-1000>` | how big you are in the game, in percent, only on your screen. Also the - and + under the picture, the wheel over it, and `//dup grow`, `shrink`, `giant`, `tiny` |
 | `//dup fit small/medium/large/<yalms>/off` | monsters start at their own size (`off`). With the others they (and trusts as monsters) get a size that fits the camera by themselves: giants smaller, tiny ones bigger. A size you choose by hand is remembered for that monster; `//dup fit again` forgets it. Where you really stand and how far you can hit doesn't change |
+| `//dup glow off/on` | other players' finished relic, mythic, empyrean and prime weapons (and Aegis, Ochain, Duban) are shown without their glow. Yours and your own characters' always keep it. Also on the Options page |
 | `//dup option camera on/off` | the camera goes closer or further back with your size (needs XICamera 0.10.0 or newer; with it `//cam distance` and `//cam battle` are remembered for each monster) |
 | `//dup share on/off` | show your other characters as they look in their own windows, and as big |
 | `//dup way look/costume` | the two ways to show a monster; the test picks the one that works |
