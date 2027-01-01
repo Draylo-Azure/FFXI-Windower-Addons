@@ -4,7 +4,7 @@
 local P = {SIZES = {20, 24, 28, 32, 40, 48}, FRAMES = 10}
 local BINS, DIR = {windower.addon_path .. 'mobpics.bin', windower.addon_path .. 'mobpics2.bin',
     windower.addon_path .. 'mobwalk1.bin', windower.addon_path .. 'mobwalk2.bin', windower.addon_path .. 'mobwalk3.bin', windower.addon_path .. 'mobwalk4.bin',
-    windower.addon_path .. 'mobwalk5.bin', windower.addon_path .. 'mobmore.bin', windower.addon_path .. 'mobdead.bin', windower.addon_path .. 'mobtrust.bin'}, windower.addon_path .. 'data/mobs/'
+    windower.addon_path .. 'mobwalk5.bin', windower.addon_path .. 'mobmore.bin', windower.addon_path .. 'mobdead.bin', windower.addon_path .. 'mobtrust.bin'}, windower.addon_path .. 'data/pics/'
 local DRESSED = require('dressed')               -- draws what isn't in these files
 local NAMES, index, known = nil, nil, {}
 local size_of, ready, blobs, done = {}, {}, {}, {}
@@ -83,34 +83,36 @@ end
 -- a moment later. The addon puts the real ones in here.
 function P.may_save() return true end
 function P.saved(took) end
-local there                                        -- the pictures already in the folder: looked at once, not one by one
-local function in_folder(name)
-    if not there then
-        there = {}
-        local ok, l = pcall(windower.get_dir, DIR)
-        for _, n in ipairs(ok and type(l) == 'table' and l or {}) do there[n] = true; P.listed = true end
+local there = {}                                   -- the pictures already there: each folder is looked at once, not one file at a time
+local function in_folder(dir, name)
+    local t = there[dir]
+    if not t then
+        t = {}; there[dir] = t
+        local ok, l = pcall(windower.get_dir, dir)
+        for _, n in ipairs(ok and type(l) == 'table' and l or {}) do t[n] = true; P.listed = true end
     end
-    if there[name] == nil and not P.listed then    -- (no list to be had: look for this one)
-        local f = io.open(DIR .. name, 'rb')
+    if t[name] == nil and not P.listed then        -- (no list to be had: look for this one)
+        local f = io.open(dir .. name, 'rb')
         if f then f:close() end
-        there[name] = f and true or false
+        t[name] = f and true or false
     end
-    return there[name]
+    return t[name]
 end
 local checked = 0                                  -- pictures looked up on the disk so far
 local function file(key)
     if ready[key] ~= nil then return ready[key] end
     local e = index and index[key]
     if not e then ready[key] = false; return false end
-    if not in_folder('v2_' .. key .. '.png') and not P.may_save() then return false end      -- (asked again next time)
+    if not in_folder(DRESSED.home(key), 'v2_' .. key .. '.png') and not P.may_save() then return false end      -- (asked again next time)
     checked = checked + 1
     ready[key] = false
-    local path = DIR .. 'v2_' .. key .. '.png'
+    local dir = DRESSED.home(key)
+    local path = dir .. 'v2_' .. key .. '.png'
     local have = io.open(path, 'rb')
     local same = have and have:seek('end') == e[2]
     if have then have:close() end
     if not same then
-        for _, d in ipairs({windower.addon_path .. 'data/', DIR}) do if not windower.dir_exists(d) then windower.create_dir(d) end end
+        for _, d in ipairs({windower.addon_path .. 'data/', DIR, dir}) do if not windower.dir_exists(d) then windower.create_dir(d) end end
         local f
         f, e = open_at(key)
         if not f then return false end
@@ -209,10 +211,10 @@ local function turned_frames(look, kind)
     local out = part[key] or {}                    -- one new picture each time it's asked, or the game would stop for all eight
     part[key] = out
     for j = #out, b.flat and 0 or b.one and b.count - 1 or 7 do
-        local path = DIR .. 'v4_' .. key .. '_' .. b.len .. '_' .. j .. '.tmp'       -- (the length: a redrawn one gets new files)
-        if not in_folder(path:sub(#DIR + 1)) then
+        local path = DRESSED.home(key) .. 'v4_' .. key .. '_' .. b.len .. '_' .. j .. '.tmp'       -- (the length: a redrawn one gets new files)
+        if not in_folder(DRESSED.home(key), path:sub(#DRESSED.home(key) + 1)) then
             if not P.may_save() then return nil end
-            for _, d in ipairs({windower.addon_path .. 'data/', DIR}) do if not windower.dir_exists(d) then windower.create_dir(d) end end
+            for _, d in ipairs({windower.addon_path .. 'data/', DIR, DRESSED.home(key)}) do if not windower.dir_exists(d) then windower.create_dir(d) end end
             local good, pic = pcall(bmp, b, first + j, not b.one and (dir == 0 or dir == 1 or dir == 7))
             if not good or #pic ~= 16506 then done[key] = false; return nil end
             local p = windower.ffxi.get_player()
@@ -223,7 +225,7 @@ local function turned_frames(look, kind)
             o:write(pic); o:close()
             if not os.rename(mine, path) then os.remove(mine) end      -- (another window made it first)
             P.saved(os.clock() - t0)
-            there[path:sub(#DIR + 1)] = true
+            there[DRESSED.home(key)][path:sub(#DRESSED.home(key) + 1)] = true
             out[j + 1] = path
             if j < (b.flat and 0 or b.one and b.count - 1 or 7) then return nil end
         end

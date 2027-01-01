@@ -76,7 +76,7 @@
 ]]
 _addon.name = 'MiniMap'
 _addon.author = 'Draylo'
-_addon.version = '5.46.0'
+_addon.version = '5.46.1'
 _addon.commands = {'minimap', 'mmp'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
 -- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
@@ -4222,6 +4222,7 @@ end)
 ---------------------------------------------------------------- your other windows
 local NO_SYNC = {show = true, mog_at = true}         -- (mog_at: when each one's own Moglophone is ready)
 V.NO_SYNC = NO_SYNC
+require('sweep')(V, {in_focus = function() return in_focus end, saved = DAT})
 windower.register_event('ipc message', function(msg)
     local n, z, x, y, h, f, rest = msg:match('^mmp|p|([^|]+)|(%d+)|([%d%.%-]+)|([%d%.%-]+)|([%d%.%-]+)|([%d%.%-]+)(.*)$')
     if n then
@@ -4307,6 +4308,7 @@ windower.register_event('addon command', function(cmd, a, b, ...)
         save(); t_scan = 0; chat(TOGGLE[cmd] .. ((cmd == 'questclick' or cmd == 'moving' or cmd == 'tidy' or cmd == 'paths' or cmd == 'walk' or cmd == 'nmspots' or cmd == 'mine' or cmd == 'wear' or cmd == 'pulse' or cmd == 'share' or cmd == 'ask' or cmd == 'pan' or cmd == 'mid') and (set[cmd] and ': on.' or ': off.') or set[cmd] and ': shown.' or ': hidden.'))
     elseif cmd == 'disk' then                      -- how long this PC takes to save a picture (see mapdat.lua)
         chat(DAT.slow == 0 and 'Nothing has had to be saved yet: walk somewhere new, then ask again.' or ('Saving a picture takes about %.1f ms here. %s'):format(DAT.slow * 1000, DAT.slow < 0.004 and 'That\'s quick.' or 'That\'s slow, so they\'re made further apart.'))
+        if DAT.parts then chat(('The last one: looking %.1f ms, writing %.1f ms, naming %.1f ms.'):format(unpack(DAT.parts))) end
     elseif cmd == 'range' or cmd == 'circle' then V.ring_cmd(a, b and b:lower(), ...)
     elseif cmd == 'models' or cmd == 'model' then
         local n = tonumber(a)

@@ -230,6 +230,7 @@
 2.1.0-draylo.2.1 | Sharper trust pictures, in full color from the front. Tells you in chat when a newer version is out and what changed. //xp updates off turns that off.
 
 [MiniMap]
+5.46.1 | Maps should load much faster on Linux (Wine): each map and monster has a small folder of its own instead of one huge one. The old files clear themselves away while you play. //mmp disk now also tells which step of saving is slow.
 5.46.0 | No more freezes while maps and monsters load on slower PCs: far fewer files, made a little at a time, and maps you've been to aren't checked piece by piece. //mmp disk tells how long your PC takes to save a picture.
 5.45.0 | Smoother still: the map and everyone on it move every frame, for less work. Finer zoom that glides. Up to four circles around you, each its own colour: //mmp range 21 red, or Settings, Icons. See-through maps glide in every shape. New: Always In The Middle, in Settings.
 5.44.0 | The map moves smoothly: you stay in the middle and it glides by under you, with no more jumps. Other players and monsters glide instead of bouncing, and the next pieces load ahead so they don't flash in. Old way: //mmp pan off, or Settings, Moves Smoothly.

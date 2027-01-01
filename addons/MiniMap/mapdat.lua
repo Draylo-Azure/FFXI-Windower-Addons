@@ -15,7 +15,9 @@ local GAME = (windower.ffxi_path or ''):gsub('\\', '/'):gsub('/*$', '/')
 local PIVOT = (windower.windower_path or windower.addon_path .. '../../'):gsub('\\', '/'):gsub('/*$', '/') .. 'addons/XIPivot/data/'
 -- In the addon's own data/maps folder: Windower doesn't show pictures from the PC's temp folder (they come out white).
 -- Everything in there is named .tmp, which Windower shows just the same and OneDrive leaves alone.
-local CACHE = windower.addon_path .. 'data/maps/mm_'
+-- Each map has a folder of its own: on Linux (Wine) a new file in a folder with thousands of others is slow to make, as Wine goes through
+-- every name there first. (data/maps, where they all were before, is emptied a little at a time: sweep.lua.)
+local CACHE = windower.addon_path .. 'data/pieces/'
 local TEMP = (os.getenv('TEMP') or os.getenv('TMP') or ''):gsub('/', '\\'):gsub('\\*$', '') .. '\\mmp_'
 local OLD = {TEMP, windower.addon_path .. 'data/maps/mmp_'}         -- where versions 1.2 to 1.4 put them, to clear up
 local KEEP = 40
@@ -121,7 +123,7 @@ function M.sources(id)
             end
             f:close()
         end
-        s.dir = CACHE .. ('Own_' .. id .. '_' .. s.bytes .. '_' .. sig):gsub('%.dat', ''):gsub('[^%w]', '_') .. '_'
+        s.dir = CACHE .. ('Own_' .. id .. '_' .. s.bytes .. '_' .. sig):gsub('%.dat', ''):gsub('[^%w]', '_') .. '/'
         return {s}
     end
     local rel = rom_path(id)
@@ -136,14 +138,14 @@ function M.sources(id)
     table.sort(out, function(a, b) if a.w ~= b.w then return a.w > b.w end return a.order < b.order end)
     for _, s in ipairs(out) do
         s.rel, s.id = rel, id
-        s.dir = CACHE .. (s.name .. '_' .. rel .. '_' .. s.bytes):gsub('%.DAT', ''):gsub('[^%w]', '_') .. '_'
+        s.dir = CACHE .. (s.name .. '_' .. rel .. '_' .. s.bytes):gsub('%.DAT', ''):gsub('[^%w]', '_') .. '/'
     end
     -- a map painted for MiniMap (painted/<map file>.dat), first in the list. No id: Clearer Paths leaves it alone
     local file = 'painted/' .. id .. '.dat'
     local p = open_map(windower.addon_path .. file, 'Painted')
     if p then
         p.rel, p.painted, p.order = file, true, 0
-        p.dir = CACHE .. ('Painted_' .. id .. '_' .. p.bytes .. '_' .. signature(p.path, p.bytes)):gsub('[^%w]', '_') .. '_'
+        p.dir = CACHE .. ('Painted_' .. id .. '_' .. p.bytes .. '_' .. signature(p.path, p.bytes)):gsub('[^%w]', '_') .. '/'
         table.insert(out, 1, p)
     end
     return out
@@ -408,12 +410,12 @@ local function tidy()
     end
     local all = maps_kept()
     if #all <= KEEP then return end
-    for i = KEEP + 1, #all do wipe(CACHE .. all[i].d) end
+    for i = KEEP + 1, #all do wipe(CACHE .. all[i].d .. '/') end
     local f = io.open(CACHE .. 'maps.tmp', 'w')
     if f then for i = 1, KEEP do f:write(all[i].t .. ' ' .. all[i].d .. '\n') end f:close() end
 end
 function M.clear()
-    for _, m in ipairs(maps_kept()) do wipe(CACHE .. m.d) end
+    for _, m in ipairs(maps_kept()) do wipe(CACHE .. m.d .. '/') end
     os.remove(CACHE .. 'maps.tmp')
     made, noted, absent, listed = {}, {}, {}, {}
 end
@@ -439,11 +441,11 @@ function M.used(S)                        -- this map is being looked at now
     noted[S.dir] = true
     read_list(S)
     M.step('folder', function()
-        for _, d in ipairs({windower.addon_path .. 'data', windower.addon_path .. 'data/maps/'}) do
+        for _, d in ipairs({windower.addon_path .. 'data', windower.addon_path .. 'data/maps/', CACHE, S.dir}) do
             if not windower.dir_exists(d) then windower.create_dir(d) end
         end
     end)
-    add_line(CACHE .. 'maps.tmp', os.time() .. ' ' .. S.dir:sub(#CACHE + 1))
+    add_line(CACHE .. 'maps.tmp', os.time() .. ' ' .. S.dir:sub(#CACHE + 1, -2))
     if not M.tidied then M.tidied = true; M.step('tidy', tidy) end
 end
 
@@ -548,16 +550,20 @@ local function start(w)                   -- nil: nothing to do for this one
 end
 local function save(j)
     local t0, ok = os.clock(), false
+    local t1, t2 = t0, t0
     if exists(j.p, true) then ok = true   -- another window made it meanwhile
     else
+        t1 = os.clock()
         local t = j.p .. '.' .. M.who .. '.tmp'
         local f = io.open(t, 'wb')
         if not f then M.error = 'could not write ' .. t; queue = {}; return false end
         f:write(j.data); f:close()
+        t2 = os.clock()
         if os.rename(t, j.p) then made[j.p], ok = true, true
         else os.remove(t); ok = exists(j.p, true) end
     end
     if ok then lines[j.S.dir] = lines[j.S.dir] or {}; lines[j.S.dir][#lines[j.S.dir] + 1] = j.p:sub(#j.S.dir + 1) end
+    M.parts = t2 > t1 and {(t1 - t0) * 1000, (t2 - t1) * 1000, (os.clock() - t2) * 1000} or M.parts      -- (//mmp disk)
     M.saved(os.clock() - t0, j.urgent)
     return ok
 end

@@ -2,7 +2,9 @@
      For a pet or trust that DressUpPlus shows as a monster, and for the few big ones whose ready-made picture was wrong. A look drawn
      here is called 'x' and the monster's number: 'x1307'. Nothing of the running game is touched, and nothing of DressUpPlus's is written. ]]
 local D = {dll = nil, EVERY = 0.04, SIZE = 96}
-local DIR = windower.addon_path .. 'data/mobs/'
+local DIR = windower.addon_path .. 'data/pics/'
+-- spread over 64 folders by name: a folder with thousands of files is slow on Linux (see mapdat.lua)
+local function home(key) local n = 0; for i = 1, #key do n = (n * 31 + key:byte(i)) % 64 end return ('%s%02d/'):format(DIR, n) end
 local can, info, sets, done = {}, {}, {}, {}
 
 -- Bodies DressUpPlus makes that the game has no model of (Odin without his horse): in its list these are their own teacher, "1414|1414|file".
@@ -78,6 +80,7 @@ local function ask(n, what, ...)                     -- something of the drawing
     return a
 end
 
+D.home = home
 function D.open()
     if D.dll == nil then
         package.cpath = package.cpath .. ';' .. windower.addon_path .. 'libs/?.dll'
@@ -204,7 +207,7 @@ local function one(look, kind, j, count)
     local what, dir = kind:sub(1, 1), tonumber(kind:sub(2)) or 2
     if kind == 'f' then what, dir = 'i', 2 end
     local q = tostring(look):find('^x') and made(D.number(look))
-    local path = ('%s%s_%s%s_%s%d_%d.png'):format(DIR, prefix(look, what), look, q and 'm' .. q.mark or '', what, dir, j)
+    local path = ('%s%s_%s%s_%s%d_%d.png'):format(home(look), prefix(look, what), look, q and 'm' .. q.mark or '', what, dir, j)
     if done[path] then return path end
     local have = io.open(path, 'rb')
     if have then
@@ -213,7 +216,7 @@ local function one(look, kind, j, count)
         if whole then done[path] = true; return path end
     end
     if not D.open() then return nil end
-    for _, d in ipairs({windower.addon_path .. 'data/', DIR}) do if not windower.dir_exists(d) then windower.create_dir(d) end end
+    for _, d in ipairs({windower.addon_path .. 'data/', DIR, home(look)}) do if not windower.dir_exists(d) then windower.create_dir(d) end end
     local p = windower.ffxi.get_player()
     local mine = path .. '.' .. (p and p.name or tostring(os.clock())):lower() .. '.tmp'
     local turn = math.floor((2 - dir) % 8 * math.pi / 4 * 100 + 0.5)      -- (0 = facing you; 157 = facing the east side of the map. The same for every move)
@@ -267,7 +270,7 @@ function D.person_pic(look, dir, fight)
     if failed[look] then return nil end
     fight = fight and tonumber((look:match('^p%d+_%d+_%d+_%d+_%d+_%d+_%d+_(%d+)'))) or 0
     local kind = (fight > 0 and 'b' or 'i') .. dir
-    local path = ('%sva_%s_%s_0.png'):format(DIR, look, kind)
+    local path = ('%sva_%s_%s_0.png'):format(home(look), look, kind)
     if done[path] then last[look] = path; return path end
     local now = os.clock()
     if now >= (D.next_at or 0) then
@@ -281,7 +284,7 @@ end
 -- a monster or mount facing that way (0 to 7), standing: one picture, quick to draw, to show the right way at once while all its
 -- moving pictures are still being drawn. nil until it's drawn
 function D.turned(look, dir)
-    local path = ('%s%s_%s_i%d_0.png'):format(DIR, prefix(look, 'i'), look, dir)
+    local path = ('%s%s_%s_i%d_0.png'):format(home(look), prefix(look, 'i'), look, dir)
     if done[path] then return path end
     local p, _, drawn = one(look, 'i' .. dir, 0, COUNT)      -- (first in line: the way it faces now matters more than the rest)
     if drawn then D.next_at = os.clock() + D.EVERY end
@@ -296,7 +299,7 @@ function D.note(line)                              -- (a line in data/looks_<nam
 end
 function D.rider_pic(look, dir)
     if failed[look] or not D.open() or not D.rides then return nil end
-    local path = ('%sv8_%s_r%d_0.png'):format(DIR, look, dir)
+    local path = ('%sv8_%s_r%d_0.png'):format(home(look), look, dir)
     if done[path] then rlast[look] = path; return path end
     local p, why, drawn = one(look, 'r' .. dir, 0, 1)      -- (first in line, like the mount's way: you on it matter more than its other ways)
     if drawn then D.next_at = os.clock() + D.EVERY end
@@ -306,7 +309,7 @@ function D.rider_pic(look, dir)
     return rlast[look]
 end
 function D.rider_ready(look, dir)                 -- that riding picture's file, once it's drawn
-    local path = ('%sv8_%s_r%d_0.png'):format(DIR, look, dir)
+    local path = ('%sv8_%s_r%d_0.png'):format(home(look), look, dir)
     return done[path] and path or nil
 end
 -- the rest of someone's pictures, a little at a time while you play: standing and running, all eight ways, so turning shows at

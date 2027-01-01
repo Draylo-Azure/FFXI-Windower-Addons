@@ -42,7 +42,7 @@ it's for. The list is in `npcs.lua`, and `//mmp special` turns it off.
 **Your trusts** show as themselves; other people's stay small arrows (`//mmp trusts`).
 
 **Pets shown as monsters:** when DressUpPlus shows a pet, avatar or trust as a monster, the map shows that monster, facing and walking as it does, with the monster's
-name when you point at it. Those pictures are drawn from your own game files the first time they're needed (`libs/_MiniLook.dll`, source in `src`) and kept in `data/mobs`.
+name when you point at it. Those pictures are drawn from your own game files the first time they're needed (`libs/_MiniLook.dll`, source in `src`) and kept in `data/pics`.
 
 **You and your party in your lockstyles:** right-click the map and pick Show Party In Lockstyle (or `//mmp wear`). Each of you is drawn from
 your game files as the game shows you, on a small arrow of your colour, facing your way, and ready to fight when you are. Weapon kinds come
