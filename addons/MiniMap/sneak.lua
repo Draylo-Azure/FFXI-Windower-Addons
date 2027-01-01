@@ -300,9 +300,26 @@ local function build(new_pic)
     return t
 end
 function V.side_off(ui) for _, o in pairs(ui.side or {}) do kit.off(o) end; if ui.texts.side then kit.off(ui.texts.side) end; V.side_btns, V.side_lit = nil, nil end
+-- (5.48) the next button along the map's edge after one at x, y (reaching r1): as close to it as they fit, on the left (-1) or the right (1)
+function V.edge_next(side, x, y, r1, R, a)
+    local geo = q.geo()
+    local h = geo.ms / 2
+    local cx, cy = geo.mx + h, geo.my + h
+    local need = r1 + R + 2
+    if not geo.plain then return {x + side * need, a.cy} end      -- (a square map: in a row)
+    local pts = q.SHAPES.edge(q.shape(), h, a.cy - (geo.low or geo.my + geo.ms), geo.ms * 0.018 + R)
+    local px, py = (x - cx) * -side, y - cy         -- (as on the left half)
+    local from, best = 1, 1e18
+    for i, p in ipairs(pts) do local d = (p[1] - px) ^ 2 + (p[2] - py) ^ 2; if d < best then from, best = i, d end end
+    for i = from, #pts do
+        local p = pts[i]
+        if (p[1] - px) ^ 2 + (p[2] - py) ^ 2 >= need * need then return {cx - side * p[1], cy + p[2]} end
+    end
+end
 -- the middle of each of n buttons, first one nearest the plate. a: what V.plate_draw knows; R: how far one reaches with its frame
-local function spots(n, a, R, up)
-    local geo, out, how = q.geo(), {}, PICK[set.sn_place] and set.sn_place or 'edgel'
+-- the edge ones start right beside the plate: the first is where the zoom button is, on the other side (force: the mount button asks for a side)
+local function spots(n, a, R, up, force)
+    local geo, out, how = q.geo(), {}, force or PICK[set.sn_place] and set.sn_place or 'edgel'
     local gap, step = 3, R * 2 + 4
     local cx, half = geo.mx + geo.ms / 2, geo.ms / 2
     local cy = geo.my + half
@@ -333,14 +350,26 @@ local function spots(n, a, R, up)
         local clear = {a.plate or false, a.zz and {a.zz.x - a.zz.r, a.zz.y - a.zz.r, a.zz.x + a.zz.r, a.zz.y + a.zz.r} or false,
             a.box and {a.box.x, a.box.y, a.box.x + a.box.w, a.box.y + a.box.h} or false, geo.band and {cx - geo.bw / 2, geo.band[1], cx + geo.bw / 2, geo.band[2]} or false}
         local last
+        local by_plate = a.plate and (how == 'edgel' or how == 'edger') and set.plateat ~= 'top'
+        if by_plate then                           -- beside the plate, as far from it as the zoom button is
+            local d = a.pw / 2 + R + 3 + (side > 0 and a.zz and not force and a.zz.r * 2 + 2 or 0)
+            if not plain then                      -- (a square map: all in a row along its bottom edge)
+                for i = 1, n do t[i] = {cx + side * (d + (i - 1) * step), a.cy} end
+                return t
+            end
+            t[1] = {cx + side * d, a.cy}
+            for i = 2, n do t[i] = V.edge_next(side, t[i - 1][1], t[i - 1][2], R, R, a) end
+            return t
+        end
         for k = 1, #pts do
             local pt = pts[down and #pts + 1 - k or k]
             local x, y = side < 0 and pt[1] or -pt[1], pt[2]
             local ok = last or (down and y > ytop - (rim + gap + R) * 0.7) or (not down and y < ylow + (rim + gap + R) * 0.7)      -- (where it starts to climb)
+            if by_plate and y > last[2] + 1 then ok = false end
             for _, c in ipairs(ok and clear or {}) do
                 if c and cx + x + R > c[1] - 2 and cx + x - R < c[3] + 2 and cy + y + R > c[2] - 2 and cy + y - R < c[4] + 2 then ok = false end
             end
-            if ok and (not last or (x - last[1]) ^ 2 + (y - last[2]) ^ 2 >= step * step) then
+            if ok and (not last or (x - last[1]) ^ 2 + (y - last[2]) ^ 2 >= step * step and (not by_plate or math.abs(x) > math.abs(last[1]) - 1)) then
                 last = {x, y}
                 t[#t + 1] = {cx + x, cy + y}
                 if #t == n then break end
@@ -376,7 +405,7 @@ function V.side_draw(ui, a)                        -- a: from V.plate_draw; answ
     local ready, tip, btns = here and h.left > 0, nil, {}
     local w = V.sneak_wait
     if w and now - w.t > 12 then V.sneak_wait = nil; w = nil end
-    local r = max(6, floor(a.r * set.sn_size / 100 + 0.5))
+    local r = max(6, floor(a.r * 0.86 * set.sn_size / 100 + 0.5))
     local look = PICK[set.sn_look] and set.sn_look or 'plain'
     local framed = look == 'tile' or look == 'shape'
     local R = framed and floor(r * 1.32 + 0.5) or r

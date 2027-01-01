@@ -251,7 +251,68 @@ function M.tone(S, ux, uy, rx, ry)
 end
 -- One square piece: U map units wide at column tx, row ty, with r pixels per map unit.
 -- pause() is called now and then so a long job never holds up the game.
-local function cut(S, r, U, tx, ty, pause, mask)
+-- (5.48) Remapster's new maps have home points, guides and so on printed on them. Where MiniMap shows its own, which move, the printed ones are
+-- painted over with your map's own paper, as the pieces are cut (newprint.lua says where). Your map files stay as they are.
+M.plain = false
+local GONE
+function M.gone(S, U, tx, ty)                      -- the bits that fall in this piece, or nil
+    if not M.plain or S.name:lower() ~= M.NEW or S.w ~= 2048 then return nil end
+    if GONE == nil then local ok, t = pcall(require, 'newprint'); GONE = ok and type(t) == 'table' and t.gone or {} end
+    local l = GONE[S.rel]
+    if type(l) == 'string' then
+        local t = {}
+        for x, y, w, h, o in l:gmatch('(%d+):(%d+):(%d+):(%d+):(%d+)') do t[#t + 1] = {x = tonumber(x), y = tonumber(y), w = tonumber(w), h = tonumber(h), at = tonumber(o)} end
+        GONE[S.rel] = t; l = t
+    end
+    local out
+    for _, b in ipairs(l or {}) do
+        if b.x < (tx + 1) * U and b.x + b.w > tx * U and b.y < (ty + 1) * U and b.y + b.h > ty * U then out = out or {}; out[#out + 1] = b end
+    end
+    return out
+end
+-- painted over with the paper's own colour, taken from your map round about, with a little grain
+local function paint_over(S, rows, n, r, U, tx, ty, list, pause)
+    for _, b in ipairs(list) do
+        local cx, cy, rx, ry = b.x + b.w / 2, b.y + b.h / 2, b.w / 2 - 0.9, b.h / 2 - 0.9
+        if not b.tones then
+            local all = M.tone(S, cx, cy, rx + 1.5, ry + 1.5)
+            b.tones = {}
+            for i, p in ipairs({{-rx - 2, 0, 1.2, ry * 0.5}, {rx + 2, 0, 1.2, ry * 0.5}, {0, -ry - 2, rx * 0.5, 1.2}, {0, ry + 2, rx * 0.5, 1.2}}) do
+                local c = M.tone(S, cx + p[1], cy + p[2], p[3], p[4])
+                b.tones[i] = math.abs(c[1] - all[1]) + math.abs(c[2] - all[2]) + math.abs(c[3] - all[3]) < 60 and c or all      -- (not another icon's, or a sign's)
+            end
+        end
+        local T = b.tones
+        local x0, x1 = max(0, b.x * r - tx * n), min(n, (b.x + b.w) * r - tx * n)
+        for y = max(0, b.y * r - ty * n), min(n, (b.y + b.h) * r - ty * n) - 1 do
+            local i, out = n - y, {}
+            local row = rows[i]
+            local v = ((y + 0.5 + ty * n) / r - cy) / ry
+            for x = x0, x1 - 1 do
+                local u = ((x + 0.5 + tx * n) / r - cx) / rx
+                local d = math.abs(u) ^ 2.4 + math.abs(v) ^ 2.4
+                if d >= 1 then out[#out + 1] = sub(row, x * 4 + 1, x * 4 + 4)
+                else
+                    local w1, w2, w3, w4 = 1 / (1.15 + u) ^ 2, 1 / (1.15 - u) ^ 2, 1 / (1.15 + v) ^ 2, 1 / (1.15 - v) ^ 2
+                    local w = w1 + w2 + w3 + w4
+                    local X, Y = x + tx * n, y + ty * n
+                    local g = ((X * 7919 + Y * 104729 + X * Y * 31) % 17 - 8) * 0.6 + 4 * math.sin(X * 0.21 / r * 4 + 1.3 * math.sin(Y * 0.17 / r * 4))
+                    local cr, cg, cb = (T[1][1] * w1 + T[2][1] * w2 + T[3][1] * w3 + T[4][1] * w4) / w + g, (T[1][2] * w1 + T[2][2] * w2 + T[3][2] * w3 + T[4][2] * w4) / w + g,
+                        (T[1][3] * w1 + T[2][3] * w2 + T[3][3] * w3 + T[4][3] * w4) / w + g
+                    if d > 0.72 then               -- its edge, blended into the map
+                        local k = (1 - d) / 0.28
+                        local pb, pg, pr = byte(row, x * 4 + 1, x * 4 + 3)
+                        cr, cg, cb = pr + (cr - pr) * k, pg + (cg - pg) * k, pb + (cb - pb) * k
+                    end
+                    out[#out + 1] = char(max(0, min(255, floor(cb))), max(0, min(255, floor(cg))), max(0, min(255, floor(cr))), 255)
+                end
+            end
+            rows[i] = sub(row, 1, x0 * 4) .. concat(out) .. sub(row, x1 * 4 + 1)
+            if y % 8 == 0 then pause() end
+        end
+    end
+end
+local function cut(S, r, U, tx, ty, pause, mask, gone)
     prepare(S)
     local q = S.w / 512
     local grow, wanted = 1, r                 -- a picture of MiniMap's own drawn bigger than it is, so a piece is never tiny
@@ -353,6 +414,7 @@ local function cut(S, r, U, tx, ty, pause, mask)
         end
         rows, r, n = big, wanted, U * wanted
     end
+    if gone and (r == 4 or r == 2 or r == 1) then paint_over(S, rows, n, r, U, tx, ty, gone, pause) end
     local W = M.walk(S)
     if W then                                 -- rows[1] is the bottom one
         local k = W.res / 512
@@ -525,7 +587,7 @@ end
 
 -- the file for a piece, or nil while it still has to be cut (M.want lists those, M.work makes them)
 function M.piece(S, r, U, tx, ty, mask)
-    local p = ('%s%s%sb%d_%d_%d_%d.tmp'):format(S.dir, M.walk(S) and M.walk(S).key or '', mask and mask.key or '', r, U, ty, tx)
+    local p = ('%s%s%s%sb%d_%d_%d_%d.tmp'):format(S.dir, M.gone(S, U, tx, ty) and 'e' or '', M.walk(S) and M.walk(S).key or '', mask and mask.key or '', r, U, ty, tx)
     read_list(S)
     return exists(p, false, S.dir) and p or nil, p
 end
@@ -554,7 +616,8 @@ local function start(w)                   -- nil: nothing to do for this one
     local S = w[1]
     local _, p = M.piece(S, w[2], w[3], w[4], w[5], w[6])
     if made[p] or not S.f then return nil end
-    return {S = S, p = p, w = w, urgent = (w.d or 0) < 400000, co = coroutine.create(function() return cut(S, w[2], w[3], w[4], w[5], pause, w[6]) end)}
+    local gone = M.gone(S, w[3], w[4], w[5])
+    return {S = S, p = p, w = w, urgent = (w.d or 0) < 400000, co = coroutine.create(function() return cut(S, w[2], w[3], w[4], w[5], pause, w[6], gone) end)}
 end
 local function save(j)
     local t0, ok = os.clock(), false

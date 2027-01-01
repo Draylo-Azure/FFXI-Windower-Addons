@@ -103,7 +103,9 @@ map, a gold diamond marks the spot. It doesn't know about gates you need a key f
 
 **Gates, lifts and ships (5.47):** gates near you show open or shut, lifts show going up or down, and ships and airships show at the dock. It reads them from the game's memory and sends nothing. `//mmp moves` turns it off, `//mmp gates` says what it can read.
 
-**Remapster's 2027 maps (5.47):** unzip the pack into `XIPivot/data/DATs` so there's a `remapster-maps` folder and MiniMap uses it by itself. Those maps have home points, guides and so on printed on them, so MiniMap leaves its own icons off there, and adds them only where the map has none. Settings, Shape And Look picks another version.
+**Remapster's 2027 maps (5.47):** unzip the pack into `XIPivot/data/DATs` so there's a `remapster-maps` folder and MiniMap uses it by itself. Those maps have home points, guides and so on printed on them: MiniMap shows its own moving ones right there instead, and covers the printed ones in its picture with your map's own paper (5.48; your map files aren't changed). `//mmp printed` shows the printed ones. Settings, Shape And Look picks another version.
+
+**Mount button (5.48):** right of the zoom button under the small map. Click it to get on or off, right-click it to pick a mount, a random one each time, or to have your other characters in the zone get on with you. With RandomMountPlus installed it opens that too. `//mmp mountbtn` turns it off.
 
 **Sharper (5.47):** with Windower's UI scaled up, the map is now cut for your real screen size. Slow PC? `//mmp crisp` turns it off. Crystals and books are smaller, and `//mmp placesize 50` to `200` sets their size.
 

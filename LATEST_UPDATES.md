@@ -19,7 +19,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 | InvSpacePlus | 1.84.0 | 2026-12-31 | New | [Zip](downloads/InvSpacePlus.zip) |
 | Libra | 2.0.14 | 2026-12-31 | Fixes | [Zip](downloads/Libra.zip) |
 | LimbusScout | 1.31.2 | 2026-12-30 | Fixes | [Zip](downloads/LimbusScout.zip) |
-| MiniMap | 5.47.0 | 2027-01-01 | New | [Zip](downloads/MiniMap.zip) |
+| MiniMap | 5.48.0 | 2027-01-01 | New | [Zip](downloads/MiniMap.zip) |
 | PeculiarFoes | 1.0.3.2 | 2026-12-28 | New | [Zip](downloads/PeculiarFoes.zip) |
 | PhantomGemPlus | 2.3.3 | 2026-12-30 | Fixes | [Zip](downloads/PhantomGemPlus.zip) |
 | RandomMountPlus | 2.3.0 | 2026-12-31 | New | [Zip](downloads/RandomMountPlus.zip) |
@@ -37,6 +37,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 ### 2027-01-01
 
 - **DressUpPlus 0.84.0** (New + Fixes): New: //dup glow off shows other players' relic, mythic, empyrean and prime weapons without their glow; yours stays. Avatars you become use more of their own moves and cast properly. Fixed: knocked out as a monster, you are yourself until you are up, so Raise works and the monster comes back.
+- **MiniMap 5.48.0** (New): New: a mount button beside the small map (right-click it to pick a mount). Moving crystals, books and maws show on Remapster's 2027 maps too, in place of the printed ones. The buttons under the map follow its edge in every shape and no longer shift about while you run.
 - **MiniMap 5.47.0** (New): New: click an exit on the big map to see the next zone, your own pins, a compass bar (//mmp bar), and gates, lifts and ships as they are right now. Sharper when Windower's UI is scaled up, smaller crystals and books, and Remapster's 2027 maps work. It's all in Settings, More.
 - **MiniMap 5.46.1** (Improvements): Maps should load much faster on Linux (Wine): each map and monster has a small folder of its own instead of one huge one. The old files clear themselves away while you play. //mmp disk now also tells which step of saving is slow.
 - **MiniMap 5.46.0** (Improvements): No more freezes while maps and monsters load on slower PCs: far fewer files, made a little at a time, and maps you've been to aren't checked piece by piece. //mmp disk tells how long your PC takes to save a picture.

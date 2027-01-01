@@ -151,4 +151,43 @@ function M.track(name, r, gap, box)
     end
     return tracks.pts, tracks.dist
 end
+-- (5.48) for buttons side by side along the outline, from the middle of the bottom outward. Each point is where a button's middle goes:
+-- level with the plate (low below the map's edge) where the bottom is flat, just outside the frame (out from it) where the outline climbs
+local walks = {}
+function M.edge(name, r, low, out)
+    local key = ('%s %.1f %.1f %.1f'):format(name, r, low, out)
+    if walks[key] then return walks[key] end
+    local H, P = hull_of(name), {}
+    local n = #H
+    local function normal(i)
+        local a, b = H[i], H[i % n + 1]
+        local dx, dy = b[1] - a[1], b[2] - a[2]
+        local l = max(1e-9, sqrt(dx * dx + dy * dy))
+        return dy / l, -dx / l
+    end
+    for i = 1, n do
+        local a, b, c = H[i], H[i % n + 1], i % n + 1
+        local nx, ny = normal(i)
+        local mx, my = normal(c)
+        local l = sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2) * r
+        for k = 0, math.ceil(l) do local f = min(1, k / max(1, l)); P[#P + 1] = {a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, nx, ny} end
+        for k = 1, 11 do                            -- round the corner
+            local x, y = nx + (mx - nx) * k / 12, ny + (my - ny) * k / 12
+            local q = max(1e-9, sqrt(x * x + y * y)); P[#P + 1] = {b[1], b[2], x / q, y / q}
+        end
+    end
+    local bottom = -9
+    for _, p in ipairs(P) do bottom = max(bottom, p[2]) end
+    local t = {}
+    for _, p in ipairs(P) do
+        if p[1] <= 0.001 and p[2] > -0.95 then       -- one half; the other is its mirror image
+            local flat = max(0, 1 - (bottom - p[2]) / 0.12) * max(0, 1 - (1 - p[4]) / 0.28)
+            local d = out + (low - out) * flat
+            t[#t + 1] = {p[1] * r + p[3] * d, p[2] * r + p[4] * d, math.atan2(-p[1], p[2])}
+        end
+    end
+    table.sort(t, function(a, b) return a[3] < b[3] end)
+    walks = {[key] = t}
+    return t
+end
 return M

@@ -280,7 +280,7 @@ local function events_page(p)
 end
 
 local function more_page(p)
-    K.part(p, L1, Y0, WD, 'Compass Bar', {
+    local c = K.part(p, L1, Y0, WD, 'Compass Bar', {
         K.on('bar', 'Show It', 'A bar along the top: who is in front of you and to your sides. Drag it anywhere, Ctrl + Mouse Wheel makes it bigger or smaller'),
         K.on('bar_mob', 'Monsters'), K.on('bar_party', 'Party'), K.on('bar_pet', 'Your Pet'), K.on('bar_player', 'Other Players'), K.on('bar_npc', 'NPCs'),
         K.pick('barspan', 'How Much It Shows', {{120, '120 Degrees'}, {180, '180 Degrees'}, {360, 'All Around You'}}, 'How far to your sides'),
@@ -290,7 +290,8 @@ local function more_page(p)
         K.on('pins', 'Show Your Pins', 'Right-click the map: Add A Pin Here. Right-click a pin to change its name, symbol or colour'),
         K.on('pinshare', 'Same On All Your Characters', 'A pin you add, change or take away does the same on your other characters that are online'),
     })
-    a = K.part(p, L2, a, WD, 'Crystals, Books And Places', {K.num('placesize', 'Their Size', 10, 50, 200, '%', 'Home points, survival guides, exits, moogles and so on')})
+    a = K.part(p, L2, a, WD, 'Crystals, Books And Places', {K.on('printed', 'The Ones Printed On The Map', 'Remapster\'s new maps have their own crystals and books printed on them. Off: MiniMap\'s moving ones in their place'), K.num('placesize', 'Their Size', 10, 50, 200, '%', 'Home points, survival guides, exits, moogles and so on')})
+    if V.mount_menu then K.part(p, L1, c, WD, 'Mount Button', {K.on('mountbtn', 'Show It', 'Right of the zoom button: click to get on or off. Right-click to pick which mount'), K.on('mountall', 'Everyone Gets On', 'Your other characters in the zone get on and off with you'), K.num('mountsize', 'Size', 10, 60, 200, '%')}) end
     K.part(p, L2, a, WD, 'The Map', {K.on('moves', 'Gates, Lifts And Ships', 'Gates near you open or shut, lifts going up or down, ships at the dock, and gas in the way, as they are right now'), K.on('crisp', 'Map As Sharp As The Screen', 'Cuts the map for your real screen size when Windower\'s UI is scaled up. Off: quicker to load, softer')})
 end
 local PAGES = {{'look', 'Shape And Look', look_page}, {'layout', 'Layout', layout_page}, {'shows', 'What Shows', shows_page}, {'more', 'More', more_page}, {'icons', 'Icons', icons_page}, {'events', 'Events', events_page}}
