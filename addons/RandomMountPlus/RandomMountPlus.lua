@@ -18,7 +18,7 @@
 ]]
 _addon.name     = 'RandomMountPlus'
 _addon.author   = 'Draylo (based on RandomMount by Xurion of Bismarck)'
-_addon.version  = '2.3.0'   -- 2.3.0: //rm calls a random mount, //rm setup opens the window; 2.2.3: right-click the Music button to hear the mount's song; 2.2.2: favourite songs, Ride It closes the window, Stop Preview always puts the music back, song info on the bottom line; 2.2.1: songs grouped by BG-Wiki's lists (add-ons, Rhapsodies, TVR, other); 2.2.0: animated mount pictures, centred buttons, song preview always put back; 2.1.0: backgrounds as pictures
+_addon.version  = '2.3.1'   -- 2.3.1: //rm songs <mount> opens the window at that mount's music (MiniMap's mount button); 2.3.0: //rm calls a random mount, //rm setup opens the window; 2.2.3: right-click the Music button to hear the mount's song; 2.2.2: favourite songs, Ride It closes the window, Stop Preview always puts the music back, song info on the bottom line; 2.2.1: songs grouped by BG-Wiki's lists (add-ons, Rhapsodies, TVR, other); 2.2.0: animated mount pictures, centred buttons, song preview always put back; 2.1.0: backgrounds as pictures
 _addon.commands = {'rm', 'rmp', 'randommountplus'}
 
 pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off randommountplus: Windower draws them)
@@ -1695,6 +1695,11 @@ windower.register_event('addon command', function(...)
     if cmd == '' then Do.toggle(here)
     elseif cmd == 'random' or cmd == 'r' or cmd == 'go' then Do.toggle(here)
     elseif cmd == 'setup' or cmd == 'window' or cmd == 'show' or cmd == 'w' then W.toggle()
+    elseif cmd == 'songs' then
+        local m = find_mount(rest)
+        if not m then return msg('//rm songs <mount>') end
+        if not st then return end
+        W.show(); st.tab = 'mounts'; W.pick(m.key); W.music_menu(m.key)
     elseif cmd == 'off' or cmd == 'dismount' then Do.off(here)
     elseif cmd == 'same' then
         local m = pick()

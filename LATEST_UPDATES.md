@@ -22,7 +22,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 | MiniMap | 5.48.1 | 2027-01-02 | Fixes | [Zip](downloads/MiniMap.zip) |
 | PeculiarFoes | 1.0.3.2 | 2026-12-28 | New | [Zip](downloads/PeculiarFoes.zip) |
 | PhantomGemPlus | 2.3.3 | 2026-12-30 | Fixes | [Zip](downloads/PhantomGemPlus.zip) |
-| RandomMountPlus | 2.3.0 | 2026-12-31 | New | [Zip](downloads/RandomMountPlus.zip) |
+| RandomMountPlus | 2.3.1 | 2027-01-02 | New | [Zip](downloads/RandomMountPlus.zip) |
 | Reraise | 1.2.3 | 2026-12-30 | New | [Zip](downloads/Reraise.zip) |
 | Segments | 5.0.3 | 2026-12-31 | Fixes | [Zip](downloads/Segments.zip) |
 | SkillchainsPlus | 2026.12.28 | 2026-12-28 | New | [Zip](downloads/SkillchainsPlus.zip) |
@@ -37,6 +37,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 ### 2027-01-02
 
 - **MiniMap 5.48.1** (Fixes): The mount button's list (right-click it) has bigger, clearer pictures of every mount. Fixed: its Music row no longer shows when your RandomMountPlus can't open it.
+- **RandomMountPlus 2.3.1** (New): New: //rm songs &lt;mount&gt; opens the window at that mount's music. MiniMap's mount button uses it for its Music row.
 
 ### 2027-01-01
 

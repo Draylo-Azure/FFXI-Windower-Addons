@@ -17,7 +17,7 @@ Your mounts in a window, for Windower 4. By Draylo, based on RandomMount by Xuri
   //rm sync (or //adm sync) copies the look too.
 * The music is changed on your screen only: nothing is sent to the game but the /mount and /dismount you ask for.
 
-Commands: //rm (everyone on a random mount; riding: everyone gets off), //rm setup (the window), //rm <mount> (moog, mog, pot, chair... part of the name works), add "here" for this
+Commands: //rm (everyone on a random mount; riding: everyone gets off), //rm setup (the window), //rm songs <mount> (the window, at that mount's music), //rm <mount> (moog, mog, pot, chair... part of the name works), add "here" for this
 character only, //rm off, //rm fav <mount>, //rm block <mount>, //rm music <mount> <song>|off, //rm help.
 
 Pictures: rendered from the game files with the FFXI model renderer (pics/). Song names: setbgm (Seth VanHeulen).
