@@ -127,7 +127,50 @@ function D.avatar(name, models)                    -- an avatar that isn't shown
     return D.look(models)
 end
 function D.number(look) return tonumber((tostring(look):match('^x(%d+)$') or tostring(look):match('^r(%d+)_p'))) end      -- (r: a mount with its rider, 'r<mount>_<rider>')
-function D.with_rider(mount, rider) return D.together and D.number(mount) and rider and ('r%d_%s'):format(D.number(mount), rider) or nil end
+-- Riding, as the game does it (libs/_MiniRide2.dll): every mount keeps its own seat, riding pose and turn for each race, and every race
+-- its own riding moves, all in the game's files. Without that file: drawn the older way
+function D.ride()
+    if D.rdll == nil then
+        D.open()
+        local ok, m = pcall(require, '_MiniRide2')
+        if ok and type(m) == 'table' then
+            local ok2, why = pcall(m.open, D.root)
+            D.rdll = ok2 and not why and m or false
+            if not D.rdll then D.ride_why = tostring(why) end
+        else D.rdll, D.ride_why = false, tostring(m) end
+        D.note('_MiniRide2: ' .. (D.rdll and 'in use' or D.ride_why))
+    end
+    return D.rdll
+end
+local function rides(look)                         -- the mount's own number and its rider's race, face and gear, of an 'r' look
+    local n, who = tostring(look):match('^r(%d+)_p(%d+_%d+_%d+_%d+_%d+_%d+_%d+)')
+    n = tonumber(n)
+    if not n or n ~= 86 and n < 10000 or not D.ride() then return nil end
+    return n == 86 and 1000 or n >= 20000 and n - 20000 or n - 10000, (who:gsub('_', ' '))      -- (20000 and more: a chocobo of some colour, a chair, a rod; ridedraw.h has the numbers)
+end
+function D.scene(n, rider) return n and D.ride() and rider and D.with_rider('x' .. (20000 + n), rider) or nil end
+local rooms = {}
+function D.room(look, dir)                         -- {how many yalms its picture is across, where the spot under the mount is in it: right and down from the middle, as a part of its width}
+    local n, who = rides(look)
+    if not n then return nil end
+    local q = rooms[look]
+    if q == nil then
+        local a, x, z, m = (D.rdll.room(tostring(n), who) or ''):match('^(%-?%d+) (%-?%d+) (%-?%d+) (%-?%d+)$')
+        q = a and {a / 100, x / 100, z / 100, m / 100} or false
+        rooms[look] = q
+    end
+    if not q then return nil end
+    local t = (2 - dir) % 8 * math.pi / 4 - math.pi / 2
+    local ca, sa = math.cos(t), math.sin(t)
+    local X, Z = -ca * q[2] - sa * q[3], sa * q[2] - ca * q[3]
+    return q[1], X / q[1], (-math.cos(0.35) * q[4] + math.sin(0.35) * Z) / q[1]
+end
+D.TALL = {1.78, 1.65, 2.07, 1.95, 0.98, 1.00, 1.68, 2.31}      -- how tall the races are (someone on foot is drawn to fill their picture)
+function D.with_rider(mount, rider)
+    if not (mount and rider and D.number(mount) and (D.together or D.ride())) then return nil end
+    if D.ride() then rider = rider:match('^p%d+_%d+_%d+_%d+_%d+_%d+_%d+') or rider end      -- (weapons are put away: changing them draws nothing anew)
+    return ('r%d_%s'):format(D.number(mount), rider)
+end
 function D.mine(look) return D.number(look) or tostring(look):find('^p%d') ~= nil end      -- drawn here: a monster, or a person
 
 -- which loops it has, how long they take, how big it is
@@ -143,6 +186,13 @@ function D.secs(look, kind)
             info[key][what] = what == 'w' and D.open() and D.dll.ploop and (tonumber(D.dll.ploop(tostring(race), '3')) or 0) / 100 or 0
         end
         return info[key][what]
+    end
+    local ridden = rides(look)
+    if ridden then
+        local key = 'r' .. ridden
+        info[key] = info[key] or {}
+        if info[key][what] == nil then info[key][what] = (tonumber(D.rdll.loop(tostring(ridden), (what == 'w' and '3 ' or '1 ') .. (tostring(look):match('_p(%d+)') or '1'))) or 0) / 100 end
+        return what ~= 'b' and not (what == 'w' and ridden >= 2000) and info[key][what] or 0
     end
     info[n] = info[n] or {}
     if info[n][what] == nil then
@@ -177,9 +227,15 @@ function D.person(m)                               -- what someone looks like no
     for i = 2, 9 do t[#t + 1] = (tonumber(m.models[i]) or 0) % 0x1000 end
     return 'p' .. table.concat(t, '_')
 end
+-- Tarutaru women have some gear of their own, which the older drawing files don't know: these numbers get them there
+local function hers(n)
+    if n[1] == 6 then for i = 3, 7 do local m = n[i] or 0; if m >= 304 and m < 312 then n[i] = m + 8 elseif m >= 576 and m < 608 then n[i] = m + 16 end end end
+    return n
+end
 local function person_numbers(look, turn, fight, play, when)
     local n = {}
     for v in look:sub(2):gmatch('%d+') do n[#n + 1] = tonumber(v) end
+    hers(n)
     local K = kinds()
     --              race face head body hands legs feet  main kind  sub kind  ranged (put away)  fighting turn size  no background, no monster, from a little above
     return ('%d %d %d %d %d %d %d %d %d %d %d 0 %d %d %d %d 0 0 0 35 %d %d'):format(n[1], n[2], n[3], n[4], n[5], n[6], n[7],
@@ -193,12 +249,13 @@ local function rider_numbers(look)
     local n = {}
     for v in p:sub(2):gmatch('%d+') do n[#n + 1] = tonumber(v) end
     if #n < 9 then return '' end
+    hers(n)
     local K = kinds()
     return (' %d %d %d %d %d %d %d %d %d %d %d'):format(n[1], n[2], n[3], n[4], n[5], n[6], n[7], n[8], (K.main or {})[n[8]] or 0, n[9], (K.sub or {})[n[9]] or 0)
 end
 -- which kind of file: va standing (turned the right way at last), v8 moving, ve a mount with its rider
 local function prefix(look, what)
-    if tostring(look):find('^r%d') then return 've' end
+    if tostring(look):find('^r%d') then return rides(look) and 'vg' or 've' end      -- (vg: ridden as the game does it, everyone at their own size)
     return (what == 'r' or what == 'w') and 'v8' or 'va'
 end
 -- One picture. Drawn ones stay in data/mobs, so each is only drawn once; several game windows may want the same one at once: each
@@ -211,7 +268,7 @@ local function one(look, kind, j, count)
     if done[path] then return path end
     local have = io.open(path, 'rb')
     if have then
-        local whole = have:seek('end') == D.bytes
+        local whole = have:seek('end') == (rides(look) and D.ride_bytes or D.bytes)
         have:close()
         if whole then done[path] = true; return path end
     end
@@ -221,7 +278,11 @@ local function one(look, kind, j, count)
     local mine = path .. '.' .. (p and p.name or tostring(os.clock())):lower() .. '.tmp'
     local turn = math.floor((2 - dir) % 8 * math.pi / 4 * 100 + 0.5)      -- (0 = facing you; 157 = facing the east side of the map. The same for every move)
     local why
-    if look:sub(1, 1) == 'p' then
+    local ridden, who = rides(look)
+    if ridden then
+        why = D.rdll.draw(mine, ('%d %s %d %d %d 35 %d'):format(ridden, who, what == 'w' and 1 or 0, math.floor(j / count * 1000), turn, D.RIDE))
+        os.remove(('%svf_%s_%s%d_%d.png'):format(home(look), look, what, dir, j))      -- (the older drawing of it, if there is one)
+    elseif look:sub(1, 1) == 'p' then
         local s = what == 'w' and D.secs(look, kind) or 0
         local play = what == 'r' and 1000004 or s > 0.1 and 1000003 or 0      -- (1000004: sitting on a mount)
         why = D.dll.draw(mine, person_numbers(look, turn, what == 'b', play, math.floor(j / count * s * 1000)))
@@ -238,8 +299,9 @@ local function one(look, kind, j, count)
     return path, nil, true
 end
 do                                                 -- how long such a file is: they aren't packed, so always the same
-    local raw = D.SIZE * (D.SIZE * 4 + 1)
-    D.bytes = 8 + 25 + 12 + 2 + raw + 5 * math.ceil(raw / 65535) + 4 + 12
+    D.RIDE = 144                                   -- (a mount and its rider: bigger, there's more to see)
+    local function long(n) local raw = n * (n * 4 + 1); return 8 + 25 + 12 + 2 + raw + 5 * math.ceil(raw / 65535) + 4 + 12 end
+    D.bytes, D.ride_bytes = long(D.SIZE), long(D.RIDE)
 end
 local COUNT = 10
 function D.still(look)

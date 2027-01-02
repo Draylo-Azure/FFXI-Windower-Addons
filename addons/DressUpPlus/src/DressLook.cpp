@@ -92,7 +92,7 @@ int ALIGN __cdecl lua_path(lua_State* L) {
     L_.pushstring(L, s.c_str()); return 1;
 }
 }
-extern "C" __declspec(dllexport) int ALIGN __cdecl luaopen__DressLook14(lua_State* L) {
+extern "C" __declspec(dllexport) int ALIGN __cdecl luaopen__DressLook15(lua_State* L) {
     for (char const* host : {"LuaCore.dll", "lua51.dll", "lua5.1.dll"}) {
         HMODULE const m = GetModuleHandleA(host);
         if (!m) continue;

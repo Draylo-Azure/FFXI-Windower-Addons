@@ -13,13 +13,13 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 | AutoTargetPlus | 3.7.5 | 2026-12-30 | Fixes | [Zip](downloads/AutoTargetPlus.zip) |
 | AvatarHUD | 1.26.3 | 2026-12-30 | Fixes | [Zip](downloads/AvatarHUD.zip) |
 | BuffBar | 1.16.0 | 2027-01-02 | New | [Zip](downloads/BuffBar.zip) |
-| DressUpPlus | 0.84.0 | 2027-01-01 | New + Fixes | [Zip](downloads/DressUpPlus.zip) |
+| DressUpPlus | 0.86.0 | 2027-01-02 | New + Fixes | [Zip](downloads/DressUpPlus.zip) |
 | EquipViewerPlus | 1.4.4 | 2027-01-02 | Fixes | [Zip](downloads/EquipViewerPlus.zip) |
 | Hoxne | 1.9.1 | 2026-12-22 | Fixes | [Zip](downloads/Hoxne.zip) |
 | InvSpacePlus | 1.84.0 | 2026-12-31 | New | [Zip](downloads/InvSpacePlus.zip) |
 | Libra | 2.0.14 | 2026-12-31 | Fixes | [Zip](downloads/Libra.zip) |
 | LimbusScout | 1.31.2 | 2026-12-30 | Fixes | [Zip](downloads/LimbusScout.zip) |
-| MiniMap | 5.48.1 | 2027-01-02 | Fixes | [Zip](downloads/MiniMap.zip) |
+| MiniMap | 5.49.0 | 2027-01-02 | New + Fixes | [Zip](downloads/MiniMap.zip) |
 | PeculiarFoes | 1.0.3.2 | 2026-12-28 | New | [Zip](downloads/PeculiarFoes.zip) |
 | PhantomGemPlus | 2.3.3 | 2026-12-30 | Fixes | [Zip](downloads/PhantomGemPlus.zip) |
 | RandomMountPlus | 2.3.1 | 2027-01-02 | New | [Zip](downloads/RandomMountPlus.zip) |
@@ -40,9 +40,11 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 - **BuffBar 1.15.0** (Improvements): A tidier right-click menu with only what's about that buff; everything else is in Settings (//bb). Esc closes its windows. Drag a window's lower right corner to size it.
 - **BuffBar 1.14.0** (New): New: BuffBar hides the game's own small icons and their times by itself. No icon pack, Icon Type setting or zoning needed any more. Had the HideStatus pack? //pivot r HideStatus, then zone.
 - **BuffBar 1.13.0** (New): New: Cancel All Buffs in the right-click menu, or //bb cancel all, //bb cancel all except &lt;buff&gt;, //bb cancel &lt;buff&gt;.
+- **DressUpPlus 0.86.0** (New + Fixes): New: make a weapon skill of yours look like any other move, for example //dup ws savage blade flare (needs the XIPivot addon). //dup ws savage blade off goes back. There is a Swap Effects page in the window too. Fixed: Tarutaru women are shown in the right gear.
 - **EquipViewerPlus 1.4.4** (Fixes): Fixed: The item tooltip now opens on top of other addons' bars and windows, instead of partly behind them.
 - **SkillchainsPlus 2027.01.02** (Fixes): Fixed: The skillchain properties of six Blue Magic spells, checked against BG Wiki: Amorphic Spikes, Quadrastrike, Barbed Crescent, Vanity Dive, Dimensional Death and Thrashing Assault.
 - **TimersPlus 1.13.5** (New + Fixes): New: Recasts count in whole seconds, rounded up, the way the game's menus do (Options &gt; Bars And Time &gt; Recasts Like The Game; off gives tenths). Drag a window's lower right corner to size it. Fixed: a recast no longer disappears in its last 2 seconds.
+- **MiniMap 5.49.0** (New + Fixes): New: people on mounts, in chairs or fishing are drawn that way, chocobos in their real color. The line to the next zone is shown where it really is, plus fishing spots, more doors and how far elevators go. Fixed: Tarutaru women are shown in the right gear.
 - **MiniMap 5.48.1** (Fixes): The mount button's list (right-click it) has bigger, clearer pictures of every mount. Fixed: its Music row no longer shows when your RandomMountPlus can't open it.
 - **RandomMountPlus 2.3.1** (New): New: //rm songs &lt;mount&gt; opens the window at that mount's music. MiniMap's mount button uses it for its Music row.
 

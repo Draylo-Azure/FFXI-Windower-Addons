@@ -129,6 +129,10 @@ return {
 }},
 {'Play', {
     {'play', 'Its next move, on your target if you have one, without a fight'},
+    {'ws', 'Swap Effects: make a weapon skill of yours look like any other move'},
+    {'ws <weapon skill> <effect>', 'ws savage blade flare: your Savage Blade looks like Flare', 'type', 'ws '},
+    {'ws <weapon skill> off', 'That one looks normal again. ws off: all of them', 'type', 'ws '},
+    {'ws list', 'The ones you changed'},
     {'play random', 'Any of its moves'},
     {'option turn', 'You turn to your target first: on or off'},
     {'play again', 'The same one once more. Also play prev'},

@@ -158,6 +158,7 @@ local function look_page(p)
         {'n', 'Small Map', tostring(set.size), function() q.size_to(set.size - 20) end, function() q.size_to(set.size + 20) end, 'Ctrl + mouse wheel over the map does the same'},
         {'n', 'Monsters On It', set.models .. '%', function() set.models = max(50, set.models - 10) end, function() set.models = min(300, set.models + 10) end, 'How big monsters, avatars and things are on the small map. Shift + mouse wheel over it does the same'},
         {'n', 'On The Big Map', set.bigmodels .. '%', function() set.bigmodels = max(50, set.bigmodels - 10) end, function() set.bigmodels = min(300, set.bigmodels + 10) end, 'The same for the big map'},
+        K.num('ridesize', 'People On Mounts', 10, 60, 200, '%', 'How big a mount with its rider is on the map'),
         K.num('dots', 'Dots And Arrows', 10, 50, 250, '%'),
         K.num('questsize', 'Quest Markers', 10, 50, 300, '%'),
         K.on('pan', 'Moves Smoothly', 'You stay in the middle and the map glides by under you, and everyone on it glides too. Off: the map moves in steps, as it used to'),
@@ -226,7 +227,7 @@ local function shows_page(p)
         K.on('moving', 'They Move'), K.on('tidy', 'Tidy Crowds'), K.on('pulse', 'Red Pulse When Attacked'), K.on('seen', 'NMs Where Last Seen'),
         K.on('nmspots', 'NMs Where They Usually Are', 'Every NM where it usually is, and the ??? spots, until the real one is in sight. Not on Map Pack\'s maps: those have them written on'), K.on('scan', 'Wide Scan Results'), K.on('line', 'Line To Your Target')))
     local b = K.part(p, L2, Y0, WD, 'Places', some(
-        K.on('places', 'Home Points, Exits And More'), K.on('doors', 'Doors, Levers, Elevators'), K.on('shops', 'Shops, Guilds, Stables'), K.on('gather', 'Gathering Points'),
+        K.on('places', 'Home Points, Exits And More'), K.on('doors', 'Doors, Levers, Elevators'), K.on('zonelines', 'Lines To Other Zones', 'The line you cross to the next zone, where it really is and as wide as it is'), K.on('fishspots', 'Fishing Spots', 'The waters the zone\'s own file marks for fishing'), K.on('shops', 'Shops, Guilds, Stables'), K.on('gather', 'Gathering Points'),
         K.on('special', 'Special NPCs As Themselves'), K.on('edges', 'Markers At The Edge'), K.on('links', 'Links To The Next Map'), K.on('paths', 'Clearer Paths')))
     b = K.part(p, L2, b, WD, 'Quests And Events', some(
         K.on('quests', 'Quests'), K.on('missions', 'Missions'), K.on('questclick', 'Click Opens Chronicle')))

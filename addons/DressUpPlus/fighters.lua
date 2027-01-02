@@ -2376,7 +2376,27 @@ return function(e)
         local a, b = F.db and F.db[n], d and F.db and F.db[d]
         return a and b and a.sig ~= nil and a.sig == b.sig or false
     end
+    -- (0.85.3) One of your game windows at a time: each writes XIPivot's settings file, and one that read it while another had some of the mods
+    -- taken off for a moment lost them. data/pivot_turn.txt says whose turn it is, for two seconds
+    local TURN, queued = windower.addon_path .. 'data/pivot_turn.txt', nil
+    local function others_turn()
+        local f = io.open(TURN, 'r')
+        local s = f and f:read('*a') or ''
+        if f then f:close() end
+        local id, at = s:match('^(%d+) (%d+)')
+        local p = windower.ffxi.get_player() or {}
+        return id and tonumber(id) ~= (p.id or 0) and math.abs(os.time() - tonumber(at)) < 3
+    end
+    function F.wait() return queued and 3.5 or 0 end
     function F.refresh(quiet)
+        if others_turn() then
+            if not queued then queued = true; coroutine.schedule(function() queued = nil; F.refresh(quiet) end, 2.2 + math.random() * 1.5) end
+            return
+        end
+        do
+            local f = io.open(TURN, 'w')
+            if f then f:write(((windower.ffxi.get_player() or {}).id or 0) .. ' ' .. os.time()); f:close() end
+        end
         local l, first = overlays(), nil
         local clash = {}
         for i, o in ipairs(l) do

@@ -89,3 +89,14 @@ The same list, shorter and clickable, is in the game: `//dup help`.
 - **Riding without the mount:** you really are on one, so the server sets the speed. It's only not drawn. Other addons think you're on foot meanwhile, so automatic ones may try to act.
 - **What is sent:** nothing about your look. Three ordinary things the game sends itself: "who is that?" to redraw somebody, a dismount when you ask for one, and which way you face when `//dup play` turns you to your target (`//dup option turn off`: not).
 - Mounts (the Companions) have numbers of their own that can't be reached this way.
+
+## Swap Effects
+
+Make a weapon skill of yours look like any other weapon skill, spell, ability or monster's move: your own swing, with the other one's lights and sounds. Needs the XIPivot addon. Only you (and your other windows) see it.
+
+- `//dup ws savage blade flare`: your Savage Blade looks like Flare from now on
+- `//dup ws savage blade`: shows what it looks like now. `//dup ws savage blade off`: back to normal
+- `//dup ws list`: the ones you changed. `//dup ws off`: all of them back to normal
+- `//dup ws`, or the Swap Effects button: a page to search, see what each one plays, and try it first
+
+As a monster it's the same, and it becomes one of that look's moves. To only see effects once: `//dup borrow flare`

@@ -4,6 +4,7 @@ local SKILL_NAMES = {[1]="Fast Blade",[2]="Burning Blade",[3]="Red Lotus Blade",
 return function(E, c)
     local P = {ends = {}, at = {}, was = {}}               -- show: {list, n, at, loop, w}; ends: spells to finish; at: where each one is in their list
     E.P = P
+    P.SKILLS = SKILL_NAMES
     local st, me, msg, four = c.st, c.me, c.msg, c.four
     P.MARK = 0x50505544                          -- "this is for show": own_move leaves it alone
     -- (0.77.3) the game doesn't play an attack spell on oneself: the cast never got its end then, and they stood there casting on and on.
@@ -33,9 +34,11 @@ return function(E, c)
         if not m or not m.name or m.name == me() then return end
         local t = E.trusts[id]
         local n = t and E.trust_look(t) or not t and c.beast_now(m.name)
-        if kind == 11 and not n then return end  -- (here they look like somebody else)
+        if kind == 11 and not n and not (E.B and anim >= E.B.ROOM[1] and anim <= E.B.ROOM[2]) then return end  -- (here they look like somebody else)
         local to = tonumber(f[8])
-        P.act(id, kind, arg, k, anim, to and windower.ffxi.get_mob_by_id(to) and to or nil)      -- (the same target, if this window sees it)
+        local late = kind == 11 and E.B and E.B.told(anim) or 0      -- (0.85: a borrowed one this window hasn't got yet)
+        local function go() P.act(id, kind, arg, k, anim, to and windower.ffxi.get_mob_by_id(to) and to or nil) end      -- (the same target, if this window sees it)
+        if late > 0 then coroutine.schedule(function() if st() and st().on then go() end end, late) else go() end
     end
     local function face(to)                      -- turn towards it: a real turn, like one of your own, so everybody sees it
         local p, m, t = windower.ffxi.get_player(), windower.ffxi.get_mob_by_target('me'), windower.ffxi.get_mob_by_id(to)
@@ -121,6 +124,11 @@ return function(E, c)
         act(w, q[2], q[3], q[4], q[5], to)
         return 0
     end
+    function P.show_move(a, n)                   -- (0.85) a borrowed move, on your target or on the spot
+        local w = myself()
+        if w and n then go(w, {name_of(n, a), 11, 1, 2, a, n}) elseif w then act(w, 11, 1, 2, a) end
+    end
+    function P.show_skill(i) local w = myself(); if w then act(w, 3, 1, 3, i) end end      -- (0.85.2) a weapon skill of yours, the same way
     local function find(w, text)                 -- a move by name: their own first, then any other monster's that their body can do
         local s = E.squash(text)
         local own, n = P.moves(w)

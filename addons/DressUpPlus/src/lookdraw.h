@@ -262,9 +262,10 @@ public:
     static int head(int race) { static int const h[8] = {7112, 10288, 13464, 16640, 19816, 19816, 23216, 26392}; return h[race - 1]; }
     static int second(int race) { static int const h[8] = {41199, 42479, 43759, 45039, 46319, 46319, 47599, 48879}; return h[race - 1]; }
     static int shape(int race) { return race < 6 ? race - 1 : race - 2; }
-    static int armour(int race, int slot, int m) {
-        int const k = shape(race);
-        return m + (m < 256 ? head(race) + slot * 256 : m < 320 ? 63067 + 448 * k + 64 * slot : m < 576 ? 70927 + 1536 * k + 256 * slot : 98211 + 160 * k + 32 * slot);
+    static int armour(int race, int slot, int m) {           // (the same as the game's own table of them, in FFXiMain.dll)
+        int const k = shape(race), her = race == 6 ? 1 : 0;  // Tarutaru women have a few of their own
+        if (m >= 608) return m - 608 + 102961 + 320 * k + 64 * slot;
+        return m + (m < 256 ? head(race) + slot * 256 : m < 320 ? 63067 + 448 * k + 64 * slot + (m >= 304 ? 8 * her : 0) : m < 576 ? 70927 + 1536 * k + 256 * slot : 98211 + 160 * k + 32 * slot + 16 * her);
     }
     static int in_main(int race, int m) { int const k = shape(race); return m + (m < 512 ? head(race) + 1280 : m < 640 ? 63131 + 448 * k : m < 896 ? 71887 + 1536 * k : 106405 + 300 * k); }
     static int in_sub(int race, int m, bool shield) {

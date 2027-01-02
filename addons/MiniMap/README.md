@@ -47,7 +47,11 @@ name when you point at it. Those pictures are drawn from your own game files the
 **You and your party in your lockstyles:** right-click the map and pick Show Party In Lockstyle (or `//mmp wear`). Each of you is drawn from
 your game files as the game shows you, on a small arrow of your colour, facing your way, and ready to fight when you are. Weapon kinds come
 from DressUpPlus's gear list (LandSandBoat's item tables, GPL-3.0), in `kinds.lua`.
-On a mount, you're drawn as the mount, running (on a chocobo, the chocobo badge for now).
+On a mount, you're drawn sitting on it as in the game, and a chocobo has its real colour. People fishing or sitting in a chair are drawn that way too.
+How big mounts are: Settings, People On Mounts.
+
+**Lines to other zones (5.49):** where you cross to the next zone is a row of small lights, as wide as it really is, read from the zone's own
+game file. Fishing spots, more doors, and how far each elevator goes come from there too. `//mmp zonelines` and `//mmp fishspots` turn the first two off.
 
 **Sneak and Invisible (5.43):** two icons beside the small map. A click puts it on you with the best thing you can use right now: Spectral
 Jig, the spell, ninjutsu, then Silent Oil, Prism Powder and the like. Point at one to see what it would use. A right-click asks for whom: just

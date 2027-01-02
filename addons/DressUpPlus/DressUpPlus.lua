@@ -1,6 +1,6 @@
 _addon.name     = 'DressUpPlus'
 _addon.author   = 'Draylo'
-_addon.version  = '0.84.0'
+_addon.version  = '0.86.0'
 _addon.commands = {'dressupplus', 'dup'}
 
 --[[
@@ -282,6 +282,8 @@ function E.dll()
     if E.helper == nil then
         local ok, m = pcall(function()
             package.cpath = package.cpath .. ';' .. windower.addon_path .. 'libs/?.dll'
+            local ok15, m15 = pcall(require, '_DressLook15')      -- (15: Tarutaru women in their own gear)
+            if ok15 and m15 then return m15 end
             local ok, m = pcall(require, '_DressLook14')      -- (14: it knows about the overlay with the NPCs that were taught to fight)
             return ok and m or require('_DressLook13')
         end)
@@ -817,7 +819,7 @@ windower.register_event('incoming chunk', function(id, original, d, injected, bl
     if id == 0x00D then
         if #d < 0x20 then return end
         local uid, flags = u32(original, 5), original:byte(0x0B)
-        if bit.band(flags, 0x20) ~= 0 then if E.who[uid] then E.sent[E.who[uid]] = nil end; E.who[uid], E.said[uid] = nil, nil; return end      -- gone
+        if bit.band(flags, 0x20) ~= 0 then if E.who[uid] then E.sent[E.who[uid]] = nil end; E.swings_of[uid], E.fights_of[uid] = nil, nil; E.who[uid], E.said[uid] = nil, nil; return end      -- gone
         local n = bit.band(flags, 8) ~= 0 and #original > 0x5A and original:match('^%a+', 0x5B)
         if n and not injected then E.who[uid] = n end
         n = E.who[uid]
@@ -849,6 +851,7 @@ windower.register_event('incoming chunk', function(id, original, d, injected, bl
             d = E.dress(id, original, d, n, injected)
             E.sent[n] = E.way_of(n) == 'look' and beast_now(n) or nil
         elseif n ~= me and not injected then d = E.still_beast(n, d) end
+        if n ~= me and not injected then d = E.swing_hold(uid, original, d) end
         if E.hover then E.hover_packet(n, original, d) end
         if E.way_of(n) == 'costume' and #d >= 0x32 then local b = beast_now(n); if b then d = d:sub(1, 0x30) .. two(b) .. d:sub(0x33) end end
     elseif id == 0x037 then                      -- yourself: buffs, speed, and the costume
@@ -2049,6 +2052,7 @@ function E.own_move(d, injected)
     if t and not injected then t.land = nil end
     if t then worn = E.trust_wears(t); n = E.beast(worn) else n = beast_now(p and p.id == id and me or E.who[id]) end
     if not n and not worn then
+        if kind == 3 and not injected and E.B then local b = E.B.ws(d, id, bits(d, 191, 12)); if b then return b end end      -- (0.85: your weapon skill, with effects it borrowed)
         local q = not injected and E.folk[id]    -- (0.79.0) an enemy you gave a look
         local m = q and q.foe and E.beast(q.shown)
         return m and E.foe_move(d, id, m, kind) or nil
@@ -2187,10 +2191,61 @@ function E.move_on(n, a, target)
     E.move = {till = os.clock() + lasts(n, a), target = target, x = w and w.x, y = w and w.y, waits = held}
     if late and E.mine then windower.packets.inject_incoming(0x037, E.hold(E.yourself(E.mine), 0x31)) end
 end
+-- (0.85.7) The same for a weapon skill of your own that borrowed effects: the swing of your own body. Here another target (auto-targeting picks
+-- the next one the moment the first falls) doesn't end it: the next fight begins meanwhile, and the swing goes on
+function E.swing_on(long, target)
+    if not E.opt('finish') then return end
+    local w, p, now = mob_of(me), windower.ffxi.get_player(), os.clock()
+    local late = E.ended and now - E.ended < 0.6 and E.doing == 0
+    local held = E.move and E.move.waits
+    if not late and not held and E.doing ~= 1 and (not p or p.status ~= 1) then return 'not fighting' end
+    E.move = {till = now + long, target = target, x = w and w.x, y = w and w.y, waits = held, own = true}
+    if late and E.mine then windower.packets.inject_incoming(0x037, E.hold(E.yourself(E.mine), 0x31)) end
+    return late and ('the end of the fight came %.2f s before it'):format(now - E.ended) or nil
+end
+-- (0.86) And for the others': when one of your characters lands such a weapon skill, the other windows see its end too. They hear about them in
+-- 0x00D. What's held is told again as soon as the swing is over, without the place, or they'd jump back to where they were
+E.swings_of = {}                                 -- id -> {till, x, y, said}
+E.fights_of = {}                                 -- id -> {what they do, when their fight ended, that message}
+local function tell_status(s, n, what)
+    local d = s:sub(1, 0x0A) .. '\4' .. s:sub(0x0C, 0x1F) .. string.char(what) .. s:sub(0x21)
+    windower.packets.inject_incoming(0x00D, st.on and E.dress(0x00D, d, d, n, true) or d)
+end
+function E.swing_of(id, long)
+    if not E.opt('finish') then return end
+    local f, now, w = E.fights_of[id], os.clock(), windower.ffxi.get_mob_by_id(id)
+    local late = f and f[1] == 0 and f[2] and now - f[2] < 0.6
+    if not w or not late and not E.swings_of[id] and (f and f[1] or w.status) ~= 1 then return end
+    E.swings_of[id] = {till = now + long, x = w.x, y = w.y, name = w.name, said = late and f[3] or nil}
+    if late then tell_status(f[3], w.name, 1) end
+end
+function E.swing_hold(id, original, d)           -- a message about somebody else
+    if bit.band(original:byte(0x0B), 4) == 0 or #original < 0x20 then return d end
+    local now, f = original:byte(0x20), E.fights_of[id]
+    if not f then f = {}; E.fights_of[id] = f end
+    if now == 0 and f[1] == 1 then f[2], f[3] = os.clock(), original end
+    f[1] = now
+    local q = E.swings_of[id]
+    if not q then return d end
+    if now ~= 0 then if now ~= 1 or q.said then E.swings_of[id] = nil end return d end
+    if os.clock() >= q.till then return d end
+    q.said = original
+    return d:sub(1, 0x1F) .. '\1' .. d:sub(0x21)
+end
+function E.swings_tick(now, all)
+    for id, q in pairs(E.swings_of) do
+        local w = windower.ffxi.get_mob_by_id(id)
+        if all or now >= q.till or not w or q.x and w.x and (w.x - q.x) ^ 2 + (w.y - q.y) ^ 2 > 0.5 then
+            E.swings_of[id] = nil
+            if q.said and w then tell_status(q.said, q.name, 0) end
+        end
+    end
+end
 function E.hold(s, at)                           -- a message about yourself, with what you're doing at that place: still fighting, for a moment
     local q = E.move
-    if not q or s:byte(at) ~= 0 or os.clock() >= q.till or not E.opt('finish') or not beast_now(me) then return s end
+    if not q or s:byte(at) ~= 0 or os.clock() >= q.till or not E.opt('finish') or not q.own and not beast_now(me) then return s end
     if E.stopped_at and os.clock() - E.stopped_at < 3 then E.move = nil; return s end      -- (0.70.26: you disengaged: the game knows at once)
+    if q.own and not q.waits and E.B then E.B.wrote(('   the end of the fight waits, %.1f s'):format(q.till - os.clock())) end
     q.waits, E.held_at = true, os.clock()
     return s:sub(1, at - 1) .. '\1' .. s:sub(at + 1)
 end
@@ -2216,6 +2271,10 @@ function E.move_tick(now)
     local w, t = mob_of(me), windower.ffxi.get_mob_by_target('t')
     local walks = w and q.x and w.x and (w.x - q.x) ^ 2 + (w.y - q.y) ^ 2 > 0.5
     local other = w and t and t.id ~= q.target and t.id ~= w.id
+    if q.own then
+        if not w or walks then if E.B then E.B.wrote('   you walked off: it waits no longer') end; E.let_go() end
+        return
+    end
     if not w or not beast_now(me) or walks or other then E.jot(walks and 'you walk off' or other and 'another target' or 'no monster'); E.let_go() end
 end
 
@@ -2274,6 +2333,11 @@ windower.register_event('outgoing chunk', function(id, original, modified, injec
             if E.move.waits then E.held_at = os.clock(); E.sure_at = os.clock() + 2 end
             E.move = nil
             if p then E.show_kept(p.id) end
+        elseif E.move and E.move.own and what == 15 then      -- (your own swing goes on: see E.swing_on)
+            if E.move.waits then
+                E.held_at, E.sure_at, E.move = os.clock(), os.clock() + 2, nil
+                modified = modified or original; return modified:sub(1, 10) .. '\2' .. modified:sub(12)
+            end
         elseif E.move and (what == 4 or what == 15) then
             local waits = E.move.waits
             E.let_go()
@@ -2373,7 +2437,7 @@ function E.guard(n)
     E.guard_until = os.clock() + 12
 end
 function E.tell_gear() local w = E.worn[me] or E.real(me) or E.last_gear(); if w and #w == 18 then E.told_gear = w; say('gear', me, (w:gsub('.', function(c) return ('%02x'):format(c:byte()) end))) end end
-function E.tell() E.tell_gear(); say('look', me, st.on and st.looks[me] or '', st.on and st.body or 100); E.tell_trusts() end
+function E.tell() E.tell_gear(); if E.B then E.B.tell() end; say('look', me, st.on and st.looks[me] or '', st.on and st.body or 100); E.tell_trusts() end
 function E.tell_trusts()                         -- your other windows show them alike
     E.told_look = E.told_look or {}
     for _, t in pairs(E.trusts) do
@@ -3065,10 +3129,14 @@ end
 assert(loadfile(windower.addon_path .. 'afterglow.lua'))()(E, {st = function() return st end, me = function() return me end, from_memory = from_memory})      -- (0.84)
 assert(loadfile(windower.addon_path .. 'play.lua'))()(E, {st = function() return st end, me = function() return me end, msg = msg, say = say, with_bits = with_bits, four = four, beast_now = beast_now})
 assert(loadfile(windower.addon_path .. 'emotes.lua'))()(E, {st = function() return st end, me = function() return me end, msg = msg, say = say, with_bits = with_bits, four = four, beast_now = beast_now})      -- (0.82) //dup emote: what people do in the cutscenes
+assert(loadfile(windower.addon_path .. 'borrow.lua'))()(E, {st = function() return st end, me = function() return me end, msg = msg, say = say, with_bits = with_bits, bits = bits, beast_now = beast_now, S = S})      -- (0.85) the effects of any move, lent to one of yours
 W = assert(loadfile(windower.addon_path .. 'dresswin.lua'))()({E = E, S = S, themes = themes, msg = msg,
+    beast = function() return beast_now(me) end,
     st = function() return st end, me = function() return me end, run = function(l) E.run(l) end, closed = function() ontop.release() end})
 W.newer = ontop.newer                            -- (the window is only made again when another addon's came up since)
 local U = W.U
+function E.W_dirty() W.dirty = true end
+function E.open_page(p) W.open_up(me); W.page = p; W.dirty = true end
 local ctrl, esc = false, false
 require('keylock').watch(function() return st and W.open and (W.pick or W.page == 'help' and W.ask) end)        -- keys typed into a box stay out of the game
 windower.register_event('keyboard', function(dik, down, flags, blocked)
@@ -4408,6 +4476,9 @@ windower.register_event('ipc message', function(m)
     local f = {}
     for p in (m .. '|'):gmatch('([^|]*)|') do f[#f + 1] = p end
     if f[2] == 'act' then E.P.told(f)
+    elseif f[2] == 'lend' then E.B.from(f)
+    elseif f[2] == 'lendset' then E.B.take(f)
+    elseif f[2] == 'lendnone' then E.B.none()
     elseif f[2] == 'emote' or f[2] == 'emoteall' then if st.share then E.EM.heard(f) end
     elseif f[2] == 'parts' then if st.share then E.frees(tonumber(f[3])) end
     elseif f[2] == 'actnow' then if st.on and st.share then local to = tonumber(f[3]); E.P.surprise(to and windower.ffxi.get_mob_by_id(to) and to or nil) end
@@ -4490,6 +4561,7 @@ function S.sync(look)                            -- look: what you look like too
     local fl = {}
     for n in pairs(st.favs) do fl[#fl + 1] = n end
     say('favs', table.concat(fl, ';'))
+    E.B.sync()
     local pl, nl = {}, {}
     for k in pairs(st.pool) do pl[#pl + 1] = k end
     for n in pairs(st.never) do nl[#nl + 1] = n end
@@ -4546,6 +4618,7 @@ windower.register_event('prerender', function()
     end
     E.learn(now)
     E.move_tick(now)
+    if next(E.swings_of) then E.swings_tick(now) end
     E.trust_moves(now)
     E.learn_tick(now)
     E.kept_tick(now)
@@ -4588,6 +4661,7 @@ windower.register_event('zone change', function()
     E.twin, E.posed = {}, {}
     E.folk, E.folk_asked, E.talking, E.crowd, E.unsize = {}, {}, nil, {}, {}
     E.trusts, E.npc, E.kept, E.move, E.doing, E.ended, E.down = {}, {}, {}, nil, nil, nil, nil
+    E.swings_of, E.fights_of = {}, {}
     local n = E.beast(E.look_of(me))
     if n then E.guard(n); E.back_at, E.zoned = os.clock() + 2, {os.clock()} end
     E.zone_watch = n and {next = os.clock() + 3, ['until'] = os.clock() + 25, tries = 0} or nil
@@ -4611,7 +4685,7 @@ windower.register_event('outgoing text', function(original, modified, blocked)  
             return
         end
         if E.again_at and os.clock() < E.again_at then return true end      -- (a second one right after it would stop the fight again)
-        if E.move and E.move.waits then
+        if E.move and E.move.waits and not E.move.own then      -- (your own swing goes on: the change of target the game asks for becomes an attack, see above)
             E.let_go()                           -- (the game has to know first, or it asks for a change of target)
             E.again_at = os.clock() + 0.4
             coroutine.schedule(function()
@@ -5265,6 +5339,7 @@ local function start(name)
     E.worn, E.who, E.mates, E.riding, E.ask, E.mine, E.costumed, E.back_at, E.guard_until = {}, {}, {}, {}, {}, nil, nil, nil, nil
     E.sent_costume = nil
     S.load()
+    E.B.load(E.F.told)
     if E.refit then E.refit = nil; E.refit_me() end
     st.opt.step = nil                            -- (a try of 0.26, gone again)
     for k, v in pairs(st.looks) do if not sound(v) then st.looks[k] = nil end end
@@ -5345,6 +5420,7 @@ local function stop(gone)
     if gone then E.native = {} else E.native_back() end
     if gone then E.posed = {} else for id in pairs(E.posed) do E.unpose(id) end end
     if not gone then E.late_tick(0, true) end
+    if gone then E.swings_of = {} else E.swings_tick(os.clock(), true) end
     if gone then E.move, E.kept = nil, {} else for id in pairs(E.kept) do E.show_kept(id) end; E.let_go(); E.trust_moves(os.clock(), true) end
     if E.worn[me] then st.gear = E.worn[me]:gsub('.', function(q) return ('%02x'):format(q:byte()) end) end
     S.save()
@@ -6127,6 +6203,8 @@ function E.run(line)
             grow = ' Again for more, //dup shrink to go back.', shrink = ' Again for more, //dup grow to go back.'})[cmd] .. ' Normal: //dup scale 100')
     elseif cmd == 'play' and (a[2] or ''):lower() == 'dead' and not a[3] then E.EM.command({'emote', 'playdead'}, 2)      -- (not Undead Mold, which has "dead" in it)
     elseif cmd == 'play' then E.P.command(a, 2)
+    elseif cmd == 'ws' or cmd == 'weaponskill' then E.B.ws_command(table.concat(a, ' ', 2))
+    elseif cmd == 'borrow' or cmd == 'effects' or cmd == 'lend' then E.B.command(table.concat(a, ' ', 2))
     elseif cmd == 'emote' or cmd == 'emotes' then E.EM.command(a, 2)
     elseif cmd == 'entrance' or cmd == 'exit' then E.pass_cmd(cmd, a1)
     elseif cmd == 'pool' then E.pool_cmd(a)

@@ -22,6 +22,7 @@ return function(c)                               -- c: st(), me(), E, S, themes,
     local function arm(slot) return slot == 'main' or slot == 'sub' or slot == 'ranged' end
     local BARE = 'g0.0.0.0.0.0.0.0.0.0.0.0.0'
     L.who, L.picked = nil, {}
+    local BW = assert(loadfile(windower.addon_path .. 'borrowpage.lua'))()({beast = c.beast, undo = function() L.dirty = true end}, L, U, E)      -- (0.85) the Effects page
 
     ---- names and numbers
     local lists = {}
@@ -422,6 +423,8 @@ return function(c)                               -- c: st(), me(), E, S, themes,
         d.lab(14, 16, 'DressUpPlus', 12, C.GOLD)
         button(WIDE / 2 - 110, 5, 220, 22, 'who', U.cut(demo and 'Corwin' or L.who_name(L.who), 9, 190), function() L.pick, L.ask, P.play, L.who_top = nil, nil, nil, 0; L.page = L.page ~= 'who' and 'who' or nil; if L.page then E.call_out() end end, L.page == 'who', nil,
             'Click: pick who this window is for (your target, your characters, your trusts and pets, everyone else)')
+        button(140, 5, 84, 22, 'borrow', 'Swap Effects', function() L.pick, L.ask, P.play, BW.typing, BW.choosing = nil, nil, nil, nil, nil; L.page = L.page ~= 'borrow' and 'borrow' or nil end, L.page == 'borrow', L.page == 'borrow' and C.GOLD or nil,
+            'Lights and sounds of any weapon skill, spell or monster\'s move for a move of yours. //dup ws savage blade flare')
         local on = demo or st.on
         button(WIDE - 172, 5, 28, 22, 'help', '?', function() L.pick, L.ask, L.said, P.play = nil, nil, nil, nil; L.page = L.page ~= 'help' and 'help' or nil end, L.page == 'help', nil, 'All commands, to click. //dup help')
         button(WIDE - 138, 5, 62, 22, 'power', on and 'ON' or 'OFF', function() if not demo then E.power(not st.on) end end, on, on and C.GREEN or C.RED, 'Off: everyone as they really are, for a moment')
@@ -485,6 +488,8 @@ return function(c)                               -- c: st(), me(), E, S, themes,
                     end
                 end
             end
+        elseif L.page == 'borrow' then
+            BW.draw(d, {button = button, box = box, frame = frame, icon = icon, C = C, bg = bg, bcol = bcol, rim = rim, soft = soft, deep = deep, edge = edge})
         elseif L.page == 'help' then             -- every command, a click does it
             L.help = L.help or assert(loadfile(windower.addon_path .. 'helppage.lua'))()
             L.tab = U.clamp(L.tab or 1, 1, #L.help)
@@ -1028,6 +1033,7 @@ return function(c)                               -- c: st(), me(), E, S, themes,
     function L.wheel(up)
         if not L.pick and L.hover == 'you' and L.demo_look == nil and L.who == c.me() then return E.resize(up and 'up' or 'down') end
         if L.pick then L.pick.top = math.max(0, L.pick.top + (up and -3 or 3)); L.dirty = true
+        elseif L.page == 'borrow' and not L.mini then BW.wheel(up)
         elseif L.page == 'who' then L.who_top = math.max(0, (L.who_top or 0) + (up and -1 or 1)); L.dirty = true
         elseif L.page == 'auto' and (L.zone_rows or 0) > 4 then L.zone_top = math.max(0, (L.zone_top or 0) + (up and -1 or 1)); L.dirty = true
         elseif (L.page == 'monster' or L.mini) and (L.card_rows or 0) > 6 then L.card_top = math.max(0, (L.card_top or 0) + (up and -1 or 1)); L.dirty = true end
@@ -1110,6 +1116,7 @@ return function(c)                               -- c: st(), me(), E, S, themes,
         local k = L.open and L.pick
         if not down then local was = held[dik]; held[dik] = nil; return was end
         if PASS[dik] then return nil end
+        if L.open and not L.mini and L.page == 'borrow' and BW.typing then held[dik] = true; BW.key_in(dik, KEYS[dik]); return true end
         if L.open and L.page == 'help' and L.ask then      -- typing the rest of a command
             held[dik] = true
             local ch = KEYS[dik]

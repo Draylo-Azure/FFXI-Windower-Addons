@@ -67,6 +67,7 @@
 1.8.8 | First public version. Bigger buff and debuff icons with the time under each; show any buff or all debuffs big, Ctrl + wheel to resize. Turn off the game's own status timers (Config, Misc. 3, Timer Display: Off) and use TimersPlus with it.
 
 [DressUpPlus]
+0.86.0 | New: make a weapon skill of yours look like any other move, for example //dup ws savage blade flare (needs the XIPivot addon). //dup ws savage blade off goes back. There is a Swap Effects page in the window too. Fixed: Tarutaru women are shown in the right gear.
 0.84.0 | New: //dup glow off shows other players' relic, mythic, empyrean and prime weapons without their glow; yours stays. Avatars you become use more of their own moves and cast properly. Fixed: knocked out as a monster, you are yourself until you are up, so Raise works and the monster comes back.
 0.83.7 | Fixed: The mouse pointer no longer disappears while it rests on one of its windows. Typing in one of its boxes no longer moves your character.
 0.83.6 | New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off dressupplus goes back to the old way. Fixed: Words beside another addon's window no longer disappear.
@@ -237,6 +238,7 @@
 2.1.0-draylo.2.1 | Sharper trust pictures, in full color from the front. Tells you in chat when a newer version is out and what changed. //xp updates off turns that off.
 
 [MiniMap]
+5.49.0 | New: people on mounts, in chairs or fishing are drawn that way, chocobos in their real color. The line to the next zone is shown where it really is, plus fishing spots, more doors and how far elevators go. Fixed: Tarutaru women are shown in the right gear.
 5.48.1 | The mount button's list (right-click it) has bigger, clearer pictures of every mount. Fixed: its Music row no longer shows when your RandomMountPlus can't open it.
 5.48.0 | New: a mount button beside the small map (right-click it to pick a mount). Moving crystals, books and maws show on Remapster's 2027 maps too, in place of the printed ones. The buttons under the map follow its edge in every shape and no longer shift about while you run.
 5.47.0 | New: click an exit on the big map to see the next zone, your own pins, a compass bar (//mmp bar), and gates, lifts and ships as they are right now. Sharper when Windower's UI is scaled up, smaller crystals and books, and Remapster's 2027 maps work. It's all in Settings, More.

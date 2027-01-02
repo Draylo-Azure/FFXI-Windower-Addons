@@ -83,7 +83,7 @@
 ]]
 _addon.name = 'MiniMap'
 _addon.author = 'Draylo'
-_addon.version = '5.48.1'
+_addon.version = '5.49.0'
 _addon.commands = {'minimap', 'mmp'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
 -- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
@@ -161,7 +161,7 @@ local prim, wtext = windower.prim, windower.text
 local DEFAULT = {show = true, x = -1, y = -1, size = 280, big = 0, theme = 'slate', pack = 'auto', shape = 'square',
     mobs = true, npcs = true, players = true, party = true, pets = true, places = true, names = true, line = true, scan = true,
     range = 0, dots = 100,
-    i_mob = 'itself', i_aggro = 'itself', i_nm = 'itself', looks = 2, models = 100, bigmodels = 100, legend = true, moving = true, tidy = true, paths = true, painted = true, paintin = '|', packin = '|', nmspots = true, chips = false, edges = true, mine = true, abystyle = 'duo', hide = '', wear = true, wear_on = true, pulse = true, loot = true, special = true, gather = true, doors = true, shops = true, trusts = true, seen = true, banner = true, figure = true, i_npc = 'square', i_pet = 'itself', i_avatar = 'itself', i_places = 'itself', i_player = 'pointer', i_party = 'pointer',
+    i_mob = 'itself', i_aggro = 'itself', i_nm = 'itself', looks = 2, models = 100, bigmodels = 100, ridesize = 100, legend = true, moving = true, tidy = true, paths = true, painted = true, paintin = '|', packin = '|', nmspots = true, chips = false, edges = true, mine = true, abystyle = 'duo', hide = '', wear = true, wear_on = true, pulse = true, loot = true, special = true, gather = true, doors = true, shops = true, trusts = true, seen = true, banner = true, figure = true, i_npc = 'square', i_pet = 'itself', i_avatar = 'itself', i_places = 'itself', i_player = 'pointer', i_party = 'pointer',
     newmaps = false, pan = true, mid = false, moves = true, crisp = true, printed = false, placesize = 100, pins = true, pinshare = true, pinsym = 'pin', pincol = 'red', bar = false, barx = -1, bary = 6, barw = 560, barspan = 180, bar_mob = true, bar_party = true, bar_pet = true, bar_player = false, bar_npc = false, range2 = 0, range3 = 0, range4 = 0, ringcol = 'grey', ringcol2 = 'gold', ringcol3 = 'red', ringcol4 = 'blue', z1 = 11, z2 = 11, z4 = 11, zb = 1, zone_zoom = true, zz = '|', zz_v = 0, kiline = true, quests = true, missions = true, questclick = true, queststart = false, questsize = 100, mog_at = 0, primers = 'both', bannerat = 'top', plate = 'always', plateat = 'bottom', zzbtn = true, menubox = 'off', shortmenu = true, edgecol = 'theme', fade = 100, wx = -1, wy = -1, wscale = 1, wsm = '', sortie = 'both', sortieplain = false}      -- zoom step of the small map (kept the same for the game's three map scales, so it stays as set when you zone)
 local set, who = {}, nil
 for k, v in pairs(DEFAULT) do set[k] = v end
@@ -1510,6 +1510,39 @@ V.put_still = still
 -- On a chocobo or a mount: the mount itself, running. Which mount: what the game says about others (0x00D), and what you asked for yourself
 V.mounts = {}                                      -- index -> the game's mount number + 1 (0: a chocobo)
 local MOUNT_NAMES = {[0] = 'Chocobo'}
+V.birds = {}                                       -- index -> what the game says of their own chocobo: its colour and its looks (0x00D, yours 0x067)
+-- What someone is on or using that isn't a mount, as libs/_MiniRide2 numbers them: a chocobo in its colour, a chair, a fishing rod. nil: nothing like that
+V.ROD = {[38] = 2, [39] = 4, [40] = 10, [41] = 4, [42] = 4, [43] = 4, [50] = 1, [51] = 11, [52] = 12, [53] = 13, [56] = 1, [57] = 2, [58] = 4, [59] = 10, [60] = 4, [61] = 4, [62] = 4}
+function V.own_bird(name, now)                      -- kept in a small file of each character's own
+    local path = windower.addon_path .. 'data/bird_' .. name .. '.txt'
+    if now then
+        if now == V.bird_kept then return end
+        V.bird_kept = now
+        local f = io.open(path, 'w'); if f then f:write(now); f:close() end
+    elseif V.bird_kept == nil then
+        local f = io.open(path, 'r'); V.bird_kept = f and tonumber(f:read('*l') or '') or 0; if f then f:close() end
+    end
+    return V.bird_kept
+end
+function V.scene(m)
+    local s = m.status or 0
+    if s >= 63 and s <= 75 then return 2000 + s - 63 end
+    if V.ROD[s] then
+        local rod = type(m.models) == 'table' and (tonumber(m.models[9]) or 0) % 0x1000 or 0
+        return 3000 + (rod < 32 and rod or 0) * 16 + V.ROD[s]
+    end
+    if s ~= 5 and s ~= 85 then return nil end
+    local known = V.mounts[m.index]
+    if known == 34 then return 1040 end            -- the white Noble Chocobo
+    if s == 5 or known == 1 then
+        local b = V.birds[m.index]
+        local me = not b and windower.ffxi.get_player()
+        if me and me.index == m.index then b = V.own_bird(me.name) end      -- (yours, after a reload: the game doesn't say it again)
+        b = b or 0
+        local color, look = floor(b / 512) % 8, b % 2 + (floor(b / 8) % 2) * 2 + (floor(b / 64) % 2) * 4      -- big beak, big feet, long tail
+        return 1000 + (color < 5 and color or 0) * 8 + look
+    end
+end
 function V.mount_look(m)
     local known = V.mounts[m.index]
     if m.status ~= 5 and not known then return false end      -- a mount, but which isn't known yet: you as usual, not a wrong one
@@ -1522,9 +1555,9 @@ function V.mount_look(m)
         MOUNT_NAMES[n] = name
     end
     if n == 0 or name and name:lower():find('chocobo') then      -- a chocobo: the game's saddled one (drawn from its files), else the badge
-        return DRESSED.open() and 'x86' or nil
+        return (DRESSED.ride and DRESSED.ride() or DRESSED.open()) and 'x86' or nil
     end
-    if DRESSED.open() and DRESSED.mounts and n >= 1 and n < 300 then return 'x' .. (10000 + n) end      -- the mount's own model, colours and all
+    if (DRESSED.ride and DRESSED.ride() or DRESSED.open() and DRESSED.mounts) and n >= 1 and n < 300 then return 'x' .. (10000 + n) end      -- the mount's own model, colours and all
     if not name then return nil end
     return PICS.look(name) or name:find(' ') and PICS.look(name:match('(%a+)$')) or nil
 end
@@ -1555,7 +1588,7 @@ function V.ride_warm(mlook, plook, key, x, y, now)
         w = {i = 1, tries = 0, files = {}, steps = {}}
         for d = 0, 7 do
             if plook and DRESSED.rides then w.steps[#w.steps + 1] = {'r', d} end
-            w.steps[#w.steps + 1] = {'i', d}; w.steps[#w.steps + 1] = {'w', d}
+            w.steps[#w.steps + 1] = {'i', d}; if PICS.has(mlook, 'w' .. d) then w.steps[#w.steps + 1] = {'w', d} end
         end
         V.rwarm[id] = w
     end
@@ -1584,26 +1617,39 @@ function V.ride_warm(mlook, plook, key, x, y, now)
     end
 end
 function V.ride(m, key, x, y, size, now)
-    local look = V.mount_look(m)
-    if look == false then return false end
-    if not look then                               -- a chocobo: there's no model of one to draw yet, so the chocobo badge
+    local sc = V.scene(m)
+    local look = (not sc or sc < 2000) and V.mount_look(m)
+    if look == false and not sc then return false end
+    if sc and not (DRESSED.ride and DRESSED.ride()) then sc = nil; if not look then return false end end
+    if not look and not sc then                               -- a chocobo: there's no model of one to draw yet, so the chocobo badge
         local _, dir = stride(key, m.x, m.y, m.facing, now)
         local ok = still(key .. 'c', nil, x, y - size * 0.15, size * 0.85, nil, now, windower.addon_path .. 'img/m_choc.png')
         V.rider(m, key, x, y - size * 0.15, size * 0.85, dir, now)
         return ok or false
     end
     local walks, dir, pace = stride(key, m.x, m.y, m.facing, now)
-    local both = DRESSED.with_rider and DRESSED.with_rider(look, DRESSED.person(m))
+    local both = sc and DRESSED.scene(sc, DRESSED.person(m)) or look and DRESSED.with_rider and DRESSED.with_rider(look, DRESSED.person(m)) or nil
+    if sc and sc >= 2000 and not both then return false end
     if both then                                   -- the mount and you on it, drawn together as the game does: you sat on its back, both at their own sizes
         local sz = size * 1.5                      -- (one picture with both in it: bigger, so you on it can be made out)
         local cy = y - sz * 0.3
+        local across, ox, oy = nil, nil, nil
+        if DRESSED.room then across, ox, oy = DRESSED.room(both, dir) end
+        if across then                             -- as the game has it: you a little bigger than on foot, the mount to match, the spot you're on under it. The biggest ones a good deal smaller than that, or they'd fill the map
+            local on_foot = sc and sc >= 2000      -- (on a chair or fishing: exactly as big as on foot)
+            local big_ = across * (on_foot and 0.91 or 1.05) / (DRESSED.TALL[m.race] or 1.78)
+            sz = size * max(on_foot and 0.9 or 1.5, big_ <= 2 and big_ or 2 + (big_ - 2) * 0.28) * (on_foot and 100 or set.ridesize or 100) / 100
+            sz = floor(sz + 0.5)
+            x, cy = x - ox * sz, y + size * 0.14 - oy * sz
+        end
         local kind = (walks and PICS.has(both, 'w0') and 'w' or 'i') .. dir
         if not PICS.has(both, kind) then kind = 'f' end
         local shown = film(key .. 'r' .. kind, both, x, cy, sz, now, kind, walks and pace)
             or V.turned_still(key .. 'r', both, dir, x, cy, sz, now) or false
         V.ride_warm(both, nil, key, x, cy, now)
-        if shown then return true end              -- (until the first of those is drawn: the mount and you apart, as before)
+        if shown or across and DRESSED.turned(both, dir) then return true end      -- (being loaded: nothing for a moment. Can't be drawn: the mount and you apart, as before)
     end
+    if not look or look == nil then return false end
     local rs = size * 1.1                          -- (you on it: as big as before)
     size = rs * 0.8                                -- (the mount a little smaller than you'd think, so you on it don't look tiny)
     local cy = y - size * 0.2
@@ -1620,7 +1666,7 @@ function V.wear(m, key, x, y, size, now)
     local md = type(m.models) == 'table' and m.models or {}
     local one = md[1] and (tonumber(md[2]) or 0) == 0 and (tonumber(md[3]) or 0) == 0      -- one model and no gear: a monster's or NPC's body
     if one then return V.body(m, key, x, y, size, now) end      -- turned into a monster or NPC (DressUpPlus): that body, and no mount
-    if (m.status == 5 or m.status == 85) and V.ride(m, key, x, y, size, now) then return true end
+    if (m.status == 5 or m.status == 85 or V.ROD[m.status] or (m.status or 0) >= 63 and m.status <= 75) and V.ride(m, key, x, y, size, now) then return true end
     local look = DRESSED.person(m)
     if not look then return false end
     local walks, dir, pace = stride(key, m.x, m.y, m.facing, now)
@@ -1818,6 +1864,7 @@ function V.draw_marks(now, k, yalm, pic, hit)
                     pic('poi', IMG .. 'm_disc.png', x, y, s)
                     pic('poi', item, x, y, floor(s * 0.82 + 0.5))
                     if p.kind == 'qm' then pic('poi', IMG .. 'qm.png', x + s * 0.4, y - s * 0.36, floor(s * 0.55 + 0.5)) end
+                elseif p.kind == 'fish' then pic('poi', IMG .. 'm_disc.png', x, y, s)      -- (its rod's icon is on the way)
                 elseif not V.moving_mark(p, x, y, s, pic) then pic('poi', IMG .. (p.kind == 'qm' and 'qm' or 'm_' .. (p.kind == 'guild' and 'shop' or p.kind)) .. '.png', x, y, s) end
                 hit(x, y, p.label .. V.moving_tip(p))
             end
@@ -2513,6 +2560,7 @@ local function draw()
     VEIL.T.at = 'map'
 
     V.draw_moving(pic, hit, k)                     -- (moving.lua)
+    if V.draw_cross then V.draw_cross(pic, hit, k, now) end      -- (zonefile.lua: the lines to other zones)
     V.draw_marks(now, k, yalm, pic, hit)
     V.draw_seen(now, k, pic, hit, still, me)
     V.plain_check()
@@ -3516,6 +3564,15 @@ windower.register_event('incoming chunk', function(id, data)
             V.mounts[me.index] = v
         end
     end
+    if id == 0x067 and #data >= 0x1C and data:byte(5) % 64 == 2 then      -- you: what your own chocobo looks like
+        local me = windower.ffxi.get_player()
+        if me and me.index == data:byte(7) + data:byte(8) * 256 then
+            local b = data:byte(0x19) + data:byte(0x1A) * 256
+            V.birds[me.index] = b
+            if b > 0 then V.own_bird(me.name, b) end
+        end
+    end
+    if id == 0x00D and #data >= 0x38 and floor(data:byte(0x0B) / 4) % 2 == 1 then V.birds[data:byte(9) + data:byte(10) * 256] = data:byte(0x35) + data:byte(0x36) * 256 end      -- someone else's
     if id == 0x00D and #data >= 0x48 and data:byte(0x0B) % 0x20 >= 0x10 then       -- someone's looks changed: which mount (if any)
         local b1, b2 = data:byte(0x45), data:byte(0x46)
         V.mounts[data:byte(9) + data:byte(10) * 256] = math.floor(b1 / 16) + (b2 % 16) * 16
@@ -4361,6 +4418,7 @@ require('mountbtn')(V, api)
 require('atlas')(V, api)
 require('bar')(V, api)
 require('moving')(V, api)
+require('zonefile')(V, api)
 windower.register_event('addon command', function(cmd, a, b, ...)
     cmd = (cmd or ''):lower(); V.pin_raw = table.concat({a or '', b or '', ...}, ' '); a = a and a:lower()
     if require('updatecheck').command(cmd, a, b, ...) then return end
