@@ -25,7 +25,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 | RandomMountPlus | 2.3.1 | 2027-01-02 | New | [Zip](downloads/RandomMountPlus.zip) |
 | Reraise | 1.2.3 | 2026-12-30 | New | [Zip](downloads/Reraise.zip) |
 | Segments | 5.0.3 | 2026-12-31 | Fixes | [Zip](downloads/Segments.zip) |
-| SkillchainsPlus | 2026.12.28 | 2026-12-28 | New | [Zip](downloads/SkillchainsPlus.zip) |
+| SkillchainsPlus | 2027.01.02 | 2027-01-02 | Fixes | [Zip](downloads/SkillchainsPlus.zip) |
 | TimersPlus | 1.13.5 | 2027-01-02 | New + Fixes | [Zip](downloads/TimersPlus.zip) |
 | TreasurePool | 3.5.2 | 2026-12-28 | New | [Zip](downloads/TreasurePool.zip) |
 | Vanish | 1.6.2 | 2026-12-30 | Fixes | [Zip](downloads/Vanish.zip) |
@@ -37,6 +37,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 ### 2027-01-02
 
 - **EquipViewerPlus 1.4.4** (Fixes): Fixed: The item tooltip now opens on top of other addons' bars and windows, instead of partly behind them.
+- **SkillchainsPlus 2027.01.02** (Fixes): Fixed: The skillchain properties of six Blue Magic spells, checked against BG Wiki: Amorphic Spikes, Quadrastrike, Barbed Crescent, Vanity Dive, Dimensional Death and Thrashing Assault.
 - **TimersPlus 1.13.5** (New + Fixes): New: Recasts count in whole seconds, rounded up, the way the game's menus do (Options &gt; Bars And Time &gt; Recasts Like The Game; off gives tenths). Drag a window's lower right corner to size it. Fixed: a recast no longer disappears in its last 2 seconds.
 - **MiniMap 5.48.1** (Fixes): The mount button's list (right-click it) has bigger, clearer pictures of every mount. Fixed: its Music row no longer shows when your RandomMountPlus can't open it.
 - **RandomMountPlus 2.3.1** (New): New: //rm songs &lt;mount&gt; opens the window at that mount's music. MiniMap's mount button uses it for its Music row.
