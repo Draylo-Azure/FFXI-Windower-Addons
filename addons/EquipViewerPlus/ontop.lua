@@ -141,7 +141,7 @@ local function settle(x, y, now)                 -- shared by the mouse and the 
 end
 
 ---------------------------------------------------------------- words under another addon's window
-local T = {want = {}, gone = {}, size = {}, right = {}, over = {}, t = 0, said = '', said_t = 0}
+local T = {free = {}, want = {}, gone = {}, size = {}, right = {}, over = {}, t = 0, said = '', said_t = 0}
 do                                               -- which texts this addon has on screen (Windower's own functions still do the work)
     local W = windower.text
     T.show = W.set_visibility
@@ -149,6 +149,7 @@ do                                               -- which texts this addon has o
     T.ok = pcall(function()
         W.set_visibility = function(n, v)
             T.want[n] = v and true or nil
+            if T.freeing then T.free[n] = true end
             if v and (T.gone[n] or #T.over > 0 and T.under(n)) then
                 if not T.gone[n] then T.gone[n] = true; T.show(n, false) end
                 return
@@ -157,10 +158,18 @@ do                                               -- which texts this addon has o
             return T.show(n, v)
         end
         if right then W.set_right_justified = function(n, v) T.right[n] = v and true or nil; return right(n, v) end end
-        W.delete = function(n) T.want[n], T.gone[n], T.size[n], T.right[n] = nil, nil, nil, nil; return delete(n) end
+        W.delete = function(n) T.want[n], T.gone[n], T.size[n], T.right[n], T.free[n] = nil, nil, nil, nil, nil; return delete(n) end
     end)
 end
+function M.free(f)                               -- words made while f runs stay, whatever is over them (a tooltip: it's always on top)
+    T.freeing = true
+    local ok, r = pcall(f)
+    T.freeing = nil
+    if not ok then error(r, 0) end
+    return r
+end
 function T.under(n)
+    if T.free[n] then return false end
     local ok, x, y = pcall(windower.text.get_location, n)
     if not ok or type(x) ~= 'number' or type(y) ~= 'number' then return false end
     local ok2, w, h = false, nil, nil            -- (a hidden text measures wrong, only its padding: what was measured before counts, or it would come back and go again)

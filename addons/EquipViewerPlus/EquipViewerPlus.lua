@@ -39,7 +39,7 @@
       * //evp demo fills the panel with a made-up set for testing and screenshots
 ]]
 _addon.name = 'EquipViewerPlus'
-_addon.version = '1.4.3'
+_addon.version = '1.4.4'
 _addon.author = 'Draylo (EquipViewer by Tako, Rubenator)'
 _addon.commands = { 'equipviewerplus', 'evp' }
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
@@ -47,6 +47,16 @@ _addon.commands = { 'equipviewerplus', 'evp' }
 -- busiest moment needed last time, and every text made later lets one spare go first: windows opening later fit in
 -- the room already there instead of growing it. (The number is kept per character in data/textpeak_<name>.txt.)
 pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off equipviewerplus: Windower draws them)
+-- (1.4.4) the graphics card lays what isn't an open window all on one level, so another addon's bar could cover the tooltip. It gets a
+-- layer of its own over everything: it's only there while the mouse is on a slot. Nil when Windower draws: the newest text is on top then
+local TIP_LAYER = (function()
+    local E = package.loaded.easel
+    if type(E) ~= 'table' or not E.on or not E.layer then return nil end
+    local ok, f = pcall(E.layer)
+    if not ok or not f then return nil end
+    if E.front_id then pcall(E.E.order, E.front_id, 2e12) end
+    return f
+end)()
 do
     local T_ = require('texts')
     local real_new, real_destroy = T_.new, T_.destroy
@@ -388,7 +398,7 @@ end
 
 -- The tooltip is text with its own background. Windower draws newer text over older text, so it is
 -- made again each time it appears: then no other addon's text shows through it.
-local function new_tip()
+local function make_tip()
     local t = texts.new('', {
         pos = {x = 0, y = 0},
         text = {size = 10, font = 'Arial', alpha = 255, red = 235, green = 235, blue = 235,
@@ -400,6 +410,8 @@ local function new_tip()
     t:hide()
     return t
 end
+
+local function new_tip() return require('ontop').free(function() return TIP_LAYER and TIP_LAYER(make_tip) or make_tip() end) end
 
 local function build()
     destroy()

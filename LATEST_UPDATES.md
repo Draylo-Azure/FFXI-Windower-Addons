@@ -14,7 +14,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 | AvatarHUD | 1.26.3 | 2026-12-30 | Fixes | [Zip](downloads/AvatarHUD.zip) |
 | BuffBar | 1.12.11 | 2026-12-30 | Fixes | [Zip](downloads/BuffBar.zip) |
 | DressUpPlus | 0.84.0 | 2027-01-01 | New + Fixes | [Zip](downloads/DressUpPlus.zip) |
-| EquipViewerPlus | 1.4.3 | 2026-12-30 | Fixes | [Zip](downloads/EquipViewerPlus.zip) |
+| EquipViewerPlus | 1.4.4 | 2027-01-02 | Fixes | [Zip](downloads/EquipViewerPlus.zip) |
 | Hoxne | 1.9.1 | 2026-12-22 | Fixes | [Zip](downloads/Hoxne.zip) |
 | InvSpacePlus | 1.84.0 | 2026-12-31 | New | [Zip](downloads/InvSpacePlus.zip) |
 | Libra | 2.0.14 | 2026-12-31 | Fixes | [Zip](downloads/Libra.zip) |
@@ -36,6 +36,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 
 ### 2027-01-02
 
+- **EquipViewerPlus 1.4.4** (Fixes): Fixed: The item tooltip now opens on top of other addons' bars and windows, instead of partly behind them.
 - **MiniMap 5.48.1** (Fixes): The mount button's list (right-click it) has bigger, clearer pictures of every mount. Fixed: its Music row no longer shows when your RandomMountPlus can't open it.
 - **RandomMountPlus 2.3.1** (New): New: //rm songs &lt;mount&gt; opens the window at that mount's music. MiniMap's mount button uses it for its Music row.
 

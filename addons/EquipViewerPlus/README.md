@@ -1,7 +1,7 @@
 # EquipViewerPlus
 
 **Author:** Draylo — a rework of EquipViewer 3.3.1 by Tako and Rubenator<br>
-**Version:** 1.4.2<br>
+**Version:** 1.4.4<br>
 **Command:** `//evp`
 
 Shows your current equipment as a grid of icons, with ammo count and encumbrance marks, like EquipViewer.

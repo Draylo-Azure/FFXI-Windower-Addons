@@ -74,6 +74,7 @@
 0.79.0 | First public version, a beta: be any monster, NPC or gear on your own screen, and turn trusts, pets, players, NPCs and enemies into them. Many models are still being worked on, so please report any that look wrong.
 
 [EquipViewerPlus]
+1.4.4 | Fixed: The item tooltip now opens on top of other addons' bars and windows, instead of partly behind them.
 1.4.3 | Fixed: The mouse pointer no longer disappears while it rests on one of its windows.
 1.4.2 | New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off equipviewerplus goes back to the old way. Fixed: Words beside another addon's window no longer disappear.
 1.4.1 | Fixed: Fewer screen flashes when windows open after loading. The tooltip no longer blinks when another addon's window is near the panel; //evp why says which one it last gave way to.
