@@ -18,7 +18,7 @@
 ]]
 _addon.name     = 'RandomMountPlus'
 _addon.author   = 'Draylo (based on RandomMount by Xurion of Bismarck)'
-_addon.version  = '2.3.1'   -- 2.3.1: //rm songs <mount> opens the window at that mount's music (MiniMap's mount button); 2.3.0: //rm calls a random mount, //rm setup opens the window; 2.2.3: right-click the Music button to hear the mount's song; 2.2.2: favourite songs, Ride It closes the window, Stop Preview always puts the music back, song info on the bottom line; 2.2.1: songs grouped by BG-Wiki's lists (add-ons, Rhapsodies, TVR, other); 2.2.0: animated mount pictures, centred buttons, song preview always put back; 2.1.0: backgrounds as pictures
+_addon.version  = '2.3.3'   -- 2.3.3: a mount's own song is set as you call it, so the game's mount music no longer plays for a moment first; 2.3.1: //rm songs <mount> opens the window at that mount's music (MiniMap's mount button); 2.3.0: //rm calls a random mount, //rm setup opens the window; 2.2.3: right-click the Music button to hear the mount's song; 2.2.2: favourite songs, Ride It closes the window, Stop Preview always puts the music back, song info on the bottom line; 2.2.1: songs grouped by BG-Wiki's lists (add-ons, Rhapsodies, TVR, other); 2.2.0: animated mount pictures, centred buttons, song preview always put back; 2.1.0: backgrounds as pictures
 _addon.commands = {'rm', 'rmp', 'randommountplus'}
 
 pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off randommountplus: Windower draws them)
@@ -440,6 +440,7 @@ end
 local function mount(m)
     R.last = m.key
     R.want = {key = m.key, t = os.clock()}       -- counted when the mounted status comes (see 'gain buff')
+    MU.ready(m.key)
     send(('input /mount "%s"'):format(m.name))
 end
 local function get_on(m)
@@ -579,6 +580,17 @@ function MU.apply(key)
         MU.on = song
         windower.packets.inject_incoming(0x05F, ('IHH'):pack(0x45F, 4, song))
     elseif MU.on then MU.restore() end
+end
+-- Set as the mount is called, before you're on it: the server asks for its mount music a moment before the mounted status
+-- comes, so waiting for the status let the game's own song be heard first. Not riding after all: put back.
+MU.calls = 0
+function MU.ready(key)
+    if DEMO or is_mounted() then return end
+    MU.apply(key)
+    if not MU.on then return end
+    MU.calls = MU.calls + 1
+    local n = MU.calls
+    coroutine.schedule(function() if st and n == MU.calls and not MU.out and not is_mounted() then MU.restore() end end, 12)
 end
 function MU.restore()
     if not MU.on then return end
@@ -1573,7 +1585,7 @@ windower.register_event('unload', function() MU.stop_preview(); stop(); W.destro
 windower.register_event('outgoing chunk', function(id, data)
     if id ~= 0x01A or not st or #data < 14 then return end
     local cat, param = data:unpack('H', 11), data:unpack('H', 13)
-    if cat == 0x1A and BY_ID[param] then R.want = {key = BY_ID[param].key, t = os.clock()} end
+    if cat == 0x1A and BY_ID[param] then R.want = {key = BY_ID[param].key, t = os.clock()}; MU.ready(BY_ID[param].key) end
 end)
 windower.register_event('gain buff', function(buff)
     if buff ~= MOUNTED_BUFF or not st then return end

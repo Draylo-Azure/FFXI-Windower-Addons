@@ -22,7 +22,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 | MiniMap | 5.49.0 | 2027-01-02 | New + Fixes | [Zip](downloads/MiniMap.zip) |
 | PeculiarFoes | 1.0.3.2 | 2026-12-28 | New | [Zip](downloads/PeculiarFoes.zip) |
 | PhantomGemPlus | 2.3.3 | 2026-12-30 | Fixes | [Zip](downloads/PhantomGemPlus.zip) |
-| RandomMountPlus | 2.3.1 | 2027-01-02 | New | [Zip](downloads/RandomMountPlus.zip) |
+| RandomMountPlus | 2.3.3 | 2027-01-02 | Fixes | [Zip](downloads/RandomMountPlus.zip) |
 | Reraise | 1.2.3 | 2026-12-30 | New | [Zip](downloads/Reraise.zip) |
 | Segments | 5.0.3 | 2026-12-31 | Fixes | [Zip](downloads/Segments.zip) |
 | SkillchainsPlus | 2027.01.02 | 2027-01-02 | Fixes | [Zip](downloads/SkillchainsPlus.zip) |
@@ -46,6 +46,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 - **TimersPlus 1.13.5** (New + Fixes): New: Recasts count in whole seconds, rounded up, the way the game's menus do (Options &gt; Bars And Time &gt; Recasts Like The Game; off gives tenths). Drag a window's lower right corner to size it. Fixed: a recast no longer disappears in its last 2 seconds.
 - **MiniMap 5.49.0** (New + Fixes): New: people on mounts, in chairs or fishing are drawn that way, chocobos in their real color. The line to the next zone is shown where it really is, plus fishing spots, more doors and how far elevators go. Fixed: Tarutaru women are shown in the right gear.
 - **MiniMap 5.48.1** (Fixes): The mount button's list (right-click it) has bigger, clearer pictures of every mount. Fixed: its Music row no longer shows when your RandomMountPlus can't open it.
+- **RandomMountPlus 2.3.3** (Fixes): Fixed: With a song of your own picked for a mount, the game's mount music no longer plays for a moment first. Your song is set as you call the mount.
 - **RandomMountPlus 2.3.1** (New): New: //rm songs &lt;mount&gt; opens the window at that mount's music. MiniMap's mount button uses it for its Music row.
 
 ### 2027-01-01
