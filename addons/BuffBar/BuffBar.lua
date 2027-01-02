@@ -8,7 +8,7 @@
     right-click a buff and choose Show Big.
 
     Mouse:  drag the bar to move it, any time.  Ctrl + mouse wheel over it: bigger / smaller.
-            Right-click a buff (or the bar): its menu - Show Big / Show Small, Theme, Times, Demo.
+            Right-click a buff (or the bar): its menu - cancel it, Show Big / Small, first or last. The rest: Settings (//bb).
 
     //bb                          this help
     //bb big <buff name or id>     show that buff big        //bb small <name or id>   back to small
@@ -17,7 +17,7 @@
     //bb check                    what the game says about each buff's time (also in data/check_<name>.txt), for when one is missing
     //bb longtimes                the same for buffs with over 6 hours left (Emporox's Gift, Signet...) on / off
     //bb background               a theme box behind the icons on / off (off to start)
-    //bb gameicons                the game's own icons hidden (XIPivot pack HideStatus) or shown: say which you use
+    //bb gameicons                the game's own icons hidden or shown
                                  (still there with the pack on? Set Icon Type to 2 in the game, Config > Misc, and zone)
     //bb size <0.5 - 3>           the size (or Ctrl + wheel)
     //bb demo                     made-up buffs, to place it and take pictures
@@ -25,15 +25,17 @@
     //bb pos <x> <y>              where it goes        //bb reset   back over the game's icons
 
     Credits: the buff pictures in icons/buffs are KenshiDRK's icons (github.com/KenshiDRK), made for the community
-    and also used by XivParty. Hiding the game's own icons uses XIPivot by Heals (github.com/HealsCodes/XIPivot):
-    the HideStatus pack for it is in the XIPivot folder here (see its README.txt).
+    and also used by XivParty. The game's own icons are hidden by libs/_BuffHide1.dll (buffhide.lua).
+    Where that can't be (after a game update, say), the HideStatus pack for XIPivot by Heals (github.com/HealsCodes/XIPivot) still does it: see the XIPivot folder here.
 ]]
 _addon.name = 'BuffBar'
 _addon.author = 'Draylo'
-_addon.version = '1.12.11'
+_addon.version = '1.16.0'   -- 1.16.0: Cancel Food, with an Antacid; 1.15.0: a tidy right-click menu with only what's about that buff, everything else in Settings, Esc closes its windows; 1.14.0: the game's own icons and times hidden by BuffBar itself, no icon pack needed; 1.13.0: //bb cancel all, all except <buffs>, <buff>; Cancel All Buffs in the menu
+pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off buffbar: Windower draws them)
+pcall(require, 'corner')      -- (corner.lua: drag a window's lower right corner to size it. Before anything listens to the keys)
+AWAY = (function() local ok, m = pcall(require, 'away'); return ok and type(m) == 'table' and m.skip or function() return false end end)()      -- (draws less while this window isn't in focus)
 _addon.commands = {'bb', 'buffbar'}
 
-pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off buffbar: Windower draws them)
 local config = require('config')
 local images = require('images')
 local texts = require('texts')
@@ -42,6 +44,7 @@ local packets = require('packets')
 require('updatecheck')                          -- says when a newer version is out (//bb updates off: don't)
 
 local ICONS = windower.addon_path .. 'icons/buffs/'          -- (1.8.6) the buff pictures come with BuffBar (KenshiDRK's icons)
+HIDE = (function() local ok, m = pcall(require, 'buffhide'); return ok and type(m) == 'table' and m or nil end)()      -- (1.14.0)
 local set_game_hidden                -- (1.10.6) defined with the HideStatus check, below
 local GI = (function() local ok, m = pcall(require, 'gameicons'); return ok and m or nil end)()   -- (1.8.9)
 local XIVP = windower.windower_path .. 'addons/XivParty/assets/buffIcons/'   -- XivParty's copy, if you have it: for any picture missing here
@@ -391,7 +394,9 @@ local function current()             -- {{id, left}} in the game's order
             for _, e in ipairs(ends) do if e.id == b then still = true end end
             local p = not still and windower.ffxi.get_player()
             if p then for _, x in ipairs(p.buffs or {}) do if x == b then still = true end end end
-            if still and not LEARNED[b] and st then
+            local many = CXL and CXL.bulk[b]                 -- (1.13.0) one of many cancelled at once: may be back because it was
+            if many then CXL.bulk[b] = nil end               -- cast again, so nothing is learned from that
+            if still and not many and not LEARNED[b] and st then
                 LEARNED[b] = true
                 st.no_cancel = tostring(st.no_cancel or '') .. b .. ';'
                 config.save(st)
@@ -478,6 +483,7 @@ end
 -- (1.8.6) Is the HideStatus pack (the see-through status icons, in BuffBar's XIPivot folder) set up in XIPivot?
 -- 'ok', 'noxipivot', 'nofolder' (not copied into XIPivot's DATs yet) or 'notlisted' (not in XIPivot's overlays)
 local function hidestatus_state()
+    if HIDE and HIDE.now(true) == 'yes' then return 'ok' end                -- (1.14.0) BuffBar keeps them off itself
     local root = windower.windower_path .. 'addons/XIPivot/'
     if not windower.file_exists(root .. 'XIPivot.lua') then return 'noxipivot' end
     if not windower.file_exists(root .. 'data/DATs/HideStatus/ROM/119/57.DAT') then return 'nofolder' end
@@ -490,6 +496,8 @@ local function hidestatus_state()
     end
     return 'notlisted'
 end
+-- (1.14.0) is the see-through pack in use as well?
+function XIP_HIDES() local f = io.open(windower.windower_path .. 'addons/XIPivot/data/settings.xml', 'r'); local x = f and f:read('*a') or ''; if f then f:close() end return ((x:match('<overlays>(.-)</overlays>') or ''):find('HideStatus', 1, true)) ~= nil end
 -- (1.12.9) the pack only has the game's Type 2 icons: on Type 1 everything is set up right and the normal ones still show
 local ICON_TYPE = 'Still see the game\'s small icons? Set Icon Type to 2 in the game (Menu > Config > Misc), then zone once. If they\'re still there, close the game and start it again.'
 local HIDE_HELP = {
@@ -822,11 +830,13 @@ end
 set_game_hidden = function(v)
     if (st.game_hidden and true or false) == v then return end
     st.game_hidden = v; config.save(st); last_sig = nil; draw()
-    msg(st.game_hidden and 'Game icons hidden: needs the HideStatus pack in XIPivot (it comes in BuffBar\'s XIPivot folder). Resize and move freely.'
-        or 'Game icons shown: //pivot r HideStatus, zone (or restart), then //bb snap.')
-    local hs = st.game_hidden and hidestatus_state()
-    if hs and hs ~= 'ok' then msg(HIDE_HELP[hs])
-    elseif hs then msg(ICON_TYPE) end                    -- (1.12.9)
+    local own = HIDE and HIDE.now(st.game_hidden) or 'no'
+    if not st.game_hidden then
+        return msg('The game\'s own icons: shown.' .. (XIP_HIDES() and ' They\'re still see-through because of the HideStatus pack: //pivot r HideStatus, then zone or restart.' or ''))
+    end
+    if own == 'yes' then return msg('The game\'s own icons and their times: hidden. Resize and move freely.') end
+    local hs = hidestatus_state()
+    if hs ~= 'ok' then msg(HIDE_HELP[hs]) else msg('The game\'s own icons: hidden by the HideStatus pack.'); msg(ICON_TYPE) end      -- (1.12.9)
 end
 -- (1.9.4) the macro bar: the game shows it while Ctrl or Alt is held, often right where the bar sits
 local MAC = {ctrl = false, alt = false}
@@ -1140,7 +1150,8 @@ function draw()
             guess = round(guess + 2)
             if not w or w <= 0 or math.abs(w - guess) > fs * 1.5 then w = guess end
             s.t:pos(x + round((size - w) / 2), yy + size - round(1 * k))
-            vis(s.t)
+            s.covered = UI.over and UI.over(x, yy + size, size, round(14 * k)) or false      -- (1.15.0) under the open menu: words would show through it
+            if s.covered then s.t:hide() else vis(s.t) end
         else
             s.t:hide()
         end
@@ -1235,9 +1246,16 @@ local function menu_close()
     if SET.ovr then SET.ovr = nil; if SET.pv_paint then SET.pv_paint() end end
     for _, l in ipairs(MENU.lines) do l:hide(); l:destroy() end
     for _, l in ipairs(MENU.extra or {}) do l:hide(); l:destroy() end
+    local was = MENU.open
+    for _, q in ipairs(MENU.under or {}) do                       -- (still there, and not made anew since)
+        for _, o in ipairs(q[2]) do if o == q[1] then o:show(); break end end
+    end
+    MENU.under = nil
     MENU.lines, MENU.items, MENU.open, MENU.geo, MENU.hover, MENU.extra = {}, {}, false, nil, nil, {}
+    if was and st and me then last_sig = nil; draw() end
 end
 
+UI.over = function(x, y, w, h) local g = MENU.open and MENU.geo; return g and x < g.x + g.w and x + w > g.x and y < g.y + g.h and y + h > g.y or false end
 local function cap(s) return (s:gsub("(%a)([%w']*)", function(a, b) return a:upper() .. b end)) end
 local function buff_name(id) local r = res.buffs[id]; return r and cap(r.en or r.english or ('Buff ' .. id)) or ('Buff ' .. id) end
 
@@ -1283,39 +1301,138 @@ local function set_debuffs(big)
     write_big(); draw()
 end
 local menu_open
+---------------------------------------------------------------- cancelling many buffs at once (1.13.0)
+CXL = {bulk = {}}
+function CXL.base(b) return (buff_name(b):lower():gsub('%s*%(%d+%+?%)$', '')) end
+function CXL.list(except)                                       -- what can be cancelled now, and what's kept
+    local out, kept, ids = {}, {}, {}
+    if demo then for _, b in ipairs(DEMO) do ids[#ids + 1] = b[1] end
+    else ids = (windower.ffxi.get_player() or {}).buffs or {} end
+    for _, b in ipairs(ids) do
+        if b > 0 and b ~= 255 and b ~= 251 and not cant_cancel(b) then   -- (251: Food, CXL.food)
+            local to = except and except[b] and kept or out
+            to[#to + 1] = b
+        end
+    end
+    return out, kept
+end
+function CXL.names(ids)                                         -- each name once
+    local t, seen = {}, {}
+    for _, b in ipairs(ids) do local n = cap(CXL.base(b)); if not seen[n] then seen[n] = true; t[#t + 1] = n end end
+    return table.concat(t, ', ')
+end
+function CXL.run(ids, kept)
+    if CXL.busy then return msg('Still cancelling, one moment.') end
+    local keep = kept and #kept > 0 and '  Kept: ' .. CXL.names(kept) .. '.' or ''
+    if #ids == 0 then return msg('No buffs that can be cancelled.' .. keep) end
+    if demo then return msg(('Demo: would cancel %d: %s.%s'):format(#ids, CXL.names(ids), keep)) end
+    CXL.busy = true
+    msg(('Cancelling %d: %s.%s'):format(#ids, CXL.names(ids), keep))
+    for i, b in ipairs(ids) do
+        coroutine.schedule(function()
+            CXL.bulk[b] = st.game_hidden and true or nil        -- (gone from the bar at once: the outgoing chunk event below)
+            packets.inject(packets.new('outgoing', 0x0F1, {['Buff'] = b}))
+        end, (i - 1) * 0.1)
+    end
+    coroutine.schedule(function()                               -- the game has the last word: say what's still on
+        CXL.busy = nil
+        local asked, left = {}, {}
+        for _, b in ipairs(ids) do asked[b] = true end
+        for _, b in ipairs((windower.ffxi.get_player() or {}).buffs or {}) do if asked[b] then left[#left + 1] = b end end
+        if #left > 0 then msg('Still on (not allowed by the game, or put back up): ' .. CXL.names(left) .. '.') end
+    end, #ids * 0.1 + 3)
+end
+
+-- (1.16.0) Food can't be cancelled like other buffs: an Antacid (item 4153) takes it off. From the inventory, or the Satchel, Sack
+-- or Case (one is brought over first)
+CXL.FOOD, CXL.ANTACID = 251, 4153
+function CXL.antacids()                                         -- how many: in the inventory, in all; and where one could come from
+    local inv, all, from = 0, 0, nil
+    for _, bag in ipairs({0, 5, 6, 7}) do
+        local b = windower.ffxi.get_items(bag)
+        if type(b) == 'table' and b.enabled ~= false then
+            for i = 1, 80 do
+                local it = b[i]
+                if type(it) == 'table' and it.id == CXL.ANTACID and (it.status or 0) == 0 and (it.count or 0) > 0 then
+                    all = all + it.count
+                    if bag == 0 then inv = inv + it.count else from = from or {bag, i} end
+                end
+            end
+        end
+    end
+    return inv, all, from
+end
+function CXL.fed()
+    if demo then return true end
+    for _, b in ipairs((windower.ffxi.get_player() or {}).buffs or {}) do if b == CXL.FOOD then return true end end
+    return false
+end
+function CXL.food()
+    if CXL.eating then return msg('Already using an Antacid, one moment.') end
+    if demo then return msg('Demo: would use an Antacid to take your food off.') end
+    if not CXL.fed() then return msg('You have no food on.') end
+    local inv, all, from = CXL.antacids()
+    if all == 0 then return msg('Food only comes off with an Antacid, and you have none in your Inventory, Satchel, Sack or Case.') end
+    if inv == 0 then
+        local b = windower.ffxi.get_items(0)
+        if b and b.count and b.max and b.count >= b.max then return msg('Your Antacid is in another bag, and your inventory is full.') end
+        windower.ffxi.get_item(from[1], from[2], 1)
+    end
+    CXL.eating = true
+    local who, used, tries = windower.ffxi.get_player().name, false, 0
+    local function look()
+        tries = tries + 1
+        local p = windower.ffxi.get_player()
+        if not p or p.name ~= who then CXL.eating = nil; return end
+        if not CXL.fed() then
+            CXL.eating = nil
+            local _, n = CXL.antacids()
+            return msg(used and ('Food is off. Antacids left: %d.'):format(n) or 'Your food is already off, so no Antacid was used.')
+        end
+        if not used and CXL.antacids() > 0 then
+            used, tries = true, 0
+            windower.chat.input('/item "Antacid" <me>')         -- once: it's never tried again by itself
+        elseif tries >= (used and 16 or 8) then
+            CXL.eating = nil
+            return msg(used and 'Your food is still on. Stand still, with nothing else going on, and try again.' or 'The Antacid didn\'t come over from your other bag. Try again.')
+        end
+        coroutine.schedule(look, 0.5)
+    end
+    look()
+end
+function CXL.food_line(label)                                   -- its line in a menu
+    local _, n = CXL.antacids()
+    if n == 0 and not demo then return {label = 'Needs An Antacid (You Have None)', title = true, dim = true} end
+    return {label = label, right = demo and '12 Left' or n .. ' Left'}
+end
+
 local function menu_items(kind, id)
     local items = {}
-    if kind == 'theme' then
+    if kind == 'cancelall' then                                 -- (1.13.0) what would go, and a choice
+        local all = CXL.list()
         items[#items + 1] = {label = '< Back', act = function(x, y) menu_open('main', id, x, y) end}
-        for _, t in ipairs(THEMES) do
-            items[#items + 1] = {label = cap(t[1]), on = st.theme == t[1], act = function() windower.send_command('bb theme ' .. t[1]) end}
+        local food = CXL.fed() and CXL.food_line(#all == 0 and 'Cancel Food (Antacid)' or 'Cancel All, And Food (Antacid)')
+        if food and food.right then food.act = function() if #all > 0 then CXL.run((CXL.list())) end; CXL.food() end end
+        if #all == 0 then
+            items[#items + 1] = {label = 'No Buffs That Can Be Cancelled', title = true}
+            if food and food.right then items[#items + 1] = food end
+            return items
         end
-        return items
-    end
-    if kind == 'gameicons' then                                 -- (1.10.5)
-        items[#items + 1] = {label = '< Back', act = function(x, y) menu_open('main', id, x, y) end}
-        items[#items + 1] = {label = 'The Game\'s Own Small Status Icons', title = true}
-        for _, q in ipairs({{true, 'Hidden: I Use The HideStatus Pack In XIPivot'}, {false, 'Shown: I Don\'t Hide Them'}}) do
-            items[#items + 1] = {label = q[2], on = (st.game_hidden and true or false) == q[1], act = function(x, y)
-                set_game_hidden(q[1]); menu_open('gameicons', id, x, y)
-            end}
+        items[#items + 1] = {label = ('Cancel All Buffs (%d)'):format(#all), act = function() CXL.run((CXL.list())) end}
+        if food and food.right then items[#items + 1] = food end
+        local rr = false
+        for _, b in ipairs(all) do if b == 113 then rr = true end end
+        if rr and #all > 1 then items[#items + 1] = {label = 'All Except Reraise', act = function() CXL.run(CXL.list({[113] = true})) end} end
+        items[#items + 1] = {label = 'These Would Go:', title = true}
+        local seen, n = {}, 0
+        for _, b in ipairs(all) do
+            local name = cap(CXL.base(b))
+            if not seen[name] then
+                seen[name] = true; n = n + 1
+                if n <= 16 then items[#items + 1] = {label = name, title = true, dim = true, icon = b} end
+            end
         end
-        return items
-    end
-    if kind == 'inmacro' then                                   -- (1.9.4)
-        items[#items + 1] = {label = '< Back', act = function(x, y) menu_open('main', id, x, y) end}
-        items[#items + 1] = {label = 'While The Macro Bar Is Up (Ctrl Or Alt Held)', title = true}
-        for _, q in ipairs({{'faded', 'See-Through: Faint, So The Macros Show'}, {'hide', 'Hide: Out Of The Macro Bar\'s Way'}, {'normal', 'Normal: Stays As It Is'}}) do
-            items[#items + 1] = {label = q[2], on = (st.in_macro or 'faded') == q[1], act = function(x, y) st.in_macro = q[1]; config.save(st); last_sig = nil; draw(); menu_open('inmacro', id, x, y) end}
-        end
-        return items
-    end
-    if kind == 'inmenus' then
-        items[#items + 1] = {label = '< Back', act = function(x, y) menu_open('main', id, x, y) end}
-        items[#items + 1] = {label = 'In Game Windows (Items, Equipment, Search, Status...)', title = true}
-        for _, q in ipairs({{'small', 'Small: At The Game\'s Spot, Unless You\'ve Moved The Bar'}, {'hide', 'Hide: Out Of The Menu\'s Way'}, {'normal', 'Normal: Stays As It Is'}}) do
-            items[#items + 1] = {label = q[2], on = (st.in_menus or 'small') == q[1], act = function(x, y) st.in_menus = q[1]; config.save(st); last_sig = nil; draw(); menu_open('inmenus', id, x, y) end}
-        end
+        if n > 16 then items[#items + 1] = {label = ('   +%d More'):format(n - 16), title = true, dim = true} end
         return items
     end
     if kind == 'pick' then                                      -- (1.9.3) a choice opened from the Settings window
@@ -1324,66 +1441,15 @@ local function menu_items(kind, id)
         local cur = sp.get and sp.get()
         for _, o in ipairs(sp.list or {}) do
             local sw = sp.list == GLOW_COLORS and type(o[3]) == 'table' and o[3] or nil         -- colours get a swatch
-            items[#items + 1] = {label = (sw and '      ' or '') .. o[2], on = cur == o[1], swatch = sw, val = o[1], act = function() SET.choose(sp, o[1]) end}
+            items[#items + 1] = {label = o[2], on = cur == o[1], swatch = sw, val = o[1], act = function() SET.choose(sp, o[1]) end}
         end
-        return items
-    end
-    if kind == 'order' then
-        items[#items + 1] = {label = '< Back', act = function(x, y) menu_open('main', id, x, y) end}
-        items[#items + 1] = {label = 'Where Each Kind Of Icon Goes', title = true}
-        for _, k in ipairs(ORDER_KINDS) do
-            items[#items + 1] = {label = k[2] .. ': ' .. order_label(k[1]) .. ' >', act = function(x, y) menu_open('order_' .. k[1], id, x, y) end, keep = true}
-        end
-        items[#items + 1] = {label = 'Keep Rolls And Songs On The Top Row: ' .. (st.order_top ~= false and 'On' or 'Off'), on = st.order_top ~= false,
-            act = function(x, y) st.order_top = (st.order_top == false); config.save(st); last_sig = nil; draw(); menu_open('order', id, x, y) end}
-        local np = 0
-        for _ in pairs(pins_now()) do np = np + 1 end
-        if np > 0 then
-            items[#items + 1] = {label = 'Clear Buffs Put First / Last (' .. np .. ')', act = function(x, y) st.pins = ''; config.save(st); last_sig = nil; draw(); menu_open('order', id, x, y) end}
-        end
-        items[#items + 1] = {label = 'Reset Order', act = function(x, y) windower.send_command('bb order reset'); menu_open('order', id, x, y) end}
-        items[#items + 1] = {label = 'Arrange Icons Yourself...', act = function() ARR.show() end}
-        items[#items + 1] = {label = 'Right-click a buff to put it first or last', title = true, dim = true}
-        items[#items + 1] = {label = 'Type: //bb order rolls|songs|runes|aftermath <place>', title = true, dim = true}
-        return items
-    end
-    if kind:sub(1, 6) == 'order_' then
-        local k = kind:sub(7)
-        local name
-        for _, q in ipairs(ORDER_KINDS) do if q[1] == k then name = q[2] end end
-        items[#items + 1] = {label = '< Back', act = function(x, y) menu_open('order', id, x, y) end}
-        items[#items + 1] = {label = 'Where ' .. name .. ' Go', title = true}
-        local list = {}
-        for _, c in ipairs(ORDER_CHOICES) do list[#list + 1] = c end
-        if k == 'songs' then table.insert(list, 3, {'rolls', 'Right After The Rolls'}) end
-        for _, c in ipairs(list) do
-            items[#items + 1] = {label = c[2], on = st['order_' .. k] == c[1],
-                act = function(x, y) st['order_' .. k] = c[1]; config.save(st); last_sig = nil; draw(); menu_open(kind, id, x, y) end}
-        end
-        return items
-    end
-    if kind == 'groups' then
-        items[#items + 1] = {label = '< Back', act = function(x, y) menu_open('main', id, x, y) end}
-        items[#items + 1] = {label = 'Kept Together, With A Border Round Them', title = true}
-        for _, g in ipairs(GROUPS) do
-            local on = group_on(g.key)
-            items[#items + 1] = {label = g.label .. ': ' .. (on and 'On' or 'Off'), on = on,
-                act = function(x, y) group_set(g.key, not on); config.save(st); draw(); menu_open('groups', id, x, y) end}
-        end
-        items[#items + 1] = {label = 'Glow Colour', title = true}
-        for _, gc in ipairs(GLOW_COLORS) do
-            items[#items + 1] = {label = gc[2], on = (st.group_color or 'blue') == gc[1],
-                act = function(x, y) st.group_color = gc[1]; config.save(st); draw(); menu_open('groups', id, x, y) end}
-        end
-        items[#items + 1] = {label = 'Type: //bb group songs|rolls|runes', title = true, dim = true}
         return items
     end
     if kind == 'help2' then
-        items[#items + 1] = {label = '< Back', act = function(x, y) menu_open('main', id, x, y) end}
         items[#items + 1] = {label = 'Buffs Named Differently (Click: Big / Small)', title = true}
         for _, src in ipairs(SOURCES) do
             local big = BIG[src[3][1]]
-            items[#items + 1] = {label = (big and '[Big]    ' or '[Small] ') .. src[1] .. '  ->  ' .. src[2], on = big,
+            items[#items + 1] = {label = src[1] .. '  ->  ' .. src[2], on = big, icon = src[3][1], right = big and 'Big' or 'Small',
                 act = function(x, y)
                     for _, b in ipairs(src[3]) do BIG[b] = (not big) or nil end
                     write_big(); draw(); menu_open('help2', id, x, y)
@@ -1393,12 +1459,11 @@ local function menu_items(kind, id)
         return items
     end
     if kind == 'help' then
-        items[#items + 1] = {label = '< Back', act = function(x, y) menu_open('main', id, x, y) end}
         items[#items + 1] = {label = 'Avatar Favors (Click: Big / Small)', title = true}
         for _, f in ipairs(FAVORS) do
             local fid, name = f[1], f[2]
             local typed = name:lower():gsub('[^%w]', '')
-            items[#items + 1] = {label = (BIG[fid] and '[Big]    ' or '[Small] ') .. name .. '  -  ' .. typed, on = BIG[fid],
+            items[#items + 1] = {label = name .. '  -  ' .. typed, on = BIG[fid], icon = fid, right = BIG[fid] and 'Big' or 'Small',
                 act = function(x, y) BIG[fid] = (not BIG[fid]) or nil; write_big(); draw(); menu_open('help', id, x, y) end}
         end
         items[#items + 1] = {label = 'Type: //bb big <name>  or  //bb small <name>', title = true, dim = true}
@@ -1406,8 +1471,12 @@ local function menu_items(kind, id)
         return items
     end
     if id then
-        items[#items + 1] = {label = buff_name(id), title = true}
-        if cant_cancel(id) then                                     -- (1.11.2)
+        items[#items + 1] = {label = buff_name(id), title = true, icon = id}
+        if id == CXL.FOOD then                                      -- (1.16.0)
+            local l = CXL.food_line('Cancel Food (Antacid)')
+            if l.right then l.act = CXL.food end
+            items[#items + 1] = l
+        elseif cant_cancel(id) then                                 -- (1.11.2)
             items[#items + 1] = {label = 'Can\'t Be Cancelled', title = true}
         else
             items[#items + 1] = {label = 'Cancel This Buff', act = function()
@@ -1422,110 +1491,102 @@ local function menu_items(kind, id)
         if pin ~= 'last' then items[#items + 1] = {label = 'Put It Last', act = function() pin_set(id, 'last'); last_sig = nil; draw() end} end
         if pin then items[#items + 1] = {label = 'Back To Its Usual Place', act = function() pin_set(id, nil); last_sig = nil; draw() end} end
     end
+    items[#items + 1] = {label = 'Cancel All Buffs >', act = function(x, y) menu_open('cancelall', id, x, y) end, keep = true}
     items[#items + 1] = {label = 'Settings...', act = function() SET.show() end}
-    items[#items + 1] = {label = 'Theme: ' .. cap(st.theme) .. ' >', act = function(x, y) menu_open('theme', id, x, y) end, keep = true}
-    items[#items + 1] = {label = 'Group Borders >', act = function(x, y) menu_open('groups', id, x, y) end, keep = true}
-    items[#items + 1] = {label = 'Icon Order >', act = function(x, y) menu_open('order', id, x, y) end, keep = true}
-    items[#items + 1] = {label = 'Background: ' .. (st.panel and 'On' or 'Off'), act = function() st.panel = not st.panel; config.save(st); draw() end}
-    -- (1.10.5) a list to pick from: 'Game Icons: Shown' read like a choice, but clicking it switched to the other one
-    items[#items + 1] = {label = 'Game\'s Own Icons: ' .. (st.game_hidden and 'Hidden' or 'Shown') .. ' >', act = function(x, y) menu_open('gameicons', id, x, y) end, keep = true}
-    if st.game_hidden then
-        items[#items + 1] = {label = 'Cover Game Timers: ' .. (st.cover_timers and 'On' or 'Off'), act = function() st.cover_timers = not st.cover_timers; config.save(st); draw() end}
-    end
-    items[#items + 1] = {label = 'Solid Backs: ' .. (st.backs and 'On' or 'Off'), act = function() st.backs = not st.backs; config.save(st); draw() end}
-    items[#items + 1] = {label = 'Times: ' .. (st.times and 'On' or 'Off'), act = function() st.times = not st.times; config.save(st); draw() end}
-    items[#items + 1] = {label = 'All Debuffs: ' .. (debuffs_big() and 'Big' or 'Small'), act = function() set_debuffs(not debuffs_big()) end}
-    items[#items + 1] = {label = 'Shrink In Buff Menu: ' .. (st.menu_shrink and 'On' or 'Off'), act = function() st.menu_shrink = not st.menu_shrink; config.save(st); draw() end}
-    items[#items + 1] = {label = 'In Game Windows: ' .. cap(st.in_menus or 'small') .. ' >', act = function(x, y) menu_open('inmenus', id, x, y) end, keep = true}
-    items[#items + 1] = {label = 'With The Macro Bar Up: ' .. ({faded = 'See-Through', hide = 'Hide', normal = 'Normal'})[st.in_macro or 'faded'] .. ' >', act = function(x, y) menu_open('inmacro', id, x, y) end, keep = true}
-    items[#items + 1] = {label = 'Demo: ' .. (demo and 'On' or 'Off'), act = function() windower.send_command('bb demo') end}
-    items[#items + 1] = {label = 'Snap Over Game Icons', act = function() windower.send_command('bb snap') end}
-    items[#items + 1] = {label = 'Reset Size', act = function() st.size = 1; config.save(st); draw() end}
-    items[#items + 1] = {label = 'Avatar Favor Icons...', act = function() sty_open() end}
-    items[#items + 1] = {label = 'Help: Avatar Favor Names >', act = function(x, y) menu_open('help', id, x, y) end, keep = true}
-    items[#items + 1] = {label = 'Help: Buffs Named Differently >', act = function(x, y) menu_open('help2', id, x, y) end, keep = true}
+    -- (1.15.0) everything that used to follow here is in the Settings window, and only there
     return items
 end
 
+-- (1.15.0) about how wide some words are, in pixels at that size (Arial)
+MENU.THIN = {[' '] = 278, i = 222, j = 222, l = 222, I = 278, ['.'] = 278, [','] = 278, [':'] = 278, ["'"] = 191, ['('] = 333, [')'] = 333, ['-'] = 333, ['/'] = 278, f = 278, t = 278, r = 333, c = 500, k = 500, s = 500, v = 500, x = 500, y = 500, z = 500, J = 500, w = 722, m = 833, M = 833, W = 944, G = 778, O = 778, Q = 778, C = 722, D = 722, H = 722, N = 722, R = 722, U = 722}
+function MENU.wide(s, size, bold)
+    local w = 0
+    for c in s:gmatch('.') do w = w + (MENU.THIN[c] or c:find('%u') and 667 or 556) end
+    return math.ceil(w * size * (bold and 1.06 or 1) / 750)
+end
+-- One panel with an even edge, a line for each choice, a picture where there is one. Words lie over every picture, so BuffBar's own
+-- words under it are put away while it's up (another addon's: ontop.lua does that)
 function menu_open(kind, id, x, y)
     menu_close()
     local th = THEME[st.theme] or THEME.classic
     local items = menu_items(kind, id)
-    local fs = 10
-    local lh = round(fs * 1.75)
-    local w = 0
-    for _, it in ipairs(items) do w = math.max(w, #it.label) end
-    w = round(w * fs * 0.62) + 16
-    local sw = windower.get_windower_settings().ui_x_res or 1920
-    local sh = windower.get_windower_settings().ui_y_res or 1080
-    if x + w > sw then x = sw - w end
-    if y + lh * #items > sh then y = math.max(0, sh - lh * #items) end
-    -- (1.9.6) a block of the same width behind every line first: lines are words with their own background, so a
-    -- short one left a gap where words underneath (the Settings window's) showed through
-    do
-        local maxc = 0
-        for _, it in ipairs(items) do maxc = math.max(maxc, #it.label) end
-        local pad_line = string.rep(' ', math.floor(maxc * 2.3) + 6)
-        MENU.extra = MENU.extra or {}
-        for i = 1, #items do
-            local back = texts.new(pad_line, {
-                pos = {x = x, y = y + (i - 1) * lh},
-                text = {font = 'Arial', size = fs, alpha = 0},
-                bg = {alpha = 245, red = th.btn[1], green = th.btn[2], blue = th.btn[3], visible = true},
-                flags = {draggable = false}, padding = 3})
-            back:show()
-            MENU.extra[#MENU.extra + 1] = back
-        end
+    local k = math.max(0.8, math.min(2, tonumber(type(st.setw) == 'table' and st.setw.size) or 1))
+    local function R(n) return math.floor(n * k + 0.5) end
+    local fs, lh, lead = R(10), R(23), false
+    for _, it in ipairs(items) do lead = lead or it.icon ~= nil or it.swatch ~= nil end
+    local left, w = R(lead and 34 or 12), 0
+    for _, it in ipairs(items) do w = math.max(w, left + MENU.wide(it.label, fs, it.title and not it.dim) + (it.right and R(50) or 0) + R(14)) end
+    w = math.max(w, R(150))
+    local h = lh * #items + R(4)
+    local ws = windower.get_windower_settings()
+    local sw, sh = ws.ui_x_res or 1920, ws.ui_y_res or 1080
+    x, y = math.floor(math.max(0, math.min(x, sw - w))), math.floor(math.max(0, math.min(y, sh - h)))
+    MENU.extra = {}
+    local function rect(rx, ry, rw, rh, c, a)
+        local im = images.new({color = {alpha = a or 255, red = c[1], green = c[2], blue = c[3]}, pos = {x = rx, y = ry}, size = {width = math.max(1, rw), height = math.max(1, rh)}, draggable = false})
+        im:show(); MENU.extra[#MENU.extra + 1] = im; return im
     end
+    local function word(txt, tx, ty, c, bold)
+        local t = texts.new(txt, {pos = {x = tx, y = ty}, text = {font = 'Arial', size = fs, red = c[1], green = c[2], blue = c[3], stroke = {width = 1, alpha = 200, red = 0, green = 0, blue = 0}},
+            bg = {visible = false}, flags = {bold = bold or false, draggable = false}, padding = 0})
+        t:show(); MENU.extra[#MENU.extra + 1] = t; return t
+    end
+    local bg, b = th.bg, th.border or th.btn_on
+    rect(x, y, w, h, {math.max(bg[1], 14), math.max(bg[2], 14), math.max(bg[3], 20)})
     for i, it in ipairs(items) do
-        local c = it.title and {20, 20, 26} or (it.on and th.btn_on or th.btn)
-        local l = texts.new(' ' .. it.label .. string.rep(' ', 2), {
-            pos = {x = x, y = y + (i - 1) * lh},
-            text = {font = 'Arial', size = fs, red = it.dim and 190 or it.title and 255 or 235, green = it.dim and 190 or it.title and 220 or 235, blue = it.dim and 200 or it.title and 140 or 235,
-                stroke = {width = 1, alpha = 200, red = 0, green = 0, blue = 0}},
-            bg = {alpha = 235, red = c[1], green = c[2], blue = c[3], visible = true},
-            flags = {bold = (it.title and not it.dim) or false, draggable = false},
-            padding = 3})
-        l:show()
-        MENU.lines[i] = l
-        MENU.items[i] = it
-        if it.swatch then                                       -- (1.9.3) a little square of the colour
-            local q = it.swatch
-            local im = images.new({color = {alpha = 255, red = q[1], green = q[2], blue = q[3]}, pos = {x = x + 6, y = y + (i - 1) * lh + 4},
-                size = {width = lh - 7, height = lh - 7}, draggable = false})
-            im:show()
-            MENU.extra = MENU.extra or {}
-            MENU.extra[#MENU.extra + 1] = im
+        local ry = y + R(2) + (i - 1) * lh
+        local head = it.title and not it.dim
+        local a = head and 255 or it.on and 235 or it.title and 0 or i % 2 == 0 and 70 or 40
+        it.a = a
+        it.hl = rect(x + 2, ry, w - 4, lh - 1, (it.on and not it.title) and th.btn_on or th.btn, a)
+        if it.swatch then rect(x + R(10), ry + R(4), R(14), lh - R(9), it.swatch) end
+        local f = it.icon and picture(it.icon)
+        if f and windower.file_exists(f) then
+            local im = images.new({color = {alpha = 255, red = 255, green = 255, blue = 255}, texture = {path = f, fit = false}, pos = {x = x + R(8), y = ry + R(2)}, size = {width = R(18), height = R(18)}, draggable = false})
+            im:show(); MENU.extra[#MENU.extra + 1] = im
         end
-        it.c = c
+        word(it.label, x + ((lead and (it.icon or it.swatch or not it.title)) and left or R(12)), ry + R(3), it.dim and {190, 190, 200} or head and {255, 225, 140} or {235, 235, 240}, head)
+        if it.right then word(it.right, x + w - R(46), ry + R(3), it.on and {255, 235, 150} or {160, 165, 180}) end
+        MENU.items[i] = it
     end
-    MENU.geo = {x = x, y = y, w = w, h = lh * #items, lh = lh}
+    rect(x, y, w, 1, b); rect(x, y + h - 1, w, 1, b); rect(x, y, 1, h, b); rect(x + w - 1, y, 1, h, b)
+    MENU.geo = {x = x, y = y, w = w, h = h, lh = lh, top = R(2)}
     MENU.open, MENU.kind, MENU.id = true, kind, id
+    MENU.under = {}                                             -- BuffBar's own words under it
+    for _, l in ipairs({SET.parts, UI.sty and UI.sty() or {}, ARR.parts}) do
+        for _, o in ipairs(l) do
+            if o.extents then
+                local ox, oy = o:pos()
+                local ow, oh = o:extents()
+                if ox < x + w and ox + math.max(tonumber(ow) or 0, 8) > x and oy < y + h and oy + math.max(tonumber(oh) or 0, 10) > y then o:hide(); MENU.under[#MENU.under + 1] = {o, l} end
+            end
+        end
+    end
+    last_sig = nil; draw()
     pcall(function() require('ontop').focus() end)
 end
 
 local function menu_line(x, y)
     local g = MENU.geo
     if not g or x < g.x or x >= g.x + g.w or y < g.y or y >= g.y + g.h then return nil end
-    return math.floor((y - g.y) / g.lh) + 1
+    return math.max(1, math.min(#MENU.items, math.floor((y - g.y - g.top) / g.lh) + 1))
 end
 
 local function menu_hover(n)
     if MENU.hover == n then return end
     local th = THEME[st.theme] or THEME.classic
-    if MENU.hover and MENU.lines[MENU.hover] then
-        local c = MENU.items[MENU.hover].c
-        MENU.lines[MENU.hover]:bg_color(c[1], c[2], c[3])
-    end
+    local was = MENU.hover and MENU.items[MENU.hover]
+    if was and was.hl and not was.title then local c = was.on and th.btn_on or th.btn; was.hl:color(c[1], c[2], c[3]); was.hl:alpha(was.a) end
     MENU.hover = n
     if MENU.kind == 'pick' and SET.pv and SET.pick and SET.pick.key then         -- (1.9.9) the preview shows the option under the mouse
         local it = n and MENU.items[n]
         SET.ovr = (it and it.val ~= nil) and {[SET.pick.key] = it.val} or nil
         SET.pv_paint()
     end
-    if n and MENU.lines[n] and not MENU.items[n].title then
+    local it = n and MENU.items[n]
+    if it and it.hl and not it.title then
         local c = th.btn_on
-        MENU.lines[n]:bg_color(math.min(255, c[1] + 30), math.min(255, c[2] + 30), math.min(255, c[3] + 30))
+        it.hl:color(math.min(255, c[1] + 30), math.min(255, c[2] + 30), math.min(255, c[3] + 30)); it.hl:alpha(255)
     end
 end
 
@@ -1533,6 +1594,7 @@ end
 -- Pick how the avatars' Favors look: one row per style with all eleven pictures. Click a row to use it.
 -- Drag it anywhere, Ctrl + wheel to resize, x (or //bb styles) to close.
 local STY = {open = false, parts = {}, geo = nil, rows = {}, hover = nil}
+UI.sty = function() return STY.parts end
 local function sty_close()
     for _, o in ipairs(STY.parts) do o:hide(); o:destroy() end
     STY.parts, STY.rows, STY.open, STY.geo, STY.hover = {}, {}, false, nil, nil
@@ -1669,6 +1731,9 @@ function SET.rows_of(tab)
             if x then st.sty.x, st.sty.y = x, y end
             sty_open(); SET.child_sty = true
         end, 'Pick a picture style for the avatars\' Favors.')
+        header('Big Or Small')
+        button('The Avatars\' Favors...', function() SET.list('help') end, 'Each avatar\'s Favor with the name it has in the game: click one to show it big or small.', 431)
+        button('Buffs Named Differently...', function() SET.list('help2') end, 'Food, Hoxne Ampulla, Echad Ring and more: what the buff is called, and a click shows it big or small.', 251)
     elseif tab == 'borders' then
         header('Groups')
         for _, g in ipairs(GROUPS) do
@@ -1725,10 +1790,10 @@ function SET.rows_of(tab)
         button('Reset Order', function() windower.send_command('bb order reset') end, 'Back to: everyday buffs, rolls right after Refresh, songs, the rest, Aftermath last.')
     elseif tab == 'game' then
         header('The Game\'s Own Icons')
-        pick('Game\'s Own Icons', {{true, 'Hidden (XIPivot Pack)'}, {false, 'Shown'}}, function() return st.game_hidden and true or false end,
+        pick('Game\'s Own Icons', {{true, 'Hidden'}, {false, 'Shown'}}, function() return st.game_hidden and true or false end,
             function(v) set_game_hidden(v) end,
-            'Hidden: BuffBar\'s HideStatus pack in XIPivot. Still see the game\'s icons? Set Icon Type to 2 (Config > Misc) and zone. Shown: BuffBar covers them.')
-        on_off('Cover The Game\'s Timers', 'cover_timers', 'Small dark covers over the game\'s own timer numbers. Best: turn the game\'s timers off (Config > Misc. 3 > Timer Display: Off).')
+            'Hidden: BuffBar keeps them and their times off the screen by itself, no icon pack needed. Shown: BuffBar covers them.')
+        if not (HIDE and HIDE.state == 'yes') then on_off('Cover The Game\'s Timers', 'cover_timers', 'Small dark covers over the game\'s own timer numbers. Best: turn the game\'s timers off (Config > Misc. 3 > Timer Display: Off).') end
         header('Game Menus And The Macro Bar')
         on_off('Shrink In The Buff Menu', 'menu_shrink', 'In the game\'s buff menu, the bar drops to the game\'s own size and spots, so the game\'s cursor lines up.')
         pick('In Game Windows', {{'small', 'Small'}, {'hide', 'Hide'}, {'normal', 'Stay As It Is'}}, function() return st.in_menus or 'small' end,
@@ -1747,6 +1812,8 @@ SET.TABS = {{'look', 'Look', 40}, {'borders', 'Borders', 198}, {'order', 'Order'
 -- tab or close the Settings window
 -- (1.10.0) a window opened from Settings goes beside it: to the right when Settings is on the left half of the
 -- screen, else to the left, at the same height, so it never opens behind it
+-- a list of buffs to click big or small, beside the window
+function SET.list(kind) local x, y = SET.place_beside(330, 420); menu_open(kind, nil, x or st.pos.x, y or st.pos.y) end
 function SET.place_beside(w, h)
     local g = SET.geo
     if not g then return nil end
@@ -1847,7 +1914,7 @@ function SET.build()
         local vx = x0 + W - pad - vw
         local vb = rect(vx, ry + Rn(2), vw, rh - Rn(6), r.button and th.btn_on or th.btn, r.button and 200 or 230)
         local val = r.button and r.label:gsub('%.%.%.$', '') or opt_label(r.list, r.get())
-        if r.button then val = 'Do It' end
+        if r.button then val = r.label:find('%.%.%.$') and 'Open' or 'Do It' end
         local vt, sw_
         if r.list == GLOW_COLORS then                           -- a swatch of the colour
             local cc = glow_color(GROUPS[1])
@@ -2306,7 +2373,17 @@ function SET.mouse(t, x, y, delta)
 end
 
 
-windower.register_event('keyboard', function(dik, down) if dik == 29 or dik == 157 then ctrl = down end end)
+windower.register_event('keyboard', function(dik, down, flags, blocked)
+    if dik == 29 or dik == 157 then ctrl = down end
+    if dik ~= 1 then return end                                 -- (1.15.0) Esc: the open list, then the window, if it's what you clicked or opened last
+    if not down then local mine = SET.escd; SET.escd = nil; return mine end
+    if SET.escd then return true end
+    if blocked or not (MENU.open or STY.open or ARR.open or SET.open) or not require('ontop').esc_here() then return end
+    SET.escd = true
+    if MENU.open then menu_close() elseif STY.open then sty_close(); SET.child_sty = nil elseif ARR.open then ARR.close(); SET.child_arr = nil else SET.close() end
+    SET.sound(true)
+    return true
+end)
 -- (1.9.4) Ctrl (29, 157) or Alt (56, 184) held: the game's macro bar is up
 windower.register_event('keyboard', function(dik, down)
     local was = MAC.ctrl or MAC.alt
@@ -2678,13 +2755,13 @@ windower.register_event('prerender', function()
     local g = UI.glow
     if not g or #g == 0 or UI.faded or UI.hidden_macro then chase_hide(CHASE.bar); if not g or #g == 0 then return end end
     local c = os.clock()
-    if c - glow_t < 0.05 then return end
+    if c - glow_t < 0.05 or AWAY('glow', 0.5) then return end
     glow_t = c
     GB_FX(UI.glow, UI.shim, st.gb_effect or 'pulse', c, not (UI.faded or UI.hidden_macro) and CHASE.bar or nil)
 end)
 
 windower.register_event('prerender', function()
-    if not st or not UI.ready or drag then return end
+    if not st or not UI.ready or drag or AWAY('bar', 0.3) then return end
     local c = os.clock()
     if (UI.faded or UI.hidden_macro) and not MAC.up() then last_sig = nil; draw() return end    -- (1.9.6) let go: back at once
     if UI.pending then draw() return end             -- a new icon is loading: drawn again next frame
@@ -2772,6 +2849,31 @@ windower.register_event('addon command', function(cmd, ...)
         cmd = make_big and 'big' or 'small'
         write_big(); draw()
         msg(buff_name(id) .. (cmd == 'big' and ' is shown big.' or ' is shown small.'))
+    elseif cmd == 'cancel' then                               -- (1.13.0)
+        local text = table.concat(args, ' ')
+        local low = text:lower():gsub('^%s+', ''):gsub('%s+$', '')
+        if low == '' then return msg('//bb cancel all   //bb cancel all except <buff>, <buff>   //bb cancel <buff>   //bb cancel food (uses an Antacid)') end
+        if low == 'all' then return CXL.run((CXL.list())) end
+        local rest = low:match('^all%s+except%s+(.+)$') or low:match('^all%s+but%s+(.+)$')
+        local found = {}
+        for part in (rest or low):gmatch('[^,]+') do
+            local id, near, ids = find_buff((part:gsub('^%s+', ''):gsub('%s+$', '')))
+            if not id then return msg('No buff called "' .. part:gsub('^%s+', '') .. '", so nothing was cancelled.' .. (near and #near > 0 and ('  Did you mean: ' .. table.concat(near, ', ') .. '?') or '')) end
+            for _, b in ipairs(ids or {id}) do
+                found[b] = true
+                local name = CXL.base(b)                      -- (every buff with that name: Copy Image has four)
+                for other in pairs(res.buffs) do if type(other) == 'number' and CXL.base(other) == name then found[other] = true end end
+            end
+        end
+        if rest then return CXL.run(CXL.list(found)) end
+        if found[CXL.FOOD] then                                 -- (1.16.0) an Antacid
+            CXL.food()
+            found[CXL.FOOD] = nil
+            if not next(found) then return end
+        end
+        local _, those = CXL.list(found)                        -- only those
+        if #those == 0 then return msg("You don't have that buff, or it can't be cancelled.") end
+        CXL.run(those)
     elseif cmd == 'order' then                                -- (1.9.2) where each kind of small icon goes
         local k = (args[1] or ''):lower()
         if k == 'aftermath' or k == 'am' then k = 'am' elseif k ~= '' and k:sub(-1) ~= 's' then k = k .. 's' end
@@ -2969,7 +3071,7 @@ windower.register_event('addon command', function(cmd, ...)
         config.save(st); draw()
         msg(('Over the game\'s own icons, at %d %d.'):format(st.pos.x, st.pos.y))
     else
-        msg('v' .. _addon.version .. '  //bb (settings)  big|small <buff>  order  border  macro  theme <name>|next|prev  times  longtimes  check  size <n>  demo  snap  pos <x> <y>  reset')
+        msg('v' .. _addon.version .. '  //bb (settings)  big|small <buff>  cancel all|<buff>  order  border  macro  theme <name>|next|prev  times  longtimes  check  size <n>  demo  snap  pos <x> <y>  reset')
         msg('Drag the bar to move it; Ctrl + mouse wheel to resize; right-click a buff for its menu.')
     end
 end)
@@ -3090,7 +3192,9 @@ windower.register_event('keyboard', function(dik, down)
     if CUR.log then CUR.log_at = os.clock() + 0.2 end
     draw()
 end)
-windower.register_event('unload', function() keep_times(me); CUR.kill(); if MV then MV.clear() end end)
+-- (1.14.0) twice a second, whatever else is going on: when it stops, the game's own come back
+windower.register_event('prerender', function() if HIDE then HIDE.tick(st and st.game_hidden and windower.ffxi.get_info().logged_in and true or false) end end)
+windower.register_event('unload', function() if HIDE then HIDE.stop() end keep_times(me); CUR.kill(); if MV then MV.clear() end end)
 
 -- another window ran //bb sync: take on its setup
 windower.register_event('ipc message', function(m)
@@ -3219,7 +3323,7 @@ function MV.clear()
     for _, l in pairs(MV.lists) do for _, q in ipairs(l.q) do q:destroy() end end
     MV.lists = {}
 end
-windower.register_event('prerender', function() MV.tick() end)
+windower.register_event('prerender', function() if not AWAY('moving', 0.5) then MV.tick() end end)
 windower.register_event('mouse', function(t, x, y) if t == 0 then MV.mx, MV.my = x, y end end)
 
 

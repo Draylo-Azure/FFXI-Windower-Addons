@@ -4,17 +4,16 @@ Your buffs and debuffs with bigger, clearer icons, and the time left under each 
 
 ![Right-click a buff and pick Show Big](../../previews/buffbar_show_big.gif)
 
-## Before you start: two important things
+## Before you start
 
-**1. Turn off the game's own status timers.** In the game: **Config > Misc. 3 > Timer Display: Off**.
-BuffBar shows the time left itself, read from the same data the server sends the game, so you lose nothing. If the game's timers stay on, they keep drawing their numbers where the game's icons are, and those numbers show through or next to BuffBar.
+**The game's own icons and times go away by themselves.** BuffBar hides them while it's loaded, so there's nothing to turn off. It shows the time left itself, read from the same data the server sends the game.
 
-**2. Use TimersPlus alongside BuffBar.** BuffBar is your status icons, made bigger and easier to read. [TimersPlus](../TimersPlus) does the rest: your recasts, debuffs on your target, party buffs such as songs, rolls and Geo/Indi spells, and shadow counts. The two are made to work together.
+**Use TimersPlus alongside BuffBar.** BuffBar is your status icons, made bigger and easier to read. [TimersPlus](../TimersPlus) does the rest: your recasts, debuffs on your target, party buffs such as songs, rolls and Geo/Indi spells, and shadow counts. The two are made to work together.
 
 ## Big and small
 
 - **Right-click any buff > Show Big** (or `//bb big <name>`). It moves to the front at full size. **Show Small**, or the same command again, puts it back.
-- **Debuffs too:** make Doom, Amnesia or Paralysis big one at a time the same way, or make **all debuffs big at once** (right-click > **All Debuffs: Big**, or `//bb big debuffs`). Then a new debuff lands at full size at the front of the bar, where you'll notice it.
+- **Debuffs too:** make Doom, Amnesia or Paralysis big one at a time the same way, or make **all debuffs big at once** (in Settings, or `//bb big debuffs`). Then a new debuff lands at full size at the front of the bar, where you'll notice it.
 - Your avatar's Favor starts big. Every other buff starts small.
 - **Ctrl + mouse wheel** over the bar resizes everything (or `//bb size 0.5` to `3`). Small icons are 24 pixels and big ones 44 pixels at size 1.
 - `//bb row <n>`: how many small icons go in a row before a new row starts. Big ones stay at the front.
@@ -25,7 +24,7 @@ Buffs with more than 6 hours left (Emporox's Gift, Signet...) show their time as
 
 ## Settings window
 
-**`//bb`** on its own (or **right-click the bar > Settings...**, or `//bb setup`) opens a window with every setting, in four tabs: **Look**, **Borders**, **Order** and **Game**. Click a setting to pick from a list; point at one to read what it does at the bottom. On the Borders tab a **Preview** box beside the window shows your pick, and each option as you point at it in a list. Windows opened from Settings open beside it and close when you change tab. Drag the window anywhere, Ctrl + mouse wheel resizes it.
+**`//bb`** on its own (or **right-click the bar > Settings...**, or `//bb setup`) opens a window with every setting, in four tabs: **Look**, **Borders**, **Order** and **Game**. Click a setting to pick from a list; point at one to read what it does at the bottom. On the Borders tab a **Preview** box beside the window shows your pick, and each option as you point at it in a list. Windows opened from Settings open beside it and close when you change tab. Drag the window anywhere, Ctrl + mouse wheel or dragging its lower right corner resizes it. **Esc** closes it once you've opened or clicked it. Right-clicking a buff only shows what's about that buff; everything else is here.
 
 ![Settings window](../../previews/BuffBar_Settings_Borders.png)
 
@@ -58,7 +57,7 @@ A buff the chosen place doesn't have uses BuffBar's own picture.
 
 By default the small icons go: your everyday buffs, the rolls right after Refresh, then the songs, then the rest, with Aftermath last. Rolls and songs always fit on the top row.
 
-- **Right-click > Icon Order** to change where rolls, songs, runes and Aftermath go: First, Right After Refresh, In The Game's Order or Last (songs can also go Right After The Rolls). Keep Rolls And Songs On The Top Row can be turned off there too.
+- **Settings > Order** to change where rolls, songs, runes and Aftermath go: First, Right After Refresh, In The Game's Order or Last (songs can also go Right After The Rolls). Keep Rolls And Songs On The Top Row can be turned off there too.
 - **Any single buff:** right-click it > **Put It First** or **Put It Last** (Back To Its Usual Place undoes it).
 - **Your own order:** Settings > Order > **Arrange Icons Yourself** (or `//bb arrange`) shows every buff you've had as icons. Drag them where you want them, then press **Save**; closing without saving keeps the old order. **Arrange Starts From** sets where the list starts: the game's own order (the buffs on you now, as the game shows them, then the others by number) or the bar's rules. **Arrange Headings** splits it into On You Now and Others You've Had.
 - Typed: `//bb order rolls first`, `//bb order songs rolls`, `//bb order aftermath game`, `//bb first <buff>`, `//bb last <buff>`, `//bb unpin <buff>`, `//bb order reset`.
@@ -72,41 +71,36 @@ By default the small icons go: your everyday buffs, the rolls right after Refres
 ## More
 
 - **Drag** the bar anywhere at any time.
-- **Cancel This Buff** in a buff's right-click menu.
+- **Cancel This Buff** in a buff's right-click menu, and **Cancel All Buffs**: it shows what would go first, and can leave Reraise on.
+- **Cancel Food**: right-click the Food icon and BuffBar uses one Antacid to take your food off. It finds one in your Inventory, Satchel, Sack or Case, and shows how many you have left. Cancel All Buffs can do it too.
 - **In the game's buff menu** the bar drops to the game's own size and spots, so the game's cursor lines up. The icon under the cursor gets a gold frame. In other game windows that open over the icons (items, equipment, every Mog bag, search results, status, key items, quests, missions, linkshell lists, trade, bazaar, shops, delivery, synthesis, help desk, macro editing, friend list, the Auction House) it goes small, hides or stays as it is (your pick). Small leaves it alone if you've moved it away from the game's icons.
 - It hides in cutscenes, like the game's own interface.
 - **Macro bar:** while you hold Ctrl or Alt (the game's macro bar is up), the bar goes see-through so the macros read through it, or hides, or stays as it is (`//bb macro faded|hide|normal`, or in Settings > Game). It stays whole while the mouse is on it.
-- **Avatar Favor pictures:** pick a style for the Favor icons (Avatar Favor Icons... in the menu).
-- **Help for odd names:** some buffs are named differently from what gives them (Hoxne Ampulla gives "Enchantment"). The menu lists them, and `//bb big hoxne` works.
+- **Avatar Favor pictures:** pick a style for the Favor icons (in Settings, or `//bb styles`).
+- **Help for odd names:** some buffs are named differently from what gives them (Hoxne Ampulla gives "Enchantment"). Settings > Look > **Buffs Named Differently** lists them, and `//bb big hoxne` works.
 - 31 colour themes (`//bb theme <name>|next|prev`), shared with my other addons and AddonManager's `//adm theme`.
 - Settings are saved per character, so several game windows never share a file. `//bb sync` copies one character's setup to your others.
 - `//bb demo` and `//bb demo debuffs` show made-up buffs, for placing the bar and taking screenshots.
 
 ![Songs, rolls and runes in glowing groups](../../previews/buffbar_groups.png)
 
-## Hiding the game's own icons (optional, recommended)
+## Hiding the game's own icons
 
-A Windower addon can only draw on top of the game; it can't remove anything the game draws. So when BuffBar is bigger than the game's small icons, or somewhere else, the game's icons would still show underneath.
+BuffBar keeps the game's own small status icons, and their times, off the screen by itself. Nothing to install: no icon pack, no Icon Type setting, no zoning. `//bb gameicons` (or **Game's Own Icons** in the settings) shows them again, and they come back by themselves when BuffBar is unloaded.
 
-The game's status icons all come from one file, `ROM\119\57.DAT`. BuffBar comes with a copy where every picture is empty, in `XIPivot\HideStatus`. [XIPivot](https://github.com/HealsCodes/XIPivot) (by Heals) loads that file instead of the game's own, without changing anything in your game install. Remove it and the game's icons are back.
+A small helper (`libs/_BuffHide1.dll`, source in `src/BuffHide.cpp`) leaves that one window out of what the game draws. Nothing in your game install is changed, and the buff menu and cancelling buffs work as always. After a game update it checks that the game's code is still what it expects; if not, it touches nothing and BuffBar tells you.
 
-1. Install XIPivot if you don't have it.
-2. Copy BuffBar's `XIPivot\HideStatus` folder into `Windower\addons\XIPivot\data\DATs\`.
-3. In game: `//pivot a HideStatus`, then zone or restart.
-4. In the game: **Menu > Config > Misc > Icon Type: 2**. The pack only hides the Type 2 icons, so on Type 1 the normal ones still show.
-5. If you use another icon mod (XiView, FFXI Icons HD...), put `HideStatus` **first** in the overlays line of `XIPivot\data\settings.xml`.
+**Used the HideStatus pack before?** You don't need it any more: `//pivot r HideStatus`, then zone or restart. It does no harm if it stays.
 
-BuffBar checks this when it loads and tells you in chat if a step is missing. Full details, and how to undo it, are in `XIPivot\HideStatus\README.txt`.
-
-**Still see the game's icons?** If XIPivot is loaded and `HideStatus` is in its list, it's almost always the Icon Type (step 4). Set it to 2 and zone once. If they're still there, close the game completely and start it again.
-
-**Without it:** type `//bb gameicons` and leave BuffBar at its starting spot and size (`//bb snap`). It then sits right over the game's icons and covers them.
+**If the helper can't work** (right after a game update, say), the pack still does it: copy BuffBar's `XIPivot\HideStatus` folder into `Windower\addons\XIPivot\data\DATs\`, type `//pivot a HideStatus`, set **Menu > Config > Misc > Icon Type** to 2 and zone. It needs [XIPivot](https://github.com/HealsCodes/XIPivot) (by Heals). Full details are in `XIPivot\HideStatus\README.txt`.
 
 ## Commands
 
 | Command | |
 |---|---|
 | `//bb big <buff>` / `//bb small <buff>` | show a buff big or small (name or ID; a typo or two is fine) |
+| `//bb cancel all` / `//bb cancel all except <buff>, <buff>` / `//bb cancel <buff>` | cancel every buff the game lets you cancel, all but some, or just one |
+| `//bb cancel food` | take your food off with an Antacid |
 | `//bb big debuffs` | every debuff big (again: all small) |
 | `//bb size <0.5 - 3>` | the size (or Ctrl + mouse wheel) |
 | `//bb row <n>` | small icons per row |
@@ -122,7 +116,7 @@ BuffBar checks this when it loads and tells you in chat if a step is missing. Fu
 | `//bb background` | a theme box behind the icons on or off |
 | `//bb groups` | group borders |
 | `//bb styles` | the Avatar Favor picture styles |
-| `//bb gameicons` | tell BuffBar whether you hide the game's icons |
+| `//bb gameicons` | hide or show the game's own icons |
 | `//bb covers` | dark covers over the game's timers, if you can't turn them off |
 | `//bb snap` / `//bb reset` | back over the game's own icons |
 | `//bb pos <x> <y>` | move it by typing |
@@ -131,7 +125,7 @@ BuffBar checks this when it loads and tells you in chat if a step is missing. Fu
 
 ## How it reads things
 
-Your buffs and their times come from the buff list the server sends the game. BuffBar sends nothing to the server, except when you click **Cancel This Buff** (the same request as cancelling it in the game's menu).
+Your buffs and their times come from the buff list the server sends the game. BuffBar sends nothing to the server, except when you cancel buffs (the same request as cancelling it in the game's menu) or cancel food (moving and using an Antacid).
 
 To line up with the game's buff menu, BuffBar reads which game menu is open with a small library (`libs/_BuffMenu2.dll`). It only reads; its source is in `src/BuffMenu.cpp`. It finds its spot in memory by searching for it when it loads, checks the memory can be read first, and does nothing if it isn't found (for example after a game update).
 

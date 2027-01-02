@@ -12,7 +12,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 | Anon | 1.6.26 | 2026-12-30 | Fixes | [Zip](downloads/Anon.zip) |
 | AutoTargetPlus | 3.7.5 | 2026-12-30 | Fixes | [Zip](downloads/AutoTargetPlus.zip) |
 | AvatarHUD | 1.26.3 | 2026-12-30 | Fixes | [Zip](downloads/AvatarHUD.zip) |
-| BuffBar | 1.12.11 | 2026-12-30 | Fixes | [Zip](downloads/BuffBar.zip) |
+| BuffBar | 1.16.0 | 2027-01-02 | New | [Zip](downloads/BuffBar.zip) |
 | DressUpPlus | 0.84.0 | 2027-01-01 | New + Fixes | [Zip](downloads/DressUpPlus.zip) |
 | EquipViewerPlus | 1.4.4 | 2027-01-02 | Fixes | [Zip](downloads/EquipViewerPlus.zip) |
 | Hoxne | 1.9.1 | 2026-12-22 | Fixes | [Zip](downloads/Hoxne.zip) |
@@ -36,6 +36,10 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 
 ### 2027-01-02
 
+- **BuffBar 1.16.0** (New): New: Cancel Food. Right-click the Food icon (or //bb cancel food) and it uses an Antacid from your Inventory, Satchel, Sack or Case. The menu shows how many you have left.
+- **BuffBar 1.15.0** (Improvements): A tidier right-click menu with only what's about that buff; everything else is in Settings (//bb). Esc closes its windows. Drag a window's lower right corner to size it.
+- **BuffBar 1.14.0** (New): New: BuffBar hides the game's own small icons and their times by itself. No icon pack, Icon Type setting or zoning needed any more. Had the HideStatus pack? //pivot r HideStatus, then zone.
+- **BuffBar 1.13.0** (New): New: Cancel All Buffs in the right-click menu, or //bb cancel all, //bb cancel all except &lt;buff&gt;, //bb cancel &lt;buff&gt;.
 - **EquipViewerPlus 1.4.4** (Fixes): Fixed: The item tooltip now opens on top of other addons' bars and windows, instead of partly behind them.
 - **SkillchainsPlus 2027.01.02** (Fixes): Fixed: The skillchain properties of six Blue Magic spells, checked against BG Wiki: Amorphic Spikes, Quadrastrike, Barbed Crescent, Vanity Dive, Dimensional Death and Thrashing Assault.
 - **TimersPlus 1.13.5** (New + Fixes): New: Recasts count in whole seconds, rounded up, the way the game's menus do (Options &gt; Bars And Time &gt; Recasts Like The Game; off gives tenths). Drag a window's lower right corner to size it. Fixed: a recast no longer disappears in its last 2 seconds.

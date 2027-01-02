@@ -36,6 +36,10 @@
 1.17.0 | First public version.
 
 [BuffBar]
+1.16.0 | New: Cancel Food. Right-click the Food icon (or //bb cancel food) and it uses an Antacid from your Inventory, Satchel, Sack or Case. The menu shows how many you have left.
+1.15.0 | A tidier right-click menu with only what's about that buff; everything else is in Settings (//bb). Esc closes its windows. Drag a window's lower right corner to size it.
+1.14.0 | New: BuffBar hides the game's own small icons and their times by itself. No icon pack, Icon Type setting or zoning needed any more. Had the HideStatus pack? //pivot r HideStatus, then zone.
+1.13.0 | New: Cancel All Buffs in the right-click menu, or //bb cancel all, //bb cancel all except <buff>, //bb cancel <buff>.
 1.12.11 | Fixed: The mouse pointer no longer disappears while it rests on one of its windows.
 1.12.10 | New: Drawn on the graphics card, so it should feel smoother. It comes with the addon: nothing else to download. //easel off buffbar goes back to the old way. Fixed: Words beside another addon's window no longer disappear.
 1.12.9 | Help for when the game's own small icons still show with the HideStatus pack on: set Icon Type to 2 in the game (Config > Misc) and zone. In the README, the Settings window and in chat.

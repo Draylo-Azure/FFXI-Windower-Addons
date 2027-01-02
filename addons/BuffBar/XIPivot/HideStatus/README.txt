@@ -1,7 +1,11 @@
 HideStatus - a pack for XIPivot that hides the game's own small status icons
 ============================================================================
 
-WHY BUFFBAR NEEDS IT
+SINCE BUFFBAR 1.14.0 YOU NORMALLY DON'T NEED THIS: BuffBar hides the game's icons by itself.
+It's here for when that can't work, right after a game update for example. Had it on already?
+//pivot r HideStatus, then zone or restart.
+
+WHAT IT IS FOR
 
 The game draws its own row of small status icons in the top-left corner. A Windower addon
 can only draw ON TOP of the game; it can't remove anything the game draws. So when BuffBar

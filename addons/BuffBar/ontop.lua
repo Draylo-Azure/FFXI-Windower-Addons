@@ -25,6 +25,7 @@
               first = function(x, y) return true end}))                     -- optional: a part that's always yours (title bar, x)
 ]]
 local M = {}
+local CORNER = (function() local ok, m = pcall(require, 'corner'); return ok and type(m) == 'table' and m or nil end)()      -- (corner.lua: dragging a window's corner sizes it)
 local NAME = _addon and _addon.name or 'addon'
 local S = {on = false, focus = false, at = 0, n = 0, read = -1, away = false}
 local o = nil                                    -- the addon's functions, from wrap()
@@ -254,6 +255,8 @@ function M.wrap(handler, opts)
     if T.ok then T.learn() end
     return function(t, x, y, delta, blocked, ...)
         if x and x >= 0 then S.x, S.y = x, y end
+        if CORNER and CORNER.sending then if CORNER.did == handler then return end return handler(t, x, y, delta, false, ...) end
+        if CORNER and CORNER.held then return keep(t, CORNER.move(t, x, y)) end
         if o.busy and o.busy() then return keep(t, handler(t, x, y, delta, false, ...)) end
         local click = t == 1 or t == 4
         -- the part that's always ours: pointing at it brings the window to the front, so its x can be clicked whatever is next to it
@@ -262,6 +265,7 @@ function M.wrap(handler, opts)
         else S.first = nil end
         local over, lose = settle(x, y, t ~= 0 and t ~= 2)
         if lose then
+            if CORNER then CORNER.off() end
             if click then S.focus = false end
             if t == 0 and not S.away then        -- let go of whatever was lit up under the mouse
                 S.away = true
@@ -279,6 +283,7 @@ function M.wrap(handler, opts)
                 raised()
             end
         end
+        if CORNER and CORNER.look(t, x, y, over, o, handler, blocked and not (over and S.focus)) then return keep(t, true) end
         return keep(t, handler(t, x, y, delta, blocked and not (over and S.focus), ...))
     end
 end
@@ -296,5 +301,15 @@ windower.register_event('prerender', function()  -- keeps the note fresh, and no
     if S.on or windows() then settle(S.x, S.y, true) else S.n, S.focus = 0, false end
 end)
 windower.register_event('unload', function() M.release(); if T.said ~= '' then T.list(os.clock(), true) end end)
+
+-- Is an Esc pressed now meant for this addon's window? It has the focus (clicked or opened last), nothing is being typed in the game's
+-- chat, and no other addon's window came to the front after it
+function M.esc_newest()
+    if windower.ffxi.get_info().chat_open then return false end
+    T.list(os.clock())
+    for _, c in ipairs(T.seen or {}) do if c.at > S.at then return false end end
+    return true
+end
+function M.esc_here() return S.focus and M.esc_newest() end
 
 return M

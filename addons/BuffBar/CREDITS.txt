@@ -12,7 +12,11 @@ Buff icons (icons\buffs)
 Newer buffs the icon set doesn't have (Limbus ones, for example)
     Pulled from your own game files (or icon pack) with icon_extractor.lua by Rubenator, into icons\game.
 
-Hiding the game's own icons (XIPivot\HideStatus)
+Hiding the game's own icons by itself (libs\_BuffHide1.dll)
+    Where the game keeps its windows was learned from VanaCore's documentation
+    (github.com/CatsAndBoats/VanaCore). The code is our own: src\BuffHide.cpp.
+
+The spare way to hide them (XIPivot\HideStatus)
     XIPivot by Heals - github.com/HealsCodes/XIPivot
     BuffBar only includes the see-through status icon file for it; XIPivot itself is
     installed separately. See XIPivot\HideStatus\README.txt.
