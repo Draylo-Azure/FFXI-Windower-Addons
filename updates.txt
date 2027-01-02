@@ -185,6 +185,7 @@
 2026.12.20 | First version under the new name (it was Skillchains). Only your party and alliance's weapon skills and spells count, and monsters claimed by others show nothing; //sc partyonly switches that off. //sc retire renames the old Skillchains folder. Settings and profiles are copied over.
 
 [TimersPlus]
+1.13.5 | New: Recasts count in whole seconds, rounded up, the way the game's menus do (Options > Bars And Time > Recasts Like The Game; off gives tenths). Drag a window's lower right corner to size it. Fixed: a recast no longer disappears in its last 2 seconds.
 1.13.3 | Fixed: The mouse pointer no longer disappears while it rests on one of its windows.
 1.13.2 | Fixed: Weapon Bash, Shield Bash and Angon could be listed as a weapon skill (Ruinator, Expiacion, Randgrith) with the wrong length. They show their own names and times: 5 seconds for the stuns, 90 for Angon.
 1.13.1 | New: Shared timers can show in one place only: //tmr share Random Deal sortie, or odyssey, or both. Scholar's stratagems can be shared by name: //tmr share Accession shows the charges left and the time to the next one.

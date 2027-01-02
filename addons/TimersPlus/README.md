@@ -222,6 +222,10 @@ TimersPlus draws the same things as Windower's Timers plugin, so it unloads the 
 * `icon_extractor.lua` by Rubenator (as in EquipViewer).
 * `libs/_TimersMenu3.dll` reads which spell the game's magic menu cursor is on; it only reads, and its source is in `src/TimersMenu.cpp`.
 
+## Recasts Like The Game
+
+Recasts count in whole seconds, rounded up, the way the game's magic and ability menus show them (4.1 seconds shows 5). Turn it off in Options > Bars And Time > Recasts Like The Game for tenths of a second under 10.
+
 ## Drawn On The Graphics Card
 
 Its window is drawn on the graphics card by Easel, which comes with the addon (`easel.lua` and `libs/v11-easel.dll`). There's nothing to set up, and if it can't start, Windower draws the addon as before.

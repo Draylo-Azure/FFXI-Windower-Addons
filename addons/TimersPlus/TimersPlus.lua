@@ -25,12 +25,14 @@
       * //tmr demo shows made-up timers and names, for testing and screenshots
 ]]
 _addon.name = 'TimersPlus'
-_addon.version = '1.13.3'
+_addon.version = '1.13.5'
+pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card, when Easel is there
+pcall(require, 'corner')      -- (corner.lua: drag a window's lower right corner to size it. Before anything listens to the keys)
+LIFT = (function() local E = package.loaded.easel; return type(E) == 'table' and E.lift and E.lift() or nil end)()      -- (lifts a pop-up over the page, so it covers what's under it; nil when Windower draws)
+AWAY = (function() local ok, m = pcall(require, 'away'); return ok and type(m) == 'table' and m.skip or function() return false end end)()      -- (draws less while this window isn't in focus)
 _addon.author = 'Draylo'
 _addon.commands = {'timersplus', 'tmr'}
 
-pcall(require, 'easel')      -- draws this addon's texts and pictures on the graphics card (//easel off timersplus: Windower draws them)
-LIFT = (function() local E = package.loaded.easel; return type(E) == 'table' and E.lift and E.lift() or nil end)()      -- (lifts a pop-up over the page, so it covers what's under it; nil when Windower draws)
 require('luau')
 local images = require('images')
 local texts = require('texts')
@@ -132,6 +134,7 @@ local defaults = {
     icons = true,
     headers = true,
     decimals = true,                -- tenths of a second under 10s
+    recast_game = true,             -- (1.13.5) recasts in whole seconds rounded up, as the game's menu shows them
     warn = 10,                      -- seconds left when a timer turns orange (red under 3)
     blink = true,                   -- its bar blinks then
     grow = 'down',                  -- down, up, right, left, downright, downleft, upright, upleft: which way new timers go
@@ -262,9 +265,10 @@ function U.buff_known(k)
     if b then return b[1], U.nice(b[2]) end
     return nil, U.nice(k)
 end
-function U.fmt(left)
+function U.fmt(left, whole)
     if not left then return '' end
     if left < 0 then left = 0 end
+    if whole then left = math.ceil(left - 0.001); if left < 60 then return tostring(left) end end   -- (1.13.5) like the game's menu: whole seconds, rounded up
     if left >= 3600 then
         return ('%d:%02d:%02d'):format(math.floor(left / 3600), math.floor(left % 3600 / 60), math.floor(left % 60))
     elseif left >= 60 then
@@ -852,7 +856,7 @@ function D.poll_recasts()
         if v and v > 0 then
             local left = v / 60
             local sp = res.spells[id]
-            if sp and left >= st.recast_min then
+            if sp and (left >= st.recast_min or D.rec_seen['s' .. id]) then      -- (1.13.5) short recasts left out; one already shown stays to the end
                 local key = 's' .. id
                 seen[key] = true
                 list[#list + 1] = {key = key, name = sp.en, left = left, icon = sp.status, mp = sp.mp_cost}
@@ -861,7 +865,7 @@ function D.poll_recasts()
     end
     local ar = windower.ffxi.get_ability_recasts() or {}
     for id, v in pairs(ar) do
-        if v and v > 0 and v >= st.recast_min then
+        if v and v > 0 and (v >= st.recast_min or D.rec_seen['a' .. id]) then
             local key = 'a' .. id
             seen[key] = true
             local name = ability_recast_name(id)
@@ -3796,7 +3800,7 @@ function B.draw(b, now, lists)
                 if ov then box_at(ov, bx, by, bwid, bh, {255, 255, 255}, 255) end
             end
             -- words
-            local ts = e.ts or (e.up and ('+' .. U.fmt(e.left)) or U.fmt(e.left))
+            local ts = e.ts or (e.up and ('+' .. U.fmt(e.left)) or U.fmt(e.left, recast and st.recast_game))
             if e.next and not e.ts and not tile then ts = 'Next ' .. ts end
             local ty = ry + U.round(((bars == 'under' and rowh - barh or rowh) - fs * 1.55) / 2)
             local tcol = sk.wordcol and not e.dim and e.left and B.ramp(e, frac, recast) or WHITE
@@ -4152,6 +4156,7 @@ do
         row(p, R2, r + 50, 'Turns orange at'); stepper(p, R2 + 192, r + 50, 100, 'warn', st.warn .. ' s', stepped(st, 'warn', -1, 0, 60), stepped(st, 'warn', 1, 0, 60), 'Seconds left when a timer turns orange (red under 3)')
         switch(p, R2, r + 76, w, 'blink', 'Blink when it runs out', st.blink, flip('blink'))
         switch(p, R2, r + 100, w, 'decimals', 'Tenths of a second under 10', st.decimals, flip('decimals'))
+        switch(p, R2, r + 125, w, 'recast_game', 'Recasts Like The Game', st.recast_game, flip('recast_game'), 'Whole seconds, rounded up, the way the game\'s magic and ability menus count')
 
         y = 286; r = y + 26
         card(p, L, y, w, 158, 'Icons and titles')
@@ -4594,7 +4599,7 @@ windower.register_event('prerender', function()
         if key ~= last.menu_key then last.menu_key = key; M.dirty = true end
     end
     local every = B.fast and 0.1 or 0.25
-    if (M.dirty and now - last.draw >= 0.03) or now - last.draw >= every then
+    if ((M.dirty and now - last.draw >= 0.03) or now - last.draw >= every) and not AWAY('boxes', 0.5) then
         M.dirty = false; last.draw = now
         B.draw_all(now)
     end
@@ -4909,7 +4914,7 @@ windower.register_event('addon command', function(cmd, ...)
     if cmd == 'plugin' and args[1] ~= 'on' and args[1] ~= 'off' then  -- "timers ..." from the alias
         return plugin_cmd(args)
     end
-    if cmd == '' or cmd == 'setup' or cmd == 'settings' or cmd == 'menu' or cmd == 'window' or cmd == 'config' then return W.toggle()
+    if cmd == '' or cmd == 'setup' or cmd == 'settings' or cmd == 'menu' and rest == '' or cmd == 'window' or cmd == 'config' then return W.toggle()
     elseif cmd == 'help' then return help()
     elseif TITLE[cmd] then
         local v = (args[1] or ''):lower()
