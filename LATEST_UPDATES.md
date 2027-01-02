@@ -19,7 +19,7 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 | InvSpacePlus | 1.84.0 | 2026-12-31 | New | [Zip](downloads/InvSpacePlus.zip) |
 | Libra | 2.0.14 | 2026-12-31 | Fixes | [Zip](downloads/Libra.zip) |
 | LimbusScout | 1.31.2 | 2026-12-30 | Fixes | [Zip](downloads/LimbusScout.zip) |
-| MiniMap | 5.48.0 | 2027-01-01 | New | [Zip](downloads/MiniMap.zip) |
+| MiniMap | 5.48.1 | 2027-01-02 | Fixes | [Zip](downloads/MiniMap.zip) |
 | PeculiarFoes | 1.0.3.2 | 2026-12-28 | New | [Zip](downloads/PeculiarFoes.zip) |
 | PhantomGemPlus | 2.3.3 | 2026-12-30 | Fixes | [Zip](downloads/PhantomGemPlus.zip) |
 | RandomMountPlus | 2.3.0 | 2026-12-31 | New | [Zip](downloads/RandomMountPlus.zip) |
@@ -33,6 +33,10 @@ To update, download the zip and unzip it over the old folder in `Windower/addons
 | XivParty | 2.1.0-draylo.21 | 2026-12-31 | New | [Zip](downloads/XivParty.zip) |
 
 ## Day By Day
+
+### 2027-01-02
+
+- **MiniMap 5.48.1** (Fixes): The mount button's list (right-click it) has bigger, clearer pictures of every mount. Fixed: its Music row no longer shows when your RandomMountPlus can't open it.
 
 ### 2027-01-01
 

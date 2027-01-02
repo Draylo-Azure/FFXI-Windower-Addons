@@ -27,6 +27,15 @@ end
 local PLUS = windower.addon_path .. '../RandomMountPlus/RandomMountPlus.lua'
 local plus                                         -- RandomMountPlus is there
 local function has_plus() if plus == nil then local f = io.open(PLUS, 'r'); plus = f and true or false; if f then f:close() end end return plus end
+local songs                                        -- does this RandomMountPlus open a mount's music from outside? (2.3.1 on)
+local function has_songs()
+    if songs == nil then
+        local f = io.open(PLUS, 'r')
+        songs = f and f:read('*a'):find("cmd == 'songs'", 1, true) and true or false
+        if f then f:close() end
+    end
+    return songs
+end
 local function number(name)
     for n, m in pairs(res.mounts or {}) do if type(n) == 'number' and (m.en or m.english or ''):lower() == name:lower() then return n end end
 end
@@ -34,6 +43,12 @@ local function picture(name, size)                 -- its own model; the chocobo
     local n = name ~= '' and name:lower() ~= 'chocobo' and number(name)
     local p = n and q.PICS.still('x' .. (10000 + n), size)
     return p or IMG .. (size > 24 and 'm_mount.png' or 'm_choc.png'), p and true or false
+end
+local seen = {}
+local function portrait(name)                      -- for the list: from the side, filling its square (RandomMountPlus's pictures, trimmed)
+    local k = name:lower():gsub('[^%a]', '')
+    if seen[k] == nil then local f = io.open(IMG .. 'mounts/' .. k .. '.png', 'rb'); seen[k] = f and true or false; if f then f:close() end end
+    return seen[k] and IMG .. 'mounts/' .. k .. '.png' or (picture(name, 48))
 end
 local function riding()
     local p = windower.ffxi.get_player()
@@ -60,7 +75,7 @@ function V.mount_menu(x, y, page)
     local l, it = V.my_mounts(), {}
     page = page or 1
     if riding() then it[#it + 1] = {'  Get Off', function() go(false) end} end
-    it[#it + 1] = {(set.mount == '' and '* ' or '  ') .. 'A Random One Each Time', function() set.mount = ''; q.save(); sound('click'); q.redraw() end, set.mount == '', IMG .. 'm_choc.png'}
+    it[#it + 1] = {(set.mount == '' and '* ' or '  ') .. 'A Random One Each Time', function() set.mount = ''; q.save(); sound('click'); q.redraw() end, set.mount == '', IMG .. 'm_mount.png'}
     local per = 14
     local pages = max(1, math.ceil(#l / per))
     for i = (page - 1) * per + 1, min(#l, page * per) do
@@ -68,16 +83,16 @@ function V.mount_menu(x, y, page)
         it[#it + 1] = {(set.mount == n and '* ' or '  ') .. n, function()
             set.mount = n; q.save(); sound('click'); q.redraw()
             if not riding() then go(true) end
-        end, set.mount == n, (picture(n, 24))}
+        end, set.mount == n, portrait(n)}
     end
     if pages > 1 then it[#it + 1] = {('  More...  (%d of %d)'):format(page, pages), function() V.mount_menu(x, y, page % pages + 1) end} end
     if has_plus() then
-        if set.mount ~= '' then it[#it + 1] = {'  Music For ' .. set.mount .. '...', function() windower.send_command('rm songs ' .. set.mount) end, nil, nil, {140, 225, 215}} end
+        if set.mount ~= '' and has_songs() then it[#it + 1] = {'  Music For ' .. set.mount .. '...', function() windower.send_command('rm songs ' .. set.mount) end, nil, nil, {140, 225, 215}} end
         it[#it + 1] = {'  Open RandomMountPlus', function() windower.send_command('rm setup') end, nil, nil, {140, 225, 215}}
     end
     it[#it + 1] = {(set.mountall and '* ' or '  ') .. 'Everyone Gets On', function() set.mountall = not set.mountall; q.save(); sound(set.mountall and 'click' or 'remove'); V.mount_menu(x, y, page) end, set.mountall}
     it[#it + 1] = {'  Hide This Button', function() set.mountbtn = false; q.save(); sound('remove'); q.redraw(); q.chat('Mount button off. //mmp mountbtn shows it again.') end}
-    V.menu_here = true; V.menu_show(it, x, y); V.menu_here = nil
+    V.menu_here, V.menu_big = true, true; V.menu_show(it, x, y); V.menu_here, V.menu_big = nil, nil
 end
 ---------------------------------------------------------------- drawing it: after the Sneak and Invisible ones
 local off_before, inside = V.side_off, false
@@ -117,7 +132,7 @@ function V.side_all(ui, a)
     V.side_btns = V.side_btns or {}
     V.side_btns[#V.side_btns + 1] = {x = x, y = y, r = r + 1, fn = click, menu = function(mx, my) V.mount_menu(mx, my) end}
     if lit then
-        tip = (on and 'Get Off' or 'Get On: ' .. (set.mount == '' and 'A Random Mount' or set.mount)) .. (set.mountall and '\nAnd Everyone With You' or '') .. '\nRight-Click: Pick One, Music'
+        tip = (on and 'Get Off' or 'Get On: ' .. (set.mount == '' and 'A Random Mount' or set.mount)) .. (set.mountall and '\nAnd Everyone With You' or '') .. (has_plus() and has_songs() and '\nRight-Click: Pick One, Music' or '\nRight-Click: Pick One')
         V.side_lit = r
     end
     return tip

@@ -230,6 +230,7 @@
 2.1.0-draylo.2.1 | Sharper trust pictures, in full color from the front. Tells you in chat when a newer version is out and what changed. //xp updates off turns that off.
 
 [MiniMap]
+5.48.1 | The mount button's list (right-click it) has bigger, clearer pictures of every mount. Fixed: its Music row no longer shows when your RandomMountPlus can't open it.
 5.48.0 | New: a mount button beside the small map (right-click it to pick a mount). Moving crystals, books and maws show on Remapster's 2027 maps too, in place of the printed ones. The buttons under the map follow its edge in every shape and no longer shift about while you run.
 5.47.0 | New: click an exit on the big map to see the next zone, your own pins, a compass bar (//mmp bar), and gates, lifts and ships as they are right now. Sharper when Windower's UI is scaled up, smaller crystals and books, and Remapster's 2027 maps work. It's all in Settings, More.
 5.46.1 | Maps should load much faster on Linux (Wine): each map and monster has a small folder of its own instead of one huge one. The old files clear themselves away while you play. //mmp disk now also tells which step of saving is slow.

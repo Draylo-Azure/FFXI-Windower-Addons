@@ -83,7 +83,7 @@
 ]]
 _addon.name = 'MiniMap'
 _addon.author = 'Draylo'
-_addon.version = '5.48.0'
+_addon.version = '5.48.1'
 _addon.commands = {'minimap', 'mmp'}
 -- Windower grows its room for text in steps, for every addon together, and the screen flashes for a frame when it does.
 -- So hidden spare texts are made when the addon loads (when a reload flashes anyway), as many as this character's
@@ -3729,7 +3729,7 @@ local function fit_menu()
     for i, s in ipairs({{x - b - 1, y - b - 1, w + b * 2 + 2, h + b * 2 + 2, 0, 0, 0}, {x - b, y - b, w + b * 2, h + b * 2, bd[1], bd[2], bd[3]}, {x, y, w, h, T.bg[1], T.bg[2], T.bg[3]}}) do
         tint(menu.box[i], 255, s[5], s[6], s[7]); put(menu.box[i], s[1], s[2], s[3], s[4])
     end
-    for i, l in ipairs(menu.lines) do if l.pic then local n = menu.lh - 4; put(l.pic, x + PAD, y + PAD + (i - 1) * menu.lh + 2, n, n) end end
+    for i, l in ipairs(menu.lines) do if l.pic then local n = menu.lh + (menu.big and -1 or -4); put(l.pic, x + PAD, y + PAD + (i - 1) * menu.lh + floor((menu.lh - n) / 2), n, n) end end
 end
 V.fit_menu = fit_menu
 function V.resize(by)                              -- the models on this map (big or small): so much bigger or smaller, nil = back to normal
@@ -3747,7 +3747,12 @@ function V.menu_show(items, x, y)                -- the menu itself: {words, wha
     local sw = windower.get_windower_settings()
     V.menu_open = true
     menu = {lines = {}, box = {new_pic(), new_pic(), new_pic()}, w = floor((len + 2) * fs * 0.735 + PAD * 2), lh = floor(fs * 1.65 + 3)}
-    if pics then menu.lh = floor(menu.lh * 1.25); menu.iw = menu.lh; menu.w = menu.w + menu.iw end      -- (room for the pictures, left of the words)
+    if pics then                                   -- (room for the pictures, left of the words. V.menu_big: a list where the pictures matter)
+        local was = menu.lh
+        menu.big = V.menu_big
+        menu.lh = floor(menu.lh * (menu.big and 1.55 or 1.25)); menu.iw = menu.big and floor(menu.lh * 1.3) or menu.lh; menu.w = menu.w + menu.iw
+        menu.down = menu.big and floor((menu.lh - was) / 2) or floor(menu.lh * 0.1)
+    end
     menu.h = menu.lh * #items + PAD * 2; menu.here = V.menu_here
     local left = x + 4
     if not big and not V.menu_here then            -- beside the small map, so you can see it change as you pick
@@ -3761,7 +3766,7 @@ function V.menu_show(items, x, y)                -- the menu itself: {words, wha
         wtext.set_bg_color(o.n, 245, T.bg[1], T.bg[2], T.bg[3])
         wtext.set_bg_border_size(o.n, 2)
         wtext.set_bg_visibility(o.n, true)
-        write(o, ' ' .. it[1] .. (' '):rep(len - #it[1] + 1), menu.x + PAD + (menu.iw or 0), menu.y + PAD + (i - 1) * menu.lh + (menu.iw and floor(menu.lh * 0.1) or 0), fs, unpack(it[5] or {it[3] and 150 or 235, it[3] and 220 or 230, it[3] and 255 or 210}))
+        write(o, ' ' .. it[1] .. (' '):rep(len - #it[1] + 1), menu.x + PAD + (menu.iw or 0), menu.y + PAD + (i - 1) * menu.lh + (menu.down or 0), fs, unpack(it[5] or {it[3] and 150 or 235, it[3] and 220 or 230, it[3] and 255 or 210}))
         menu.lines[i] = {o = o, run = it[2], cur = it[3], rgb = it[5]}
         if it[4] then local p = new_pic(it[4]); tint(p, 255, 255, 255, 255); menu.box[#menu.box + 1] = p; menu.lines[i].pic = p end
     end
